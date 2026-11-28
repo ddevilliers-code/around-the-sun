@@ -9,7 +9,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 |---|---|
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
 | 2. Safety core | **Done**: signed off by Dave, 28 Nov 2026 |
-| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slice 3b (Habits, repeating tasks, delete button) **done**, signed off by Dave 28 Nov 2026. Slice 3c (Plan screen, events, load check, nightly review) built, 136/136 tests passing on the test project; live check and sign-off to do. Slices 3d–3e not started |
+| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slice 3b (Habits, repeating tasks, delete button) **done**, signed off by Dave 28 Nov 2026. Slice 3c (Plan screen, events, load check, nightly review) **done**, signed off by Dave 28 Nov 2026. Slices 3d (Goals) and 3e (Timers and estimates) not started |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
@@ -27,8 +27,8 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|
-| People's events and day plans are walled off (extends test 7) | Row-level security on `events` and `day_plans`; an event can only use its owner's category (`supabase/migrations/0006_events_plans.sql`) | `tests/plan.test.ts`: Bob can't see, edit or delete Alice's events, use her category, or see or change her awake hours or confirmation; the guardrail 7 check covers the new tables | Passing on test project (28 Nov 2026), awaiting sign-off | |
-| Load check never invents figures: tasks with no time count as 30 min and are always labelled as an estimate (CLAUDE.md §8) | `src/lib/load-check.ts`; the label shows on the task and in the load check | `tests/load-check.test.ts` | Passing, awaiting sign-off | |
+| People's events and day plans are walled off (extends test 7) | Row-level security on `events` and `day_plans`; an event can only use its owner's category (`supabase/migrations/0006_events_plans.sql`) | `tests/plan.test.ts`: Bob can't see, edit or delete Alice's events, use her category, or see or change her awake hours or confirmation; the guardrail 7 check covers the new tables | Signed off (136/136 passing, live checks done, 28 Nov 2026) | Dave, 28 Nov 2026 |
+| Load check never invents figures: tasks with no time count as 30 min and are always labelled as an estimate (CLAUDE.md §8) | `src/lib/load-check.ts`; the label shows on the task and in the load check | `tests/load-check.test.ts` | Signed off | Dave, 28 Nov 2026 |
 
 ## Supporting protections (Phase 3b)
 
@@ -59,6 +59,13 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | Tests never touch the real project | `tests/test-supabase.ts` refuses to run if `.env.test` points at the real project | Checked on every test run | Signed off | Dave, 28 Nov 2026 |
 | Strangers can't create accounts | Login link uses `shouldCreateUser: false` (`src/routes/login/+page.server.ts`) | Manual check, 28 Nov 2026: a login request for a made-up address on the live app created no account (Supabase Users list shows only Dave) | Signed off (manual check). Also switched off in Supabase's own settings ("Allow new users to sign up"), done by Dave, 28 Nov 2026 | Dave, 28 Nov 2026 |
 | The login link can't send people to another website | `/auth/callback` only ever ends on `/` or `/login?error=link` (`src/routes/auth/callback/+server.ts`); Supabase only allows return addresses on the Vercel app and localhost | `tests/auth-callback.test.ts` | Signed off (7/7 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
+
+## Phase 3c live checks (28 Nov 2026, done by Dave on the live app)
+
+- Migration 0006 run on the test project, then the real project ✓
+- Plan screen live: nightly review, bumping items across, frog, load check with estimate labels, confirm ✓
+- Locally (phone size, as Test Alice): events, per-day awake hours, load maths, leftovers, Today timeline ✓
+- Automated: 136/136 tests passing against the test project, type check and build clean ✓
 
 ## Phase 3b live checks (28 Nov 2026, done by Dave on the live app)
 
