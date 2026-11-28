@@ -51,7 +51,7 @@
 						<summary>Edit</summary>
 						<form method="POST" action="?/update" class="edit" use:enhance={() => async ({ update }) => update({ reset: false })}>
 							<input type="hidden" name="id" value={h.id} />
-							<HabitForm categories={data.categories} routines={data.routines} habit={h} />
+							<HabitForm categories={data.categories} routines={data.routines} goals={data.goals} habit={h} />
 							<div class="buttons">
 								<button>Save</button>
 								<button formaction="?/active" name="on" value="false" class="plain">Switch off</button>
@@ -87,7 +87,7 @@
 	<section>
 		<h2>Add your own</h2>
 		<form method="POST" action="?/add" class="edit" use:enhance>
-			<HabitForm categories={data.categories} routines={data.routines} />
+			<HabitForm categories={data.categories} routines={data.routines} goals={data.goals} />
 			<div class="buttons"><button>Add habit</button></div>
 		</form>
 	</section>

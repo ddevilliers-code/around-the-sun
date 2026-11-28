@@ -3,15 +3,17 @@ import type { Actions, PageServerLoad } from './$types';
 import { compareDump, needsSorting } from '#lib/ranking.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { loadCategories, taskActions } from '#lib/server/task-actions.ts';
+import { linkableGoals } from '#lib/server/goals.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	// All three in one go (one wait instead of two).
-	const [today, categories, open] = await Promise.all([
+	const [today, categories, open, goals] = await Promise.all([
 		todayFor(db),
 		loadCategories(db),
-		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).returns<Task[]>()
+		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).returns<Task[]>(),
+		linkableGoals(db)
 	]);
 
 	// Tasks on today or a later day live on those days. Unfinished tasks from
@@ -20,6 +22,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	return {
 		categories,
+		goals,
 		toSort: inDump.filter(needsSorting).sort((a, b) => a.created_at.localeCompare(b.created_at)),
 		ranked: inDump.filter((t) => !needsSorting(t)).sort(compareDump)
 	};

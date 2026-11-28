@@ -7,6 +7,7 @@ import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { habitTickActions, loadCategories, taskActions } from '#lib/server/task-actions.ts';
 import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
+import { linkableGoals } from '#lib/server/goals.ts';
 import { timeline } from '#lib/load-check.ts';
 
 function utcWindow(now = Date.now()): [string, string] {
@@ -21,7 +22,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	// lives, their "today" is within a day of today's date in UTC, so fetch a
 	// window around it and keep only their today (and this week for habits).
 	const [lo, hi] = utcWindow();
-	const [today, categories, nearby, habits, ticks, eventsNear, plansNear, profile] = await Promise.all([
+	const [today, categories, nearby, habits, ticks, eventsNear, plansNear, profile, goals] = await Promise.all([
 		todayFor(db),
 		loadCategories(db),
 		db
@@ -35,7 +36,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		loadTicks(db, addDays(lo, -7), hi),
 		db.from('events').select(EVENT_COLUMNS).is('deleted_at', null).gte('day', lo).lte('day', hi).returns<EventRow[]>(),
 		db.from('day_plans').select('day, wake, sleep, confirmed_at').gte('day', lo).lte('day', hi),
-		db.from('profiles').select('usual_wake, usual_sleep').maybeSingle()
+		db.from('profiles').select('usual_wake, usual_sleep').maybeSingle(),
+		linkableGoals(db)
 	]);
 	const all = (nearby.data ?? []).filter((t) => t.planned_for === today);
 	const events = (eventsNear.data ?? []).filter((e) => e.day === today);
@@ -61,9 +63,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 		habits: dueHabits.filter((x) => x.habit.routine === r.value).map(({ habit, rating }) => ({ habit, rating }))
 	})).filter((r) => r.habits.length > 0);
 
+	const frog = all.find((t) => t.is_frog) ?? null;
 	return {
 		today,
 		categories,
+		goals,
+		// Light nudge: the goal today's frog works towards, if any.
+		frogGoal: frog?.goal_id ? (goals.find((g) => g.id === frog.goal_id)?.title ?? null) : null,
 		frog: all.find((t) => t.is_frog) ?? null,
 		todo: all.filter((t) => !t.is_frog && !t.done_at).sort(compareDump),
 		done: all.filter((t) => !t.is_frog && t.done_at),

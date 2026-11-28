@@ -54,7 +54,7 @@
 		{/if}
 		<ul>
 			{#each data.ranked as task (task.id)}
-				<TaskRow {task} categories={data.categories} place="dump" />
+				<TaskRow {task} categories={data.categories} goals={data.goals} place="dump" />
 			{/each}
 		</ul>
 	</section>

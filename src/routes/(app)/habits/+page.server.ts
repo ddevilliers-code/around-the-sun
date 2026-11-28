@@ -5,15 +5,17 @@ import { addDays, consistency, habitScheduleLabel, lastSevenDays, weekStart } fr
 import { todayFor } from '#lib/server/tasks.ts';
 import * as habits from '#lib/server/habits.ts';
 import { loadCategories } from '#lib/server/task-actions.ts';
+import { linkableGoals } from '#lib/server/goals.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const today = await todayFor(db);
-	const [categories, list, ticks] = await Promise.all([
+	const [categories, list, ticks, goals] = await Promise.all([
 		loadCategories(db),
 		db.from('habits').select(habits.HABIT_COLUMNS).order('created_at').returns<habits.Habit[]>(),
-		habits.loadTicks(db, weekStart(addDays(today, -27)), today)
+		habits.loadTicks(db, weekStart(addDays(today, -27)), today),
+		linkableGoals(db)
 	]);
 	const all = list.data ?? [];
 
@@ -31,6 +33,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const byKey = new Map(all.filter((h) => h.library_key).map((h) => [h.library_key, h]));
 	return {
 		categories,
+		goals,
 		routines: ROUTINES,
 		library: HABIT_LIBRARY.map((item) => ({ ...item, on: byKey.get(item.key)?.active ?? false })),
 		active: withStats.filter((h) => h.active),
@@ -51,7 +54,8 @@ const fields = (f: FormData) => ({
 	repeat_kind: f.get('repeat_kind'),
 	repeat_days: f.getAll('repeat_days'),
 	times_per_week: f.get('times_per_week'),
-	allowance_minutes: f.get('allowance_minutes')
+	allowance_minutes: f.get('allowance_minutes'),
+	goal_id: f.has('goal_id') ? f.get('goal_id') : undefined
 });
 
 export const actions: Actions = {

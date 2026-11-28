@@ -14,13 +14,14 @@ export interface Habit {
 	repeat_days: number[] | null;
 	times_per_week: number | null;
 	allowance_minutes: number | null;
+	goal_id: string | null;
 	active: boolean;
 	library_key: string | null;
 	created_at: string;
 }
 
 export const HABIT_COLUMNS =
-	'id, name, category_id, routine, repeat_kind, repeat_days, times_per_week, allowance_minutes, active, library_key, created_at';
+	'id, name, category_id, routine, repeat_kind, repeat_days, times_per_week, allowance_minutes, goal_id, active, library_key, created_at';
 
 const ok = (message: string): TaskResult => ({ ok: true, message });
 const no = (message: string): TaskResult => ({ ok: false, message });
@@ -85,6 +86,7 @@ interface HabitFields {
 	repeat_days?: unknown[];
 	times_per_week?: unknown;
 	allowance_minutes?: unknown;
+	goal_id?: unknown;
 }
 
 /** Checks and tidies form fields. Returns an error message or the clean values. */
@@ -111,6 +113,12 @@ export function cleanHabitFields(f: HabitFields): { error: string } | { values: 
 		Object.assign(values, { repeat_kind: 'times_per_week', repeat_days: null, times_per_week: n });
 	} else {
 		return { error: 'Pick how often.' };
+	}
+
+	if (f.goal_id !== undefined) {
+		const g = String(f.goal_id ?? '');
+		if (g && !UUID.test(g)) return { error: 'Pick one of your goals.' };
+		values.goal_id = g || null;
 	}
 
 	const raw = String(f.allowance_minutes ?? '').trim();

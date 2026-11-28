@@ -18,13 +18,16 @@
 			repeat_kind?: string | null;
 			repeat_days?: number[] | null;
 			estimate_minutes?: number | null;
+			goal_id?: string | null;
 		};
 		categories: { id: string; name: string }[];
 		/** Where it's shown: changes which buttons appear. */
 		place: 'to-sort' | 'dump' | 'today';
+		/** Goals this task can be linked to. */
+		goals?: { id: string; title: string }[];
 	}
 
-	let { task, categories, place }: Props = $props();
+	let { task, categories, place, goals = [] }: Props = $props();
 
 	// Instant changes shown while the save happens in the background.
 	let gone = $state(false); // moved off this list or deleted
@@ -160,6 +163,15 @@
 								</select>
 							</label>
 							<label>Due date <input type="date" name="due_date" value={task.due_date ?? ''} /></label>
+							<label>
+								Goal
+								<select name="goal_id">
+									<option value="" selected={!task.goal_id}>None</option>
+									{#each goals as g (g.id)}
+										<option value={g.id} selected={g.id === task.goal_id}>{g.title}</option>
+									{/each}
+								</select>
+							</label>
 							<label>
 								Time needed (min)
 								<input type="number" name="estimate_minutes" min="1" max="1440" value={task.estimate_minutes ?? ''} placeholder="30 (estimate)" />

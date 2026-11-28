@@ -31,7 +31,8 @@
 	<section>
 		<h2>The frog</h2>
 		{#if data.frog}
-			<ul><TaskRow task={data.frog} categories={data.categories} place="today" /></ul>
+			<ul><TaskRow task={data.frog} categories={data.categories} goals={data.goals} place="today" /></ul>
+			{#if data.frogGoal}<p class="towards">Towards: {data.frogGoal}</p>{/if}
 		{:else}
 			<p class="small">No frog yet. Pick the one task that would make today a win and press “Make frog”.</p>
 		{/if}
@@ -61,7 +62,7 @@
 		{/if}
 		<ul>
 			{#each data.todo as task (task.id)}
-				<TaskRow {task} categories={data.categories} place="today" />
+				<TaskRow {task} categories={data.categories} goals={data.goals} place="today" />
 			{/each}
 		</ul>
 	</section>
@@ -71,7 +72,7 @@
 			<h2>Done</h2>
 			<ul>
 				{#each data.done as task (task.id)}
-					<TaskRow {task} categories={data.categories} place="today" />
+					<TaskRow {task} categories={data.categories} goals={data.goals} place="today" />
 				{/each}
 			</ul>
 		</section>
@@ -88,6 +89,7 @@
 	.small { font-size: 0.9rem; color: #4a5468; }
 	h3 { font-size: 0.95rem; margin: 1rem 0 0.25rem; color: #4a5468; }
 	.manage { font-size: 0.85rem; font-weight: 400; margin-left: 0.5rem; color: #4a5468; }
+	.towards { font-size: 0.85rem; color: #2f6b3a; margin: 0.35rem 0 0; }
 	.planned { color: #2f6b3a; font-size: 0.9rem; margin: -0.5rem 0 0.5rem; }
 	.timeline li { list-style: none; display: flex; gap: 0.75rem; padding: 0.35rem 0; font-size: 0.9rem; }
 	.timeline .when { font-variant-numeric: tabular-nums; color: #4a5468; min-width: 6.5rem; }

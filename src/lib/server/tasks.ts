@@ -22,12 +22,13 @@ export interface Task {
 	repeat_days: number[] | null;
 	repeat_anchor: string | null;
 	estimate_minutes: number | null;
+	goal_id: string | null;
 }
 
 export const TASK_COLUMNS =
-	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes';
+	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes, goal_id';
 
-export type UndoKind = 'delete' | 'tick' | 'event';
+export type UndoKind = 'delete' | 'tick' | 'event' | 'reach' | 'letgo';
 
 export type TaskResult =
 	| { ok: true; message: string; undo?: { kind: UndoKind; id: string } }
@@ -72,6 +73,7 @@ export async function updateTask(
 		repeat_kind?: unknown;
 		repeat_days?: unknown[];
 		estimate_minutes?: unknown;
+		goal_id?: unknown;
 	}
 ): Promise<TaskResult> {
 	if (!UUID.test(id)) return no('Task not found.');
@@ -96,6 +98,11 @@ export async function updateTask(
 		const d = String(fields.due_date);
 		if (d && !DATE.test(d)) return no('That due date doesn’t look right.');
 		changes.due_date = d || null;
+	}
+	if (fields.goal_id !== undefined) {
+		const g = String(fields.goal_id);
+		if (g && !UUID.test(g)) return no('Pick one of your goals.');
+		changes.goal_id = g || null;
 	}
 	if (fields.estimate_minutes !== undefined) {
 		const raw = String(fields.estimate_minutes).trim();

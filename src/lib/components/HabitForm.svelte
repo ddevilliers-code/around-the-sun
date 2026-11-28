@@ -5,6 +5,7 @@
 	interface Props {
 		categories: { id: string; name: string }[];
 		routines: readonly { value: string; label: string }[];
+		goals?: { id: string; title: string }[];
 		habit?: {
 			name: string;
 			category_id: string;
@@ -13,9 +14,10 @@
 			repeat_days: number[] | null;
 			times_per_week: number | null;
 			allowance_minutes: number | null;
+			goal_id?: string | null;
 		};
 	}
-	let { categories, routines, habit }: Props = $props();
+	let { categories, routines, habit, goals = [] }: Props = $props();
 
 	// Starts from the saved value; after that it follows the dropdown.
 	// svelte-ignore state_referenced_locally
@@ -57,6 +59,15 @@
 			<input type="number" name="times_per_week" min="1" max="6" value={habit?.times_per_week ?? 3} required />
 		</label>
 	{/if}
+	<label>
+		Goal
+		<select name="goal_id">
+			<option value="" selected={!habit?.goal_id}>None</option>
+			{#each goals as g (g.id)}
+				<option value={g.id} selected={g.id === habit?.goal_id}>{g.title}</option>
+			{/each}
+		</select>
+	</label>
 	<label>
 		Time allowance (min)
 		<input type="number" name="allowance_minutes" min="1" max="600" value={habit?.allowance_minutes ?? ''} />
