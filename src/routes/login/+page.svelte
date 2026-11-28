@@ -5,13 +5,15 @@
 </script>
 
 <main>
-	<h1>Log in</h1>
-
 	{#if form?.linkSent}
-		<p>If that email has an account, a login link is on its way to <strong>{form.email}</strong>.</p>
-		<p>Open the link on <strong>this device, in this browser</strong>. It works once and expires after a while.</p>
+		<h1>Check your email and click the link</h1>
+		<p class="small">
+			We've sent it to <strong>{form.email}</strong> if it has an account. Open it on
+			<strong>this device, in this browser</strong>. It works once and expires after an hour.
+		</p>
 		<p><a href="/login">Use a different email</a></p>
 	{:else}
+		<h1>Log in</h1>
 		{#if data.linkFailed}
 			<p role="alert">That login link didn’t work. It may have expired, been used already, or been opened in a different browser. Ask for a new one below.</p>
 		{/if}
@@ -34,4 +36,5 @@
 	input, button { font: inherit; padding: 0.6rem 0.75rem; border-radius: 0.5rem; border: 1px solid #c9c2b6; }
 	button { background: #1f2a44; color: #fbf8f3; border: none; cursor: pointer; }
 	[role='alert'] { color: #9b2c2c; }
+	.small { font-size: 0.9rem; color: #4a5468; }
 </style>
