@@ -1,7 +1,7 @@
 // Dump order and "what day is it" (no database needed).
 import { describe, expect, it } from 'vitest';
 import { compareDump, needsSorting } from '../src/lib/ranking.ts';
-import { todayIn } from '../src/lib/days.ts';
+import { shortDate, todayIn } from '../src/lib/days.ts';
 
 const t = (rank: string | null, due_date: string | null, created_at: string) => ({ rank, due_date, created_at });
 
@@ -52,5 +52,12 @@ describe('"Today" is worked out in Adelaide time', () => {
 
 	it('a broken time zone setting falls back to Adelaide', () => {
 		expect(todayIn('Not/AZone', new Date('2026-11-28T13:31:00Z'))).toBe('2026-11-29');
+	});
+});
+
+describe('Friendly dates', () => {
+	it('show the year only when it isn’t this year', () => {
+		expect(shortDate('2026-11-28', 2026)).not.toContain('2026');
+		expect(shortDate('2027-11-28', 2026)).toContain('2027');
 	});
 });

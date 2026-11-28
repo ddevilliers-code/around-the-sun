@@ -9,7 +9,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 |---|---|
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
 | 2. Safety core | **Done**: signed off by Dave, 28 Nov 2026 |
-| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slice 3b (Habits, repeating tasks, delete button) **done**, signed off by Dave 28 Nov 2026. Slice 3c (Plan screen, events, load check, nightly review) **done**, signed off by Dave 28 Nov 2026. Slices 3d (Goals) and 3e (Timers and estimates) not started |
+| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slice 3b (Habits, repeating tasks, delete button) **done**, signed off by Dave 28 Nov 2026. Slice 3c (Plan screen, events, load check, nightly review) **done**, signed off by Dave 28 Nov 2026. Slice 3d (Goals) built, 163/163 tests passing on the test project; live check and sign-off to do. Slice 3e (Timers and estimates) not started |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
@@ -22,6 +22,14 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | 5 | Kill switch stops everything; only the user can restart | The gate checks the switch before every action, and again right before a confirmed action runs; if the switch can't be read, it counts as paused. Only the Safety page (the user's own click) can flip it. No tokens or scheduled jobs exist yet; they must use the same gate when added | `tests/safety.test.ts` "Guardrail 5": everything blocked while paused, including confirmed actions; agents can't resume; Bob can't flip Alice's switch | Signed off (42/42 passing, live checks done, 28 Nov 2026) | Dave, 28 Nov 2026 |
 | 6 | A backup restores correctly | — (Phase 5) | — | Not built | |
 | 7 | One user can't see another user's data | Row-level security on every table, rules "only your own rows" (`supabase/migrations/0001_profiles.sql`); logged-out visitors have no access; app connects to the database as the logged-in person, never as admin (`src/hooks.server.ts`) | `tests/rls.test.ts`: Bob can't read, change, delete or impersonate Alice; logged-out visitor sees nothing; every table has RLS on (`supabase/migrations/0001`, `0002`) | Signed off (12/12 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
+
+## Supporting protections (Phase 3d)
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| People's goals and recorded misses are walled off (extends test 7) | Row-level security on `goals` and `goal_misses`; goals, tasks and habits can only point at their owner's own goals and categories (database links on id + owner) (`supabase/migrations/0007_goals.sql`) | `tests/goals.test.ts`: Bob can't see, edit, reach or let go Alice's goals, or put his goal under hers or link his task or habit to it; the guardrail 7 check covers the new tables | Passing on test project (28 Nov 2026), awaiting sign-off | |
+| Goal history is kept (misses stay on record; let go keeps the goal) | No delete permission on goals or misses; a miss is recorded before a new date is set | `tests/goals.test.ts` "Reached, missed, let go" | Passing, awaiting sign-off | |
+| Progress never invents figures | Nothing linked shows "Nothing linked yet", not 0%; new habits show "too early to tell" (`src/lib/goals.ts`) | `tests/goals-logic.test.ts` | Passing, awaiting sign-off | |
 
 ## Supporting protections (Phase 3c)
 

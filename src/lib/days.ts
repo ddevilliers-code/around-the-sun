@@ -24,13 +24,14 @@ export function todayIn(timeZone: string, now: Date = new Date()): string {
 	return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
-/** Friendly date like "Sat 28 Nov". */
-export function shortDate(isoDate: string): string {
+/** Friendly date like "Sat 28 Nov", with the year added when it isn't this year ("Sun 28 Nov 2027"). */
+export function shortDate(isoDate: string, thisYear: number = new Date().getFullYear()): string {
 	const [y, m, d] = isoDate.split('-').map(Number);
 	return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-AU', {
 		timeZone: 'UTC',
 		weekday: 'short',
 		day: 'numeric',
-		month: 'short'
+		month: 'short',
+		...(y !== thisYear ? { year: 'numeric' } : {})
 	});
 }
