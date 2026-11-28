@@ -21,5 +21,14 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 |---|---|---|---|---|
 | No secret keys in the code or repo (CLAUDE.md §6) | `.gitignore` blocks `.env` files; `src/env.ts` lists only the two public values, so app code can't read a secret key | `tests/no-secrets.test.ts` | Passing, awaiting sign-off | |
 | Tests never touch the real project | `tests/test-supabase.ts` refuses to run if `.env.test` points at the real project | Checked on every test run | Passing, awaiting sign-off | |
-| Strangers can't create accounts | Login link uses `shouldCreateUser: false` (`src/routes/login/+page.server.ts`) | Manual check during Phase 1 live test | Built, not yet checked | |
+| Strangers can't create accounts | Login link uses `shouldCreateUser: false` (`src/routes/login/+page.server.ts`) | Manual check, 28 Nov 2026: a login request for a made-up address on the live app created no account (Supabase Users list shows only Dave) | Passing (manual), awaiting sign-off. Not yet switched off in Supabase's own settings ("Allow new users to sign up") | |
 | The login link can't send people to another website | `/auth/callback` only ever ends on `/` or `/login?error=link` (`src/routes/auth/callback/+server.ts`); Supabase only allows return addresses on the Vercel app and localhost | `tests/auth-callback.test.ts` | Passing (7/7, 28 Nov 2026), awaiting sign-off | |
+
+## Phase 1 live checks (28 Nov 2026, done by Dave)
+
+- Live app (Vercel) and local copy (localhost:5173): login link returns to the right app, logged in ✓
+- Log out returns to the login page ✓
+- A used login link shows the friendly error, not a crash ✓
+- App installed on phone from the live address ✓
+- Supabase Users list contains only Dave's account ✓
+- Automated: 19/19 tests passing, type check and build clean ✓
