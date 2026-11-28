@@ -9,7 +9,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 |---|---|
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
 | 2. Safety core | **Done**: signed off by Dave, 28 Nov 2026 |
-| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slice 3b (Habits, repeating tasks, delete button) **done**, signed off by Dave 28 Nov 2026. Slice 3c (Plan screen, events, load check, nightly review) **done**, signed off by Dave 28 Nov 2026. Slice 3d (Goals) built, 163/163 tests passing on the test project; live check and sign-off to do. Slice 3e (Timers and estimates) not started |
+| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slice 3b (Habits, repeating tasks, delete button) **done**, signed off by Dave 28 Nov 2026. Slice 3c (Plan screen, events, load check, nightly review) **done**, signed off by Dave 28 Nov 2026. Slice 3d (Goals) **done**, signed off by Dave 28 Nov 2026. Slice 3e (Timers and estimates) not started |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
@@ -27,9 +27,9 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|
-| People's goals and recorded misses are walled off (extends test 7) | Row-level security on `goals` and `goal_misses`; goals, tasks and habits can only point at their owner's own goals and categories (database links on id + owner) (`supabase/migrations/0007_goals.sql`) | `tests/goals.test.ts`: Bob can't see, edit, reach or let go Alice's goals, or put his goal under hers or link his task or habit to it; the guardrail 7 check covers the new tables | Passing on test project (28 Nov 2026), awaiting sign-off | |
-| Goal history is kept (misses stay on record; let go keeps the goal) | No delete permission on goals or misses; a miss is recorded before a new date is set | `tests/goals.test.ts` "Reached, missed, let go" | Passing, awaiting sign-off | |
-| Progress never invents figures | Nothing linked shows "Nothing linked yet", not 0%; new habits show "too early to tell" (`src/lib/goals.ts`) | `tests/goals-logic.test.ts` | Passing, awaiting sign-off | |
+| People's goals and recorded misses are walled off (extends test 7) | Row-level security on `goals` and `goal_misses`; goals, tasks and habits can only point at their owner's own goals and categories (database links on id + owner) (`supabase/migrations/0007_goals.sql`) | `tests/goals.test.ts`: Bob can't see, edit, reach or let go Alice's goals, or put his goal under hers or link his task or habit to it; the guardrail 7 check covers the new tables | Signed off (163/163 passing, live checks done, 28 Nov 2026) | Dave, 28 Nov 2026 |
+| Goal history is kept (misses stay on record; let go keeps the goal) | No delete permission on goals or misses; a miss is recorded before a new date is set | `tests/goals.test.ts` "Reached, missed, let go" | Signed off | Dave, 28 Nov 2026 |
+| Progress never invents figures | Nothing linked shows "Nothing linked yet", not 0%; new habits show "too early to tell" (`src/lib/goals.ts`) | `tests/goals-logic.test.ts` | Signed off | Dave, 28 Nov 2026 |
 
 ## Supporting protections (Phase 3c)
 
@@ -67,6 +67,13 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | Tests never touch the real project | `tests/test-supabase.ts` refuses to run if `.env.test` points at the real project | Checked on every test run | Signed off | Dave, 28 Nov 2026 |
 | Strangers can't create accounts | Login link uses `shouldCreateUser: false` (`src/routes/login/+page.server.ts`) | Manual check, 28 Nov 2026: a login request for a made-up address on the live app created no account (Supabase Users list shows only Dave) | Signed off (manual check). Also switched off in Supabase's own settings ("Allow new users to sign up"), done by Dave, 28 Nov 2026 | Dave, 28 Nov 2026 |
 | The login link can't send people to another website | `/auth/callback` only ever ends on `/` or `/login?error=link` (`src/routes/auth/callback/+server.ts`); Supabase only allows return addresses on the Vercel app and localhost | `tests/auth-callback.test.ts` | Signed off (7/7 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
+
+## Phase 3d live checks (28 Nov 2026, done by Dave on the live app)
+
+- Migration 0007 run on the test project, then the real project ✓
+- Goals added on the ladder, task linked, progress shown, Reached it 🎉 ✓
+- Locally (phone size, as Test Alice): three-level ladder, default dates, "Reached it?" prompt, celebration, Achievements, parent progress ✓
+- Automated: 163/163 tests passing against the test project, type check and build clean ✓
 
 ## Phase 3c live checks (28 Nov 2026, done by Dave on the live app)
 
