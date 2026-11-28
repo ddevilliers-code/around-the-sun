@@ -9,6 +9,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 |---|---|
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
 | 2. Safety core | **Done**: signed off by Dave, 28 Nov 2026 |
+| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) built, 67/67 tests passing on the test project; live check and sign-off to do. Slices 3b–3e not started |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
@@ -21,6 +22,13 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | 5 | Kill switch stops everything; only the user can restart | The gate checks the switch before every action, and again right before a confirmed action runs; if the switch can't be read, it counts as paused. Only the Safety page (the user's own click) can flip it. No tokens or scheduled jobs exist yet; they must use the same gate when added | `tests/safety.test.ts` "Guardrail 5": everything blocked while paused, including confirmed actions; agents can't resume; Bob can't flip Alice's switch | Signed off (42/42 passing, live checks done, 28 Nov 2026) | Dave, 28 Nov 2026 |
 | 6 | A backup restores correctly | — (Phase 5) | — | Not built | |
 | 7 | One user can't see another user's data | Row-level security on every table, rules "only your own rows" (`supabase/migrations/0001_profiles.sql`); logged-out visitors have no access; app connects to the database as the logged-in person, never as admin (`src/hooks.server.ts`) | `tests/rls.test.ts`: Bob can't read, change, delete or impersonate Alice; logged-out visitor sees nothing; every table has RLS on (`supabase/migrations/0001`, `0002`) | Signed off (12/12 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
+
+## Supporting protections (Phase 3a)
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| People's tasks and categories are walled off (extends test 7) | Row-level security on `tasks` and `categories`; a task can only point at its owner's own category (database link on category + owner) (`supabase/migrations/0004_core_tasks.sql`) | `tests/tasks.test.ts`: Bob can't see, edit, tick, delete or undo Alice's tasks, or file a task under her category; the guardrail 7 check covers the new tables | Passing on test project (28 Nov 2026), awaiting sign-off | |
+| Deleting can be undone | Delete only sets `deleted_at`; the app has no permission to erase tasks | `tests/tasks.test.ts` "Undo" | Passing on test project, awaiting sign-off | |
 
 ## Supporting protections (Phase 2)
 
