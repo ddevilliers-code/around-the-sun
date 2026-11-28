@@ -13,7 +13,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | 4 | A planted "malicious" email can't make an agent do anything | — (Phase 4) | — | Not built | |
 | 5 | Kill switch stops everything; only the user can restart | — (Phase 2) | — | Not built | |
 | 6 | A backup restores correctly | — (Phase 5) | — | Not built | |
-| 7 | One user can't see another user's data | Row-level security on every table, rules "only your own rows" (`supabase/migrations/0001_profiles.sql`); logged-out visitors have no access; app connects to the database as the logged-in person, never as admin (`src/hooks.server.ts`) | `tests/rls.test.ts`: Bob can't read, change, delete or impersonate Alice; logged-out visitor sees nothing; every table has RLS on | Built, not yet passing | |
+| 7 | One user can't see another user's data | Row-level security on every table, rules "only your own rows" (`supabase/migrations/0001_profiles.sql`); logged-out visitors have no access; app connects to the database as the logged-in person, never as admin (`src/hooks.server.ts`) | `tests/rls.test.ts`: Bob can't read, change, delete or impersonate Alice; logged-out visitor sees nothing; every table has RLS on (`supabase/migrations/0001`, `0002`) | Passing (12/12, 28 Nov 2026), awaiting sign-off | |
 
 ## Supporting protections (Phase 1)
 
