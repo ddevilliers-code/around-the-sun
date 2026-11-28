@@ -37,6 +37,16 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | Strangers can't create accounts | Login link uses `shouldCreateUser: false` (`src/routes/login/+page.server.ts`) | Manual check, 28 Nov 2026: a login request for a made-up address on the live app created no account (Supabase Users list shows only Dave) | Signed off (manual check). Also switched off in Supabase's own settings ("Allow new users to sign up"), done by Dave, 28 Nov 2026 | Dave, 28 Nov 2026 |
 | The login link can't send people to another website | `/auth/callback` only ever ends on `/` or `/login?error=link` (`src/routes/auth/callback/+server.ts`); Supabase only allows return addresses on the Vercel app and localhost | `tests/auth-callback.test.ts` | Signed off (7/7 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
 
+## Phase 2 live checks (28 Nov 2026, done by Dave on the live app)
+
+- Migration 0003 run on the test project, then the real project ✓
+- Say hello (read-only) ran straight away and was logged ✓
+- Pretend change waited for one OK, then ran once ✓
+- A repeat attempt to run the same change was blocked and logged ("Not fully confirmed") ✓
+- Pretend delete did not run after the first OK; ran after typing `confirm` for the second OK ✓
+- Pause everything blocked a practice action and logged it; switching back on worked ✓
+- Automated: 42/42 tests passing against the test project, type check and build clean ✓
+
 ## Phase 1 live checks (28 Nov 2026, done by Dave)
 
 - Live app (Vercel) and local copy (localhost:5173): login link returns to the right app, logged in ✓
