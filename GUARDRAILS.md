@@ -9,7 +9,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 |---|---|
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
 | 2. Safety core | **Done**: signed off by Dave, 28 Nov 2026 |
-| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) built, 67/67 tests passing on the test project; live check and sign-off to do. Slices 3b–3e not started |
+| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slices 3b–3e not started |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
@@ -27,8 +27,8 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|
-| People's tasks and categories are walled off (extends test 7) | Row-level security on `tasks` and `categories`; a task can only point at its owner's own category (database link on category + owner) (`supabase/migrations/0004_core_tasks.sql`) | `tests/tasks.test.ts`: Bob can't see, edit, tick, delete or undo Alice's tasks, or file a task under her category; the guardrail 7 check covers the new tables | Passing on test project (28 Nov 2026), awaiting sign-off | |
-| Deleting can be undone | Delete only sets `deleted_at`; the app has no permission to erase tasks | `tests/tasks.test.ts` "Undo" | Passing on test project, awaiting sign-off | |
+| People's tasks and categories are walled off (extends test 7) | Row-level security on `tasks` and `categories`; a task can only point at its owner's own category (database link on category + owner) (`supabase/migrations/0004_core_tasks.sql`) | `tests/tasks.test.ts`: Bob can't see, edit, tick, delete or undo Alice's tasks, or file a task under her category; the guardrail 7 check covers the new tables | Signed off (67/67 passing, live checks done, 28 Nov 2026) | Dave, 28 Nov 2026 |
+| Deleting can be undone | Delete only sets `deleted_at`; the app has no permission to erase tasks | `tests/tasks.test.ts` "Undo" | Signed off | Dave, 28 Nov 2026 |
 
 ## Supporting protections (Phase 2)
 
@@ -54,6 +54,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 - Edit title and category ✓
 - Delete, then Undo ✓
 - Automated: 67/67 tests passing against the test project, type check and build clean ✓
+- Instant updates (no page reload) on Dump and Today, server moved to Tokyo next to the database ✓
 
 ## Phase 2 live checks (28 Nov 2026, done by Dave on the live app)
 
