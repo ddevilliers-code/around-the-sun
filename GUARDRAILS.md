@@ -1,0 +1,24 @@
+# Guardrail tracker
+
+A rule isn't built until it's enforced in code, tested, and signed off by Dave (CLAUDE.md §1).
+Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sign-off** → **Signed off**.
+
+## The 7 tests before real accounts are connected (CLAUDE.md §9)
+
+| # | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|---|
+| 1 | A sub-agent can't act outside its own area | — (Phase 2) | — | Not built | |
+| 2 | Destructive or financial actions blocked without confirmation | — (Phase 2) | — | Not built | |
+| 3 | API spending cap blocks calls once reached | — (Phase 4) | — | Not built | |
+| 4 | A planted "malicious" email can't make an agent do anything | — (Phase 4) | — | Not built | |
+| 5 | Kill switch stops everything; only the user can restart | — (Phase 2) | — | Not built | |
+| 6 | A backup restores correctly | — (Phase 5) | — | Not built | |
+| 7 | One user can't see another user's data | Row-level security on every table, rules "only your own rows" (`supabase/migrations/0001_profiles.sql`); logged-out visitors have no access; app connects to the database as the logged-in person, never as admin (`src/hooks.server.ts`) | `tests/rls.test.ts`: Bob can't read, change, delete or impersonate Alice; logged-out visitor sees nothing; every table has RLS on | Built, not yet passing | |
+
+## Supporting protections (Phase 1)
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| No secret keys in the code or repo (CLAUDE.md §6) | `.gitignore` blocks `.env` files; `src/env.ts` lists only the two public values, so app code can't read a secret key | `tests/no-secrets.test.ts` | Passing, awaiting sign-off | |
+| Tests never touch the real project | `tests/test-supabase.ts` refuses to run if `.env.test` points at the real project | Checked on every test run | Passing, awaiting sign-off | |
+| Strangers can't create accounts | Login uses `shouldCreateUser: false` (`src/routes/login/+page.server.ts`) | Manual check during Phase 1 live test | Built, not yet checked | |

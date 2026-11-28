@@ -21,7 +21,8 @@ export default defineConfig({
 				test: {
 					name: 'server',
 					environment: 'node',
-					include: ['src/**/*.{test,spec}.{js,ts}'],
+					include: ['src/**/*.{test,spec}.{js,ts}', 'tests/**/*.test.ts'],
+					testTimeout: 30_000,
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
 			}
