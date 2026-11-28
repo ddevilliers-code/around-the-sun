@@ -8,6 +8,7 @@
 	<h1>Around the Sun</h1>
 	<p>You're logged in as <strong>{data.displayName ?? data.email}</strong>.</p>
 	<p>Nothing here yet. This is the empty foundation.</p>
+	<p><a href="/safety">Safety: pause switch, approvals and activity log</a></p>
 	<form method="POST" action="/logout"><button>Log out</button></form>
 </main>
 
