@@ -7,9 +7,9 @@ import { loadCategories, taskActions } from '#lib/server/task-actions.ts';
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
-	const today = await todayFor(db);
-
-	const [categories, open] = await Promise.all([
+	// All three in one go (one wait instead of two).
+	const [today, categories, open] = await Promise.all([
+		todayFor(db),
 		loadCategories(db),
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).returns<Task[]>()
 	]);
