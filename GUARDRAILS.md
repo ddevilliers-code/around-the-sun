@@ -9,7 +9,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 |---|---|
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
 | 2. Safety core | **Done**: signed off by Dave, 28 Nov 2026 |
-| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slice 3b (Habits, repeating tasks, delete button) built, 104/104 tests passing on the test project; live check and sign-off to do. Slices 3c–3e not started |
+| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slice 3b (Habits, repeating tasks, delete button) **done**, signed off by Dave 28 Nov 2026. Slices 3c–3e not started |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
@@ -27,9 +27,9 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|
-| People's habits and habit ticks are walled off (extends test 7) | Row-level security on `habits` and `habit_ticks`; a habit can only use its owner's category, and a tick only its owner's habit (database links on id + owner) (`supabase/migrations/0005_habits_repeats.sql`) | `tests/habits.test.ts`: Bob can't see, edit, switch off, tick or untick Alice's habits, or use her category; the guardrail 7 check covers the new tables | Passing on test project (28 Nov 2026), awaiting sign-off | |
-| A repeating task makes exactly one next copy, never in the past, and undo removes it | `tick_task` / `undo_tick_task` database functions (one step each); one live copy per tick (unique index); next date must be after the due date | `tests/habits.test.ts` "Repeating tasks", `tests/recurrence.test.ts` | Passing on test project, awaiting sign-off | |
-| Habit history is kept | No delete permission on habits; switching off only sets `active = false` | `tests/habits.test.ts` | Passing on test project, awaiting sign-off | |
+| People's habits and habit ticks are walled off (extends test 7) | Row-level security on `habits` and `habit_ticks`; a habit can only use its owner's category, and a tick only its owner's habit (database links on id + owner) (`supabase/migrations/0005_habits_repeats.sql`) | `tests/habits.test.ts`: Bob can't see, edit, switch off, tick or untick Alice's habits, or use her category; the guardrail 7 check covers the new tables | Signed off (104/104 passing, live checks done, 28 Nov 2026) | Dave, 28 Nov 2026 |
+| A repeating task makes exactly one next copy, never in the past, and undo removes it | `tick_task` / `undo_tick_task` database functions (one step each); one live copy per tick (unique index); next date must be after the due date | `tests/habits.test.ts` "Repeating tasks", `tests/recurrence.test.ts` | Signed off | Dave, 28 Nov 2026 |
+| Habit history is kept | No delete permission on habits; switching off only sets `active = false` | `tests/habits.test.ts` | Signed off | Dave, 28 Nov 2026 |
 
 ## Supporting protections (Phase 3a)
 
