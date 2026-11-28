@@ -23,6 +23,9 @@ export default defineConfig({
 					environment: 'node',
 					include: ['src/**/*.{test,spec}.{js,ts}', 'tests/**/*.test.ts'],
 					testTimeout: 30_000,
+					// Test files take turns: they log in as the same test users, and a
+					// new login code cancels the previous one.
+					fileParallelism: false,
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
 			}

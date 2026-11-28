@@ -8,19 +8,25 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | Phase | Status |
 |---|---|
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
-| 2. Safety core | Not started |
+| 2. Safety core | **In progress**: built and tests passing on the test project; real project and Dave's sign-off still to do |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
 | # | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|---|
-| 1 | A sub-agent can't act outside its own area | — (Phase 2) | — | Not built | |
-| 2 | Destructive or financial actions blocked without confirmation | — (Phase 2) | — | Not built | |
+| 1 | A sub-agent can't act outside its own area | Every agent action goes through one gate (`src/lib/server/safety/gate.ts`); a locked list says which agent owns which action (`registry.ts`); the agent's identity is fixed when its gate is made; agents get only the gate, never the confirm or kill-switch controls (`user-controls.ts`). Enforced in app code, not yet per-agent in the database (added when agents get their own data) | `tests/safety.test.ts` "Guardrail 1": other agent's action, unknown actions and kill-switch actions all blocked and logged; list and gate can't be changed while running | Passing on test project (28 Nov 2026), awaiting sign-off | |
+| 2 | Destructive or financial actions blocked without confirmation | Changes become proposals needing 1 OK; destructive ones need 2 (second: type "confirm"). Database functions only count the next step, only for the owner, only before the 24-hour expiry; a run can be claimed once only (`supabase/migrations/0003_safety_core.sql`). Users can't edit proposals directly | `tests/safety.test.ts` "Guardrail 2": no run without OK; destructive needs both OKs; no double-counting, replay, rejected or expired runs; Bob can't approve Alice's; can't be saved pre-approved | Passing on test project (28 Nov 2026), awaiting sign-off | |
 | 3 | API spending cap blocks calls once reached | — (Phase 4) | — | Not built | |
 | 4 | A planted "malicious" email can't make an agent do anything | — (Phase 4) | — | Not built | |
-| 5 | Kill switch stops everything; only the user can restart | — (Phase 2) | — | Not built | |
+| 5 | Kill switch stops everything; only the user can restart | The gate checks the switch before every action, and again right before a confirmed action runs; if the switch can't be read, it counts as paused. Only the Safety page (the user's own click) can flip it. No tokens or scheduled jobs exist yet; they must use the same gate when added | `tests/safety.test.ts` "Guardrail 5": everything blocked while paused, including confirmed actions; agents can't resume; Bob can't flip Alice's switch | Passing on test project (28 Nov 2026), awaiting sign-off | |
 | 6 | A backup restores correctly | — (Phase 5) | — | Not built | |
 | 7 | One user can't see another user's data | Row-level security on every table, rules "only your own rows" (`supabase/migrations/0001_profiles.sql`); logged-out visitors have no access; app connects to the database as the logged-in person, never as admin (`src/hooks.server.ts`) | `tests/rls.test.ts`: Bob can't read, change, delete or impersonate Alice; logged-out visitor sees nothing; every table has RLS on (`supabase/migrations/0001`, `0002`) | Signed off (12/12 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
+
+## Supporting protections (Phase 2)
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| Activity log of every agent action and attempt, viewable by the user (CLAUDE.md §8) | Gate logs every attempt (done, blocked, proposed, confirmed, rejected, failed); log is add-only in the database; shown on the Safety page | `tests/safety.test.ts` "activity log": can't be edited or deleted, Bob can't read or forge Alice's | Passing on test project, awaiting sign-off | |
 
 ## Supporting protections (Phase 1)
 
