@@ -4,8 +4,10 @@
 
 	interface Props {
 		form: { message?: string; undo?: { kind: string; id: string } | null } | null | undefined;
+		/** Start of the Undo button's address, to keep the page's own settings (e.g. "?day=tomorrow&"). */
+		base?: string;
 	}
-	let { form }: Props = $props();
+	let { form, base = '?' }: Props = $props();
 
 	// Pressing Undo hides this note straight away; the refreshed screen shows the task back.
 	let undoing = $state(false);
@@ -16,7 +18,7 @@
 	<div class="note" role="status">
 		<span>{form.message}</span>
 		{#if form.undo}
-			<form method="POST" action="?/undo" use:enhance={undo}>
+			<form method="POST" action="{base}/undo" use:enhance={undo}>
 				<input type="hidden" name="kind" value={form.undo.kind} />
 				<input type="hidden" name="id" value={form.undo.id} />
 				<button>Undo</button>

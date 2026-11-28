@@ -21,10 +21,13 @@
 	let crowning = $state<Record<string, 'frog' | 'little'>>({});
 
 	type T = (typeof data.dump)[number];
-	const dayList = $derived<T[]>([
-		...data.dayTasks.filter((t) => moving[t.id] !== 'dump'),
-		...data.dump.filter((t) => moving[t.id] === 'day')
-	]);
+	// The frog first, then the little frog, then the rest.
+	const crownOrder = (t: T) => (isFrog(t) ? 0 : isLittle(t) ? 1 : 2);
+	const dayList = $derived<T[]>(
+		[...data.dayTasks.filter((t) => moving[t.id] !== 'dump'), ...data.dump.filter((t) => moving[t.id] === 'day')].sort(
+			(a, b) => crownOrder(a) - crownOrder(b)
+		)
+	);
 	const dumpList = $derived<T[]>(
 		[...data.dump.filter((t) => moving[t.id] !== 'day'), ...data.dayTasks.filter((t) => moving[t.id] === 'dump')].sort(
 			compareDump
@@ -55,7 +58,16 @@
 			}
 		};
 	};
+	// Every button keeps the day you're looking at (so Tomorrow stays Tomorrow after saving).
+	const act = (name: string) => `?${data.which === 'tomorrow' ? 'day=tomorrow&' : ''}/${name}`;
 	const quiet: SubmitFunction = () => async ({ update }) => update({ reset: false });
+	// The "change hours" and "add event" boxes close after a successful save.
+	let awakeOpen = $state(false);
+	let eventOpen = $state(false);
+	const closeOnSave = (close: () => void): SubmitFunction => () => async ({ result, update }) => {
+		await update({ reset: result.type === 'success' });
+		if (result.type === 'success') close();
+	};
 
 	const time = (t: T) => (t.estimate_minutes ? duration(t.estimate_minutes) : `${DEFAULT_TASK_MINUTES} min · estimate`);
 	const levelLabel = { room: 'Room to breathe', big: 'Big day', over: 'Overloaded' } as const;
@@ -67,7 +79,7 @@
 		<h1>Plan</h1>
 		<a class="review" href="/plan/review">Start nightly review</a>
 	</div>
-	<Notice {form} />
+	<Notice {form} base={data.which === 'tomorrow' ? '?day=tomorrow&' : '?'} />
 
 	<nav class="switch" aria-label="Which day">
 		<a href="/plan" aria-current={data.which === 'today' ? 'page' : undefined}>Today · {shortDate(data.today)}</a>
@@ -77,16 +89,16 @@
 	<div class="columns">
 		<!-- LEFT: the day -->
 		<section class="day" aria-label="The day">
-			<details class="awake">
+			<details class="awake" bind:open={awakeOpen}>
 				<summary>Awake {data.info.wake}–{data.info.sleep}{data.info.changed ? ' (changed)' : ''} · change</summary>
-				<form method="POST" action="?/awake" use:enhance={quiet} class="mini">
+				<form method="POST" action={act('awake')} use:enhance={closeOnSave(() => (awakeOpen = false))} class="mini">
 					<input type="hidden" name="day" value={data.day} />
 					<label>Up <input type="time" name="wake" value={data.info.wake} required /></label>
 					<label>Bed <input type="time" name="sleep" value={data.info.sleep} required /></label>
 					<label class="check"><input type="checkbox" name="usual" /> Make this my usual</label>
 					<button>Save</button>
 					{#if data.info.changed}
-						<button formaction="?/awakeReset" class="plain">Back to usual ({data.info.usualWake}–{data.info.usualSleep})</button>
+						<button formaction={act('awakeReset')} class="plain">Back to usual ({data.info.usualWake}–{data.info.usualSleep})</button>
 					{/if}
 				</form>
 			</details>
@@ -97,7 +109,7 @@
 						<li>
 							<span class="when">{hhmm(e.starts)}–{hhmm(e.ends)}</span>
 							<span class="title">{e.title}</span>
-							<form method="POST" action="?/removeEvent" use:enhance={quiet}>
+							<form method="POST" action={act('removeEvent')} use:enhance={quiet}>
 								<input type="hidden" name="id" value={e.id} />
 								<button class="x" aria-label="Delete event: {e.title}">×</button>
 							</form>
@@ -105,9 +117,9 @@
 					{/each}
 				</ul>
 			{/if}
-			<details class="add-event">
+			<details class="add-event" bind:open={eventOpen}>
 				<summary>+ Add event</summary>
-				<form method="POST" action="?/addEvent" use:enhance class="mini">
+				<form method="POST" action={act('addEvent')} use:enhance={closeOnSave(() => (eventOpen = false))} class="mini">
 					<EventForm categories={data.categories} day={data.day} />
 					<button>Add event</button>
 				</form>
@@ -120,16 +132,16 @@
 						<div class="meta">{time(t)}</div>
 						<div class="btns">
 							{#if !isFrog(t)}
-								<form method="POST" action="?/frog" use:enhance={crown(t.id, 'frog')}>
+								<form method="POST" action={act('frog')} use:enhance={crown(t.id, 'frog')}>
 									<input type="hidden" name="id" value={t.id} /><button class="plain">Frog</button>
 								</form>
 							{/if}
 							{#if !isLittle(t)}
-								<form method="POST" action="?/littleFrog" use:enhance={crown(t.id, 'little')}>
+								<form method="POST" action={act('littleFrog')} use:enhance={crown(t.id, 'little')}>
 									<input type="hidden" name="id" value={t.id} /><button class="plain">Little frog</button>
 								</form>
 							{/if}
-							<form method="POST" action="?/offToday" use:enhance={move(t.id, 'dump')}>
+							<form method="POST" action={act('offToday')} use:enhance={move(t.id, 'dump')}>
 								<input type="hidden" name="id" value={t.id} />
 								<button class="arrow" aria-label="Back to the Dump: {t.title}">Dump →</button>
 							</form>
@@ -149,7 +161,7 @@
 					{duration(data.check.planned)} planned of {duration(data.check.free)} free
 					(plan to {duration(data.check.capacity)}).
 				</p>
-				<p>{data.check.message}</p>
+				{#if data.check.level !== 'room'}<p>{data.check.message}</p>{/if}
 				{#if data.check.estimated}
 					<p class="estimate">
 						{data.check.estimated}
@@ -163,7 +175,7 @@
 				{#if data.info.confirmedAt}
 					<p class="confirmed">✓ Tomorrow is planned.</p>
 				{:else}
-					<form method="POST" action="?/confirmDay" use:enhance={quiet}>
+					<form method="POST" action={act('confirmDay')} use:enhance={quiet}>
 						<input type="hidden" name="day" value={data.day} />
 						<button class="confirm">Confirm tomorrow</button>
 					</form>
@@ -180,7 +192,7 @@
 			<ul class="tasks">
 				{#each dumpList as t (t.id)}
 					<li in:receive={{ key: t.id }} out:send={{ key: t.id }} animate:flip={{ duration: 250 }}>
-						<form method="POST" action="?/planOn" use:enhance={move(t.id, 'day')} class="bump">
+						<form method="POST" action={act('planOn')} use:enhance={move(t.id, 'day')} class="bump">
 							<input type="hidden" name="id" value={t.id} />
 							<input type="hidden" name="day" value={data.which} />
 							<button class="arrow" aria-label="Bump to {data.which}: {t.title}">←</button>
@@ -230,7 +242,7 @@
 	.mini { display: grid; gap: 0.4rem; margin-top: 0.4rem; }
 	.mini label { display: grid; gap: 0.15rem; font-size: 0.8rem; }
 	.mini .check { display: flex; gap: 0.3rem; align-items: center; }
-	.mini input { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.4rem; border-radius: 0.4rem; border: 1px solid #c9c2b6; }
+	.mini input { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 0.85rem; padding: 0.3rem 0.4rem; border-radius: 0.4rem; border: 1px solid #c9c2b6; }
 	.load { margin-top: 1rem; padding: 0.6rem; border-radius: 0.5rem; border: 1px solid #e4ddd1; font-size: 0.85rem; }
 	.load p { margin: 0.3rem 0 0; }
 	.load.room strong { color: #2f6b3a; }

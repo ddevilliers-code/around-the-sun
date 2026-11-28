@@ -68,6 +68,7 @@
 <style>
 	main { max-width: 40rem; margin: 0 auto; padding: 0 1.5rem; }
 	.steps { display: flex; gap: 0.75rem; padding: 0; list-style: none; font-size: 0.85rem; color: #4a5468; flex-wrap: wrap; }
+	.steps li { border: none; padding: 0; }
 	.steps li::before { content: '○ '; }
 	.steps .now { color: #1f2a44; font-weight: 600; }
 	.steps .now::before { content: '● '; }
