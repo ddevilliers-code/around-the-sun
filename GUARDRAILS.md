@@ -3,6 +3,13 @@
 A rule isn't built until it's enforced in code, tested, and signed off by Dave (CLAUDE.md §1).
 Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sign-off** → **Signed off**.
 
+## Build phases (SPEC.md build order)
+
+| Phase | Status |
+|---|---|
+| 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
+| 2. Safety core | Not started |
+
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
 | # | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
