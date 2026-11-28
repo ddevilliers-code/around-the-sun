@@ -49,7 +49,7 @@
 			<h3>{r.label}</h3>
 			<ul>
 				{#each r.habits as h (h.habit.id)}
-					<HabitRow habit={h.habit} rating={h.rating} />
+					<HabitRow habit={h.habit} rating={h.rating} minutes={data.habitMinutes[h.habit.id] ?? 0} />
 				{/each}
 			</ul>
 		{/each}

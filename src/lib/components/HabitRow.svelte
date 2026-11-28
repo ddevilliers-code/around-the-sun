@@ -2,13 +2,21 @@
 	import { enhance } from '$app/forms';
 	import { instant } from '#lib/optimistic.ts';
 	import { RATINGS } from '#lib/habit-library.ts';
+	import { page } from '$app/state';
+	import { timerSubmit } from '#lib/timer-forms.ts';
 
 	interface Props {
-		habit: { id: string; name: string };
+		habit: { id: string; name: string; allowance_minutes?: number | null };
+		/** Minutes timed on this habit today. */
+		minutes?: number;
 		/** Today's rating, or null when not ticked yet. */
 		rating: number | null;
 	}
-	let { habit, rating }: Props = $props();
+	let { habit, rating, minutes = 0 }: Props = $props();
+
+	let timerBusy = $state(false);
+	const timing = $derived(page.data.timer?.habit_id === habit.id);
+	const timerForm = timerSubmit({ before: () => (timerBusy = true), after: () => (timerBusy = false) });
 
 	// Shown straight away while it saves.
 	let pending = $state<number | null | undefined>(undefined);
@@ -21,6 +29,9 @@
 
 <li class:done={shown !== null}>
 	<span class="name">{shown !== null ? '✓ ' : ''}{habit.name}</span>
+	{#if minutes || habit.allowance_minutes}
+		<span class="time">{minutes ? `${minutes} min today` : ''}{minutes && habit.allowance_minutes ? ' of ' : ''}{habit.allowance_minutes ? `${habit.allowance_minutes} min allowed` : ''}</span>
+	{/if}
 	<div class="buttons">
 		{#each RATINGS as r (r.value)}
 			<form method="POST" action="?/habitTick" use:enhance={tickWith(r.value)}>
@@ -29,6 +40,10 @@
 				<button class:chosen={shown === r.value} aria-pressed={shown === r.value}>{r.label}</button>
 			</form>
 		{/each}
+		<form method="POST" action={timing ? '/timer?/stop' : '/timer?/start'} use:enhance={timerForm}>
+			<input type="hidden" name="habit" value={habit.id} />
+			<button class="timer" class:on={timing} disabled={timerBusy} aria-label="{timing ? 'Stop timing' : 'Time'}: {habit.name}">{timing ? '■ Stop' : '⏱'}</button>
+		</form>
 		{#if shown !== null}
 			<form method="POST" action="?/habitUntick" use:enhance={untick}>
 				<input type="hidden" name="id" value={habit.id} />
@@ -48,5 +63,7 @@
 		border: 1px solid #c9c2b6; background: none; color: inherit; cursor: pointer;
 	}
 	button.chosen { background: #2f6b3a; border-color: #2f6b3a; color: #fbf8f3; }
+	.time { display: block; font-size: 0.8rem; color: #4a5468; }
+	button.timer.on { background: #9b2c2c; border-color: #9b2c2c; color: #fbf8f3; }
 	button.untick { border: none; text-decoration: underline; color: #4a5468; }
 </style>

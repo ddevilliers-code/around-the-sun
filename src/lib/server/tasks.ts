@@ -6,6 +6,7 @@ import { DEFAULT_TIME_ZONE, shortDate, todayIn } from '../days.ts';
 import { isRank } from '../ranking.ts';
 import { addDays, isTaskRepeat, nextTaskDate, type TaskRepeat } from '../recurrence.ts';
 import { RANKS } from '../ranking.ts';
+import { stopIfTiming } from './timers.ts';
 
 export interface Task {
 	id: string;
@@ -23,10 +24,11 @@ export interface Task {
 	repeat_anchor: string | null;
 	estimate_minutes: number | null;
 	goal_id: string | null;
+	quantity: number | null;
 }
 
 export const TASK_COLUMNS =
-	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes, goal_id';
+	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes, goal_id, quantity';
 
 export type UndoKind = 'delete' | 'tick' | 'event' | 'reach' | 'letgo';
 
@@ -74,6 +76,7 @@ export async function updateTask(
 		repeat_days?: unknown[];
 		estimate_minutes?: unknown;
 		goal_id?: unknown;
+		quantity?: unknown;
 	}
 ): Promise<TaskResult> {
 	if (!UUID.test(id)) return no('Task not found.');
@@ -98,6 +101,16 @@ export async function updateTask(
 		const d = String(fields.due_date);
 		if (d && !DATE.test(d)) return no('That due date doesn’t look right.');
 		changes.due_date = d || null;
+	}
+	if (fields.quantity !== undefined) {
+		const raw = String(fields.quantity).trim();
+		if (raw) {
+			const q = Number(raw);
+			if (!Number.isInteger(q) || q < 1 || q > 10000) return no('How many must be 1 to 10000.');
+			changes.quantity = q;
+		} else {
+			changes.quantity = null;
+		}
 	}
 	if (fields.goal_id !== undefined) {
 		const g = String(fields.goal_id);
@@ -222,6 +235,8 @@ export async function tick(supabase: SupabaseClient, id: string): Promise<TaskRe
 	}
 	const { error } = await supabase.rpc('tick_task', { p_id: id, p_next_due: next });
 	if (error) return no('Task not found.');
+	// Ticking a task done also stops its timer.
+	await stopIfTiming(supabase, id);
 	return ok(next ? `Done. The next one is due ${shortDate(next)}.` : 'Done. Nice.', { kind: 'tick', id });
 }
 

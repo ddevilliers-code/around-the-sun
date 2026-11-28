@@ -4,6 +4,8 @@
 	import { crossfade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
 	import Notice from '#lib/components/Notice.svelte';
+	import { page } from '$app/state';
+	import { timerSubmit } from '#lib/timer-forms.ts';
 	import EventForm from '#lib/components/EventForm.svelte';
 	import { shortDate } from '#lib/days.ts';
 	import { compareDump, rankLabel } from '#lib/ranking.ts';
@@ -69,7 +71,8 @@
 		if (result.type === 'success') close();
 	};
 
-	const time = (t: T) => (t.estimate_minutes ? duration(t.estimate_minutes) : `${DEFAULT_TASK_MINUTES} min · estimate`);
+	const time = (t: T) => t.estimate.label + (t.worked ? ` · worked ${t.worked} min` : '');
+	const timerForm = timerSubmit();
 	const levelLabel = { room: 'Room to breathe', big: 'Big day', over: 'Overloaded' } as const;
 	const pct = $derived(data.check.free > 0 ? Math.min(100, Math.round((data.check.planned / data.check.free) * 100)) : 100);
 </script>
@@ -131,6 +134,10 @@
 						<div class="title">{isFrog(t) ? '🐸 ' : isLittle(t) ? '🐸 little · ' : ''}{t.title}</div>
 						<div class="meta">{time(t)}</div>
 						<div class="btns">
+							<form method="POST" action={page.data.timer?.task_id === t.id ? '/timer?/stop' : '/timer?/start'} use:enhance={timerForm}>
+								<input type="hidden" name="task" value={t.id} />
+								<button class="plain" aria-label="{page.data.timer?.task_id === t.id ? 'Stop timing' : 'Time'}: {t.title}">{page.data.timer?.task_id === t.id ? '■ Stop' : '⏱'}</button>
+							</form>
 							{#if !isFrog(t)}
 								<form method="POST" action={act('frog')} use:enhance={crown(t.id, 'frog')}>
 									<input type="hidden" name="id" value={t.id} /><button class="plain">Frog</button>

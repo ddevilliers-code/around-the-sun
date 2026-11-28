@@ -5,6 +5,8 @@
 	import { RANKS, rankLabel } from '#lib/ranking.ts';
 	import { shortDate } from '#lib/days.ts';
 	import { TASK_REPEATS, WEEKDAYS, repeatLabel } from '#lib/recurrence.ts';
+	import { page } from '$app/state';
+	import { timerSubmit } from '#lib/timer-forms.ts';
 
 	interface Props {
 		task: {
@@ -19,6 +21,12 @@
 			repeat_days?: number[] | null;
 			estimate_minutes?: number | null;
 			goal_id?: string | null;
+			quantity?: number | null;
+			/** Estimate with where it comes from (you set / learned / default). */
+			estimate?: { label: string };
+			/** Minutes timed on this task so far. */
+			worked?: number;
+			runs?: { id: string; minutes: number; check: boolean }[];
 		};
 		categories: { id: string; name: string }[];
 		/** Where it's shown: changes which buttons appear. */
@@ -52,6 +60,11 @@
 	const title = $derived(edited?.title ?? task.title);
 	const categoryId = $derived(edited ? edited.category_id : task.category_id);
 	const categoryName = $derived(categories.find((c) => c.id === categoryId)?.name ?? 'No category');
+
+	// Timer: is it running on this task right now?
+	let timerBusy = $state(false);
+	const timing = $derived(page.data.timer?.task_id === task.id);
+	const timerForm = timerSubmit({ before: () => (timerBusy = true), after: () => (timerBusy = false) });
 
 	const hide = instant(() => (gone = true), reset);
 	const markDone = instant(() => (doneNow = true), reset);
@@ -92,7 +105,7 @@
 				<span class="title">{isFrog ? '🐸 ' : ''}{title}</span>
 				{#if place !== 'to-sort'}
 					<span class="meta">
-						{categoryName} · {rankLabel(task.rank)}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}{repeats ? ` · ↻ ${repeats}` : ''} · {task.estimate_minutes ? `${task.estimate_minutes} min` : '30 min · estimate'}
+						{categoryName} · {rankLabel(task.rank)}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}{repeats ? ` · ↻ ${repeats}` : ''} · {task.estimate?.label ?? (task.estimate_minutes ? `${task.estimate_minutes} min · you set` : '30 min · estimate')}{task.worked ? ` · worked ${task.worked} min` : ''}
 					</span>
 				{/if}
 			</div>
@@ -126,6 +139,10 @@
 					</form>
 				{/if}
 				{#if place === 'today'}
+					<form method="POST" action={timing ? '/timer?/stop' : '/timer?/start'} use:enhance={timerForm}>
+						<input type="hidden" name="task" value={task.id} />
+						<button class="plain timer" class:on={timing} disabled={timerBusy}>{timing ? '■ Stop' : '⏱ Start'}</button>
+					</form>
 					{#if !isFrog}
 						<form method="POST" action="?/frog" use:enhance={crown}>
 							<input type="hidden" name="id" value={task.id} /><button class="plain">Make frog 🐸</button>
@@ -177,6 +194,10 @@
 								<input type="number" name="estimate_minutes" min="1" max="1440" value={task.estimate_minutes ?? ''} placeholder="30 (estimate)" />
 							</label>
 							<label>
+								How many (e.g. 10 emails)
+								<input type="number" name="quantity" min="1" max="10000" value={task.quantity ?? ''} placeholder="1" />
+							</label>
+							<label>
 								Repeats
 								<select name="repeat_kind" bind:value={repeatKind}>
 									<option value="">Doesn’t repeat</option>
@@ -204,6 +225,18 @@
 							<button formaction="?/remove" class="plain danger">Delete</button>
 						</div>
 					</form>
+					{#if task.runs?.length}
+						<div class="runs">
+							<span class="hint">Timed runs (remove any started by accident):</span>
+							{#each task.runs as r (r.id)}
+								<form method="POST" action="/timer?/removeRun" use:enhance={timerForm} class="run">
+									<input type="hidden" name="id" value={r.id} />
+									<span class:check={r.check}>{r.check ? `⚠ ${r.minutes} min · check this run` : `${r.minutes} min`}</span>
+									<button class="plain x" aria-label="Remove this run">×</button>
+								</form>
+							{/each}
+						</div>
+					{/if}
 				</details>
 			</div>
 		{/if}
@@ -235,4 +268,9 @@
 	.days { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.day { display: flex; gap: 0.25rem; align-items: center; }
 	.hint { font-size: 0.8rem; color: #4a5468; margin: 0; }
+	button.timer.on { background: #9b2c2c; color: #fbf8f3; border-color: #9b2c2c; }
+	.runs { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
+	.run { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
+	.run .check { color: #9b2c2c; }
+	button.x { padding: 0 0.4rem; }
 </style>

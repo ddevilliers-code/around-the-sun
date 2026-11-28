@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import TimerBar from '#lib/components/TimerBar.svelte';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
 
 	const tabs = [
 		{ href: '/today', label: 'Today' },
@@ -19,6 +20,8 @@
 		<form method="POST" action="/logout"><button class="link">Log out</button></form>
 	</nav>
 </header>
+
+<TimerBar timer={data.timer} />
 
 <div class="content">
 	{@render children()}

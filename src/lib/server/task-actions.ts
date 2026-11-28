@@ -28,7 +28,8 @@ export const taskActions = {
 			repeat_kind: optional(f, 'repeat_kind'),
 			repeat_days: f.getAll('repeat_days'),
 			estimate_minutes: optional(f, 'estimate_minutes'),
-			goal_id: optional(f, 'goal_id')
+			goal_id: optional(f, 'goal_id'),
+			quantity: optional(f, 'quantity')
 		})
 	),
 	today: action((db, f) => tasks.planToday(db, id(f))),
