@@ -2,6 +2,7 @@
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import * as tasks from './tasks.ts';
 import * as habits from './habits.ts';
+import * as plan from './plan.ts';
 
 type Handler = (event: RequestEvent) => Promise<unknown>;
 
@@ -25,7 +26,8 @@ export const taskActions = {
 			rank: optional(f, 'rank'),
 			due_date: optional(f, 'due_date'),
 			repeat_kind: optional(f, 'repeat_kind'),
-			repeat_days: f.getAll('repeat_days')
+			repeat_days: f.getAll('repeat_days'),
+			estimate_minutes: optional(f, 'estimate_minutes')
 		})
 	),
 	today: action((db, f) => tasks.planToday(db, id(f))),
@@ -33,7 +35,9 @@ export const taskActions = {
 	frog: action((db, f) => tasks.crownFrog(db, id(f))),
 	tick: action((db, f) => tasks.tick(db, id(f))),
 	remove: action((db, f) => tasks.remove(db, id(f))),
-	undo: action((db, f) => tasks.undo(db, String(f.get('kind') ?? ''), id(f)))
+	undo: action((db, f) =>
+		f.get('kind') === 'event' ? plan.undoRemoveEvent(db, id(f)) : tasks.undo(db, String(f.get('kind') ?? ''), id(f))
+	)
 };
 
 /** Ticking habits from Today. */
@@ -41,6 +45,27 @@ export const habitTickActions = {
 	habitTick: action((db, f) => habits.tickHabit(db, id(f), f.get('rating'))),
 	habitUntick: action((db, f) => habits.untickHabit(db, id(f)))
 };
+
+/** The Plan screen and nightly review. */
+export const planActions = {
+	planOn: action((db, f) => tasks.planOn(db, id(f), f.get('day'))),
+	littleFrog: action((db, f) => tasks.crownLittleFrog(db, id(f))),
+	shiftRank: action((db, f) => tasks.shiftRank(db, id(f), f.get('direction'))),
+	addEvent: action((db, f) => plan.addEvent(db, eventFields(f))),
+	updateEvent: action((db, f) => plan.updateEvent(db, id(f), eventFields(f))),
+	removeEvent: action((db, f) => plan.removeEvent(db, id(f))),
+	awake: action((db, f) => plan.setAwake(db, String(f.get('day') ?? ''), f.get('wake'), f.get('sleep'), f.get('usual') === 'on')),
+	awakeReset: action((db, f) => plan.resetAwake(db, String(f.get('day') ?? ''))),
+	confirmDay: action((db, f) => plan.confirmDay(db, String(f.get('day') ?? '')))
+};
+
+const eventFields = (f: FormData) => ({
+	title: f.get('title'),
+	category_id: f.get('category_id'),
+	day: f.get('day'),
+	starts: f.get('starts'),
+	ends: f.get('ends')
+});
 
 export async function loadCategories(db: RequestEvent['locals']['supabase']) {
 	const { data } = await db.from('categories').select('id, name').order('position');

@@ -17,6 +17,7 @@
 			done_at: string | null;
 			repeat_kind?: string | null;
 			repeat_days?: number[] | null;
+			estimate_minutes?: number | null;
 		};
 		categories: { id: string; name: string }[];
 		/** Where it's shown: changes which buttons appear. */
@@ -88,7 +89,7 @@
 				<span class="title">{isFrog ? '🐸 ' : ''}{title}</span>
 				{#if place !== 'to-sort'}
 					<span class="meta">
-						{categoryName} · {rankLabel(task.rank)}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}{repeats ? ` · ↻ ${repeats}` : ''}
+						{categoryName} · {rankLabel(task.rank)}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}{repeats ? ` · ↻ ${repeats}` : ''} · {task.estimate_minutes ? `${task.estimate_minutes} min` : '30 min · estimate'}
 					</span>
 				{/if}
 			</div>
@@ -159,6 +160,10 @@
 								</select>
 							</label>
 							<label>Due date <input type="date" name="due_date" value={task.due_date ?? ''} /></label>
+							<label>
+								Time needed (min)
+								<input type="number" name="estimate_minutes" min="1" max="1440" value={task.estimate_minutes ?? ''} placeholder="30 (estimate)" />
+							</label>
 							<label>
 								Repeats
 								<select name="repeat_kind" bind:value={repeatKind}>

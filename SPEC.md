@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.3 · 28 Nov 2026
+# Life Planner – Spec v0.4 · 28 Nov 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -46,7 +46,7 @@ An optional little frog (secondary focus task) can be added per day during the n
 
 1. Today: frog, habits, today's events, a few tasks.
 2. Dump: the inbox for everything captured.
-3. Plan: week/calendar view and nightly planning.
+3. Plan: two columns, a day on the left (switch between Today and Tomorrow) and the ranked Dump on the right. An arrow on each Dump item bumps it across into the day, and it visibly moves. The nightly review runs here with Tomorrow picked. (A week/calendar view comes with calendar sync.)
 4. Goals: the goals ladder and long-term overview.
 
 Money, workouts, email and other areas come later as add-on modules.
@@ -61,7 +61,7 @@ Money, workouts, email and other areas come later as add-on modules.
 
 1. Leftovers: unfinished items from today drop back into the dump. Review each one: bump up importance/urgency, reduce, or delete.
 2. Plan tomorrow on a two-column screen: ranked dump on one side, tomorrow's column on the other. One click moves an item across. Crown the frog.
-3. Load check: totals tomorrow's estimated time.
+3. Load check: totals tomorrow's estimated time. Tasks with no time set count as 30 minutes and are always labelled as an estimate.
    - Big day: heads-up to stay focused.
    - Overloaded (especially with history-based estimates): tells you plainly to cut and reprioritise.
 4. Confirm the day.
@@ -117,6 +117,7 @@ Day view and time:
 - Today shows a timeline of fixed anchors only, with free gaps visible; tasks sit beside it as a list.
 - Travel time is added automatically around events, scaled by distance and live traffic (e.g. Google Maps).
 - Days are planned to 80% of free time; the rest is buffer. The overload check uses this.
+- Free time = awake hours minus fixed events. Each person has usual awake hours (starting 7am–10pm), and any single day's hours can be changed on the fly (e.g. after oversleeping), with an option to make the change the new usual.
 
 ## Workouts
 
@@ -300,3 +301,4 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
 - **v0.1:** Initial spec from brainstorming sessions.
 - **v0.2 — 26 Nov 2026:** Matched to CLAUDE.md. Creating calendar events needs confirmation; push alerts limited to calendar reminders and things due; voice-dump exception worded to match; permissions wording clarified; empty "Later ideas" heading removed; build order added. Local SPEC.md is now the master copy. Reason: the two files disagreed, and Dave decided each point.
 - **v0.3 — 28 Nov 2026:** Added two Data and security to-dos: multi-factor login (ideally passkeys) and looking into passkeys-only login. Reason: stronger account protection; Dave's request.
+- **v0.4 — 28 Nov 2026:** Plan screen is two columns (day with a Today/Tomorrow switch, plus the Dump) with an arrow to bump items across; awake hours are a usual pattern that can be changed per day; tasks without a time count as 30 minutes, labelled as an estimate. Reason: Dave's add-later idea and decisions for slice 3c.

@@ -4,9 +4,9 @@ Dave's running list of changes noticed while using the app. Nothing here is plan
 
 ## From the 3a live check (28 Nov 2026)
 
-1. **Delete button on the item itself.** Deleting shouldn't mean opening Edit first. (Undo stays.)
-2. **Repeating tasks.** Each task can repeat on a cycle: daily, weekly, fortnightly, monthly, quarterly, and similar.
-3. **Today and Dump on one screen, side by side.**
+1. ✅ *Built in slice 3b.* **Delete button on the item itself.** Deleting shouldn't mean opening Edit first. (Undo stays.)
+2. ✅ *Built in slice 3b.* **Repeating tasks.** Each task can repeat on a cycle: daily, weekly, fortnightly, monthly, quarterly, and similar.
+3. ✅ *Built in slice 3c as the Plan screen.* **Today and Dump on one screen, side by side.**
    - Today is on the left and the Dump is on the right.
    - A small arrow on each Dump item bumps it across to Today, so you can see it move.
    - Note for planning: the spec has Today and Dump as separate screens, and its two-column layout is the nightly "plan tomorrow" screen. SPEC.md would need updating once Dave decides how these fit together.

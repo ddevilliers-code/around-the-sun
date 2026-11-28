@@ -4,7 +4,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_TIME_ZONE, shortDate, todayIn } from '../days.ts';
 import { isRank } from '../ranking.ts';
-import { isTaskRepeat, nextTaskDate, type TaskRepeat } from '../recurrence.ts';
+import { addDays, isTaskRepeat, nextTaskDate, type TaskRepeat } from '../recurrence.ts';
+import { RANKS } from '../ranking.ts';
 
 export interface Task {
 	id: string;
@@ -20,12 +21,13 @@ export interface Task {
 	repeat_kind: TaskRepeat | null;
 	repeat_days: number[] | null;
 	repeat_anchor: string | null;
+	estimate_minutes: number | null;
 }
 
 export const TASK_COLUMNS =
-	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor';
+	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes';
 
-export type UndoKind = 'delete' | 'tick';
+export type UndoKind = 'delete' | 'tick' | 'event';
 
 export type TaskResult =
 	| { ok: true; message: string; undo?: { kind: UndoKind; id: string } }
@@ -69,10 +71,11 @@ export async function updateTask(
 		due_date?: unknown;
 		repeat_kind?: unknown;
 		repeat_days?: unknown[];
+		estimate_minutes?: unknown;
 	}
 ): Promise<TaskResult> {
 	if (!UUID.test(id)) return no('Task not found.');
-	const changes: Record<string, string | number[] | null> = {};
+	const changes: Record<string, string | number | number[] | null> = {};
 
 	if (fields.title !== undefined) {
 		const title = cleanTitle(fields.title);
@@ -93,6 +96,16 @@ export async function updateTask(
 		const d = String(fields.due_date);
 		if (d && !DATE.test(d)) return no('That due date doesn’t look right.');
 		changes.due_date = d || null;
+	}
+	if (fields.estimate_minutes !== undefined) {
+		const raw = String(fields.estimate_minutes).trim();
+		if (raw) {
+			const m = Number(raw);
+			if (!Number.isInteger(m) || m < 1 || m > 1440) return no('Time needed must be 1 to 1440 minutes.');
+			changes.estimate_minutes = m;
+		} else {
+			changes.estimate_minutes = null;
+		}
 	}
 	if (fields.repeat_kind !== undefined) {
 		const kind = String(fields.repeat_kind);
@@ -144,6 +157,34 @@ export async function planToday(supabase: SupabaseClient, id: string): Promise<T
 	const today = await todayFor(supabase);
 	const r = await setFields(supabase, id, { planned_for: today }, { notDeleted: true, notDone: true });
 	return r.found ? ok('Added to today.') : no('Task not found.');
+}
+
+/** Puts a task on today or tomorrow (the Plan screen's arrow). */
+export async function planOn(supabase: SupabaseClient, id: string, which: unknown): Promise<TaskResult> {
+	if (which !== 'today' && which !== 'tomorrow') return no('Pick today or tomorrow.');
+	const today = await todayFor(supabase);
+	const day = which === 'today' ? today : addDays(today, 1);
+	// Moving between days takes off any crown from the old day.
+	const r = await setFields(supabase, id, { planned_for: day, is_frog: false, is_little_frog: false }, { notDeleted: true, notDone: true });
+	return r.found ? ok(which === 'today' ? 'Added to today.' : 'Added to tomorrow.') : no('Task not found.');
+}
+
+export async function crownLittleFrog(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+	if (!UUID.test(id)) return no('Task not found.');
+	const { error } = await supabase.rpc('crown_little_frog', { p_task: id });
+	return error ? no('Could not crown that one. Is it on a day?') : ok('Crowned as the little frog. 🐸');
+}
+
+/** Nightly review: bump a leftover up (more urgent) or reduce it (less urgent). */
+export async function shiftRank(supabase: SupabaseClient, id: string, direction: unknown): Promise<TaskResult> {
+	if (direction !== 'up' && direction !== 'down') return no('Pick up or down.');
+	if (!UUID.test(id)) return no('Task not found.');
+	const { data } = await supabase.from('tasks').select('rank').eq('id', id).maybeSingle();
+	if (!data) return no('Task not found.');
+	const i = Math.max(0, RANKS.findIndex((r) => r.value === data.rank));
+	const next = RANKS[Math.min(RANKS.length - 1, Math.max(0, direction === 'up' ? i - 1 : i + 1))];
+	const r = await setFields(supabase, id, { rank: next.value }, { notDeleted: true });
+	return r.found ? ok(`Now: ${next.label}.`) : no('Task not found.');
 }
 
 export async function takeOffToday(supabase: SupabaseClient, id: string): Promise<TaskResult> {

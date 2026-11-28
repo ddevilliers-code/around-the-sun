@@ -3,6 +3,7 @@
 	import HabitRow from '#lib/components/HabitRow.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import { shortDate } from '#lib/days.ts';
+	import { duration } from '#lib/load-check.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -10,7 +11,22 @@
 
 <main>
 	<h1>Today <span class="date">{shortDate(data.today)}</span></h1>
+	{#if data.plannedLastNight}<p class="planned">Planned last night ✓</p>{/if}
 	<Notice {form} />
+
+	{#if data.timeline.length}
+		<section>
+			<h2>Fixed today</h2>
+			<ul class="timeline">
+				{#each data.timeline as b (b.starts + b.kind)}
+					<li class={b.kind}>
+						<span class="when">{b.starts}–{b.ends}</span>
+						<span>{b.kind === 'event' ? b.title : `free · ${duration(b.minutes)}`}</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 
 	<section>
 		<h2>The frog</h2>
@@ -72,5 +88,10 @@
 	.small { font-size: 0.9rem; color: #4a5468; }
 	h3 { font-size: 0.95rem; margin: 1rem 0 0.25rem; color: #4a5468; }
 	.manage { font-size: 0.85rem; font-weight: 400; margin-left: 0.5rem; color: #4a5468; }
+	.planned { color: #2f6b3a; font-size: 0.9rem; margin: -0.5rem 0 0.5rem; }
+	.timeline li { list-style: none; display: flex; gap: 0.75rem; padding: 0.35rem 0; font-size: 0.9rem; }
+	.timeline .when { font-variant-numeric: tabular-nums; color: #4a5468; min-width: 6.5rem; }
+	.timeline li.event { font-weight: 600; border-left: 3px solid #1f2a44; padding-left: 0.5rem; }
+	.timeline li.free { color: #2f6b3a; border-left: 3px dashed #c9dfc0; padding-left: 0.5rem; }
 	.leave-room { margin-top: 2.5rem; text-align: center; }
 </style>
