@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import type { SubmitFunction } from '$app/forms';
+	import { instant } from '#lib/optimistic.ts';
 	import { RANKS, rankLabel } from '#lib/ranking.ts';
 	import { shortDate } from '#lib/days.ts';
 
@@ -19,90 +22,143 @@
 
 	let { task, categories, place }: Props = $props();
 
-	const categoryName = $derived(categories.find((c) => c.id === task.category_id)?.name ?? 'No category');
+	// Instant changes shown while the save happens in the background.
+	let gone = $state(false); // moved off this list or deleted
+	let doneNow = $state(false);
+	let frogNow = $state(false);
+	let edited = $state<{ title: string; category_id: string | null } | null>(null);
+	let editOpen = $state(false);
+
+	const reset = () => {
+		gone = false;
+		doneNow = false;
+		frogNow = false;
+		edited = null;
+	};
+
+	const isDone = $derived(doneNow || !!task.done_at);
+	const isFrog = $derived(frogNow || task.is_frog);
+	const title = $derived(edited?.title ?? task.title);
+	const categoryId = $derived(edited ? edited.category_id : task.category_id);
+	const categoryName = $derived(categories.find((c) => c.id === categoryId)?.name ?? 'No category');
+
+	const hide = instant(() => (gone = true), reset);
+	const markDone = instant(() => (doneNow = true), reset);
+	const crown = instant(() => (frogNow = true), reset);
+
+	// Saving an edit: show the new title/category straight away and close the box.
+	// Delete (from the same box) hides the row straight away.
+	const saveEdit: SubmitFunction = ({ formData, action }) => {
+		if (action.search === '?/remove') {
+			gone = true;
+		} else {
+			edited = {
+				title: String(formData.get('title') ?? task.title),
+				category_id: String(formData.get('category_id') ?? '') || null
+			};
+			// Taking away the category sends it back to To sort.
+			if (place !== 'to-sort' && !edited.category_id) gone = true;
+		}
+		editOpen = false;
+		return async ({ update }) => {
+			try {
+				await update({ reset: false });
+			} finally {
+				reset();
+			}
+		};
+	};
 </script>
 
-<li class:done={task.done_at} class:frog={task.is_frog}>
-	<div class="line">
-		<form method="POST" action="?/tick" class="tick">
-			<input type="hidden" name="id" value={task.id} />
-			<button aria-label="Tick done: {task.title}" disabled={!!task.done_at}>{task.done_at ? '✓' : ''}</button>
-		</form>
-		<div class="text">
-			<span class="title">{task.is_frog ? '🐸 ' : ''}{task.title}</span>
-			{#if place !== 'to-sort'}
-				<span class="meta">
-					{categoryName} · {rankLabel(task.rank)}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}
-				</span>
-			{/if}
-		</div>
-	</div>
-
-	{#if place === 'to-sort'}
-		<form method="POST" action="?/update" class="sort">
-			<input type="hidden" name="id" value={task.id} />
-			<select name="category_id" required aria-label="Category">
-				<option value="" disabled selected={!task.category_id}>Category…</option>
-				{#each categories as c (c.id)}
-					<option value={c.id} selected={c.id === task.category_id}>{c.name}</option>
-				{/each}
-			</select>
-			<select name="rank" required aria-label="Rank">
-				<option value="" disabled selected={!task.rank}>Rank…</option>
-				{#each RANKS as r (r.value)}
-					<option value={r.value} selected={r.value === task.rank}>{r.label}</option>
-				{/each}
-			</select>
-			<input type="date" name="due_date" value={task.due_date ?? ''} aria-label="Due date (optional)" />
-			<button>Sort it</button>
-		</form>
-	{/if}
-
-	{#if !task.done_at}
-		<div class="buttons">
-			{#if place === 'dump'}
-				<form method="POST" action="?/today"><input type="hidden" name="id" value={task.id} /><button class="plain">Do today</button></form>
-			{/if}
-			{#if place === 'today'}
-				{#if !task.is_frog}
-					<form method="POST" action="?/frog"><input type="hidden" name="id" value={task.id} /><button class="plain">Make frog 🐸</button></form>
+{#if !gone}
+	<li class:done={isDone} class:frog={isFrog}>
+		<div class="line">
+			<form method="POST" action="?/tick" class="tick" use:enhance={markDone}>
+				<input type="hidden" name="id" value={task.id} />
+				<button aria-label="Tick done: {title}" disabled={isDone}>{isDone ? '✓' : ''}</button>
+			</form>
+			<div class="text">
+				<span class="title">{isFrog ? '🐸 ' : ''}{title}</span>
+				{#if place !== 'to-sort'}
+					<span class="meta">
+						{categoryName} · {rankLabel(task.rank)}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}
+					</span>
 				{/if}
-				<form method="POST" action="?/offToday"><input type="hidden" name="id" value={task.id} /><button class="plain">Not today</button></form>
-			{/if}
-			<details>
-				<summary>Edit</summary>
-				<form method="POST" action="?/update" class="edit">
-					<input type="hidden" name="id" value={task.id} />
-					<label>Title <input name="title" value={task.title} maxlength="200" required /></label>
-					<label>
-						Category
-						<select name="category_id">
-							<option value="" selected={!task.category_id}>None (back to To sort)</option>
-							{#each categories as c (c.id)}
-								<option value={c.id} selected={c.id === task.category_id}>{c.name}</option>
-							{/each}
-						</select>
-					</label>
-					{#if place !== 'to-sort'}
+			</div>
+		</div>
+
+		{#if place === 'to-sort' && !isDone}
+			<form method="POST" action="?/update" class="sort" use:enhance={hide}>
+				<input type="hidden" name="id" value={task.id} />
+				<select name="category_id" required aria-label="Category">
+					<option value="" disabled selected={!task.category_id}>Category…</option>
+					{#each categories as c (c.id)}
+						<option value={c.id} selected={c.id === task.category_id}>{c.name}</option>
+					{/each}
+				</select>
+				<select name="rank" required aria-label="Rank">
+					<option value="" disabled selected={!task.rank}>Rank…</option>
+					{#each RANKS as r (r.value)}
+						<option value={r.value} selected={r.value === task.rank}>{r.label}</option>
+					{/each}
+				</select>
+				<input type="date" name="due_date" value={task.due_date ?? ''} aria-label="Due date (optional)" />
+				<button>Sort it</button>
+			</form>
+		{/if}
+
+		{#if !isDone}
+			<div class="buttons">
+				{#if place === 'dump'}
+					<form method="POST" action="?/today" use:enhance={hide}>
+						<input type="hidden" name="id" value={task.id} /><button class="plain">Do today</button>
+					</form>
+				{/if}
+				{#if place === 'today'}
+					{#if !isFrog}
+						<form method="POST" action="?/frog" use:enhance={crown}>
+							<input type="hidden" name="id" value={task.id} /><button class="plain">Make frog 🐸</button>
+						</form>
+					{/if}
+					<form method="POST" action="?/offToday" use:enhance={hide}>
+						<input type="hidden" name="id" value={task.id} /><button class="plain">Not today</button>
+					</form>
+				{/if}
+				<details bind:open={editOpen}>
+					<summary>Edit</summary>
+					<form method="POST" action="?/update" class="edit" use:enhance={saveEdit}>
+						<input type="hidden" name="id" value={task.id} />
+						<label>Title <input name="title" value={title} maxlength="200" required /></label>
 						<label>
-							Rank
-							<select name="rank">
-								{#each RANKS as r (r.value)}
-									<option value={r.value} selected={r.value === task.rank}>{r.label}</option>
+							Category
+							<select name="category_id">
+								<option value="" selected={!categoryId}>None (back to To sort)</option>
+								{#each categories as c (c.id)}
+									<option value={c.id} selected={c.id === categoryId}>{c.name}</option>
 								{/each}
 							</select>
 						</label>
-						<label>Due date <input type="date" name="due_date" value={task.due_date ?? ''} /></label>
-					{/if}
-					<div class="buttons">
-						<button>Save</button>
-						<button formaction="?/remove" class="plain danger">Delete</button>
-					</div>
-				</form>
-			</details>
-		</div>
-	{/if}
-</li>
+						{#if place !== 'to-sort'}
+							<label>
+								Rank
+								<select name="rank">
+									{#each RANKS as r (r.value)}
+										<option value={r.value} selected={r.value === task.rank}>{r.label}</option>
+									{/each}
+								</select>
+							</label>
+							<label>Due date <input type="date" name="due_date" value={task.due_date ?? ''} /></label>
+						{/if}
+						<div class="buttons">
+							<button>Save</button>
+							<button formaction="?/remove" class="plain danger">Delete</button>
+						</div>
+					</form>
+				</details>
+			</div>
+		{/if}
+	</li>
+{/if}
 
 <style>
 	li { border-bottom: 1px solid #eee7dc; padding: 0.6rem 0; list-style: none; }

@@ -1,15 +1,22 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import { instant } from '#lib/optimistic.ts';
+
 	interface Props {
 		form: { message?: string; undo?: { kind: string; id: string } | null } | null | undefined;
 	}
 	let { form }: Props = $props();
+
+	// Pressing Undo hides this note straight away; the refreshed screen shows the task back.
+	let undoing = $state(false);
+	const undo = instant(() => (undoing = true), () => (undoing = false));
 </script>
 
-{#if form?.message}
+{#if form?.message && !undoing}
 	<div class="note" role="status">
 		<span>{form.message}</span>
 		{#if form.undo}
-			<form method="POST" action="?/undo">
+			<form method="POST" action="?/undo" use:enhance={undo}>
 				<input type="hidden" name="kind" value={form.undo.kind} />
 				<input type="hidden" name="id" value={form.undo.id} />
 				<button>Undo</button>

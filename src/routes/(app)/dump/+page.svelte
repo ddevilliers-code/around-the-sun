@@ -1,25 +1,45 @@
 <script lang="ts">
 	import TaskRow from '#lib/components/TaskRow.svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import { enhance } from '$app/forms';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	// New items show in To sort straight away, greyed out until they're saved.
+	let saving = $state<string[]>([]);
+	const capture: SubmitFunction = ({ formData, formElement }) => {
+		const title = String(formData.get('title') ?? '').trim();
+		if (title) saving = [...saving, title];
+		formElement.reset(); // empty the box straight away, ready for the next thing
+		return async ({ update }) => {
+			try {
+				await update({ reset: false });
+			} finally {
+				saving = saving.filter((t) => t !== title);
+			}
+		};
+	};
 </script>
 
 <main>
 	<h1>Dump</h1>
 	<Notice {form} />
 
-	<form method="POST" action="?/capture" class="capture">
+	<form method="POST" action="?/capture" class="capture" use:enhance={capture}>
 		<input name="title" placeholder="Get it out of your head…" maxlength="200" autocomplete="off" required aria-label="New item" />
 		<button>Add</button>
 	</form>
 
-	{#if data.toSort.length}
+	{#if data.toSort.length || saving.length}
 		<section>
-			<h2>To sort <span class="count">{data.toSort.length}</span></h2>
+			<h2>To sort <span class="count">{data.toSort.length + saving.length}</span></h2>
 			<p class="small">Give each one a category and a rank. A due date is optional.</p>
 			<ul>
+				{#each saving as title, i (i)}
+					<li class="saving">{title} <span class="small">saving…</span></li>
+				{/each}
 				{#each data.toSort as task (task.id)}
 					<TaskRow {task} categories={data.categories} place="to-sort" />
 				{/each}
@@ -49,5 +69,6 @@
 	section { margin-top: 1.75rem; }
 	ul { padding: 0; margin: 0; }
 	.small { font-size: 0.9rem; color: #4a5468; }
+	.saving { list-style: none; padding: 0.6rem 0 0.6rem 2.35rem; color: #8a8f9c; border-bottom: 1px solid #eee7dc; }
 	.count { font-size: 0.9rem; font-weight: 400; color: #4a5468; }
 </style>
