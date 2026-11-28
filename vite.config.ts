@@ -10,7 +10,8 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			// Run the server in Tokyo (hnd1), next to the Supabase database (ap-northeast-1).
+			adapter: adapter({ regions: ['hnd1'] })
 		})
 	],
 	test: {
