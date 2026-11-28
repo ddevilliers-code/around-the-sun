@@ -1,30 +1,26 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 
-	let { form }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 </script>
 
 <main>
 	<h1>Log in</h1>
 
-	{#if form?.codeSent}
-		<p>If that email has an account, a code is on its way to <strong>{form.email}</strong>.</p>
-		<form method="POST" action="?/verifyCode">
-			<input type="hidden" name="email" value={form.email} />
-			<label>
-				Code from the email
-				<input name="code" inputmode="numeric" autocomplete="one-time-code" required />
-			</label>
-			<button>Log in</button>
-		</form>
+	{#if form?.linkSent}
+		<p>If that email has an account, a login link is on its way to <strong>{form.email}</strong>.</p>
+		<p>Open the link on <strong>this device, in this browser</strong>. It works once and expires after a while.</p>
 		<p><a href="/login">Use a different email</a></p>
 	{:else}
-		<form method="POST" action="?/sendCode">
+		{#if data.linkFailed}
+			<p role="alert">That login link didn’t work. It may have expired, been used already, or been opened in a different browser. Ask for a new one below.</p>
+		{/if}
+		<form method="POST" action="?/sendLink">
 			<label>
 				Email
 				<input name="email" type="email" autocomplete="email" value={form?.email ?? ''} required />
 			</label>
-			<button>Email me a code</button>
+			<button>Email me a login link</button>
 		</form>
 	{/if}
 
