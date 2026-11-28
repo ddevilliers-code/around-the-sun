@@ -1,0 +1,62 @@
+import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
+import { HABIT_LIBRARY, ROUTINES } from '#lib/habit-library.ts';
+import { addDays, consistency, habitScheduleLabel, lastSevenDays, weekStart } from '#lib/recurrence.ts';
+import { todayFor } from '#lib/server/tasks.ts';
+import * as habits from '#lib/server/habits.ts';
+import { loadCategories } from '#lib/server/task-actions.ts';
+
+export const load: PageServerLoad = async ({ locals }) => {
+	if (!locals.user) redirect(303, '/login');
+	const db = locals.supabase;
+	const today = await todayFor(db);
+	const [categories, list, ticks] = await Promise.all([
+		loadCategories(db),
+		db.from('habits').select(habits.HABIT_COLUMNS).order('created_at').returns<habits.Habit[]>(),
+		habits.loadTicks(db, weekStart(addDays(today, -27)), today)
+	]);
+	const all = list.data ?? [];
+
+	const withStats = all.map((h) => {
+		const days = ticks.filter((t) => t.habit_id === h.id).map((t) => t.day);
+		const since = h.created_at.slice(0, 10) > today ? today : h.created_at.slice(0, 10);
+		return {
+			...h,
+			schedule: habitScheduleLabel(h),
+			consistency: consistency(h, days, today, since),
+			week: lastSevenDays(h, days, today, since)
+		};
+	});
+
+	const byKey = new Map(all.filter((h) => h.library_key).map((h) => [h.library_key, h]));
+	return {
+		categories,
+		routines: ROUTINES,
+		library: HABIT_LIBRARY.map((item) => ({ ...item, on: byKey.get(item.key)?.active ?? false })),
+		active: withStats.filter((h) => h.active),
+		inactive: withStats.filter((h) => !h.active)
+	};
+};
+
+async function run(event: RequestEvent, work: (db: App.Locals['supabase'], f: FormData) => Promise<{ ok: boolean; message: string }>) {
+	if (!event.locals.user) redirect(303, '/login');
+	const r = await work(event.locals.supabase, await event.request.formData());
+	return r.ok ? { message: r.message } : fail(400, { message: r.message });
+}
+
+const fields = (f: FormData) => ({
+	name: f.get('name'),
+	category_id: f.get('category_id'),
+	routine: f.get('routine'),
+	repeat_kind: f.get('repeat_kind'),
+	repeat_days: f.getAll('repeat_days'),
+	times_per_week: f.get('times_per_week'),
+	allowance_minutes: f.get('allowance_minutes')
+});
+
+export const actions: Actions = {
+	library: (e) => run(e, (db, f) => habits.setLibraryHabit(db, String(f.get('key') ?? ''), f.get('on') === 'true')),
+	add: (e) => run(e, (db, f) => habits.addHabit(db, fields(f))),
+	update: (e) => run(e, (db, f) => habits.updateHabit(db, String(f.get('id') ?? ''), fields(f))),
+	active: (e) => run(e, (db, f) => habits.setHabitActive(db, String(f.get('id') ?? ''), f.get('on') === 'true'))
+};

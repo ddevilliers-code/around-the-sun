@@ -1,6 +1,7 @@
 // Form actions shared by the Dump and Today screens.
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import * as tasks from './tasks.ts';
+import * as habits from './habits.ts';
 
 type Handler = (event: RequestEvent) => Promise<unknown>;
 
@@ -22,7 +23,9 @@ export const taskActions = {
 			title: optional(f, 'title'),
 			category_id: optional(f, 'category_id'),
 			rank: optional(f, 'rank'),
-			due_date: optional(f, 'due_date')
+			due_date: optional(f, 'due_date'),
+			repeat_kind: optional(f, 'repeat_kind'),
+			repeat_days: f.getAll('repeat_days')
 		})
 	),
 	today: action((db, f) => tasks.planToday(db, id(f))),
@@ -31,6 +34,12 @@ export const taskActions = {
 	tick: action((db, f) => tasks.tick(db, id(f))),
 	remove: action((db, f) => tasks.remove(db, id(f))),
 	undo: action((db, f) => tasks.undo(db, String(f.get('kind') ?? ''), id(f)))
+};
+
+/** Ticking habits from Today. */
+export const habitTickActions = {
+	habitTick: action((db, f) => habits.tickHabit(db, id(f), f.get('rating'))),
+	habitUntick: action((db, f) => habits.untickHabit(db, id(f)))
 };
 
 export async function loadCategories(db: RequestEvent['locals']['supabase']) {

@@ -4,6 +4,7 @@
 	import { instant } from '#lib/optimistic.ts';
 	import { RANKS, rankLabel } from '#lib/ranking.ts';
 	import { shortDate } from '#lib/days.ts';
+	import { TASK_REPEATS, WEEKDAYS, repeatLabel } from '#lib/recurrence.ts';
 
 	interface Props {
 		task: {
@@ -14,6 +15,8 @@
 			due_date: string | null;
 			is_frog: boolean;
 			done_at: string | null;
+			repeat_kind?: string | null;
+			repeat_days?: number[] | null;
 		};
 		categories: { id: string; name: string }[];
 		/** Where it's shown: changes which buttons appear. */
@@ -28,6 +31,10 @@
 	let frogNow = $state(false);
 	let edited = $state<{ title: string; category_id: string | null } | null>(null);
 	let editOpen = $state(false);
+	// Starts from the saved value; after that it follows the dropdown.
+	// svelte-ignore state_referenced_locally
+	let repeatKind = $state(task.repeat_kind ?? '');
+	const repeats = $derived(repeatLabel(task.repeat_kind ?? null, task.repeat_days ?? []));
 
 	const reset = () => {
 		gone = false;
@@ -81,7 +88,7 @@
 				<span class="title">{isFrog ? '🐸 ' : ''}{title}</span>
 				{#if place !== 'to-sort'}
 					<span class="meta">
-						{categoryName} · {rankLabel(task.rank)}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}
+						{categoryName} · {rankLabel(task.rank)}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}{repeats ? ` · ↻ ${repeats}` : ''}
 					</span>
 				{/if}
 			</div>
@@ -124,6 +131,10 @@
 						<input type="hidden" name="id" value={task.id} /><button class="plain">Not today</button>
 					</form>
 				{/if}
+				<form method="POST" action="?/remove" use:enhance={hide}>
+					<input type="hidden" name="id" value={task.id} />
+					<button class="plain bin" aria-label="Delete: {title}" title="Delete">🗑</button>
+				</form>
 				<details bind:open={editOpen}>
 					<summary>Edit</summary>
 					<form method="POST" action="?/update" class="edit" use:enhance={saveEdit}>
@@ -148,6 +159,28 @@
 								</select>
 							</label>
 							<label>Due date <input type="date" name="due_date" value={task.due_date ?? ''} /></label>
+							<label>
+								Repeats
+								<select name="repeat_kind" bind:value={repeatKind}>
+									<option value="">Doesn’t repeat</option>
+									{#each TASK_REPEATS as r (r.value)}
+										<option value={r.value}>{r.label}</option>
+									{/each}
+								</select>
+							</label>
+							{#if repeatKind === 'days'}
+								<fieldset class="days">
+									{#each WEEKDAYS as d (d.value)}
+										<label class="day">
+											<input type="checkbox" name="repeat_days" value={d.value} checked={task.repeat_days?.includes(d.value) ?? false} />
+											{d.short}
+										</label>
+									{/each}
+								</fieldset>
+							{/if}
+							{#if repeatKind}
+								<p class="hint">Counts from the due date (or today if there isn’t one). Ticking it done makes the next one.</p>
+							{/if}
 						{/if}
 						<div class="buttons">
 							<button>Save</button>
@@ -182,4 +215,8 @@
 	button { background: #1f2a44; color: #fbf8f3; border: none; cursor: pointer; }
 	button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; font-size: 0.9rem; }
 	button.danger { color: #9b2c2c; border-color: #e0b4b4; }
+	button.bin { padding: 0.3rem 0.55rem; }
+	.days { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+	.day { display: flex; gap: 0.25rem; align-items: center; }
+	.hint { font-size: 0.8rem; color: #4a5468; margin: 0; }
 </style>
