@@ -28,7 +28,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 |---|---|---|---|---|
 | No secret keys in the code or repo (CLAUDE.md §6) | `.gitignore` blocks `.env` files; `src/env.ts` lists only the two public values, so app code can't read a secret key | `tests/no-secrets.test.ts` | Signed off | Dave, 28 Nov 2026 |
 | Tests never touch the real project | `tests/test-supabase.ts` refuses to run if `.env.test` points at the real project | Checked on every test run | Signed off | Dave, 28 Nov 2026 |
-| Strangers can't create accounts | Login link uses `shouldCreateUser: false` (`src/routes/login/+page.server.ts`) | Manual check, 28 Nov 2026: a login request for a made-up address on the live app created no account (Supabase Users list shows only Dave) | Signed off (manual check). Not yet switched off in Supabase's own settings ("Allow new users to sign up") | Dave, 28 Nov 2026 |
+| Strangers can't create accounts | Login link uses `shouldCreateUser: false` (`src/routes/login/+page.server.ts`) | Manual check, 28 Nov 2026: a login request for a made-up address on the live app created no account (Supabase Users list shows only Dave) | Signed off (manual check). Also switched off in Supabase's own settings ("Allow new users to sign up"), done by Dave, 28 Nov 2026 | Dave, 28 Nov 2026 |
 | The login link can't send people to another website | `/auth/callback` only ever ends on `/` or `/login?error=link` (`src/routes/auth/callback/+server.ts`); Supabase only allows return addresses on the Vercel app and localhost | `tests/auth-callback.test.ts` | Signed off (7/7 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
 
 ## Phase 1 live checks (28 Nov 2026, done by Dave)
@@ -39,3 +39,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 - App installed on phone from the live address ✓
 - Supabase Users list contains only Dave's account ✓
 - Automated: 19/19 tests passing, type check and build clean ✓
+
+## To-do
+
+- The app won't open on Dave's iPhone yet (reported 28 Nov 2026). Cause not yet looked into.
