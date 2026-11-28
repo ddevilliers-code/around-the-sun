@@ -9,7 +9,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 |---|---|
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
 | 2. Safety core | **Done**: signed off by Dave, 28 Nov 2026 |
-| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slices 3b–3e not started |
+| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slice 3b (Habits, repeating tasks, delete button) built, 104/104 tests passing on the test project; live check and sign-off to do. Slices 3c–3e not started |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
@@ -22,6 +22,14 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | 5 | Kill switch stops everything; only the user can restart | The gate checks the switch before every action, and again right before a confirmed action runs; if the switch can't be read, it counts as paused. Only the Safety page (the user's own click) can flip it. No tokens or scheduled jobs exist yet; they must use the same gate when added | `tests/safety.test.ts` "Guardrail 5": everything blocked while paused, including confirmed actions; agents can't resume; Bob can't flip Alice's switch | Signed off (42/42 passing, live checks done, 28 Nov 2026) | Dave, 28 Nov 2026 |
 | 6 | A backup restores correctly | — (Phase 5) | — | Not built | |
 | 7 | One user can't see another user's data | Row-level security on every table, rules "only your own rows" (`supabase/migrations/0001_profiles.sql`); logged-out visitors have no access; app connects to the database as the logged-in person, never as admin (`src/hooks.server.ts`) | `tests/rls.test.ts`: Bob can't read, change, delete or impersonate Alice; logged-out visitor sees nothing; every table has RLS on (`supabase/migrations/0001`, `0002`) | Signed off (12/12 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
+
+## Supporting protections (Phase 3b)
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| People's habits and habit ticks are walled off (extends test 7) | Row-level security on `habits` and `habit_ticks`; a habit can only use its owner's category, and a tick only its owner's habit (database links on id + owner) (`supabase/migrations/0005_habits_repeats.sql`) | `tests/habits.test.ts`: Bob can't see, edit, switch off, tick or untick Alice's habits, or use her category; the guardrail 7 check covers the new tables | Passing on test project (28 Nov 2026), awaiting sign-off | |
+| A repeating task makes exactly one next copy, never in the past, and undo removes it | `tick_task` / `undo_tick_task` database functions (one step each); one live copy per tick (unique index); next date must be after the due date | `tests/habits.test.ts` "Repeating tasks", `tests/recurrence.test.ts` | Passing on test project, awaiting sign-off | |
+| Habit history is kept | No delete permission on habits; switching off only sets `active = false` | `tests/habits.test.ts` | Passing on test project, awaiting sign-off | |
 
 ## Supporting protections (Phase 3a)
 

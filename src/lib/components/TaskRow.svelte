@@ -133,7 +133,7 @@
 				{/if}
 				<form method="POST" action="?/remove" use:enhance={hide}>
 					<input type="hidden" name="id" value={task.id} />
-					<button class="plain bin" aria-label="Delete: {title}" title="Delete">🗑</button>
+					<button class="plain danger" aria-label="Delete: {title}">Delete</button>
 				</form>
 				<details bind:open={editOpen}>
 					<summary>Edit</summary>
@@ -215,7 +215,6 @@
 	button { background: #1f2a44; color: #fbf8f3; border: none; cursor: pointer; }
 	button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; font-size: 0.9rem; }
 	button.danger { color: #9b2c2c; border-color: #e0b4b4; }
-	button.bin { padding: 0.3rem 0.55rem; }
 	.days { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.day { display: flex; gap: 0.25rem; align-items: center; }
 	.hint { font-size: 0.8rem; color: #4a5468; margin: 0; }
