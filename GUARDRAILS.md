@@ -13,16 +13,16 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | 4 | A planted "malicious" email can't make an agent do anything | — (Phase 4) | — | Not built | |
 | 5 | Kill switch stops everything; only the user can restart | — (Phase 2) | — | Not built | |
 | 6 | A backup restores correctly | — (Phase 5) | — | Not built | |
-| 7 | One user can't see another user's data | Row-level security on every table, rules "only your own rows" (`supabase/migrations/0001_profiles.sql`); logged-out visitors have no access; app connects to the database as the logged-in person, never as admin (`src/hooks.server.ts`) | `tests/rls.test.ts`: Bob can't read, change, delete or impersonate Alice; logged-out visitor sees nothing; every table has RLS on (`supabase/migrations/0001`, `0002`) | Passing (12/12, 28 Nov 2026), awaiting sign-off | |
+| 7 | One user can't see another user's data | Row-level security on every table, rules "only your own rows" (`supabase/migrations/0001_profiles.sql`); logged-out visitors have no access; app connects to the database as the logged-in person, never as admin (`src/hooks.server.ts`) | `tests/rls.test.ts`: Bob can't read, change, delete or impersonate Alice; logged-out visitor sees nothing; every table has RLS on (`supabase/migrations/0001`, `0002`) | Signed off (12/12 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
 
 ## Supporting protections (Phase 1)
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|
-| No secret keys in the code or repo (CLAUDE.md §6) | `.gitignore` blocks `.env` files; `src/env.ts` lists only the two public values, so app code can't read a secret key | `tests/no-secrets.test.ts` | Passing, awaiting sign-off | |
-| Tests never touch the real project | `tests/test-supabase.ts` refuses to run if `.env.test` points at the real project | Checked on every test run | Passing, awaiting sign-off | |
-| Strangers can't create accounts | Login link uses `shouldCreateUser: false` (`src/routes/login/+page.server.ts`) | Manual check, 28 Nov 2026: a login request for a made-up address on the live app created no account (Supabase Users list shows only Dave) | Passing (manual), awaiting sign-off. Not yet switched off in Supabase's own settings ("Allow new users to sign up") | |
-| The login link can't send people to another website | `/auth/callback` only ever ends on `/` or `/login?error=link` (`src/routes/auth/callback/+server.ts`); Supabase only allows return addresses on the Vercel app and localhost | `tests/auth-callback.test.ts` | Passing (7/7, 28 Nov 2026), awaiting sign-off | |
+| No secret keys in the code or repo (CLAUDE.md §6) | `.gitignore` blocks `.env` files; `src/env.ts` lists only the two public values, so app code can't read a secret key | `tests/no-secrets.test.ts` | Signed off | Dave, 28 Nov 2026 |
+| Tests never touch the real project | `tests/test-supabase.ts` refuses to run if `.env.test` points at the real project | Checked on every test run | Signed off | Dave, 28 Nov 2026 |
+| Strangers can't create accounts | Login link uses `shouldCreateUser: false` (`src/routes/login/+page.server.ts`) | Manual check, 28 Nov 2026: a login request for a made-up address on the live app created no account (Supabase Users list shows only Dave) | Signed off (manual check). Not yet switched off in Supabase's own settings ("Allow new users to sign up") | Dave, 28 Nov 2026 |
+| The login link can't send people to another website | `/auth/callback` only ever ends on `/` or `/login?error=link` (`src/routes/auth/callback/+server.ts`); Supabase only allows return addresses on the Vercel app and localhost | `tests/auth-callback.test.ts` | Signed off (7/7 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
 
 ## Phase 1 live checks (28 Nov 2026, done by Dave)
 
