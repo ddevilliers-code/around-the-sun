@@ -1,0 +1,28 @@
+import { redirect } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
+import { compareDump, needsSorting } from '#lib/ranking.ts';
+import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
+import { loadCategories, taskActions } from '#lib/server/task-actions.ts';
+
+export const load: PageServerLoad = async ({ locals }) => {
+	if (!locals.user) redirect(303, '/login');
+	const db = locals.supabase;
+	const today = await todayFor(db);
+
+	const [categories, open] = await Promise.all([
+		loadCategories(db),
+		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).returns<Task[]>()
+	]);
+
+	// Tasks on today or a later day live on those days. Unfinished tasks from
+	// earlier days drop back into the Dump automatically.
+	const inDump = (open.data ?? []).filter((t) => !t.planned_for || t.planned_for < today);
+
+	return {
+		categories,
+		toSort: inDump.filter(needsSorting).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+		ranked: inDump.filter((t) => !needsSorting(t)).sort(compareDump)
+	};
+};
+
+export const actions: Actions = taskActions;

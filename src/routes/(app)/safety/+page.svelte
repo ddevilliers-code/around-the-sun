@@ -8,7 +8,6 @@
 </script>
 
 <main>
-	<p><a href="/">← Home</a></p>
 	<h1>Safety</h1>
 
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
