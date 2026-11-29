@@ -35,7 +35,12 @@ export function monthStartIso(now = new Date()): string {
 }
 
 export interface Budget {
+	/** This month's cap: your monthly cap plus any "+US$1 this month" boosts. */
 	capUsd: number;
+	/** Your usual monthly cap (0 = AI off). */
+	baseCapUsd: number;
+	/** Extra added this month with "+US$1 this month". */
+	boostUsd: number;
 	spentUsd: number;
 	/** 0–100+ */
 	percent: number;
@@ -44,19 +49,47 @@ export interface Budget {
 }
 
 export async function budget(supabase: SupabaseClient, now = new Date()): Promise<Budget> {
-	const [profile, usage] = await Promise.all([
+	const month = monthStartIso(now).slice(0, 10);
+	const [profile, usage, boosts] = await Promise.all([
 		supabase.from('profiles').select('ai_monthly_cap_usd').maybeSingle(),
-		supabase.from('ai_usage').select('cost_usd').gte('at', monthStartIso(now))
+		supabase.from('ai_usage').select('cost_usd').gte('at', monthStartIso(now)),
+		supabase.from('ai_cap_boosts').select('amount_usd').eq('month', month)
 	]);
-	const capUsd = Number(profile.data?.ai_monthly_cap_usd ?? 0);
+	const baseCapUsd = Number(profile.data?.ai_monthly_cap_usd ?? 0);
+	// Boosts only top up an AI that's switched on; with a US$0 cap the AI stays off.
+	const boostUsd = baseCapUsd > 0 ? (boosts.data ?? []).reduce((a, r) => a + Number(r.amount_usd), 0) : 0;
+	const capUsd = baseCapUsd + boostUsd;
 	const spentUsd = (usage.data ?? []).reduce((a, r) => a + Number(r.cost_usd), 0);
 	const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
 	return {
 		capUsd,
+		baseCapUsd,
+		boostUsd,
 		spentUsd,
 		percent: capUsd > 0 ? (spentUsd / capUsd) * 100 : 100,
 		resetsOn: next.toISOString().slice(0, 10)
 	};
+}
+
+/**
+ * "+US$1 this month": the PERSON's own control (a click on the Safety page, confirmed
+ * twice). Not an agent action: it isn't on the agents' list, so no agent can raise
+ * its own spending. Only tops up an AI that's switched on; Anthropic's console
+ * limit is still the absolute ceiling.
+ */
+export async function addBoost(supabase: SupabaseClient): Promise<{ ok: boolean; message: string }> {
+	const b = await budget(supabase);
+	if (b.baseCapUsd <= 0) return { ok: false, message: 'Set a monthly cap first: with US$0 the AI is off.' };
+	const { error } = await supabase.rpc('add_ai_boost');
+	if (error) return { ok: false, message: 'Could not add it (at most 20 boosts a month).' };
+	const after = await budget(supabase);
+	await writeLog(supabase, {
+		agent: 'you',
+		action: 'ai.boost',
+		result: 'done',
+		detail: `Added US$1 to this month's AI cap (now US$${after.capUsd.toFixed(2)}).`
+	});
+	return { ok: true, message: `Added US$1 for this month. This month's cap is now US$${after.capUsd.toFixed(2)}.` };
 }
 
 async function logUsage(

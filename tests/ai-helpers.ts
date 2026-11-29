@@ -16,6 +16,7 @@ export function pretendAi(answer: unknown, tokens = { input: 1000, output: 500 }
 export async function resetAi(userId: string, capUsd: number) {
 	const admin = adminClient();
 	await admin.from('ai_usage').delete().eq('user_id', userId);
+	await admin.from('ai_cap_boosts').delete().eq('user_id', userId);
 	await admin.from('activity_log').delete().eq('user_id', userId);
 	await admin.from('events').delete().eq('user_id', userId);
 	await admin.from('tasks').delete().eq('user_id', userId);

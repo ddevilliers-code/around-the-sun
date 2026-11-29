@@ -8,7 +8,7 @@ import {
 	runConfirmed,
 	setPaused
 } from '#lib/server/safety/user-controls.ts';
-import { budget, monthStartIso } from '#lib/server/ai/claude.ts';
+import { addBoost, budget, monthStartIso } from '#lib/server/ai/claude.ts';
 import { AI_MODEL, PRICES, PRICE_SOURCE } from '#lib/server/ai/pricing.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -63,6 +63,15 @@ const field = async (request: Request, name: string) =>
 	String((await request.formData()).get(name) ?? '');
 
 export const actions: Actions = {
+	// "+US$1 this month": money, so it needs the second confirmation step to be ticked.
+	aiBoost: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const form = await request.formData();
+		if (form.get('confirm') !== 'yes') return fail(400, { message: 'Confirm the extra US$1 first.' });
+		const r = await addBoost(locals.supabase);
+		return r.ok ? { message: r.message } : fail(400, { message: r.message });
+	},
+
 	// The in-app AI cap (US dollars). Set it to the same figure as the hard limit in Anthropic's console.
 	aiCap: async ({ locals, request }) => {
 		if (!locals.user) redirect(303, '/login');

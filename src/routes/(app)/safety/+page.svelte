@@ -36,6 +36,22 @@
 		{:else if data.ai.percent >= 80}
 			<p class="small">80% of this month’s AI budget is used.</p>
 		{/if}
+		{#if data.ai.baseCapUsd > 0}
+			<p class="small">
+				Your monthly cap: US${data.ai.baseCapUsd.toFixed(2)}{#if data.ai.boostUsd > 0}, plus US${data.ai.boostUsd.toFixed(2)} added this month (back to US${data.ai.baseCapUsd.toFixed(2)} on {data.ai.resetsOn}){/if}.
+			</p>
+			<details class="boost">
+				<summary>+ US$1 this month</summary>
+				<form method="POST" action="?/aiBoost" class="boost-form">
+					<p>
+						Add US$1 to this month’s AI cap? It goes from US${data.ai.capUsd.toFixed(2)} to US${(data.ai.capUsd + 1).toFixed(2)},
+						for this month only. Anthropic’s console limit still applies on top.
+					</p>
+					<label class="check"><input type="checkbox" name="confirm" value="yes" required /> Yes, allow US$1 more this month</label>
+					<button>Add US$1</button>
+				</form>
+			</details>
+		{/if}
 		<form method="POST" action="?/aiCap" class="cap">
 			<label>Monthly cap (US$) <input type="number" name="cap" min="0" max="1000" step="0.01" value={data.ai.capUsd} /></label>
 			<button>Save</button>
@@ -137,6 +153,11 @@
 	ul { list-style: none; padding: 0; }
 	li { padding: 0.5rem 0; border-bottom: 1px solid #eee7dc; }
 	.small { font-size: 0.9rem; color: #4a5468; }
+	.boost { margin: 0.5rem 0; }
+	.boost summary { cursor: pointer; color: #1f2a44; font-weight: 600; }
+	.boost-form { display: grid; gap: 0.5rem; margin-top: 0.5rem; padding: 0.6rem; border: 1px solid #e4ddd1; border-radius: 0.5rem; }
+	.boost-form p { margin: 0; font-size: 0.9rem; }
+	.boost-form .check { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
 	.cap { display: flex; gap: 0.5rem; align-items: flex-end; flex-wrap: wrap; }
 	.cap label { display: grid; gap: 0.2rem; font-size: 0.85rem; }
 	.usage li { border: none; padding: 0.2rem 0; font-size: 0.9rem; }
