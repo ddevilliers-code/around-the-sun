@@ -1,6 +1,6 @@
 // Time estimates for tasks, always with their source (CLAUDE.md §8: time
 // estimates show where they come from; never invent figures).
-// Order: the time you set → learned from past timed runs → the 30-min default.
+// Order: the time you set → learned from past timed runs → the AI's first guess → the 30-min default.
 import { DEFAULT_TASK_MINUTES } from './load-check.ts';
 
 /** Runs longer than this are probably a forgotten timer: shown as "check this run", not learned from. */
@@ -48,7 +48,7 @@ export function learn(samples: FinishedSample[]): Map<string, Learned> {
 	return out;
 }
 
-export type EstimateSource = 'set' | 'learned' | 'default';
+export type EstimateSource = 'set' | 'learned' | 'ai' | 'default';
 
 export interface Estimate {
 	minutes: number;
@@ -58,7 +58,7 @@ export interface Estimate {
 }
 
 export function estimateFor(
-	task: { title: string; estimate_minutes: number | null; quantity: number | null },
+	task: { title: string; estimate_minutes: number | null; quantity: number | null; ai_estimate_minutes?: number | null },
 	learned: Map<string, Learned>
 ): Estimate {
 	if (task.estimate_minutes) {
@@ -73,6 +73,9 @@ export function estimateFor(
 			runs: l.runs,
 			label: `≈ ${minutes} min · learned from ${l.runs} run${l.runs === 1 ? '' : 's'}`
 		};
+	}
+	if (task.ai_estimate_minutes) {
+		return { minutes: task.ai_estimate_minutes, source: 'ai', runs: 0, label: `≈ ${task.ai_estimate_minutes} min · AI guess` };
 	}
 	return { minutes: DEFAULT_TASK_MINUTES, source: 'default', runs: 0, label: `${DEFAULT_TASK_MINUTES} min · estimate` };
 }

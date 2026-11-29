@@ -1,6 +1,7 @@
 <script lang="ts">
 	import TaskRow from '#lib/components/TaskRow.svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import VoiceDump, { type VoiceResult } from '#lib/components/VoiceDump.svelte';
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
@@ -26,6 +27,8 @@
 <main>
 	<h1>Dump</h1>
 	<Notice {form} />
+
+	<VoiceDump ai={data.ai} result={form && 'voice' in form ? (form.voice as VoiceResult | null) : null} />
 
 	<form method="POST" action="?/capture" class="capture" use:enhance={capture}>
 		<input name="title" placeholder="Get it out of your head…" maxlength="200" autocomplete="off" required aria-label="New item" />

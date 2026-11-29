@@ -8,12 +8,14 @@ import {
 	runConfirmed,
 	setPaused
 } from '#lib/server/safety/user-controls.ts';
+import { budget, monthStartIso } from '#lib/server/ai/claude.ts';
+import { AI_MODEL, PRICES, PRICE_SOURCE } from '#lib/server/ai/pricing.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 
-	const [settings, proposals, log] = await Promise.all([
+	const [settings, proposals, log, ai, usage] = await Promise.all([
 		db.from('safety_settings').select('ai_paused, changed_at').maybeSingle(),
 		db
 			.from('proposals')
@@ -25,15 +27,35 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.from('activity_log')
 			.select('id, at, agent, action, result, detail')
 			.order('at', { ascending: false })
-			.limit(50)
+			.limit(50),
+		budget(db),
+		db
+			.from('ai_usage')
+			.select('at, feature, input_tokens, output_tokens, cost_usd, outcome')
+			.gte('at', monthStartIso())
+			.order('at', { ascending: false })
 	]);
+	const calls = usage.data ?? [];
+	const byFeature = new Map<string, { calls: number; tokens: number; cost: number }>();
+	for (const c of calls) {
+		const f = byFeature.get(c.feature) ?? { calls: 0, tokens: 0, cost: 0 };
+		byFeature.set(c.feature, { calls: f.calls + 1, tokens: f.tokens + c.input_tokens + c.output_tokens, cost: f.cost + Number(c.cost_usd) });
+	}
 
 	const now = Date.now();
 	return {
 		// If the switch can't be read, show it as paused (agents treat it that way too).
 		paused: settings.data ? settings.data.ai_paused : true,
 		proposals: (proposals.data ?? []).map((p) => ({ ...p, expired: Date.parse(p.expires_at) <= now })),
-		log: log.data ?? []
+		log: log.data ?? [],
+		ai: {
+			...ai,
+			model: AI_MODEL,
+			price: PRICES[AI_MODEL],
+			priceSource: PRICE_SOURCE,
+			byFeature: [...byFeature.entries()].map(([feature, v]) => ({ feature, ...v })),
+			recent: calls.slice(0, 20)
+		}
 	};
 };
 
@@ -41,6 +63,21 @@ const field = async (request: Request, name: string) =>
 	String((await request.formData()).get(name) ?? '');
 
 export const actions: Actions = {
+	// The in-app AI cap (US dollars). Set it to the same figure as the hard limit in Anthropic's console.
+	aiCap: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const raw = (await request.formData()).get('cap');
+		const cap = Number(raw);
+		if (!Number.isFinite(cap) || cap < 0 || cap > 1000) return fail(400, { message: 'The cap must be between US$0 and US$1000.' });
+		const { data } = await locals.supabase
+			.from('profiles')
+			.update({ ai_monthly_cap_usd: Math.round(cap * 100) / 100 })
+			.not('id', 'is', null)
+			.select('id');
+		if (!data || data.length !== 1) return fail(500, { message: 'Could not save the cap.' });
+		return { message: cap > 0 ? `AI cap set to US$${cap.toFixed(2)} a month.` : 'AI is now off (cap US$0).' };
+	},
+
 	pause: async ({ locals }) => {
 		if (!locals.user) redirect(303, '/login');
 		const r = await setPaused(locals.supabase, true);

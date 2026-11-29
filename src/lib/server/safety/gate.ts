@@ -7,7 +7,7 @@ import { confirmationsNeeded, findAction, type AgentId } from './registry.ts';
 import { isPaused, writeLog } from './shared.ts';
 
 export type GateResult =
-	| { status: 'done'; message: string }
+	| { status: 'done'; message: string; id?: string }
 	| { status: 'proposed'; proposalId: string; confirmationsNeeded: 1 | 2 }
 	| { status: 'blocked'; reason: string }
 	| { status: 'failed'; reason: string };
@@ -40,9 +40,10 @@ export function createGate(supabase: SupabaseClient, agent: AgentId): Gate {
 		const needed = confirmationsNeeded(def.risk);
 		if (needed === 0) {
 			try {
-				const message = await def.run(params);
+				const out = await def.run(params, { supabase });
+				const message = typeof out === 'string' ? out : out.note;
 				await writeLog(supabase, { agent, action, result: 'done', detail: message });
-				return { status: 'done', message };
+				return { status: 'done', message, id: typeof out === 'string' ? undefined : out.id };
 			} catch (e) {
 				const reason = e instanceof Error ? e.message : 'Unknown error';
 				await writeLog(supabase, { agent, action, result: 'failed', detail: reason });

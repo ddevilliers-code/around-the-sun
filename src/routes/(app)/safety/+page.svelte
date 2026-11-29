@@ -24,6 +24,36 @@
 	</section>
 
 	<section>
+		<h2>AI spending</h2>
+		<p>
+			This month: <strong>US${data.ai.spentUsd.toFixed(4)}</strong> of US${data.ai.capUsd.toFixed(2)}
+			{#if data.ai.capUsd > 0}({Math.floor(data.ai.percent)}%){/if}
+		</p>
+		{#if data.ai.capUsd <= 0}
+			<p class="small">AI is off. Set a monthly cap to switch it on: use the same figure as the hard limit in Anthropic’s console.</p>
+		{:else if data.ai.percent >= 100}
+			<p class="small warn">Cap reached: AI is paused until {data.ai.resetsOn}. Everything else works as normal.</p>
+		{:else if data.ai.percent >= 80}
+			<p class="small">80% of this month’s AI budget is used.</p>
+		{/if}
+		<form method="POST" action="?/aiCap" class="cap">
+			<label>Monthly cap (US$) <input type="number" name="cap" min="0" max="1000" step="0.01" value={data.ai.capUsd} /></label>
+			<button>Save</button>
+		</form>
+		{#if data.ai.byFeature.length}
+			<ul class="usage">
+				{#each data.ai.byFeature as f (f.feature)}
+					<li>{f.feature.replace('_', ' ')}: {f.calls} call{f.calls === 1 ? '' : 's'} · {f.tokens.toLocaleString()} tokens · US${f.cost.toFixed(4)}</li>
+				{/each}
+			</ul>
+		{/if}
+		<p class="small">
+			Model: {data.ai.model}, US${data.ai.price.inputPerMTok} per million input tokens and US${data.ai.price.outputPerMTok} per million output tokens
+			(source: {data.ai.priceSource}). The cap resets on the 1st (UTC). The pause switch above also stops all AI.
+		</p>
+	</section>
+
+	<section>
 		<h2>Waiting for your OK</h2>
 		{#if data.proposals.length === 0}
 			<p class="small">Nothing waiting.</p>
@@ -107,6 +137,9 @@
 	ul { list-style: none; padding: 0; }
 	li { padding: 0.5rem 0; border-bottom: 1px solid #eee7dc; }
 	.small { font-size: 0.9rem; color: #4a5468; }
+	.cap { display: flex; gap: 0.5rem; align-items: flex-end; flex-wrap: wrap; }
+	.cap label { display: grid; gap: 0.2rem; font-size: 0.85rem; }
+	.usage li { border: none; padding: 0.2rem 0; font-size: 0.9rem; }
 	.note { background: #eef3ea; padding: 0.6rem 0.9rem; border-radius: 0.5rem; }
 	.warn { color: #9b2c2c; }
 	.result.blocked, .result.failed { color: #9b2c2c; }

@@ -25,10 +25,23 @@ export interface Task {
 	estimate_minutes: number | null;
 	goal_id: string | null;
 	quantity: number | null;
+	ai_estimate_minutes: number | null;
+	ai_suggestion: AiSuggestion | null;
+	source: 'voice' | 'paste' | null;
+}
+
+/** What the AI suggested for a dumped item: shown pre-picked in To sort, never applied without you. */
+export interface AiSuggestion {
+	category_id: string | null;
+	rank: string | null;
+	due_date: string | null;
+	quantity: number | null;
+	question: string | null;
+	flags: string[];
 }
 
 export const TASK_COLUMNS =
-	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes, goal_id, quantity';
+	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source';
 
 export type UndoKind = 'delete' | 'tick' | 'event' | 'reach' | 'letgo';
 

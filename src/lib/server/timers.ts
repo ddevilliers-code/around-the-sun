@@ -85,7 +85,7 @@ export interface TaskTiming {
 	runs: Run[];
 }
 
-type Timeable = { id: string; title: string; estimate_minutes: number | null; quantity: number | null };
+type Timeable = { id: string; title: string; estimate_minutes: number | null; quantity: number | null; ai_estimate_minutes?: number | null };
 
 /**
  * Loads the person's timed history once. Use it in the same Promise.all as the

@@ -27,6 +27,9 @@
 			/** Minutes timed on this task so far. */
 			worked?: number;
 			runs?: { id: string; minutes: number; check: boolean }[];
+			/** AI suggestions for dumped items: pre-picked in To sort, never applied without you. */
+			ai_suggestion?: { category_id: string | null; rank: string | null; due_date: string | null; question: string | null; flags: string[] } | null;
+			source?: 'voice' | 'paste' | null;
 		};
 		categories: { id: string; name: string }[];
 		/** Where it's shown: changes which buttons appear. */
@@ -55,6 +58,7 @@
 		edited = null;
 	};
 
+	const sug = $derived(task.ai_suggestion ?? null);
 	const isDone = $derived(doneNow || !!task.done_at);
 	const isFrog = $derived(frogNow || task.is_frog);
 	const title = $derived(edited?.title ?? task.title);
@@ -103,6 +107,12 @@
 			</form>
 			<div class="text">
 				<span class="title">{isFrog ? '🐸 ' : ''}{title}</span>
+				{#if place === 'to-sort' && (task.source || sug?.question || sug?.flags?.length)}
+					<span class="meta">
+						{task.source === 'voice' ? 'from your voice dump' : task.source === 'paste' ? 'from pasted text' : ''}{#each sug?.flags ?? [] as f (f)}<span class="flag"> · {f}</span>{/each}
+					</span>
+					{#if sug?.question}<span class="q">? {sug.question}</span>{/if}
+				{/if}
 				{#if place !== 'to-sort'}
 					<span class="meta">
 						{categoryName} · {rankLabel(task.rank)}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}{repeats ? ` · ↻ ${repeats}` : ''} · {task.estimate?.label ?? (task.estimate_minutes ? `${task.estimate_minutes} min · you set` : '30 min · estimate')}{task.worked ? ` · worked ${task.worked} min` : ''}
@@ -115,18 +125,18 @@
 			<form method="POST" action="?/update" class="sort" use:enhance={hide}>
 				<input type="hidden" name="id" value={task.id} />
 				<select name="category_id" required aria-label="Category">
-					<option value="" disabled selected={!task.category_id}>Category…</option>
+					<option value="" disabled selected={!(task.category_id ?? sug?.category_id)}>Category…</option>
 					{#each categories as c (c.id)}
-						<option value={c.id} selected={c.id === task.category_id}>{c.name}</option>
+						<option value={c.id} selected={c.id === (task.category_id ?? sug?.category_id)}>{c.name}</option>
 					{/each}
 				</select>
 				<select name="rank" required aria-label="Rank">
-					<option value="" disabled selected={!task.rank}>Rank…</option>
+					<option value="" disabled selected={!(task.rank ?? sug?.rank)}>Rank…</option>
 					{#each RANKS as r (r.value)}
-						<option value={r.value} selected={r.value === task.rank}>{r.label}</option>
+						<option value={r.value} selected={r.value === (task.rank ?? sug?.rank)}>{r.label}</option>
 					{/each}
 				</select>
-				<input type="date" name="due_date" value={task.due_date ?? ''} aria-label="Due date (optional)" />
+				<input type="date" name="due_date" value={task.due_date ?? sug?.due_date ?? ''} aria-label="Due date (optional)" />
 				<button>Sort it</button>
 			</form>
 		{/if}
@@ -268,6 +278,8 @@
 	.days { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.day { display: flex; gap: 0.25rem; align-items: center; }
 	.hint { font-size: 0.8rem; color: #4a5468; margin: 0; }
+	.flag { color: #8a6a12; }
+	.q { font-size: 0.85rem; font-style: italic; color: #1f2a44; }
 	button.timer.on { background: #9b2c2c; color: #fbf8f3; border-color: #9b2c2c; }
 	.runs { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
 	.run { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; }

@@ -74,7 +74,8 @@ export async function runConfirmed(supabase: SupabaseClient, id: string): Promis
 	let ok = true;
 	let message: string;
 	try {
-		message = await def.run(p.params ?? {});
+		const out = await def.run(p.params ?? {}, { supabase });
+		message = typeof out === 'string' ? out : out.note;
 	} catch (e) {
 		ok = false;
 		message = e instanceof Error ? e.message : 'Unknown error';

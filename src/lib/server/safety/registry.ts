@@ -4,10 +4,25 @@
 //
 // Risk levels:
 //   read         runs straight away (summarise, suggest). Changes nothing.
+//   in_app       runs straight away, logged: changes ONLY the person's own data
+//                inside the app and can be undone (e.g. add to the Dump, add a
+//                fixed-time event from the voice dump). Approved by Dave, Phase 4.
 //   change       needs the user's OK once before it runs.
 //   destructive  deleting, disconnecting or money: needs two separate OKs.
+// Anything that reaches OUTSIDE the app is 'change' or 'destructive', never 'in_app'.
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { cleanTitle } from '../tasks.ts';
+import { addEvent } from '../plan.ts';
 
-export type Risk = 'read' | 'change' | 'destructive';
+export type Risk = 'read' | 'in_app' | 'change' | 'destructive';
+
+/** What an action may use: only the person's own database connection (row-level security applies). */
+export interface ActionContext {
+	supabase: SupabaseClient;
+}
+
+/** A short note for the activity log, plus the id of anything created (for Undo). */
+export type ActionOutcome = string | { note: string; id?: string };
 
 export interface ActionDef {
 	/** The only agent allowed to take this action. */
@@ -16,7 +31,7 @@ export interface ActionDef {
 	/** Plain-language description shown to the user. */
 	describe: string;
 	/** Does the work. Returns a short note for the activity log. */
-	run: (params: Record<string, unknown>) => Promise<string>;
+	run: (params: Record<string, unknown>, ctx: ActionContext) => Promise<ActionOutcome>;
 }
 
 function deepFreeze<T>(obj: T): T {
@@ -28,7 +43,10 @@ function deepFreeze<T>(obj: T): T {
 
 // Phase 2 has no real agents yet. The two "practice" agents let us prove the
 // safety rules work. Their actions do nothing real.
-export const AGENTS = deepFreeze(['practice', 'practice_neighbour'] as const);
+// Phase 4: the dump agent turns a voice dump or pasted text into items. It can
+// ONLY add to the person's own Dump or in-app calendar. It has no delete, send,
+// email or money actions, so nothing it reads can make it do those.
+export const AGENTS = deepFreeze(['practice', 'practice_neighbour', 'dump'] as const);
 export type AgentId = (typeof AGENTS)[number];
 
 export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze({
@@ -55,6 +73,53 @@ export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze
 		risk: 'read',
 		describe: "The neighbour agent's hello (practice, changes nothing)",
 		run: async () => 'Neighbour said hello. Nothing real was changed.'
+	},
+	'dump.add_to_sort': {
+		agent: 'dump',
+		risk: 'in_app',
+		describe: 'Add an item to your To sort list (with suggestions you confirm)',
+		run: async (params, { supabase }) => {
+			const title = cleanTitle(params.title);
+			if (!title) throw new Error('No title.');
+			const source = params.source === 'paste' ? 'paste' : 'voice';
+			const guess = Number(params.ai_estimate_minutes);
+			const { data, error } = await supabase
+				.from('tasks')
+				.insert({
+					title,
+					source,
+					ai_suggestion: params.ai_suggestion ?? null,
+					ai_estimate_minutes: Number.isInteger(guess) && guess >= 1 && guess <= 1440 ? guess : null
+				})
+				.select('id')
+				.single();
+			if (error || !data) throw new Error('Could not add it.');
+			return { note: `Added “${title}” to To sort.`, id: data.id };
+		}
+	},
+	'dump.add_event': {
+		agent: 'dump',
+		risk: 'in_app',
+		describe: 'Add a fixed-time item from the voice dump to your in-app calendar (you delete any that are wrong)',
+		run: async (params, { supabase }) => {
+			const r = await addEvent(supabase, {
+				title: params.title,
+				category_id: params.category_id,
+				day: params.day,
+				starts: params.starts,
+				ends: params.ends
+			});
+			if (!r.ok) throw new Error(r.message);
+			const { data } = await supabase
+				.from('events')
+				.select('id')
+				.eq('title', String(params.title))
+				.eq('day', String(params.day))
+				.order('created_at', { ascending: false })
+				.limit(1)
+				.maybeSingle();
+			return { note: `Added event “${params.title}” on ${params.day}.`, id: data?.id };
+		}
 	}
 });
 
@@ -65,5 +130,5 @@ export function findAction(name: string): Readonly<ActionDef> | null {
 
 /** How many separate OKs an action needs before it may run. */
 export function confirmationsNeeded(risk: Risk): 0 | 1 | 2 {
-	return risk === 'read' ? 0 : risk === 'change' ? 1 : 2;
+	return risk === 'read' || risk === 'in_app' ? 0 : risk === 'change' ? 1 : 2;
 }

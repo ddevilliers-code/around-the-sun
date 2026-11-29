@@ -21,5 +21,11 @@ export const variables = defineEnvVars({
 			if (v.startsWith('sb_secret_')) throw new Error('That is a SECRET key. Use the publishable key.');
 			return v;
 		}
+	},
+	// Private: server only, never sent to the browser. Set in Vercel (encrypted)
+	// and in the local .env file. If it's missing, the AI simply stays off.
+	ANTHROPIC_API_KEY: {
+		description: 'Claude API key (secret, server only). Missing = AI off.',
+		schema: (value) => (value ? value : undefined)
 	}
 });
