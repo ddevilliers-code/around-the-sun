@@ -136,4 +136,6 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 
 ## To-do
 
+- Anthropic API key "around-the-sun" (Phase 4) has **no expiry**, Dave's choice on 29 Nov 2026, backed by the US$13 monthly hard limit in Anthropic's console. Lives only in Vercel's encrypted settings (and Dave's local .env). Check it in the monthly review (CLAUDE.md maintenance); if it ever leaks, delete it in the console and make a new one.
+
 - ✅ Solved 29 Nov 2026: the app wouldn't open on Dave's phone ("404: DEPLOYMENT_NOT_FOUND"). Cause: the phone had saved an old one-off Vercel version address. Fix: open the project's main address (Vercel → Settings → Domains) and re-add the app from there. No code change needed.
