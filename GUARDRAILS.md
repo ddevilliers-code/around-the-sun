@@ -9,7 +9,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 |---|---|
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
 | 2. Safety core | **Done**: signed off by Dave, 28 Nov 2026 |
-| 3. Core app (manual, no AI) | **In progress**: slice 3a (Capture and Today) **done**, signed off by Dave 28 Nov 2026. Slice 3b (Habits, repeating tasks, delete button) **done**, signed off by Dave 28 Nov 2026. Slice 3c (Plan screen, events, load check, nightly review) **done**, signed off by Dave 28 Nov 2026. Slice 3d (Goals) **done**, signed off by Dave 28 Nov 2026. Slice 3e (Timers and estimates) built, 184/184 tests passing on the test project; live check and sign-off to do |
+| 3. Core app (manual, no AI) | **Done**: all five slices signed off by Dave (3a–3d on 28 Nov 2026, 3e on 29 Nov 2026) |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
@@ -27,8 +27,8 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|
-| People's timed runs are walled off (extends test 7) | Row-level security on `time_logs`; a run can only point at its owner's own task or habit (database links on id + owner) (`supabase/migrations/0008_timers.sql`) | `tests/timers.test.ts`: Bob can't time Alice's tasks or habits, or see, stop, undo or remove her runs; the guardrail 7 check covers the new table | Passing on test project (29 Nov 2026), awaiting sign-off | |
-| Time estimates always show their source; nothing invented (CLAUDE.md §8) | Every estimate is labelled "you set", "learned from N runs" or "estimate"; runs over 12 h are flagged, not learned from (`src/lib/estimates.ts`, `src/lib/server/timers.ts`) | `tests/estimates.test.ts`, `tests/timers.test.ts` | Passing, awaiting sign-off | |
+| People's timed runs are walled off (extends test 7) | Row-level security on `time_logs`; a run can only point at its owner's own task or habit (database links on id + owner) (`supabase/migrations/0008_timers.sql`) | `tests/timers.test.ts`: Bob can't time Alice's tasks or habits, or see, stop, undo or remove her runs; the guardrail 7 check covers the new table | Signed off (184/184 passing, 29 Nov 2026) | Dave, 29 Nov 2026 |
+| Time estimates always show their source; nothing invented (CLAUDE.md §8) | Every estimate is labelled "you set", "learned from N runs" or "estimate"; runs over 12 h are flagged, not learned from (`src/lib/estimates.ts`, `src/lib/server/timers.ts`) | `tests/estimates.test.ts`, `tests/timers.test.ts` | Signed off | Dave, 29 Nov 2026 |
 
 ## Supporting protections (Phase 3d)
 
@@ -74,6 +74,13 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | Tests never touch the real project | `tests/test-supabase.ts` refuses to run if `.env.test` points at the real project | Checked on every test run | Signed off | Dave, 28 Nov 2026 |
 | Strangers can't create accounts | Login link uses `shouldCreateUser: false` (`src/routes/login/+page.server.ts`) | Manual check, 28 Nov 2026: a login request for a made-up address on the live app created no account (Supabase Users list shows only Dave) | Signed off (manual check). Also switched off in Supabase's own settings ("Allow new users to sign up"), done by Dave, 28 Nov 2026 | Dave, 28 Nov 2026 |
 | The login link can't send people to another website | `/auth/callback` only ever ends on `/` or `/login?error=link` (`src/routes/auth/callback/+server.ts`); Supabase only allows return addresses on the Vercel app and localhost | `tests/auth-callback.test.ts` | Signed off (7/7 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
+
+## Phase 3e checks (29 Nov 2026)
+
+- Migration 0008 run on the test project ✓
+- Locally (phone size, as Test Alice): timer start, bar keeps counting across screens, Stop → Undo, tick stops the timer, learned estimate picked up by a same-titled task, "How many" ✓
+- Automated: 184/184 tests passing against the test project, type check and build clean ✓
+- Signed off by Dave on these checks, before the live push. Still to do: migration 0008 on the real project, then push.
 
 ## Phase 3d live checks (28 Nov 2026, done by Dave on the live app)
 
