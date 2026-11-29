@@ -4,6 +4,7 @@
 	import { crossfade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
 	import Notice from '#lib/components/Notice.svelte';
+	import SortChips from '#lib/components/SortChips.svelte';
 	import { page } from '$app/state';
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import EventForm from '#lib/components/EventForm.svelte';
@@ -62,6 +63,20 @@
 	};
 	// Every button keeps the day you're looking at (so Tomorrow stays Tomorrow after saving).
 	const act = (name: string) => `?${data.which === 'tomorrow' ? 'day=tomorrow&' : ''}/${name}`;
+	// Unsorted items: which one has its quick questions open, and which are on their way across.
+	let asking = $state<string | null>(null);
+	let sortedAway = $state<Record<string, true>>({});
+	const sortAndMove = (id: string): SubmitFunction => () => {
+		sortedAway[id] = true;
+		asking = null;
+		return async ({ update }) => {
+			try {
+				await update({ reset: false });
+			} finally {
+				delete sortedAway[id];
+			}
+		};
+	};
 	const quiet: SubmitFunction = () => async ({ update }) => update({ reset: false });
 	// The "change hours" and "add event" boxes close after a successful save.
 	let awakeOpen = $state(false);
@@ -140,17 +155,17 @@
 							</form>
 							{#if !isFrog(t)}
 								<form method="POST" action={act('frog')} use:enhance={crown(t.id, 'frog')}>
-									<input type="hidden" name="id" value={t.id} /><button class="plain">Frog</button>
+									<input type="hidden" name="id" value={t.id} /><button class="plain" title="Make frog" aria-label="Make frog: {t.title}">🐸</button>
 								</form>
 							{/if}
 							{#if !isLittle(t)}
 								<form method="POST" action={act('littleFrog')} use:enhance={crown(t.id, 'little')}>
-									<input type="hidden" name="id" value={t.id} /><button class="plain">Little frog</button>
+									<input type="hidden" name="id" value={t.id} /><button class="plain small-frog" title="Make little frog" aria-label="Make little frog: {t.title}">½🐸</button>
 								</form>
 							{/if}
 							<form method="POST" action={act('offToday')} use:enhance={move(t.id, 'dump')}>
 								<input type="hidden" name="id" value={t.id} />
-								<button class="arrow" aria-label="Back to the Dump: {t.title}">Dump →</button>
+								<button class="arrow" aria-label="Back to the Dump: {t.title}" title="Back to the Dump">→</button>
 							</form>
 						</div>
 					</li>
@@ -193,9 +208,25 @@
 		<!-- RIGHT: the Dump -->
 		<section class="dump" aria-label="The Dump">
 			<h2>Dump</h2>
-			{#if data.toSortCount}
-				<p class="small"><a href="/dump">{data.toSortCount} to sort</a> first.</p>
-			{/if}
+			{#each data.unsorted.filter((t) => !sortedAway[t.id]) as t (t.id)}
+				<div class="unsorted">
+					<div class="row">
+						<button type="button" class="arrow" aria-expanded={asking === t.id} aria-label="Sort and bump to {data.which}: {t.title}" onclick={() => (asking = asking === t.id ? null : t.id)}>←</button>
+						<div>
+							<div class="title">{t.title}</div>
+							<div class="meta needs">needs sorting</div>
+						</div>
+					</div>
+					{#if asking === t.id}
+						<form method="POST" action={act('sortAndPlan')} use:enhance={sortAndMove(t.id)} class="ask">
+							<input type="hidden" name="id" value={t.id} />
+							<input type="hidden" name="day" value={data.which} />
+							<SortChips key={t.id} categories={data.categories} suggestion={t.ai_suggestion} compact />
+							<button>Sort and move to {data.which}</button>
+						</form>
+					{/if}
+				</div>
+			{/each}
 			<ul class="tasks">
 				{#each dumpList as t (t.id)}
 					<li in:receive={{ key: t.id }} out:send={{ key: t.id }} animate:flip={{ duration: 250 }}>
@@ -211,7 +242,7 @@
 					</li>
 				{/each}
 			</ul>
-			{#if dumpList.length === 0}<p class="small">The Dump is empty.</p>{/if}
+			{#if dumpList.length === 0 && data.unsorted.length === 0}<p class="small">The Dump is empty.</p>{/if}
 		</section>
 	</div>
 </main>
@@ -235,7 +266,9 @@
 	.dump li { display: flex; gap: 0.5rem; align-items: flex-start; }
 	.title { font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
 	.meta, .small { font-size: 0.8rem; color: #4a5468; }
-	.btns { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
+	.btns { display: flex; flex-wrap: nowrap; gap: 0.2rem; margin-top: 0.25rem; }
+	.btns button { min-width: 1.9rem; padding: 0.2rem 0.35rem; font-size: 0.8rem; }
+	.btns .small-frog { font-size: 0.7rem; }
 	button { font: inherit; font-size: 0.8rem; padding: 0.3rem 0.55rem; border-radius: 0.45rem; border: none; background: #1f2a44; color: #fbf8f3; cursor: pointer; }
 	button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; }
 	button.arrow { background: #2f6b3a; font-weight: 700; }
@@ -261,6 +294,11 @@
 	.bar span { display: block; height: 100%; background: #1f2a44; }
 	.load.over .bar span { background: #9b2c2c; }
 	.bar i { position: absolute; top: 0; bottom: 0; width: 2px; background: #9b2c2c; }
+	.unsorted { padding: 0.45rem 0.4rem; border-bottom: 1px dashed #e4ddd1; }
+	.unsorted .row { display: flex; gap: 0.5rem; align-items: flex-start; }
+	.unsorted .arrow { min-width: 2.2rem; min-height: 2.2rem; font-size: 1rem; background: #c28f1a; }
+	.needs { color: #8a6a12; font-style: italic; }
+	.ask { margin-top: 0.4rem; display: grid; gap: 0.3rem; }
 	.estimate { font-style: italic; color: #8a6a12; }
 	.confirm { margin-top: 0.75rem; width: 100%; padding: 0.6rem; font-size: 0.95rem; }
 	.confirmed { color: #2f6b3a; font-weight: 600; }

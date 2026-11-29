@@ -33,6 +33,8 @@ export const taskActions = {
 		})
 	),
 	today: action((db, f) => tasks.planToday(db, id(f))),
+	acceptSuggestion: action((db, f) => tasks.acceptSuggestion(db, id(f))),
+	acceptAll: action((db) => tasks.acceptAllSuggestions(db)),
 	offToday: action((db, f) => tasks.takeOffToday(db, id(f))),
 	frog: action((db, f) => tasks.crownFrog(db, id(f))),
 	tick: action((db, f) => tasks.tick(db, id(f))),
@@ -51,6 +53,9 @@ export const habitTickActions = {
 /** The Plan screen and nightly review. */
 export const planActions = {
 	planOn: action((db, f) => tasks.planOn(db, id(f), f.get('day'))),
+	sortAndPlan: action((db, f) =>
+		tasks.sortAndPlan(db, id(f), { category_id: f.get('category_id'), rank: f.get('rank') }, f.get('day'))
+	),
 	littleFrog: action((db, f) => tasks.crownLittleFrog(db, id(f))),
 	shiftRank: action((db, f) => tasks.shiftRank(db, id(f), f.get('direction'))),
 	addEvent: action((db, f) => plan.addEvent(db, eventFields(f))),

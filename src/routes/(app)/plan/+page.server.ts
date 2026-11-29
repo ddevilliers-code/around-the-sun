@@ -32,7 +32,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const dump = timing.apply(open.data ?? [])
 		.filter((t) => (!t.planned_for || t.planned_for < today) && !needsSorting(t))
 		.sort(compareDump);
-	const toSortCount = (open.data ?? []).filter((t) => (!t.planned_for || t.planned_for < today) && needsSorting(t)).length;
+	// Unsorted items show in the Dump column too, marked "needs sorting": the ← asks two quick questions first.
+	const unsorted = (open.data ?? [])
+		.filter((t) => (!t.planned_for || t.planned_for < today) && needsSorting(t))
+		.sort((a, b) => a.created_at.localeCompare(b.created_at));
 
 	// Load check: unfinished tasks on the day + time allowances of habits due that day.
 	const dueHabits = (habits.data ?? []).filter((h) =>
@@ -58,7 +61,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		dayTasks: dayTasks.filter((t) => !t.done_at).sort(compareDump),
 		doneCount: dayTasks.filter((t) => t.done_at).length,
 		dump,
-		toSortCount,
+		unsorted,
 		habitCount: dueHabits.length,
 		check
 	};

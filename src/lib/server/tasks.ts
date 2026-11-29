@@ -220,6 +220,57 @@ export async function shiftRank(supabase: SupabaseClient, id: string, direction:
 	return r.found ? ok(`Now: ${next.label}.`) : no('Task not found.');
 }
 
+/**
+ * "✓ Looks right": takes the AI's suggested category, rank (and due date, if it
+ * gave one) for an item still in To sort. Your own choices are never overwritten.
+ */
+export async function acceptSuggestion(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+	if (!UUID.test(id)) return no('Task not found.');
+	const { data: t } = await supabase
+		.from('tasks')
+		.select('category_id, rank, due_date, ai_suggestion')
+		.eq('id', id)
+		.is('deleted_at', null)
+		.maybeSingle();
+	if (!t) return no('Task not found.');
+	const s = t.ai_suggestion as AiSuggestion | null;
+	const category = t.category_id ?? s?.category_id ?? null;
+	const rank = t.rank ?? s?.rank ?? null;
+	if (!category || !rank) return no('The AI wasn’t sure about this one: pick a category and rank.');
+	const r = await updateTask(supabase, id, { category_id: category, rank, due_date: t.due_date ?? s?.due_date ?? '' });
+	return r.ok ? ok('Sorted.') : r;
+}
+
+/** "Accept all suggestions": every To-sort item where the AI was sure. The rest stay for you. */
+export async function acceptAllSuggestions(supabase: SupabaseClient): Promise<TaskResult> {
+	const { data } = await supabase
+		.from('tasks')
+		.select('id, category_id, rank, ai_suggestion')
+		.is('deleted_at', null)
+		.is('done_at', null)
+		.not('ai_suggestion', 'is', null);
+	const candidates = (data ?? []).filter((t) => {
+		const s = t.ai_suggestion as AiSuggestion | null;
+		return (!t.category_id || !t.rank) && (t.category_id ?? s?.category_id) && (t.rank ?? s?.rank);
+	});
+	let sorted = 0;
+	for (const t of candidates) if ((await acceptSuggestion(supabase, t.id)).ok) sorted++;
+	return ok(sorted ? `Sorted ${sorted} item${sorted === 1 ? '' : 's'} using the AI’s suggestions.` : 'Nothing the AI was sure about: pick these yourself.');
+}
+
+/** The Plan screen's ← on an unsorted item: answer the two quick questions, then it moves onto the day. */
+export async function sortAndPlan(
+	supabase: SupabaseClient,
+	id: string,
+	fields: { category_id: unknown; rank: unknown },
+	which: unknown
+): Promise<TaskResult> {
+	if (!fields.category_id || !fields.rank) return no('Pick a category and a rank first.');
+	const r = await updateTask(supabase, id, { category_id: fields.category_id, rank: fields.rank });
+	if (!r.ok) return r;
+	return planOn(supabase, id, which);
+}
+
 export async function takeOffToday(supabase: SupabaseClient, id: string): Promise<TaskResult> {
 	const r = await setFields(supabase, id, { planned_for: null, is_frog: false, is_little_frog: false }, { notDeleted: true });
 	return r.found ? ok('Taken off today. It’s back in the Dump.') : no('Task not found.');

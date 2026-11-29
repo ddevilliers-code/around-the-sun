@@ -3,6 +3,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { shortDate } from '#lib/days.ts';
 	import GoalForm from './GoalForm.svelte';
+	import Icon from './Icon.svelte';
 
 	interface Props {
 		goal: {
@@ -26,7 +27,7 @@
 	}
 	let { goal, today, categories, levels, parents, onreach }: Props = $props();
 
-	let editOpen = $state(false);
+	let open = $state<'' | 'edit' | 'date'>('');
 	let leaving = $state(false);
 	const categoryName = $derived(categories.find((c) => c.id === goal.category_id)?.name ?? '');
 
@@ -53,76 +54,85 @@
 	};
 	const save: SubmitFunction = () => async ({ result, update }) => {
 		await update({ reset: false });
-		if (result.type === 'success') editOpen = false;
+		if (result.type === 'success') open = '';
 	};
 </script>
 
 {#if !leaving}
 	<li class:missed={goal.status === 'missed'}>
-		<div class="top">
-			<span class="title">{goal.title}</span>
-			<span class="by">{goal.status === 'missed' ? 'missed · was due' : 'by'} {shortDate(goal.target_date)}</span>
-		</div>
-		<div class="meta">
-			{categoryName}{goal.parentTitle ? ` · part of “${goal.parentTitle}”` : ''}{goal.misses
-				? ` · missed ${goal.misses} time${goal.misses === 1 ? '' : 's'} before`
-				: ''}
+		<!-- The key information on one line; small icons beside it; editing opens underneath. -->
+		<div class="line">
+			<div class="text">
+				<span class="title">{goal.title}</span>
+				<span class="meta">
+					<span class="by">{goal.status === 'missed' ? 'missed · was due' : 'by'} {shortDate(goal.target_date)}</span>
+					· {categoryName}{goal.parentTitle ? ` · part of “${goal.parentTitle}”` : ''}{goal.misses
+						? ` · missed ${goal.misses} time${goal.misses === 1 ? '' : 's'} before`
+						: ''}
+				</span>
+			</div>
+			<div class="icons">
+				<form method="POST" action="?/reach" use:enhance={reach}>
+					<input type="hidden" name="id" value={goal.id} />
+					<button class="reach" title="Reached it" aria-label="Reached it: {goal.title}">🎉</button>
+				</form>
+				{#if goal.status === 'missed'}
+					<button type="button" title="New date" aria-label="New date: {goal.title}" aria-expanded={open === 'date'} onclick={() => (open = open === 'date' ? '' : 'date')}><Icon name="calendar" /></button>
+				{/if}
+				<button type="button" title="Edit" aria-label="Edit: {goal.title}" aria-expanded={open === 'edit'} onclick={() => (open = open === 'edit' ? '' : 'edit')}><Icon name="pen" /></button>
+			</div>
 		</div>
 		{#if goal.progress.percent !== null}
 			<div class="bar" aria-hidden="true"><span style="width: {goal.progress.percent}%"></span></div>
 			<div class="meta">{goal.progress.parts.join(' · ')}</div>
 		{:else}
-			<div class="meta quiet">Nothing linked yet. Link tasks or habits to it from their Edit box.</div>
+			<div class="meta quiet">Nothing linked yet. Link tasks or habits to it from their edit box.</div>
 		{/if}
 		{#if goal.progress.allTasksDone && goal.status === 'active'}
-			<p class="ask">All linked tasks are done. Reached it?</p>
+			<p class="ask">All linked tasks are done. Reached it? Tap 🎉.</p>
 		{/if}
 
-		<div class="btns">
-			<form method="POST" action="?/reach" use:enhance={reach}>
-				<input type="hidden" name="id" value={goal.id} /><button>Reached it 🎉</button>
+		{#if open === 'date'}
+			<form method="POST" action="?/newDate" use:enhance={save} class="inline">
+				<input type="hidden" name="id" value={goal.id} />
+				<input type="date" name="target_date" min={today} required aria-label="New date" />
+				<button>Set new date</button>
 			</form>
-			{#if goal.status === 'missed'}
-				<form method="POST" action="?/newDate" use:enhance={save} class="inline">
-					<input type="hidden" name="id" value={goal.id} />
-					<input type="date" name="target_date" min={today} required aria-label="New date" />
-					<button class="plain">New date</button>
-				</form>
-			{/if}
-			<details bind:open={editOpen}>
-				<summary>Edit</summary>
-				<form method="POST" action="?/update" use:enhance={save} class="edit">
-					<input type="hidden" name="id" value={goal.id} />
-					<GoalForm {categories} {levels} {parents} {goal} />
-					<div class="btns">
-						<button>Save</button>
-						<button formaction="?/letGo" class="plain" onclick={() => (leaving = true)}>Let go</button>
-					</div>
-				</form>
-			</details>
-		</div>
+		{:else if open === 'edit'}
+			<form method="POST" action="?/update" use:enhance={save} class="edit">
+				<input type="hidden" name="id" value={goal.id} />
+				<GoalForm {categories} {levels} {parents} {goal} />
+				<div class="btns">
+					<button class="dark">Save</button>
+					<button formaction="?/letGo" class="plain" onclick={() => (leaving = true)}>Let go</button>
+					<button type="button" class="plain" onclick={() => (open = '')}>Close</button>
+				</div>
+			</form>
+		{/if}
 	</li>
 {/if}
 
 <style>
-	li { list-style: none; padding: 0.7rem 0; border-bottom: 1px solid #eee7dc; }
-	.top { display: flex; justify-content: space-between; gap: 0.75rem; }
-	.title { font-weight: 600; }
-	.by { font-size: 0.8rem; color: #4a5468; white-space: nowrap; }
+	li { list-style: none; padding: 0.5rem 0; border-bottom: 1px solid #eee7dc; }
+	.line { display: flex; align-items: center; gap: 0.5rem; }
+	.text { flex: 1; min-width: 0; display: grid; }
+	.title { font-weight: 600; overflow-wrap: anywhere; }
+	.meta { font-size: 0.78rem; color: #4a5468; margin-top: 0.1rem; }
 	li.missed .by { color: #9b2c2c; }
-	.meta { font-size: 0.82rem; color: #4a5468; margin-top: 0.15rem; }
 	.quiet { font-style: italic; }
-	.bar { height: 0.4rem; background: #eee7dc; border-radius: 0.2rem; margin-top: 0.4rem; overflow: hidden; }
+	.bar { height: 0.35rem; background: #eee7dc; border-radius: 0.2rem; margin-top: 0.35rem; overflow: hidden; }
 	.bar span { display: block; height: 100%; background: #2f6b3a; transition: width 0.4s ease; }
-	.ask { margin: 0.4rem 0 0; font-size: 0.85rem; color: #2f6b3a; font-weight: 600; }
-	.btns { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.45rem; }
-	.inline { display: flex; gap: 0.3rem; align-items: center; }
-	button, input { font: inherit; font-size: 0.82rem; padding: 0.3rem 0.6rem; border-radius: 0.45rem; }
-	button { border: none; background: #2f6b3a; color: #fbf8f3; cursor: pointer; }
-	button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; }
-	input { border: 1px solid #c9c2b6; }
-	details { font-size: 0.85rem; }
-	summary { cursor: pointer; color: #4a5468; }
+	.ask { margin: 0.3rem 0 0; font-size: 0.85rem; color: #2f6b3a; font-weight: 600; }
+	.icons { display: flex; align-items: center; gap: 0.1rem; flex: none; }
+	.icons button { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: none; background: none; color: #6b7280; border-radius: 0.4rem; cursor: pointer; }
+	.icons button.reach { font-size: 1rem; }
+	.icons button[aria-expanded='true'] { background: #eee7dc; color: #1f2a44; }
+	.inline { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.4rem; flex-wrap: wrap; }
 	.edit { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
-	.edit button:first-child { background: #1f2a44; }
+	.btns { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+	button, input { font: inherit; font-size: 0.85rem; }
+	.inline button, .btns button { padding: 0.35rem 0.7rem; border-radius: 0.45rem; border: none; background: #2f6b3a; color: #fbf8f3; cursor: pointer; }
+	.btns button.dark { background: #1f2a44; }
+	.btns button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; }
+	input { padding: 0.3rem 0.5rem; border-radius: 0.45rem; border: 1px solid #c9c2b6; }
 </style>

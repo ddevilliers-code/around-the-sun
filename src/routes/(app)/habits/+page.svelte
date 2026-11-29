@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
 	import HabitForm from '#lib/components/HabitForm.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -20,6 +21,9 @@
 	};
 	const isOn = (key: string, on: boolean) => flipped[key] ?? on;
 
+	// Which habit has its edit box open (tap the pen).
+	let editing = $state<string | null>(null);
+
 	const routineLabel = (v: string) => data.routines.find((r) => r.value === v)?.label ?? v;
 	const categoryName = (id: string) => data.categories.find((c) => c.id === id)?.name ?? '';
 </script>
@@ -37,27 +41,38 @@
 		<ul>
 			{#each data.active as h (h.id)}
 				<li>
-					<div class="top">
-						<span class="name">{h.name}</span>
+					<div class="line">
+						<div class="text">
+							<span class="name">{h.name}</span>
+							<span class="meta">
+								{routineLabel(h.routine)} · {h.schedule} · {categoryName(h.category_id)}{h.allowance_minutes ? ` · ${h.allowance_minutes} min` : ''}
+							</span>
+						</div>
+						<span class="dots" aria-label="Last 7 days">
+							{#each h.week as d (d.day)}<span class="dot {d.state}" title="{d.day}: {d.state}"></span>{/each}
+						</span>
 						<span class="score">{h.consistency === null ? '–' : `${h.consistency}%`}</span>
+						<button type="button" class="icon" title="Edit" aria-label="Edit: {h.name}" aria-expanded={editing === h.id} onclick={() => (editing = editing === h.id ? null : h.id)}><Icon name="pen" /></button>
 					</div>
-					<div class="meta">
-						{routineLabel(h.routine)} · {h.schedule} · {categoryName(h.category_id)}{h.allowance_minutes ? ` · ${h.allowance_minutes} min` : ''}
-					</div>
-					<div class="dots" aria-label="Last 7 days">
-						{#each h.week as d (d.day)}<span class="dot {d.state}" title="{d.day}: {d.state}"></span>{/each}
-					</div>
-					<details>
-						<summary>Edit</summary>
-						<form method="POST" action="?/update" class="edit" use:enhance={() => async ({ update }) => update({ reset: false })}>
+					{#if editing === h.id}
+						<form
+							method="POST"
+							action="?/update"
+							class="edit"
+							use:enhance={() => async ({ result, update }) => {
+								await update({ reset: false });
+								if (result.type === 'success') editing = null;
+							}}
+						>
 							<input type="hidden" name="id" value={h.id} />
 							<HabitForm categories={data.categories} routines={data.routines} goals={data.goals} habit={h} />
 							<div class="buttons">
 								<button>Save</button>
 								<button formaction="?/active" name="on" value="false" class="plain">Switch off</button>
+								<button type="button" class="plain" onclick={() => (editing = null)}>Close</button>
 							</div>
 						</form>
-					</details>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -116,17 +131,19 @@
 	section { margin-top: 1.75rem; }
 	ul { padding: 0; margin: 0; }
 	li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid #eee7dc; }
-	.top { display: flex; justify-content: space-between; }
+	.line { display: flex; align-items: center; gap: 0.5rem; }
+	.text { flex: 1; min-width: 0; display: grid; }
+	button.icon { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; background: none; color: #6b7280; border-radius: 0.4rem; }
+	button.icon[aria-expanded='true'] { background: #eee7dc; color: #1f2a44; }
 	.name { font-weight: 500; }
 	.score { font-weight: 600; color: #2f6b3a; }
 	.meta, .small { font-size: 0.85rem; color: #4a5468; }
-	.dots { display: flex; gap: 0.3rem; margin: 0.35rem 0; }
+	.dots { display: flex; gap: 0.2rem; flex: none; }
 	.dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 1px solid #c9c2b6; }
 	.dot.done { background: #2f6b3a; border-color: #2f6b3a; }
 	.dot.missed { background: #f0e2e2; border-color: #e0b4b4; }
 	.dot.today { border-color: #1f2a44; }
 	.dot.not-due { opacity: 0.35; }
-	summary { cursor: pointer; color: #4a5468; font-size: 0.9rem; }
 	.edit { display: grid; gap: 0.6rem; margin-top: 0.5rem; }
 	.buttons { display: flex; gap: 0.5rem; }
 	button { font: inherit; padding: 0.45rem 0.9rem; border-radius: 0.5rem; border: none; background: #1f2a44; color: #fbf8f3; cursor: pointer; }

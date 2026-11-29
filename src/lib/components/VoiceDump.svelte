@@ -26,10 +26,35 @@
 	let busy = $state(false);
 	let listening = $state(false);
 	let canListen = $state(false);
+	let micProblem = $state('');
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	let recognition: any = null;
+	// What was in the box before this round of talking started.
+	let before = '';
+
+	// The draft is saved on this device as you go, so a refresh, a dropped
+	// connection or the phone locking can't lose it. Cleared once it's sorted.
+	const DRAFT_KEY = 'ats-dump-draft';
+	let restored = false;
+	$effect(() => {
+		const t = text;
+		if (!restored) return;
+		try {
+			if (t.trim()) localStorage.setItem(DRAFT_KEY, t);
+			else localStorage.removeItem(DRAFT_KEY);
+		} catch {
+			// storage unavailable (e.g. private browsing): nothing to do
+		}
+	});
 
 	onMount(() => {
+		try {
+			const saved = localStorage.getItem(DRAFT_KEY);
+			if (saved && !text) text = saved;
+		} catch {
+			// storage unavailable
+		}
+		restored = true;
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const w = window as any;
 		const Rec = w.SpeechRecognition ?? w.webkitSpeechRecognition;
@@ -37,30 +62,75 @@
 		canListen = true;
 		recognition = new Rec();
 		recognition.continuous = true;
-		recognition.interimResults = false;
+		// Show words as they're heard (not only once the phone marks them "final"),
+		// so the box fills while you talk and nothing is lost if "final" never comes.
+		recognition.interimResults = true;
 		recognition.lang = 'en-AU';
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		recognition.onresult = (e: any) => {
-			for (let i = e.resultIndex; i < e.results.length; i++) {
-				if (e.results[i].isFinal) text = `${text}${text && !text.endsWith(' ') ? ' ' : ''}${e.results[i][0].transcript.trim()}`;
+			let heard = '';
+			for (let i = 0; i < e.results.length; i++) heard += `${e.results[i][0].transcript} `;
+			heard = heard.replace(/\s+/g, ' ').trim();
+			text = before && heard ? `${before} ${heard}` : before || heard;
+		};
+		recognition.onend = () => {
+			listening = false;
+			// "Sort it out" was pressed while recording: the last words have now arrived.
+			if (sendWhenStopped) sendNow();
+		};
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		recognition.onerror = (e: any) => {
+			listening = false;
+			if (sendWhenStopped) sendNow();
+			if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
+				micProblem = 'The microphone is blocked for this site. Allow it in your browser settings, or tap the microphone on your keyboard instead.';
+			} else if (e?.error === 'no-speech') {
+				micProblem = 'Didn’t hear anything. Try again, or use the microphone on your keyboard.';
 			}
 		};
-		recognition.onend = () => (listening = false);
-		recognition.onerror = () => (listening = false);
 	});
 
 	function toggleListening() {
 		if (!recognition) return;
+		micProblem = '';
 		if (listening) recognition.stop();
 		else {
-			recognition.start();
-			listening = true;
+			before = text.trim();
+			try {
+				recognition.start();
+				listening = true;
+			} catch {
+				micProblem = 'Couldn’t start listening. Tap the microphone on your keyboard instead.';
+			}
 		}
+	}
+
+	// "Sort it out" while recording: stop listening, wait for the phone to hand over
+	// the last words, then sort everything. (A short safety timer sends anyway if the
+	// phone never says it has stopped.)
+	let formEl = $state<HTMLFormElement | null>(null);
+	let sendWhenStopped = false;
+	let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+	function sendNow() {
+		sendWhenStopped = false;
+		if (safetyTimer) clearTimeout(safetyTimer);
+		safetyTimer = null;
+		setTimeout(() => {
+			if (text.trim()) formEl?.requestSubmit();
+			else busy = false;
+		}, 50);
+	}
+	function stopThenSort() {
+		busy = true;
+		sendWhenStopped = true;
+		recognition?.stop();
+		safetyTimer = setTimeout(() => {
+			if (sendWhenStopped) sendNow();
+		}, 2500);
 	}
 
 	const submit: SubmitFunction = () => {
 		busy = true;
-		if (listening) recognition?.stop();
 		return async ({ result: r, update }) => {
 			await update({ reset: false });
 			busy = false;
@@ -89,7 +159,7 @@
 		<p class="small quiet">AI budget {Math.floor(ai.percent)}% used this month.</p>
 	{/if}
 
-	<form method="POST" action="?/voiceDump" use:enhance={submit}>
+	<form method="POST" action="?/voiceDump" use:enhance={submit} bind:this={formEl}>
 		<input type="hidden" name="source" value={mode} />
 		<textarea
 			name="text"
@@ -108,8 +178,18 @@
 					<span class="small">Tip: tap the microphone on your keyboard to talk.</span>
 				{/if}
 			{/if}
-			<button disabled={busy || blockedAi || !text.trim()}>{busy ? 'Sorting…' : 'Sort it out'}</button>
+			{#if listening}
+				<button type="button" disabled={busy || blockedAi} onclick={stopThenSort}>{busy ? 'Sorting…' : 'Sort it out'}</button>
+			{:else}
+				<button disabled={busy || blockedAi || !text.trim()}>{busy ? 'Sorting…' : 'Sort it out'}</button>
+			{/if}
 		</div>
+		{#if micProblem}
+			<p class="small warn-soft">{micProblem}</p>
+		{/if}
+		{#if !busy && !text.trim() && !blockedAi}
+			<p class="small">{listening ? 'Listening… your words will appear in the box.' : 'Talk or type something first, then press Sort it out.'}</p>
+		{/if}
 	</form>
 
 	{#if result}
@@ -165,6 +245,7 @@
 	.result li { list-style: none; display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.25rem 0; }
 	.result li > span:nth-child(2) { flex: 1; }
 	.warn { color: #9b2c2c; font-weight: 600; }
+	.warn-soft { color: #9b2c2c; }
 	.flag { color: #8a6a12; }
 	.q { color: #1f2a44; font-style: italic; }
 </style>

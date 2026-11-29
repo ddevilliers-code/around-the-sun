@@ -32,6 +32,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 - Locally (phone size): Voice dump / Paste in box, keyboard-mic tip when speech recognition isn't available, AI spending meter with price source ✓
 - "+US$1 this month" (Dave's request, 29 Nov 2026): migration 0010 run on the test project; `tests/ai-boost.test.ts` passing (this month only, add-only, two-step, max 20/month, only an AI that's switched on, Bob can't, no agent can) ✓
 - Automated after the boost: 211/211 tests passing ✓
+- Dave's live-test fixes and requests (29 Nov 2026): "Sort it out" now stops the recording first and waits for the last words; words show as you talk and the draft is kept on the phone until sorted; To sort accepts AI suggestions in one tap (✓ Looks right / Accept all); nightly review starts with "Sort new items"; unsorted items show in the Plan's Dump column with two quick questions; compact one-line rows with icons and expandable editing across Dump, Today, Plan, Habits and Goals. `tests/sorting.test.ts` added; 218/218 passing; clicked through locally at phone size ✓
 - Still to do: migrations 0009 and 0010 on the real project, push, set the in-app cap, live try-out, Dave's sign-off (tests 3 and 4 separately)
 
 ## Supporting protections (Phase 4)

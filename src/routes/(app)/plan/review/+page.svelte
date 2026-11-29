@@ -4,6 +4,7 @@
 	import { fade } from 'svelte/transition';
 	import Notice from '#lib/components/Notice.svelte';
 	import { rankLabel } from '#lib/ranking.ts';
+	import SortChips from '#lib/components/SortChips.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -13,13 +14,19 @@
 	const leave = (id: string) => instant(() => (gone[id] = true), () => delete gone[id]);
 	const quiet = instant(() => {}, () => {});
 	const left = $derived(data.leftovers.filter((t) => !gone[t.id]));
+
+	// Step 1, one item at a time. Skip leaves it unsorted for another night.
+	let skipped = $state<Record<string, true>>({});
+	const toSort = $derived(data.unsorted.filter((t) => !gone[t.id] && !skipped[t.id]));
+	const current = $derived(toSort[0] ?? null);
 </script>
 
 <main>
 	<p><a href="/plan">← Plan</a></p>
 	<h1>Nightly review</h1>
 	<ol class="steps">
-		<li class="now">Leftovers</li>
+		<li class:now={!!current}>Sort new items</li>
+		<li class:now={!current}>Leftovers</li>
 		<li>Plan tomorrow</li>
 		<li>Load check</li>
 		<li>Confirm</li>
@@ -27,7 +34,29 @@
 	<Notice {form} />
 
 	<section>
-		<h2>1. Today’s leftovers</h2>
+		<h2>1. Sort new items</h2>
+		{#if current}
+			<p class="small">{toSort.length} to go. Pick a category and a rank (the AI’s guess is already picked when it had one). A due date is optional.</p>
+			{#key current.id}
+				<form method="POST" action="?/update" use:enhance={leave(current.id)} class="sort-card" in:fade={{ duration: 150 }}>
+					<input type="hidden" name="id" value={current.id} />
+					<div class="title">{current.title}</div>
+					{#if current.ai_suggestion?.question}<div class="q">? {current.ai_suggestion.question}</div>{/if}
+					<SortChips key={current.id} categories={data.categories} suggestion={current.ai_suggestion} />
+					<label class="date">Due date (optional) <input type="date" name="due_date" value={current.due_date ?? current.ai_suggestion?.due_date ?? ''} /></label>
+					<div class="btns">
+						<button>Save</button>
+						<button type="button" class="plain" onclick={() => (skipped[current.id] = true)}>Skip for now</button>
+					</div>
+				</form>
+			{/key}
+		{:else}
+			<p>{data.unsorted.length ? 'Done for tonight.' : 'Nothing new to sort. 🎉'}</p>
+		{/if}
+	</section>
+
+	<section>
+		<h2>2. Today’s leftovers</h2>
 		{#if left.length === 0}
 			<p>Nothing left over from today. 🎉</p>
 		{:else}
@@ -80,5 +109,10 @@
 	button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: 0.5rem; border: none; background: #1f2a44; color: #fbf8f3; cursor: pointer; }
 	button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; }
 	button.danger { color: #9b2c2c; border-color: #e0b4b4; }
+	.sort-card { display: grid; gap: 0.4rem; border: 1px solid #e4ddd1; border-radius: 0.6rem; padding: 0.75rem; }
+	.q { font-size: 0.85rem; font-style: italic; color: #1f2a44; }
+	.date { display: grid; gap: 0.2rem; font-size: 0.8rem; color: #4a5468; max-width: 12rem; }
+	.date input { font: inherit; padding: 0.3rem 0.5rem; border-radius: 0.45rem; border: 1px solid #c9c2b6; }
+	section { margin-top: 1.25rem; }
 	.next { display: block; margin-top: 1.5rem; text-align: center; padding: 0.7rem; border-radius: 0.5rem; background: #2f6b3a; color: #fbf8f3; text-decoration: none; font-weight: 600; }
 </style>

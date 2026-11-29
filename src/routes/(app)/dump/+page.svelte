@@ -1,5 +1,6 @@
 <script lang="ts">
 	import TaskRow from '#lib/components/TaskRow.svelte';
+	import SortRow from '#lib/components/SortRow.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import VoiceDump, { type VoiceResult } from '#lib/components/VoiceDump.svelte';
 	import { enhance } from '$app/forms';
@@ -39,12 +40,18 @@
 		<section>
 			<h2>To sort <span class="count">{data.toSort.length + saving.length}</span></h2>
 			<p class="small">Give each one a category and a rank. A due date is optional.</p>
+			{#if data.toSort.some((t) => t.ai_suggestion?.category_id && t.ai_suggestion?.rank)}
+				<form method="POST" action="?/acceptAll" use:enhance class="accept-all">
+					<button>✓ Accept all suggestions</button>
+					<span class="small">Items the AI wasn’t sure about stay here for you.</span>
+				</form>
+			{/if}
 			<ul>
 				{#each saving as title, i (i)}
 					<li class="saving">{title} <span class="small">saving…</span></li>
 				{/each}
 				{#each data.toSort as task (task.id)}
-					<TaskRow {task} categories={data.categories} place="to-sort" />
+					<SortRow {task} categories={data.categories} />
 				{/each}
 			</ul>
 		</section>
@@ -73,5 +80,7 @@
 	ul { padding: 0; margin: 0; }
 	.small { font-size: 0.9rem; color: #4a5468; }
 	.saving { list-style: none; padding: 0.6rem 0 0.6rem 2.35rem; color: #8a8f9c; border-bottom: 1px solid #eee7dc; }
+	.accept-all { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+	.accept-all button { background: #2f6b3a; }
 	.count { font-size: 0.9rem; font-weight: 400; color: #4a5468; }
 </style>
