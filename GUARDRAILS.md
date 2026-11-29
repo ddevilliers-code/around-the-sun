@@ -136,4 +136,4 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 
 ## To-do
 
-- The app won't open on Dave's iPhone yet (reported 28 Nov 2026). Cause not yet looked into.
+- ✅ Solved 29 Nov 2026: the app wouldn't open on Dave's phone ("404: DEPLOYMENT_NOT_FOUND"). Cause: the phone had saved an old one-off Vercel version address. Fix: open the project's main address (Vercel → Settings → Domains) and re-add the app from there. No code change needed.
