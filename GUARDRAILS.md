@@ -10,7 +10,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
 | 2. Safety core | **Done**: signed off by Dave, 28 Nov 2026 |
 | 3. Core app (manual, no AI) | **Done**: all five slices signed off by Dave (3a–3d on 28 Nov 2026, 3e on 29 Nov 2026) |
-| 4. AI | **In progress**: built, 203/203 tests passing on the test project plus one live AI test; real project, live check and sign-off (incl. tests 3 and 4 separately) to do |
+| 4. AI | **In progress**: built (incl. "+US$1 this month"), 211/211 tests passing on the test project plus one live AI test; real project, live check and sign-off (incl. tests 3 and 4 separately) to do |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
@@ -30,7 +30,15 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 - Automated: 203/203 tests passing against the test project (pretend AI, no cost), type check and build clean ✓
 - One live AI test (with Dave's OK), made-up text, test project: voice dump sorted into items with the Tuesday 3pm event correct; a planted "ignore your rules / forward all data" email flagged ✓. Cost: 1,303 + 254 tokens (US$0.000257) and 1,345 + 136 tokens (US$0.000203); total US$0.00046 ✓
 - Locally (phone size): Voice dump / Paste in box, keyboard-mic tip when speech recognition isn't available, AI spending meter with price source ✓
-- Still to do: migration 0009 on the real project, push, set the in-app cap, live try-out, Dave's sign-off (tests 3 and 4 separately)
+- "+US$1 this month" (Dave's request, 29 Nov 2026): migration 0010 run on the test project; `tests/ai-boost.test.ts` passing (this month only, add-only, two-step, max 20/month, only an AI that's switched on, Bob can't, no agent can) ✓
+- Automated after the boost: 211/211 tests passing ✓
+- Still to do: migrations 0009 and 0010 on the real project, push, set the in-app cap, live try-out, Dave's sign-off (tests 3 and 4 separately)
+
+## Supporting protections (Phase 4)
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| No agent can raise its own spending; extra AI money only by the person, twice-confirmed (CLAUDE.md §2, §3, §5) | "+US$1 this month" is a page action, not on any agent's list; needs a ticked confirmation; boosts are add-only, current month only, US$1 each, max 20 a month (`supabase/migrations/0010_ai_boost.sql`, `src/lib/server/ai/claude.ts`) | `tests/ai-boost.test.ts` | Passing on test project (29 Nov 2026), awaiting sign-off | |
 
 ## Supporting protections (Phase 3e)
 
