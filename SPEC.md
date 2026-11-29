@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.4 · 28 Nov 2026
+# Life Planner – Spec v0.5 · 29 Nov 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -70,7 +70,7 @@ Money, workouts, email and other areas come later as add-on modules.
 
 - Tap any task to start a count-up timer; actual time is logged.
 - Every task has an estimated duration:
-  - First estimate is a sensible guess (e.g. from general info).
+  - First estimate is a sensible guess (e.g. from general info). Until the AI phase, that's your own time or a 30-minute default labelled as an estimate; the AI guess comes in Phase 4.
   - It then learns from past runs of the same task.
   - It scales with a quantity variable (e.g. 10 emails takes longer than 2).
 - Time tracking is useful but not make-or-break.
@@ -302,3 +302,4 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
 - **v0.2 — 26 Nov 2026:** Matched to CLAUDE.md. Creating calendar events needs confirmation; push alerts limited to calendar reminders and things due; voice-dump exception worded to match; permissions wording clarified; empty "Later ideas" heading removed; build order added. Local SPEC.md is now the master copy. Reason: the two files disagreed, and Dave decided each point.
 - **v0.3 — 28 Nov 2026:** Added two Data and security to-dos: multi-factor login (ideally passkeys) and looking into passkeys-only login. Reason: stronger account protection; Dave's request.
 - **v0.4 — 28 Nov 2026:** Plan screen is two columns (day with a Today/Tomorrow switch, plus the Dump) with an arrow to bump items across; awake hours are a usual pattern that can be changed per day; tasks without a time count as 30 minutes, labelled as an estimate. Reason: Dave's add-later idea and decisions for slice 3c.
+- **v0.5 — 29 Nov 2026:** The "first estimate from general info" needs AI, so it moves to Phase 4; until then the first estimate is the time you set or the labelled 30-minute default. Reason: slice 3e has no AI.
