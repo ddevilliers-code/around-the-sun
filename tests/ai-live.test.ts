@@ -1,5 +1,5 @@
 // OPTIONAL: one real Claude call with made-up text, against the TEST project.
-// Skipped unless RUN_LIVE_AI=1 and ANTHROPIC_API_KEY are set, so normal test
+// Skipped unless RUN_LIVE_AI=1 and an ANTHROPIC_API_KEY is set (environment or .env), so normal test
 // runs never spend money. Cost: well under one US cent.
 import { describe, expect, it } from 'vitest';
 import Anthropic from '@anthropic-ai/sdk';
@@ -7,12 +7,24 @@ import { ensureTestUsers, signInAs } from './test-supabase.ts';
 import { resetAi } from './ai-helpers.ts';
 import { sortDump } from '../src/lib/server/ai/dump-sorter.ts';
 import type { Sender } from '../src/lib/server/ai/claude.ts';
+import { readFileSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-const live = process.env.RUN_LIVE_AI === '1' && !!process.env.ANTHROPIC_API_KEY;
+// The key comes from the environment or the local .env file (never from the code).
+function apiKey(): string | undefined {
+	if (process.env.ANTHROPIC_API_KEY) return process.env.ANTHROPIC_API_KEY;
+	const file = resolve(import.meta.dirname, '..', '.env');
+	if (!existsSync(file)) return undefined;
+	const line = readFileSync(file, 'utf8').split(/?
+/).find((l) => l.startsWith('ANTHROPIC_API_KEY='));
+	return line?.slice('ANTHROPIC_API_KEY='.length).trim() || undefined;
+}
+const key = apiKey();
+const live = process.env.RUN_LIVE_AI === '1' && !!key;
 
 // Same request as the app's real sender, but reading the key from the test environment.
 const send: Sender = async (model, req) => {
-	const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+	const client = new Anthropic({ apiKey: key });
 	const r = await client.messages.create({
 		model,
 		max_tokens: req.maxTokens,

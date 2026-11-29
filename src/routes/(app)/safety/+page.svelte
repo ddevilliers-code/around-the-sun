@@ -48,7 +48,7 @@
 			</ul>
 		{/if}
 		<p class="small">
-			Model: {data.ai.model}, US${data.ai.price.inputPerMTok} per million input tokens and US${data.ai.price.outputPerMTok} per million output tokens
+			Model: {data.ai.model}, US${data.ai.price.inputPerMTok.toFixed(2)} per million input tokens and US${data.ai.price.outputPerMTok.toFixed(2)} per million output tokens
 			(source: {data.ai.priceSource}). The cap resets on the 1st (UTC). The pause switch above also stops all AI.
 		</p>
 	</section>
