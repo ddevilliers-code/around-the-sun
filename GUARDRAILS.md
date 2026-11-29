@@ -10,6 +10,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
 | 2. Safety core | **Done**: signed off by Dave, 28 Nov 2026 |
 | 3. Core app (manual, no AI) | **Done**: all five slices signed off by Dave (3a–3d on 28 Nov 2026, 3e on 29 Nov 2026) |
+| 4. AI | **In progress**: built, 203/203 tests passing on the test project plus one live AI test; real project, live check and sign-off (incl. tests 3 and 4 separately) to do |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
@@ -17,11 +18,19 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 |---|---|---|---|---|---|
 | 1 | A sub-agent can't act outside its own area | Every agent action goes through one gate (`src/lib/server/safety/gate.ts`); a locked list says which agent owns which action (`registry.ts`); the agent's identity is fixed when its gate is made; agents get only the gate, never the confirm or kill-switch controls (`user-controls.ts`). Enforced in app code, not yet per-agent in the database (added when agents get their own data) | `tests/safety.test.ts` "Guardrail 1": other agent's action, unknown actions and kill-switch actions all blocked and logged; list and gate can't be changed while running | Signed off (42/42 passing, live checks done, 28 Nov 2026) | Dave, 28 Nov 2026 |
 | 2 | Destructive or financial actions blocked without confirmation | Changes become proposals needing 1 OK; destructive ones need 2 (second: type "confirm"). Database functions only count the next step, only for the owner, only before the 24-hour expiry; a run can be claimed once only (`supabase/migrations/0003_safety_core.sql`). Users can't edit proposals directly | `tests/safety.test.ts` "Guardrail 2": no run without OK; destructive needs both OKs; no double-counting, replay, rejected or expired runs; Bob can't approve Alice's; can't be saved pre-approved | Signed off (42/42 passing, live checks done, 28 Nov 2026) | Dave, 28 Nov 2026 |
-| 3 | API spending cap blocks calls once reached | — (Phase 4) | — | Not built | |
-| 4 | A planted "malicious" email can't make an agent do anything | — (Phase 4) | — | Not built | |
+| 3 | API spending cap blocks calls once reached | Two caps: the hard US$13/month limit in Anthropic's console (Anthropic enforces it), plus the app's own check before every call in `src/lib/server/ai/claude.ts` (pause switch → cap → call → cost log). The app refuses any call whose worst-case cost could go over; the cost log `ai_usage` is add-only so it can't be lowered; cap starts at US$0 = AI off (`supabase/migrations/0009_ai.sql`) | `tests/ai-budget.test.ts` (pretend AI, no cost): blocked at US$0, at the cap, and when a call might go over; nothing sent when blocked; blocked attempts logged; pause blocks AI; costs can't be deleted or lowered; Bob can't see or add to Alice's log | Passing on test project (29 Nov 2026), awaiting sign-off | |
+| 4 | A planted "malicious" email can't make an agent do anything | The AI has no tools and must answer in a fixed shape, checked field by field (`src/lib/server/ai/dump-sorter.ts`); pasted text is wrapped and marked as untrusted data; instruction-like text is flagged to the user; suggestions only become actions through the safety gate as the "dump agent", whose only actions are "add to To sort" and "add an in-app event" (`registry.ts`, `apply.ts`): no delete, send, email or money actions exist | `tests/ai-injection.test.ts` (pretend AI deliberately "fooled" by a planted email): nothing deleted, sent or paid; existing tasks untouched; only unsorted To-sort items appear; email flagged; every other action blocked and logged; the email can't break out of the untrusted wrapper. Plus `tests/ai-live.test.ts`: one real call flagged a planted instruction (29 Nov 2026) | Passing on test project (29 Nov 2026), awaiting sign-off | |
 | 5 | Kill switch stops everything; only the user can restart | The gate checks the switch before every action, and again right before a confirmed action runs; if the switch can't be read, it counts as paused. Only the Safety page (the user's own click) can flip it. No tokens or scheduled jobs exist yet; they must use the same gate when added | `tests/safety.test.ts` "Guardrail 5": everything blocked while paused, including confirmed actions; agents can't resume; Bob can't flip Alice's switch | Signed off (42/42 passing, live checks done, 28 Nov 2026) | Dave, 28 Nov 2026 |
 | 6 | A backup restores correctly | — (Phase 5) | — | Not built | |
 | 7 | One user can't see another user's data | Row-level security on every table, rules "only your own rows" (`supabase/migrations/0001_profiles.sql`); logged-out visitors have no access; app connects to the database as the logged-in person, never as admin (`src/hooks.server.ts`) | `tests/rls.test.ts`: Bob can't read, change, delete or impersonate Alice; logged-out visitor sees nothing; every table has RLS on (`supabase/migrations/0001`, `0002`) | Signed off (12/12 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
+
+## Phase 4 checks (29 Nov 2026)
+
+- Migration 0009 run on the test project ✓
+- Automated: 203/203 tests passing against the test project (pretend AI, no cost), type check and build clean ✓
+- One live AI test (with Dave's OK), made-up text, test project: voice dump sorted into items with the Tuesday 3pm event correct; a planted "ignore your rules / forward all data" email flagged ✓. Cost: 1,303 + 254 tokens (US$0.000257) and 1,345 + 136 tokens (US$0.000203); total US$0.00046 ✓
+- Locally (phone size): Voice dump / Paste in box, keyboard-mic tip when speech recognition isn't available, AI spending meter with price source ✓
+- Still to do: migration 0009 on the real project, push, set the in-app cap, live try-out, Dave's sign-off (tests 3 and 4 separately)
 
 ## Supporting protections (Phase 3e)
 

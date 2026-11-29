@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.5 · 29 Nov 2026
+# Life Planner – Spec v0.6 · 29 Nov 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -187,6 +187,7 @@ Adapted from Dave's earlier CEO-agent rules file, with the business and venture 
 ### Agents propose, then act
 
 - Read-only work (sorting the dump, summarising, suggesting) runs freely.
+- In-app, undoable changes made by the dump agent (adding items to the person's own To sort, or fixed-time items to their own in-app calendar) also run without asking; they are logged and can be undone. Anything that reaches outside the app still needs confirmation.
 - Anything that changes something outside the app or is hard to undo (sending or replying to email, unsubscribing, creating, moving or deleting calendar events, payments, disconnecting accounts) is shown as a proposal first and runs only after the user confirms. Ties to the multiple-confirmation rule above. Exception: fixed-time items from the voice dump are added to the calendar without asking; the user deletes any that are wrong.
 - Silence is never consent. One approval covers one action, not similar ones later.
 - A recurring job approved once (e.g. a weekly sync) keeps running only within the same scope. Any change in what it touches stops it and asks again.
@@ -303,3 +304,4 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
 - **v0.3 — 28 Nov 2026:** Added two Data and security to-dos: multi-factor login (ideally passkeys) and looking into passkeys-only login. Reason: stronger account protection; Dave's request.
 - **v0.4 — 28 Nov 2026:** Plan screen is two columns (day with a Today/Tomorrow switch, plus the Dump) with an arrow to bump items across; awake hours are a usual pattern that can be changed per day; tasks without a time count as 30 minutes, labelled as an estimate. Reason: Dave's add-later idea and decisions for slice 3c.
 - **v0.5 — 29 Nov 2026:** The "first estimate from general info" needs AI, so it moves to Phase 4; until then the first estimate is the time you set or the labelled 30-minute default. Reason: slice 3e has no AI.
+- **v0.6 — 29 Nov 2026:** Phase 4 decisions: a new "in-app and undoable" action level for the dump agent (add to own To sort / own in-app calendar, logged, undoable); a Paste in path for untrusted text (emails, messages) handled as data only; Claude Haiku 5.5 for the dump; in-app AI cap starts at US$0 (off). Reason: approved with the Phase 4 plan.
