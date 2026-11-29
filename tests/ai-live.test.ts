@@ -15,7 +15,8 @@ function apiKey(): string | undefined {
 	if (process.env.ANTHROPIC_API_KEY) return process.env.ANTHROPIC_API_KEY;
 	const file = resolve(import.meta.dirname, '..', '.env');
 	if (!existsSync(file)) return undefined;
-	const line = readFileSync(file, 'utf8').split(/?
+	const line = readFileSync(file, 'utf8').split('
+').map((l) => l.replace('', '')).find((l) => l.startsWith('ANTHROPIC_API_KEY='));
 /).find((l) => l.startsWith('ANTHROPIC_API_KEY='));
 	return line?.slice('ANTHROPIC_API_KEY='.length).trim() || undefined;
 }
