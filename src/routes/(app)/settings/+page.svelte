@@ -1,19 +1,26 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Fold from '#lib/components/Fold.svelte';
+	import { APPEARANCES, currentAppearance, parseAppearance } from '#lib/appearance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	// Switching the look applies straight away on this device, then saves.
-	const applyTheme: SubmitFunction = ({ formData }) => {
-		const t = String(formData.get('theme') ?? 'system');
-		document.documentElement.dataset.theme = t;
-		return async ({ update }) => update({ reset: false });
-	};
-	const applyLook: SubmitFunction = ({ formData }) => {
-		document.documentElement.dataset.look = String(formData.get('look') ?? 'sci-fi');
-		return async ({ update }) => update({ reset: false });
+	let picked = $state<string | null>(null);
+	const shownLook = $derived(picked ?? currentAppearance(data.settings.look, data.settings.theme).value);
+	const applyAppearance: SubmitFunction = ({ formData }) => {
+		const a = parseAppearance(formData.get('appearance'));
+		if (a) {
+			picked = a.value;
+			document.documentElement.dataset.look = a.look;
+			document.documentElement.dataset.theme = a.theme;
+		}
+		return async ({ update }) => {
+			await update({ reset: false });
+			picked = null;
+		};
 	};
 	const keep: SubmitFunction = () => async ({ update }) => update({ reset: false });
 	const label = (f: string) => f.replace(/_/g, ' ');
@@ -23,19 +30,13 @@
 	<h1>Settings</h1>
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
 
-	<section>
-		<h2>Look</h2>
-		<form method="POST" action="?/look" use:enhance={applyLook} class="seg two" aria-label="Style">
-			{#each [['sci-fi', 'Sci-fi'], ['clean', 'Clean']] as [value, text] (value)}
-				<button name="look" {value} class:on={data.settings.look === value} aria-pressed={data.settings.look === value}>{text}</button>
+	<Fold key="settings-look" title="Look">
+		<form method="POST" action="?/appearance" use:enhance={applyAppearance} class="seg four" aria-label="Look">
+			{#each APPEARANCES as a (a.value)}
+				<button name="appearance" value={a.value} class:on={shownLook === a.value} aria-pressed={shownLook === a.value}>{a.label}</button>
 			{/each}
 		</form>
-		<form method="POST" action="?/theme" use:enhance={applyTheme} class="seg" aria-label="Look">
-			{#each [['dark', 'Dark'], ['light', 'Light'], ['system', 'Follow my phone']] as [value, text] (value)}
-				<button name="theme" {value} class:on={data.settings.theme === value} aria-pressed={data.settings.theme === value}>{text}</button>
-			{/each}
-		</form>
-	</section>
+	</Fold>
 
 	<section class:paused={data.paused} class="panel switch" class:attention={data.paused}>
 		<h2>Pause all AI and syncs</h2>
@@ -48,8 +49,7 @@
 		{/if}
 	</section>
 
-	<section>
-		<h2>Categories</h2>
+	<Fold key="settings-categories" title="Categories">
 		<p class="small">Hidden ones don’t show when you pick a category. Tasks already filed under one keep it.</p>
 		<ul class="cats">
 			{#each data.categories as c (c.id)}
@@ -63,20 +63,18 @@
 				</li>
 			{/each}
 		</ul>
-	</section>
+	</Fold>
 
-	<section>
-		<h2>Awake hours (usual)</h2>
+	<Fold key="settings-awake-hours-usual" title="Awake hours (usual)">
 		<form method="POST" action="?/awake" use:enhance={keep} class="row">
 			<label>Up <input type="time" name="wake" value={data.usualWake} required /></label>
 			<label>Bed <input type="time" name="sleep" value={data.usualSleep} required /></label>
 			<button>Save</button>
 		</form>
 		<p class="small">Any single day can still be changed on the Plan screen.</p>
-	</section>
+	</Fold>
 
-	<section>
-		<h2>Work and pay</h2>
+	<Fold key="settings-work-and-pay" title="Work and pay">
 		<form method="POST" action="?/work" use:enhance={keep} class="grid">
 			<label>
 				Work mode
@@ -97,36 +95,93 @@
 			<label>A recent payday <input type="date" name="pay_anchor" value={data.settings.pay_anchor} /></label>
 			<div><button>Save</button></div>
 		</form>
-	</section>
+	</Fold>
 
-	<section>
-		<h2>Food likes and dislikes</h2>
+	<Fold key="settings-food-likes-and-dislikes" title="Food likes and dislikes">
 		<form method="POST" action="?/food" use:enhance={keep} class="grid">
 			<label>Likes <textarea name="food_likes" rows="2" maxlength="1000" placeholder="e.g. spicy food, salmon, air-fryer chips">{data.settings.food_likes}</textarea></label>
 			<label>Dislikes <textarea name="food_dislikes" rows="2" maxlength="1000" placeholder="e.g. mushrooms, coriander">{data.settings.food_dislikes}</textarea></label>
 			<div><button>Save</button></div>
 		</form>
-	</section>
+	</Fold>
 
-	<section>
-		<h2>Backups</h2>
+	<Fold key="settings-backups" title="Backups">
 		<p class:warn={data.backup.state === 'problem'}>{data.backup.detail}</p>
 		{#if data.backup.lastOk}<p class="small">Last checked backup: {new Date(data.backup.lastOk).toLocaleString()}</p>{/if}
 		<p class="small">Every night your data is encrypted and stored separately (Cloudflare R2). A backup only counts once it has been read back and checked.</p>
-	</section>
+	</Fold>
 
-	<section>
-		<h2>Connected accounts</h2>
+	<Fold key="settings-connected-accounts" title="Connected accounts">
+		<div class="google">
+			<h3>Google Calendar <span class="small">(test account only, until the safety sign-off)</span></h3>
+			{#if data.google.note}<p class="note" role="status">{data.google.note}</p>{/if}
+			{#if !data.google.setUp}
+				<p class="small">Not set up on the server yet (the Google settings aren’t in place).</p>
+			{:else if !data.google.connected}
+				<p class="small">Reads events from the calendars you choose; writes your work blocks and app events only into a calendar called “Around the Sun”. You approve that before anything syncs.</p>
+				<a class="btn" href="/settings/google/start" data-sveltekit-reload>Connect Google Calendar</a>
+			{:else}
+				<p class="small">Connected{data.google.email ? ` as ${data.google.email}` : ''}.</p>
+
+				{#if data.google.pendingDisconnect}
+					{@const p = data.google.pendingDisconnect}
+					<div class="ask danger-box" role="group" aria-label="Disconnect Google Calendar">
+						<p>Disconnect Google Calendar? This cancels the app’s access at Google and forgets the key and the copied events. (OK {p.confirmations_given + 1} of 2)</p>
+						<form method="POST" action="?/googleConfirm" use:enhance={keep} class="row">
+							<input type="hidden" name="id" value={p.id} />
+							<input type="hidden" name="step" value={p.confirmations_given + 1} />
+							<button class="danger-fill">{p.confirmations_given === 0 ? 'Yes, disconnect' : 'Really disconnect'}</button>
+							<button formaction="?/googleCancel" class="plain">Cancel</button>
+						</form>
+					</div>
+				{:else if data.google.pendingApprove}
+					{@const p = data.google.pendingApprove}
+					<div class="ask" role="group" aria-label="Approve Google sync">
+						<p><strong>Approve this sync?</strong> Read events from: {data.google.calendars.filter((c) => ((p.params as { calendars?: string[] } | null)?.calendars ?? []).includes(c.id)).map((c) => c.name).join(', ') || 'no calendars (writing only)'}. Write your work blocks and app events into “Around the Sun” only. Nothing else. If you change what it reads, it stops and asks again.</p>
+						<form method="POST" action="?/googleConfirm" use:enhance={keep} class="row">
+							<input type="hidden" name="id" value={p.id} />
+							<input type="hidden" name="step" value="1" />
+							<input type="hidden" name="then" value="sync" />
+							<button>Yes, start syncing</button>
+							<button formaction="?/googleCancel" class="plain">Cancel</button>
+						</form>
+					</div>
+				{:else}
+					<form method="POST" action="?/googleApprove" use:enhance={keep} class="cals">
+						<p class="small">{data.google.approvedAt ? 'Reading from (changing this stops syncing until you approve again):' : 'Choose which calendars to read from:'}</p>
+						{#each data.google.calendars as c (c.id)}
+							<label class="cal"><input type="checkbox" name="calendars" value={c.id} checked={data.google.approved.includes(c.id)} /> {c.name}</label>
+						{:else}
+							<p class="small">No calendars found yet.</p>
+						{/each}
+						<div class="row">
+							<button>{data.google.approvedAt ? 'Change and approve again' : 'Approve…'}</button>
+							<button formaction="?/googleList" class="plain">Refresh list</button>
+						</div>
+					</form>
+				{/if}
+
+				{#if data.google.approvedAt && !data.google.pendingApprove}
+					<p class="small">
+						Syncing. Last synced: {data.google.lastSync ? new Date(data.google.lastSync).toLocaleString() : 'not yet'}.
+						{#if data.google.lastError}<span class="warn">Problem: {data.google.lastError}</span>{/if}
+					</p>
+					<form method="POST" action="?/googleSyncNow" use:enhance={keep}><button class="plain">Sync now</button></form>
+				{/if}
+				{#if !data.google.pendingDisconnect}
+					<form method="POST" action="?/googleDisconnect" use:enhance={keep}><button class="plain danger">Disconnect…</button></form>
+				{/if}
+			{/if}
+		</div>
 		<ul class="accounts">
 			{#each data.accounts as a (a.name)}
 				<li><span>{a.name}</span><span class="small">{a.status}</span></li>
 			{/each}
 		</ul>
 		<p class="small">Real accounts are only connected after all 7 safety tests pass and you sign off. Each will have a two-step Disconnect here.</p>
-	</section>
+	</Fold>
 
-	<section>
-		<h2>AI spending</h2>
+	<Fold key="settings-ai-spending" title="AI spending">
 		<p>
 			This month: <strong>US${data.ai.spentUsd.toFixed(4)}</strong> of US${data.ai.capUsd.toFixed(2)}
 			{#if data.ai.capUsd > 0}({Math.floor(data.ai.percent)}%){/if}
@@ -171,13 +226,12 @@
 				output tokens (source: {data.ai.priceSource}). The cap resets on the 1st (UTC).
 			</p>
 		{/if}
-	</section>
+	</Fold>
 
-	<section>
-		<h2>Account</h2>
+	<Fold key="settings-account" title="Account">
 		<p class="small">Logged in as {data.email}. Passkeys (Face ID / fingerprint) come in a later section; the email link stays as a backup.</p>
 		<p class="small"><a href="/safety">Safety: activity log and actions waiting for your OK →</a></p>
-	</section>
+	</Fold>
 </main>
 
 <style>
@@ -192,7 +246,20 @@
 	.cats .toggle { font: inherit; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--accent); color: var(--on-accent); cursor: pointer; min-width: 4.5rem; }
 	.cats li.off .toggle { background: none; color: var(--muted); }
 	.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); }
-	.seg.two { grid-template-columns: repeat(2, 1fr); margin-bottom: 0.5rem; }
+	.google { display: grid; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
+	.google h3 { margin: 0; font-size: 0.95rem; }
+	.google .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+	.google .btn { justify-self: start; padding: 0.45rem 0.9rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); text-decoration: none; }
+	.google .ask { border: 1px solid var(--accent); padding: 0.6rem 0.75rem; display: grid; gap: 0.4rem; }
+	.google .ask p { margin: 0; font-size: 0.9rem; }
+	.google .danger-box { border-color: var(--danger); background: var(--danger-soft); }
+	.google .cals { display: grid; gap: 0.3rem; }
+	.google .cal { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
+	.google .warn { color: var(--danger); }
+	.google button.danger-fill { background: var(--danger); color: var(--on-accent); }
+	.google button.plain.danger { color: var(--danger); border-color: var(--danger); justify-self: start; }
+	.seg.four { grid-template-columns: repeat(4, 1fr); }
+	@media (max-width: 420px) { .seg.four { grid-template-columns: repeat(2, 1fr); } }
 	.seg button { background: none; color: var(--muted); border: none; padding: 0.6rem 0.4rem; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
 	.seg button + button { border-left: 1px solid var(--line); }
 	.seg button.on { background: var(--accent); color: var(--on-accent); }

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Fold from '#lib/components/Fold.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import HabitForm from '#lib/components/HabitForm.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -25,7 +26,6 @@
 	let editing = $state<string | null>(null);
 	// Delete asks twice: which habit is showing the "for good?" question.
 	let confirming = $state<string | null>(null);
-	const levelName = (r: number | null) => (r === 1 ? 'bare minimum' : r === 2 ? 'good' : r === 3 ? 'fully done' : '');
 
 	const routineLabel = (v: string) => data.routines.find((r) => r.value === v)?.label ?? v;
 	const categoryName = (id: string) => data.categories.find((c) => c.id === id)?.name ?? '';
@@ -35,8 +35,7 @@
 	<h1>Habits</h1>
 	<Notice {form} />
 
-	<section>
-		<h2>Your habits</h2>
+	<Fold key="habits-your-habits" title="Your habits">
 		{#if data.active.length === 0}
 			<p class="small">None yet. Switch some on below, or add your own.</p>
 		{/if}
@@ -55,7 +54,7 @@
 					</div>
 					<div class="history" role="img" aria-label="Last 4 weeks of {h.name}">
 						{#each h.history as d (d.day)}
-							<span class="cell {d.state} l{d.rating ?? 0}" title="{d.day}: {d.state === 'done' ? levelName(d.rating) : d.state.replace('-', ' ')}"><i></i></span>
+							<span class="cell {d.state}" title="{d.day}: {d.state.replace('-', ' ')}"></span>
 						{/each}
 					</div>
 					{#if editing === h.id}
@@ -95,11 +94,10 @@
 				</li>
 			{/each}
 		</ul>
-		<p class="small">The % is the last 4 weeks: days done ÷ days it was due (for “times a week”, weeks the target was met). The squares are the last 4 weeks: ⅓ red = bare minimum, ⅔ orange = good, full green = fully done; faint = not due.</p>
-	</section>
+		<p class="small">The % is the last 4 weeks: days done ÷ days it was due (for “times a week”, weeks the target was met). The squares are the last 4 weeks: filled = done; faint = not due.</p>
+	</Fold>
 
-	<section>
-		<h2>Starter habits</h2>
+	<Fold key="habits-starter-habits" title="Starter habits">
 		<p class="small">Switch on any you want. You can change them afterwards.</p>
 		<ul class="library">
 			{#each data.library as item (item.key)}
@@ -116,19 +114,17 @@
 				</li>
 			{/each}
 		</ul>
-	</section>
+	</Fold>
 
-	<section>
-		<h2>Add your own</h2>
+	<Fold key="habits-add-your-own" title="Add your own">
 		<form method="POST" action="?/add" class="edit" use:enhance>
 			<HabitForm categories={data.categories} routines={data.routines} goals={data.goals} />
 			<div class="buttons"><button>Add habit</button></div>
 		</form>
-	</section>
+	</Fold>
 
 	{#if data.inactive.length}
-		<section>
-			<h2>Switched off</h2>
+		<Fold key="habits-switched-off" title="Switched off">
 			<ul>
 				{#each data.inactive as h (h.id)}
 					<li class="off">
@@ -141,13 +137,12 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
+		</Fold>
 	{/if}
 </main>
 
 <style>
 	main { max-width: 40rem; margin: 0 auto; padding: 0 1.5rem; }
-	section { margin-top: 1.75rem; }
 	ul { padding: 0; margin: 0; }
 	li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
 	.line { display: flex; align-items: center; gap: 0.5rem; }
@@ -157,13 +152,10 @@
 	.name { font-weight: 500; }
 	.score { font-weight: 600; color: var(--accent-text); }
 	.meta, .small { font-size: 0.85rem; color: var(--muted); }
-	/* History: one square per day for 4 weeks, filled ⅓ / ⅔ / full in red / orange / green. */
+	/* History: one square per day for 4 weeks, filled in the accent colour when done. */
 	.history { display: grid; grid-template-columns: repeat(28, 1fr); gap: 2px; margin-top: 0.4rem; max-width: 26rem; }
-	.cell { position: relative; aspect-ratio: 1; border: 1px solid var(--line); overflow: hidden; }
-	.cell i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
-	.cell.l1 i { height: 33.4%; background: var(--rank-hi); }
-	.cell.l2 i { height: 66.7%; background: var(--level-mid); }
-	.cell.l3 i { height: 100%; background: var(--rank-lo); }
+	.cell { aspect-ratio: 1; border: 1px solid var(--line); }
+	.cell.done { background: var(--accent); border-color: var(--accent); }
 	.cell.missed { border-color: var(--muted); }
 	.cell.today { border-color: var(--accent); }
 	.cell.not-due, .cell.before { opacity: 0.3; }

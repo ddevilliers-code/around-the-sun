@@ -33,6 +33,26 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 - Migration 0011 run on the test project; 230/230 tests passing; clicked through at phone size in dark and light ✓
 - Not in this section: passkeys (later section)
 
+## Batch C part 2: Google Calendar sync (30 Nov 2026, plan approved by Dave)
+
+- **Decision (Dave, 30 Nov 2026):** no test Google account. The live Google check happens with Dave's **real** Google account, **only after** the Gate (all 7 tests signed off). So the sign-offs come first.
+- **Built:**
+  - calendar agent (`calendar.list`, `calendar.approve` (1 OK), `calendar.pull`, `calendar.push` (new "standing" rule: runs only while your approval covers it), `calendar.disconnect` (2 OKs))
+  - key encrypted with AES-256-GCM (`TOKEN_ENCRYPTION_KEY`, env only)
+  - sign-in with a one-time state check
+  - writes only to the app's own "Around the Sun" calendar
+  - pause switch stops sync
+  - Google titles treated as untrusted text
+  - migration `0017_google_calendar.sql`
+  - tests in `tests/google.test.ts` (pretend Google)
+- **Checked:**
+  - 0017 on the test project ✓
+  - 12 Google tests pass with the pretend Google ✓
+  - full suite 311 passing; the one failure (the planted-event test picking up other test files' log entries) was narrowed to the calendar agent, and it passes again ✓
+  - Part A clicked through: four looks, Settings folds remembered, habit done / not done, wheels ✓
+  - Note: during the click-through a tap after the page shifted pressed "Pause everything" for Test Alice (test project only); it was switched back on straight away.
+- **Still to do (after the Gate):** connect Dave's real Google account on the live app, and check it can't write to any calendar except "Around the Sun"
+
 ## Batch C part 1: Work blocks and the Calendar tab (30 Nov 2026, plan approved by Dave)
 
 | Rule | How it's enforced | Test that proves it |

@@ -88,6 +88,15 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 	);
 
 	const backup = await backupStatus(supabase);
+	// One quiet line for Google Calendar, only if it's connected.
+	const { data: gc } = await supabase.from('connections').select('approved_at, last_sync_at, last_error').eq('provider', 'google').maybeSingle();
+	const googleLine = !gc
+		? ''
+		: gc.last_error
+			? ` · Google Calendar: problem (${gc.last_error})`
+			: !gc.approved_at
+				? ' · Google Calendar: connected, not approved yet'
+				: ` · Google Calendar: last synced ${gc.last_sync_at ? gc.last_sync_at.slice(0, 16).replace('T', ' ') + ' UTC' : 'not yet'}`;
 	return {
 		today,
 		week,
@@ -101,7 +110,7 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 		}),
 		review: review.data ?? null,
 		checkins: checkins.data ?? [],
-		health: backup.detail,
+		health: backup.detail + googleLine,
 		duplicates: findDuplicates(open.data ?? [], dis('duplicate')),
 		patterns: findHabitPatterns(doneRecent.data ?? [], (habits.data ?? []).map((h) => h.name), dis('habit_pattern')),
 		missed: missedWhy

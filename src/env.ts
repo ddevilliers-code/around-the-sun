@@ -27,5 +27,18 @@ export const variables = defineEnvVars({
 	ANTHROPIC_API_KEY: {
 		description: 'Claude API key (secret, server only). Missing = AI off.',
 		schema: (value) => (value ? value : undefined)
+	},
+	// Google Calendar (batch C part 2). Missing = the Google button says it isn't set up yet.
+	GOOGLE_CLIENT_ID: {
+		description: 'Google OAuth client id (server only). Missing = Google not set up.',
+		schema: (value) => (value ? value : undefined)
+	},
+	GOOGLE_CLIENT_SECRET: {
+		description: 'Google OAuth client secret (secret, server only).',
+		schema: (value) => (value ? value : undefined)
+	},
+	TOKEN_ENCRYPTION_KEY: {
+		description: 'Encrypts stored Google keys: 32 random bytes, base64 (secret, server only).',
+		schema: (value) => (value ? value : undefined)
 	}
 });

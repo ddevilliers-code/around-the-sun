@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.9 · 30 Nov 2026
+# Life Planner – Spec v0.10 · 30 Nov 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -408,3 +408,15 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
   - **Pay from shift hours:** still parked.
 
   Reason: Dave's answers when planning batch C.
+- **v0.10 — 30 Nov 2026:** Batch C part 2:
+  - **Habits** are done or not done. One tap fills the box in the accent colour; older part-done ticks count as done.
+  - **Look** is four plain choices: Clean dark, Clean light, Sci-fi dark and Sci-fi light. "Follow my phone" is gone.
+  - **Settings and the Habits tab** have sections that fold.
+  - **Wheel pickers** are used for times and lengths.
+  - **Google Calendar:**
+    - It reads only the calendars you approve and writes only into its own "Around the Sun" calendar.
+    - It's a recurring job you approve once; changing what it reads stops it until you approve again. The pause switch stops it.
+    - Disconnect needs two OKs. The key is stored encrypted.
+    - It connects only after the Gate, using Dave's real account; there is no test account.
+
+  Reason: Dave's ADD-LATER notes and the batch C part 2 plan.

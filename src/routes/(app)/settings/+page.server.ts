@@ -7,6 +7,11 @@ import { dayInfo, setAwake, todayAndTomorrow } from '#lib/server/plan.ts';
 import { backupStatus } from '#lib/server/backup/status.ts';
 import { loadCategories } from '#lib/server/task-actions.ts';
 import { setCategoryHidden } from '#lib/server/tasks.ts';
+import { parseAppearance } from '#lib/appearance.ts';
+import { googleConfig } from '#lib/server/google/client.ts';
+import { getConnection, syncIfDue, withdrawApproval } from '#lib/server/google/sync.ts';
+import { createGate } from '#lib/server/safety/gate.ts';
+import { confirmProposal, rejectProposal } from '#lib/server/safety/user-controls.ts';
 
 const THEMES = ['system', 'dark', 'light'] as const;
 const LOOKS = ['sci-fi', 'clean'] as const;
@@ -14,18 +19,21 @@ const WORK_MODES = ['employee', 'self_employed', 'hybrid'] as const;
 const PAY_CYCLES = ['weekly', 'fortnightly', 'monthly'] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
-	const [profile, safety, ai, usage, info, backup, categories] = await Promise.all([
+	const [profile, safety, ai, usage, info, backup, categories, gconf, gconn, gprops] = await Promise.all([
 		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes').maybeSingle(),
 		db.from('safety_settings').select('ai_paused').maybeSingle(),
 		budget(db),
 		db.from('ai_usage').select('feature, input_tokens, output_tokens, cost_usd').gte('at', monthStartIso()),
 		dayInfo(db, today),
 		backupStatus(db),
-		loadCategories(db)
+		loadCategories(db),
+		googleConfig().catch(() => null),
+		getConnection(db),
+		db.from('proposals').select('id, action, params, confirmations_needed, confirmations_given').eq('agent', 'calendar').eq('status', 'pending').order('created_at', { ascending: false })
 	]);
 	const byFeature = new Map<string, { calls: number; tokens: number; cost: number }>();
 	for (const c of usage.data ?? []) {
@@ -37,6 +45,28 @@ export const load: PageServerLoad = async ({ locals }) => {
 		email: locals.user.email ?? '',
 		backup,
 		categories,
+		// Google Calendar (TEST account until the Gate). The key itself is never sent to the page.
+		google: {
+			setUp: !!gconf,
+			connected: !!gconn,
+			email: gconn?.account_email ?? null,
+			calendars: gconn?.calendars ?? [],
+			approved: gconn?.approved_calendars ?? [],
+			approvedAt: gconn?.approved_at ?? null,
+			lastSync: gconn?.last_sync_at ?? null,
+			lastError: gconn?.last_error ?? null,
+			pendingApprove: (gprops.data ?? []).find((p) => p.action === 'calendar.approve') ?? null,
+			pendingDisconnect: (gprops.data ?? []).find((p) => p.action === 'calendar.disconnect') ?? null,
+			// After Google's sign-in page sends you back.
+			note:
+				{
+					connected: 'Connected. Now choose which calendars to read and approve.',
+					refused: 'That sign-in didn’t come from this app, so it was refused.',
+					cancelled: 'Sign-in cancelled. Nothing was connected.',
+					failed: 'Google sign-in didn’t work. Try again.',
+					'not-set-up': 'Google isn’t set up on the server yet.'
+				}[url.searchParams.get('google') ?? ''] ?? null
+		},
 		settings: {
 			theme: profile.data?.theme ?? 'system',
 			look: profile.data?.look ?? 'sci-fi',
@@ -60,7 +90,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 		// Outside accounts: none are connected yet. They arrive with the Calendar, Email and Money sections,
 		// each with a two-step Disconnect, and stay switched off until all 7 safety tests are signed off.
 		accounts: [
-			{ name: 'Google Calendar', status: 'Not connected yet' },
 			{ name: 'Gmail', status: 'Not connected yet' },
 			{ name: 'Bank feed (Basiq)', status: 'Not connected yet' },
 			{ name: 'Xero', status: 'Not connected yet' }
@@ -73,13 +102,70 @@ async function saveProfile(locals: App.Locals, changes: Record<string, unknown>)
 	return !!data && data.length === 1;
 }
 
+const gate = (locals: App.Locals) => createGate(locals.supabase, 'calendar');
+const gFail = (message: string) => fail(400, { message });
+
 export const actions: Actions = {
+	// ---- Google Calendar (batch C part 2) ----
+	googleList: async ({ locals }) => {
+		if (!locals.user) redirect(303, '/login');
+		const r = await gate(locals).run('calendar.list');
+		return r.status === 'done' ? { message: r.message } : gFail(r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.');
+	},
+	// Ask to sync: becomes a proposal you confirm with "Yes, start syncing". Changing what it reads stops the old approval first.
+	googleApprove: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const calendars = (await request.formData()).getAll('calendars').map(String);
+		await withdrawApproval(locals.supabase);
+		for (const p of (await locals.supabase.from('proposals').select('id').eq('agent', 'calendar').eq('action', 'calendar.approve').eq('status', 'pending')).data ?? []) {
+			await rejectProposal(locals.supabase, p.id);
+		}
+		const r = await gate(locals).run('calendar.approve', { calendars });
+		return r.status === 'proposed' ? { message: 'Check what it will do, then press “Yes, start syncing”.' } : gFail(r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.');
+	},
+	// Your OK (step 1, or 2 for disconnect). The last OK runs it; after approving, it syncs straight away.
+	googleConfirm: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const f = await request.formData();
+		const r = await confirmProposal(locals.supabase, String(f.get('id') ?? ''), Number(f.get('step') ?? 1));
+		if (r.ok && f.get('then') === 'sync') await syncIfDue(locals.supabase, gate(locals), true);
+		return r.ok ? { message: r.message } : gFail(r.message);
+	},
+	googleCancel: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const r = await rejectProposal(locals.supabase, String((await request.formData()).get('id') ?? ''));
+		return r.ok ? { message: 'Cancelled. Nothing was done.' } : gFail(r.message);
+	},
+	googleSyncNow: async ({ locals }) => {
+		if (!locals.user) redirect(303, '/login');
+		await syncIfDue(locals.supabase, gate(locals), true);
+		const c = await getConnection(locals.supabase);
+		return c?.last_error ? gFail(c.last_error) : { message: 'Synced.' };
+	},
+	googleDisconnect: async ({ locals }) => {
+		if (!locals.user) redirect(303, '/login');
+		const r = await gate(locals).run('calendar.disconnect');
+		return r.status === 'proposed' ? { message: 'Disconnect needs two OKs: press both buttons below.' } : gFail(r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.');
+	},
+
 	// Show or hide a category in the pickers (only your own; tasks keep it either way).
 	categoryHidden: async ({ locals, request }) => {
 		if (!locals.user) redirect(303, '/login');
 		const f = await request.formData();
 		const r = await setCategoryHidden(locals.supabase, f.get('id'), f.get('hidden') === 'on');
 		return r.ok ? { message: r.message } : fail(400, { message: r.message });
+	},
+
+	// One of four looks (style + colours). Saved to the profile (all devices) and cookies (first paint).
+	appearance: async ({ locals, request, cookies }) => {
+		if (!locals.user) redirect(303, '/login');
+		const a = parseAppearance((await request.formData()).get('appearance'));
+		if (!a) return fail(400, { message: 'Pick one of the four looks.' });
+		if (!(await saveProfile(locals, { look: a.look, theme: a.theme }))) return fail(500, { message: 'Could not save that.' });
+		const opts = { path: '/', maxAge: 60 * 60 * 24 * 400, httpOnly: false, sameSite: 'lax' } as const;
+		cookies.set('look', a.look, opts);
+		cookies.set('theme', a.theme, opts);
+		return { message: `${a.label} saved.` };
 	},
 
 	// Dark / light / follow phone. Saved to the profile (all devices) and a cookie (first paint).

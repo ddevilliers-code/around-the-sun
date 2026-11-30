@@ -1,26 +1,15 @@
-// Habit tick levels (batch B, SPEC v0.8): one tap box that fills in thirds.
-//   1 tap = red ⅓ (bare minimum) · 2 = orange ⅔ (good) · 3 = green full (fully done) · 4 = empty again.
-// Plain code, no database. The database already stores the level as rating 1–3.
+// Habits are done or not done (Dave, 30 Nov 2026: part-done levels complicated things).
+// One tap fills the box in the app's accent colour, another tap empties it.
+// Plain code, no database. Ticks still store a rating (1–3) from before; any rating = done.
 import { addDays, habitScheduledOn, type HabitSchedule } from './recurrence.ts';
 
-export const LEVELS = [
-	{ value: 1, label: 'Bare minimum', tone: 'low' },
-	{ value: 2, label: 'Good', tone: 'mid' },
-	{ value: 3, label: 'Fully done', tone: 'full' }
-] as const;
+/** What a new tick saves (ratings stay in the database; any of 1–3 means done). */
+export const DONE_RATING = 3;
 
-export type Level = 1 | 2 | 3;
+/** The next tap: not done → done → not done. */
+export const toggleDone = (rating: number | null | undefined): number | null => (rating ? null : DONE_RATING);
 
-/** The next tap: empty → 1 → 2 → 3 → empty. */
-export function nextLevel(rating: number | null | undefined): Level | null {
-	if (rating === 1) return 2;
-	if (rating === 2) return 3;
-	if (rating === 3) return null;
-	return 1;
-}
-
-export const levelLabel = (rating: number | null | undefined) =>
-	LEVELS.find((l) => l.value === rating)?.label ?? 'Not done';
+export const doneLabel = (rating: number | null | undefined) => (rating ? 'Done' : 'Not done');
 
 export type HistoryState = 'done' | 'missed' | 'not-due' | 'today' | 'before';
 

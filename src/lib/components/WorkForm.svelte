@@ -5,6 +5,7 @@
 	import { enhance } from '$app/forms';
 	import { WORK_KINDS, WORK_REPEATS } from '#lib/work.ts';
 	import { WEEKDAYS, weekday } from '#lib/recurrence.ts';
+	import WheelPicker from './WheelPicker.svelte';
 
 	interface Props {
 		day: string;
@@ -23,8 +24,6 @@
 	let repeat = $state('');
 	// svelte-ignore state_referenced_locally
 	const thisWeekday = weekday(block?.day ?? day);
-	const hours = $derived(block?.minutes ? Math.floor(block.minutes / 60) : 3);
-	const mins = $derived(block?.minutes ? block.minutes % 60 : 0);
 </script>
 
 <form
@@ -57,13 +56,12 @@
 	</fieldset>
 	{#if timing === 'times'}
 		<div class="row">
-			<label>From <input type="time" name="starts" value={block?.starts?.slice(0, 5) ?? '09:00'} required /></label>
-			<label>To <input type="time" name="ends" value={block?.ends?.slice(0, 5) ?? '17:00'} required /></label>
+			<div class="field"><span>From</span><WheelPicker name="starts" mode="time" value={block?.starts ?? '09:00'} label="From" /></div>
+			<div class="field"><span>To</span><WheelPicker name="ends" mode="time" value={block?.ends ?? '17:00'} label="To" /></div>
 		</div>
 	{:else}
 		<div class="row">
-			<label>Hours <input type="number" name="hours" min="0" max="24" value={hours} /></label>
-			<label>Minutes <input type="number" name="mins" min="0" max="59" step="5" value={mins} /></label>
+			<div class="field"><span>How long</span><WheelPicker name="mins" mode="duration" value={block?.minutes ?? 180} label="How long" /></div>
 		</div>
 	{/if}
 	{#if !block}
@@ -102,9 +100,8 @@
 	.chip input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 	.chip input:focus-visible + span { outline: 2px solid var(--accent); }
 	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-	label { display: grid; gap: 0.15rem; font-size: 0.75rem; color: var(--muted); }
+	label, .field { display: grid; gap: 0.15rem; font-size: 0.75rem; color: var(--muted); }
 	input:not([type='radio']):not([type='checkbox']), select { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.45rem; border-radius: var(--radius); border: 1px solid var(--line); color: var(--text); min-width: 0; }
-	input[type='number'] { width: 4.5rem; }
 	.days .day { display: flex; gap: 0.2rem; align-items: center; font-size: 0.8rem; color: var(--text); }
 	.buttons { display: flex; gap: 0.5rem; }
 	button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }

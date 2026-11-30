@@ -89,10 +89,12 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
 
 ## Voice note, 30 Nov 2026 (Settings and Habits tab look)
 
-**Hold:** don't move these into SPEC.md or a build batch until Dave says so, or tells the build to draw from this section.
+**Moved into batch C part 2 (30 Nov 2026), at Dave's request:** items 19 (wheel pickers for times; other dropdowns left for later), 20 and 23 (habits done / not done), 21 and 24 (folding sections), 22 (four look choices). Item 25 needed nothing.
 
 21. **Settings: every section collapsible.** The settings screen is a long scroll, so each section folds up, like the Today sections.
 22. **Look setting: four plain choices.** Clean dark, clean light, sci-fi dark, sci-fi light. **Remove "follow my phone"**, since Dave finds it pointless.
 23. **Habits on or off only.** Same as item 20: a habit is done or not done, with no part-done levels.
 24. **Habits tab: every section collapsible.** Your habits, starter habits and add your own each fold up.
 25. Today screen: looks good so far (Dave, 30 Nov 2026). No changes asked for.
+26. **Flag taps don't reorder the Dump straight away.** Tapping a flag changes its colour, but the item stays where it is. A new **"re-sort" icon in the Dump toolbar** (for example a circular-arrows icon, label "Re-sort") puts everything back in order when Dave taps it.
+27. **Bug: the category picker won't confirm the category that's already chosen.** If the sort icon's picker already shows Family (for example as the AI's suggestion), tapping Family does nothing. Dave has to pick another category, reopen the picker, then tap Family again. Tapping the already-chosen category should save it.

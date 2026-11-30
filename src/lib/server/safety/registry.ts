@@ -14,10 +14,23 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { cleanTitle } from '../tasks.ts';
 import { addEvent } from '../plan.ts';
 import { isRank } from '../../ranking.ts';
+import { googleConfig } from '../google/client.ts';
+import * as gsync from '../google/sync.ts';
+
+async function needGoogle() {
+	const c = await googleConfig();
+	if (!c) throw new Error('Google is not set up on the server yet.');
+	return c;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type Risk = 'read' | 'in_app' | 'change' | 'destructive';
+/**
+ * read: runs straight away · in_app: undoable, inside the app only · change: waits for one OK ·
+ * destructive: waits for two OKs · standing: a repeating job you approved once; runs only while
+ * that approval covers exactly what it touches now (CLAUDE.md §3), checked every time by `standing`.
+ */
+export type Risk = 'read' | 'in_app' | 'change' | 'destructive' | 'standing';
 
 /** What an action may use: only the person's own database connection (row-level security applies). */
 export interface ActionContext {
@@ -33,6 +46,8 @@ export interface ActionDef {
 	risk: Risk;
 	/** Plain-language description shown to the user. */
 	describe: string;
+	/** For "standing" actions: why it may NOT run right now (null = your approval covers it). */
+	standing?: (params: Record<string, unknown>, ctx: ActionContext) => Promise<string | null>;
 	/** Does the work. Returns a short note for the activity log. */
 	run: (params: Record<string, unknown>, ctx: ActionContext) => Promise<ActionOutcome>;
 }
@@ -49,7 +64,7 @@ function deepFreeze<T>(obj: T): T {
 // Phase 4: the dump agent turns a voice dump or pasted text into items. It can
 // ONLY add to the person's own Dump or in-app calendar. It has no delete, send,
 // email or money actions, so nothing it reads can make it do those.
-export const AGENTS = deepFreeze(['practice', 'practice_neighbour', 'dump'] as const);
+export const AGENTS = deepFreeze(['practice', 'practice_neighbour', 'dump', 'calendar'] as const);
 export type AgentId = (typeof AGENTS)[number];
 
 export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze({
@@ -76,6 +91,40 @@ export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze
 		risk: 'read',
 		describe: "The neighbour agent's hello (practice, changes nothing)",
 		run: async () => 'Neighbour said hello. Nothing real was changed.'
+	},
+	// Batch C part 2: the calendar agent syncs with Google Calendar (TEST account until the
+	// Gate). It reads only the calendars you approved and writes only into its own
+	// "Around the Sun" calendar. It has no access to tasks, email, money or anything else.
+	'calendar.list': {
+		agent: 'calendar',
+		risk: 'read',
+		describe: 'Look up which Google calendars you can choose from',
+		run: async (_p, { supabase }) => gsync.refreshCalendars(supabase, await needGoogle())
+	},
+	'calendar.approve': {
+		agent: 'calendar',
+		risk: 'change',
+		describe: 'Start syncing with Google: read events from the calendars you ticked, and write your work blocks and app events into a calendar called “Around the Sun” (made by this app). Nothing else.',
+		run: async (p, { supabase }) => gsync.approveSync(supabase, await needGoogle(), p.calendars)
+	},
+	'calendar.pull': {
+		agent: 'calendar',
+		risk: 'read',
+		describe: 'Copy events in from the Google calendars you approved',
+		run: async (_p, { supabase }) => gsync.pull(supabase, await needGoogle())
+	},
+	'calendar.push': {
+		agent: 'calendar',
+		risk: 'standing',
+		describe: 'Write your work blocks and app events into the “Around the Sun” Google calendar',
+		standing: async (_p, { supabase }) => gsync.standingApproval(await gsync.getConnection(supabase)),
+		run: async (_p, { supabase }) => gsync.push(supabase, await needGoogle())
+	},
+	'calendar.disconnect': {
+		agent: 'calendar',
+		risk: 'destructive',
+		describe: 'Disconnect Google Calendar: cancel the app’s access, forget the key and the copied events',
+		run: async (_p, { supabase }) => gsync.disconnect(supabase, await needGoogle())
 	},
 	'dump.add_to_sort': {
 		agent: 'dump',
@@ -145,5 +194,5 @@ export function findAction(name: string): Readonly<ActionDef> | null {
 
 /** How many separate OKs an action needs before it may run. */
 export function confirmationsNeeded(risk: Risk): 0 | 1 | 2 {
-	return risk === 'read' || risk === 'in_app' ? 0 : risk === 'change' ? 1 : 2;
+	return risk === 'read' || risk === 'in_app' || risk === 'standing' ? 0 : risk === 'change' ? 1 : 2;
 }

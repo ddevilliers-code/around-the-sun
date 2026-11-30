@@ -6,6 +6,7 @@ import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { dueRoutines, HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { habitTickActions, loadCategories, taskActions, workActions } from '#lib/server/task-actions.ts';
 import { loadBlocks } from '#lib/server/work.ts';
+import { googleEventsFor } from '#lib/server/google/sync.ts';
 import { shiftFrog, timedBlocks } from '#lib/work.ts';
 import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
@@ -44,12 +45,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 		timingHistory(db),
 		habitRunsSince(db, `${addDays(lo, -1)}T00:00:00Z`)
 	]);
-	const blocks = await loadBlocks(db, today, today, today);
+	const [blocks, google] = await Promise.all([loadBlocks(db, today, today, today), googleEventsFor(db, today, today)]);
 	const all = timing.apply((nearby.data ?? []).filter((t) => t.planned_for === today));
 	// Work blocks with set times sit alongside events (in the strip and the timeline).
 	const events = [
 		...(eventsNear.data ?? []).filter((e) => e.day === today),
-		...timedBlocks(blocks).map((b) => ({ ...b, title: `${b.title} (work)` }))
+		...timedBlocks(blocks).map((b) => ({ ...b, title: `${b.title} (work)` })),
+		// Google events (read-only copies) count as fixed time too.
+		...google.filter((e) => e.starts && e.ends).map((e) => ({ ...e, starts: e.starts as string, ends: e.ends as string, title: `${e.title} (Google)` }))
 	];
 	const plan = (plansNear.data ?? []).find((p) => p.day === today);
 	const wake = (plan?.wake ?? profile.data?.usual_wake ?? '07:00').slice(0, 5);

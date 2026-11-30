@@ -12,6 +12,7 @@
 	import RankFlag from './RankFlag.svelte';
 	import CategoryPicker from './CategoryPicker.svelte';
 	import SortChips from './SortChips.svelte';
+	import WheelPicker from './WheelPicker.svelte';
 
 	interface Props {
 		task: {
@@ -139,10 +140,10 @@
 					{/if}
 				{:else if open === 'edit'}
 					<input name="title" value={title} maxlength="200" required aria-label="Title" />
-					<label class="mins">
-						Time (min)
-						<input type="number" name="estimate_minutes" min="1" max="1440" value={task.estimate_minutes ?? ''} placeholder="30" />
-					</label>
+					<div class="mins">
+						<span>Time needed</span>
+						<WheelPicker name="estimate_minutes" mode="duration" value={task.estimate_minutes ?? null} label="Time needed" />
+					</div>
 					<button>Save</button>
 				{/if}
 			</form>
@@ -184,7 +185,6 @@
 	.pop input:not([type='radio']):not([type='search']) { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; }
 	.pop input[name='title'] { flex: 1; min-width: 8rem; }
 	.mins { display: grid; gap: 0.1rem; font-size: 0.75rem; color: var(--muted); }
-	.mins input { width: 5rem; }
 	.pop > button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; justify-self: start; }
 	.pop button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 </style>

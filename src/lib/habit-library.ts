@@ -11,12 +11,6 @@ export const ROUTINES: { value: Routine; label: string }[] = [
 
 export const isRoutine = (v: unknown): v is Routine => ROUTINES.some((r) => r.value === v);
 
-export const RATINGS = [
-	{ value: 1, label: 'Bare minimum' },
-	{ value: 2, label: 'Good' },
-	{ value: 3, label: 'Fully done' }
-] as const;
-
 export interface LibraryHabit {
 	key: string;
 	name: string;

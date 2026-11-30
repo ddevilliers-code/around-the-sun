@@ -25,6 +25,7 @@
 	const hm = (t: string | null) => (t ? t.slice(0, 5).replace(/^0/, '').replace(':00', '') : '');
 	const blocksOn = (d: string) => data.blocks.filter((b) => b.day === d);
 	const eventsOn = (d: string) => data.events.filter((e) => e.day === d);
+	const googleOn = (d: string) => data.google.filter((e) => e.day === d);
 
 	let adding = $state<'' | 'work' | 'event'>('');
 	const quiet: SubmitFunction = () => async ({ update }) => update({ reset: false });
@@ -65,6 +66,9 @@
 				{#each eventsOn(d) as e (e.id)}
 					<span class="bar event">{hm(e.starts)} {e.title}</span>
 				{/each}
+				{#each googleOn(d) as e (e.id)}
+					<span class="bar google">G {e.starts ? hm(e.starts) : ''} {e.title}</span>
+				{/each}
 			</a>
 		{/each}
 	</div>
@@ -101,10 +105,17 @@
 				{/each}
 			</ul>
 		{/if}
-		{#if !blocksOn(data.picked).length && !eventsOn(data.picked).length}
+		{#if googleOn(data.picked).length}
+			<ul class="events">
+				{#each googleOn(data.picked) as e (e.id)}
+					<li class="g"><span class="when">{e.starts ? `${e.starts.slice(0, 5)}–${e.ends?.slice(0, 5)}` : 'all day'}</span><span class="t">{e.title}</span><span class="tag" title="From Google Calendar (read-only here)">G</span></li>
+				{/each}
+			</ul>
+		{/if}
+		{#if !blocksOn(data.picked).length && !eventsOn(data.picked).length && !googleOn(data.picked).length}
 			<p class="small">Nothing on this day yet.</p>
 		{/if}
-		<p class="small">Google Calendar sync comes later; for now everything here stays in the app.</p>
+		<p class="small">{data.google.length ? 'G = from Google Calendar (read-only here; change it in Google).' : 'Google Calendar: connect a test account in Settings → Connected accounts.'}</p>
 	</section>
 </main>
 
@@ -129,6 +140,9 @@
 	.bar.work.shift { background: var(--hot); color: var(--on-hot); }
 	.bar.work.done { opacity: 0.5; text-decoration: line-through; }
 	.bar.event { border-left: 2px solid var(--muted); color: var(--text); }
+	.bar.google { border-left: 2px dashed var(--muted); color: var(--muted); }
+	.events li.g { color: var(--muted); }
+	.tag { font-size: 0.65rem; border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
 	.picked-day { margin-top: 1rem; }
 	h2 { margin: 0 0 0.4rem; font-size: 1.1rem; }
 	.adds { display: flex; gap: 0.5rem; margin-bottom: 0.4rem; }

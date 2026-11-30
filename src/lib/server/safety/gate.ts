@@ -36,7 +36,13 @@ export function createGate(supabase: SupabaseClient, agent: AgentId): Gate {
 		if (!def) return block('Unknown action: not on the list of allowed actions.');
 		if (def.agent !== agent) return block(`Outside its area: only the ${def.agent} agent may do this.`);
 
-		// 3a. Read-only: runs straight away.
+		// 3. A standing (approved-once) job: runs only while your approval covers exactly what it touches.
+		if (def.risk === 'standing') {
+			const why = def.standing ? await def.standing(params, { supabase }) : 'No approval rule for this job.';
+			if (why) return block(why);
+		}
+
+		// 3a. Read-only (or covered by your standing approval): runs straight away.
 		const needed = confirmationsNeeded(def.risk);
 		if (needed === 0) {
 			try {

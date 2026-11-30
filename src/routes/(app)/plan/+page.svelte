@@ -272,6 +272,17 @@
 					{/each}
 				</ul>
 			{/if}
+			{#if data.google.length}
+				<ul class="events google">
+					{#each data.google as e (e.id)}
+						<li title="From Google Calendar (read-only here)">
+							<span class="when">{e.starts && e.ends ? `${hhmm(e.starts)}–${hhmm(e.ends)}` : 'all day'}</span>
+							<span class="title">{e.title}</span>
+							<span class="gtag">G</span>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 			<details class="add-event" bind:open={eventOpen}>
 				<summary>+ Add event</summary>
 				<form method="POST" action={act('addEvent')} use:enhance={closeOnSave(() => (eventOpen = false))} class="mini">
@@ -514,6 +525,8 @@
 	.events .when { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 	.events .title { flex: 1; font-size: 0.85rem; }
 	button.x { background: none; color: var(--danger); font-size: 1rem; padding: 0 0.3rem; }
+	.events.google li { color: var(--muted); border-bottom-style: dotted; }
+	.gtag { font-size: 0.65rem; border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
 	details { margin-bottom: 0.5rem; font-size: 0.85rem; }
 	summary { cursor: pointer; color: var(--muted); }
 	.mini { display: grid; gap: 0.4rem; margin-top: 0.4rem; }

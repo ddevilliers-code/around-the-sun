@@ -7,6 +7,7 @@
 	import { pickable, type Category } from '#lib/categories.ts';
 	import { TASK_REPEATS, WEEKDAYS } from '#lib/recurrence.ts';
 	import { timerSubmit } from '#lib/timer-forms.ts';
+	import WheelPicker from './WheelPicker.svelte';
 
 	interface Props {
 		task: {
@@ -43,10 +44,10 @@
 <form method="POST" action="?{query}/update" class="edit" class:narrow use:enhance={submit}>
 	<input type="hidden" name="id" value={task.id} />
 	<label class="wide">Title <input name="title" value={task.title} maxlength="200" required /></label>
-	<label>
-		Time needed (min)
-		<input type="number" name="estimate_minutes" min="1" max="1440" value={task.estimate_minutes ?? ''} placeholder="30 (estimate)" />
-	</label>
+	<div class="field">
+		<span>Time needed</span>
+		<WheelPicker name="estimate_minutes" mode="duration" value={task.estimate_minutes ?? null} label="Time needed" />
+	</div>
 	<label>
 		Category
 		<select name="category_id">
@@ -122,7 +123,8 @@
 	.edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; margin: 0.5rem 0 0.25rem 1.9rem; }
 	.edit.narrow { grid-template-columns: minmax(0, 1fr); margin-left: 0; }
 	.wide { grid-column: 1 / -1; }
-	label { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); }
+	label, .field { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); }
+	.field { justify-items: start; }
 	input, select { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; color: var(--text); }
 	.buttons { display: flex; gap: 0.5rem; }
 	.buttons button { font: inherit; font-size: 0.9rem; padding: 0.4rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }

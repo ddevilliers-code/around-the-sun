@@ -21,10 +21,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const { data } = await event.locals.supabase.auth.getUser();
 	event.locals.user = data.user ?? null;
 
-	// Dark / light / follow-phone, from the person's setting (kept in a cookie so the
-	// very first paint is already right: no flash of the wrong colours).
-	const savedTheme = event.cookies.get('theme');
-	const theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system';
+	// Dark or light, from the person's setting (kept in a cookie so the very first
+	// paint is already right: no flash of the wrong colours). An old "follow my phone"
+	// setting shows as dark (Dave, 30 Nov 2026: four plain choices).
+	const theme = event.cookies.get('theme') === 'light' ? 'light' : 'dark';
 	const look = event.cookies.get('look') === 'clean' ? 'clean' : 'sci-fi';
 
 	return resolve(event, {

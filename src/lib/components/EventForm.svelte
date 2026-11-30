@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Fields for adding or editing an event. Used inside a <form>.
+	import WheelPicker from './WheelPicker.svelte';
 	interface Props {
 		categories: { id: string; name: string; hidden?: boolean }[];
 		day: string;
@@ -22,12 +23,13 @@
 	<label>Date <input type="date" name="day" value={event?.day ?? day} required /></label>
 </div>
 <div class="row">
-	<label>Starts <input type="time" name="starts" value={event?.starts.slice(0, 5) ?? ''} required /></label>
-	<label>Ends <input type="time" name="ends" value={event?.ends.slice(0, 5) ?? ''} required /></label>
+	<div class="field"><span>Starts</span><WheelPicker name="starts" mode="time" value={event?.starts ?? '09:00'} label="Starts" /></div>
+	<div class="field"><span>Ends</span><WheelPicker name="ends" mode="time" value={event?.ends ?? '10:00'} label="Ends" /></div>
 </div>
 
 <style>
-	label { display: grid; gap: 0.2rem; font-size: 0.85rem; min-width: 0; flex: 1 1 7rem; }
+	label, .field { display: grid; gap: 0.2rem; font-size: 0.85rem; min-width: 0; flex: 1 1 7rem; }
+	.field { justify-items: start; }
 	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	input, select { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); }
 </style>

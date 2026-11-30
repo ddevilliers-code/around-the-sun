@@ -54,7 +54,7 @@
 	{#if data.habits.length}
 		<section>
 			<h2>Habits</h2>
-			<p class="small">Tap each box: once = bare minimum, twice = good, three times = fully done.</p>
+			<p class="small">Tap a box to tick it done; tap again to untick.</p>
 			<HabitGrid routines={data.habits} />
 		</section>
 	{/if}

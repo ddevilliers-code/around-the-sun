@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { instant } from '#lib/optimistic.ts';
-	import { RATINGS } from '#lib/habit-library.ts';
+	import { DONE_RATING } from '#lib/habit-levels.ts';
 	import { page } from '$app/state';
 	import { timerSubmit } from '#lib/timer-forms.ts';
 
@@ -33,13 +33,13 @@
 		<span class="time">{minutes ? `${minutes} min today` : ''}{minutes && habit.allowance_minutes ? ' of ' : ''}{habit.allowance_minutes ? `${habit.allowance_minutes} min allowed` : ''}</span>
 	{/if}
 	<div class="buttons">
-		{#each RATINGS as r (r.value)}
-			<form method="POST" action="?/habitTick" use:enhance={tickWith(r.value)}>
+		{#if shown === null}
+			<form method="POST" action="?/habitTick" use:enhance={tickWith(DONE_RATING)}>
 				<input type="hidden" name="id" value={habit.id} />
-				<input type="hidden" name="rating" value={r.value} />
-				<button class:chosen={shown === r.value} aria-pressed={shown === r.value}>{r.label}</button>
+				<input type="hidden" name="rating" value={DONE_RATING} />
+				<button>Done</button>
 			</form>
-		{/each}
+		{/if}
 		<form method="POST" action={timing ? '/timer?/stop' : '/timer?/start'} use:enhance={timerForm}>
 			<input type="hidden" name="habit" value={habit.id} />
 			<button class="timer" class:on={timing} disabled={timerBusy} aria-label="{timing ? 'Stop timing' : 'Time'}: {habit.name}">{timing ? '■ Stop' : '⏱'}</button>
@@ -62,7 +62,6 @@
 		font: inherit; font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.3rem 0.5rem; border-radius: var(--radius);
 		border: 1px solid var(--line); background: none; color: inherit; cursor: pointer;
 	}
-	button.chosen { background: var(--accent); border-color: var(--accent-text); color: var(--on-accent); }
 	.time { display: block; font-size: 0.8rem; color: var(--muted); }
 	button.timer.on { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 	button.untick { border: none; text-decoration: underline; color: var(--muted); }
