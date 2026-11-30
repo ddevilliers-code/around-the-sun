@@ -45,3 +45,36 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
 16. **"Add work day" on the Plan screen.** For example: Wednesday 9–5, or "sit down and do X hours of work". It shows on Today like any block.
 17. **Nest tasks inside a work block.** This works for all three work modes: employee shifts, self-employed work and hybrid. Related tasks sit inside the block.
 18. Settings (work mode, fortnightly cycle, recent payday): revisit once work blocks exist.
+
+### Dave's answers (30 Nov 2026, second voice note): these update items 6–18
+
+**Dump rows and the day list**
+- 6 (one line): on a **computer browser, everything stays on one line**. On a **phone**, the icons may drop underneath the text.
+- 7 (flag): an unranked item shows a **grey outline flag**. Tapping it cycles through ranks, each a **filled flag**: red time-sensitive → yellow important → green less important. The rank part of the sort box can stay, but it follows the flag.
+- The **pulsing sort icon only asks for the category** now; rank is the flag's job.
+- **Drag-to-reorder handle on the day (left) side** of the Plan screen, to put the day's tasks in a rough order. The Dump doesn't need dragging; it has the sort menu.
+
+**Categories (item 10)**
+- More basic categories. Dave named fitness, food, self-care, partner, errands and family; also take ideas from the earlier suggestion list.
+- The category picker gets a **search box**.
+- The **most-used categories** show as quick buttons at the top (top 3–6, like favourites).
+
+**Habits (items 11–13)**
+- **Habits tab** of its own, between Plan and Goals. It's where you set up and organise habits, routines and anything recurring, and where you see your history grid.
+- Habits **also show on Today** and in the **nightly review**, where you just tick them.
+- **Tick levels:**
+  - 1 tap = red, box ⅓ filled (bare minimum)
+  - 2 taps = orange, ⅔ filled (good)
+  - 3 taps = green, full (fully done)
+- **Delete habits.** At the moment a habit can only be turned off. Deleting is permanent, so it asks to confirm first.
+- Before planning, check how other habit apps do compact grids and history.
+
+**Work blocks (items 16–17)**
+- Nesting tasks is **optional**. It's for remembering specific things to do at work.
+- **Time:** a block counts **only its own time**. Tasks nested inside add nothing extra to the day.
+- **Ticking off a block** while some nested tasks are unticked sends those tasks **back to the Dump** to be reviewed again.
+- **Plan ahead:**
+  - a **month calendar** (calendar section) to roster shifts, move them, and delete them
+  - shifts can **repeat**, and a single day can be deleted when it's no longer worked
+  - rostered shifts appear on Tomorrow and Today automatically
+- **Pay estimate from hours:** not needed for now, since bank data is planned. Revisit only if needed.
