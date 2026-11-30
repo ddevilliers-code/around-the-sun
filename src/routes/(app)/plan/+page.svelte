@@ -321,13 +321,14 @@
 				{#each dumpList as t (t.id)}
 					<li in:receive={{ key: t.id }} out:send={{ key: t.id }} animate:flip={{ duration: 250 }}>
 						<div class="title">{t.title}</div>
-						<div class="meta">{rankLabel(t.rank)}{t.due_date ? ` · due ${shortDate(t.due_date)}` : ''} · {time(t)}</div>
+						<div class="meta">{t.due_date ? `due ${shortDate(t.due_date)} · ` : ''}{time(t)}</div>
 						<div class="btns">
 							<form method="POST" action={act('planOn')} use:enhance={move(t.id, 'day')} class="bump">
 								<input type="hidden" name="id" value={t.id} />
 								<input type="hidden" name="day" value={data.which} />
 								<button class="arrow" aria-label="Bump to {data.which}: {t.title}" title="Bump to {data.which}">←</button>
 							</form>
+							<span class="rankflag rank-{t.rank}" role="img" title="Rank: {rankLabel(t.rank)}" aria-label="Rank: {rankLabel(t.rank)}"><Icon name="flag" size={15} /></span>
 							<form method="POST" action={act('tick')} use:enhance={hide(t.id)}>
 								<input type="hidden" name="id" value={t.id} />
 								<button class="plain icon" title="Tick done" aria-label="Tick done: {t.title}"><Icon name="check" size={15} /></button>
@@ -390,6 +391,7 @@
 	.unsorted-list .saving { list-style: none; padding: 0.45rem 0; color: var(--muted); border-bottom: 1px dashed var(--line); font-size: 0.9rem; }
 	button.plain.icon { display: inline-grid; place-items: center; color: var(--muted); border: none; }
 	button.plain.icon.bin { color: var(--danger); }
+	.rankflag { display: inline-grid; place-items: center; width: 1.6rem; color: var(--muted); }
 	button.plain.icon[aria-expanded='true'] { background: var(--line); color: var(--text); }
 	.title { font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
 	.meta, .small { font-size: 0.8rem; color: var(--muted); }

@@ -1,7 +1,10 @@
 <script lang="ts">
-	// One compact item in To sort: tick · title · category · rank · date · edit · delete.
-	// Tap an icon to change just that thing; it saves straight away. Once an item has
-	// a category and a rank it moves to the ranked list.
+	// One compact item in To sort: just the title, with a row of small icons.
+	// The pulsing sort icon means "needs sorting": tap it to pick category and rank.
+	// The flag shows the rank by colour (red time-sensitive, yellow important, green
+	// less important); a faint flag is the AI's guess. Tap an icon to change just
+	// that thing; it saves straight away. Once an item has a category and a rank it
+	// moves to the ranked list.
 	// On the Plan screen (narrow column) the icons sit under the title, and ← sorts
 	// and moves it onto the day in one go.
 	import { enhance } from '$app/forms';
@@ -37,7 +40,7 @@
 	let doneNow = $state(false);
 	// Values changed here, shown straight away while saving.
 	let local = $state<{ category_id?: string | null; rank?: string | null; due_date?: string | null; title?: string }>({});
-	let open = $state<'' | 'cat' | 'rank' | 'date' | 'edit' | 'bump'>('');
+	let open = $state<'' | 'sort' | 'cat' | 'rank' | 'date' | 'edit' | 'bump'>('');
 
 	const cat = $derived(local.category_id !== undefined ? local.category_id : task.category_id);
 	const rank = $derived(local.rank !== undefined ? local.rank : task.rank);
@@ -46,6 +49,9 @@
 	const catName = (id: string | null | undefined) => categories.find((c) => c.id === id)?.name ?? null;
 	const canAccept = $derived(!!(cat ?? sug?.category_id) && !!(rank ?? sug?.rank) && !!sug);
 	const act = (name: string) => `?${query}/${name}`;
+	const shownRank = $derived(rank ?? sug?.rank ?? null);
+	const catTitle = $derived(cat ? `Category: ${catName(cat)}` : sug?.category_id ? `Category (AI guess: ${catName(sug.category_id)})` : 'Category: not set');
+	const rankTitle = $derived(rank ? `Rank: ${rankLabel(rank)}` : sug?.rank ? `Rank (AI guess: ${rankLabel(sug.rank)})` : 'Rank: not set');
 
 	const toggle = (which: typeof open) => (open = open === which ? '' : which);
 
@@ -82,6 +88,7 @@
 
 {#snippet icons()}
 	<div class="icons">
+		<button type="button" class="sortme" onclick={() => toggle('sort')} title="Needs sorting: pick category and rank" aria-label="Needs sorting: {title}" aria-expanded={open === 'sort'}><span class="pulse"><Icon name="sort" /></span></button>
 		{#if bumpTo}
 			<button type="button" class="bump" onclick={() => toggle('bump')} title="Sort and move to {bumpTo}" aria-label="Sort and move to {bumpTo}: {title}" aria-expanded={open === 'bump'}>←</button>
 		{/if}
@@ -91,9 +98,9 @@
 				<button class="ok" title="Looks right: use the AI’s suggestions" aria-label="Looks right: {title}"><Icon name="check" /></button>
 			</form>
 		{/if}
-		<button type="button" class:set={!!cat} class:guessed={!cat && !!sug?.category_id} onclick={() => toggle('cat')} title="Category" aria-label="Category: {title}" aria-expanded={open === 'cat'}><Icon name="tag" /></button>
-		<button type="button" class:set={!!rank} class:guessed={!rank && !!sug?.rank} onclick={() => toggle('rank')} title="Rank" aria-label="Rank: {title}" aria-expanded={open === 'rank'}><Icon name="flag" /></button>
-		<button type="button" class:set={!!due} onclick={() => toggle('date')} title="Due date" aria-label="Due date: {title}" aria-expanded={open === 'date'}><Icon name="calendar" /></button>
+		<button type="button" class:set={!!cat} class:guessed={!cat && !!sug?.category_id} onclick={() => toggle('cat')} title={catTitle} aria-label="{catTitle}. {title}" aria-expanded={open === 'cat'}><Icon name="tag" /></button>
+		<button type="button" class="rank-{shownRank ?? 'none'}" class:set={!!rank} class:faint={!rank} onclick={() => toggle('rank')} title={rankTitle} aria-label="{rankTitle}. {title}" aria-expanded={open === 'rank'}><Icon name="flag" /></button>
+		<button type="button" class:set={!!due} onclick={() => toggle('date')} title={due ? `Due ${shortDate(due)}` : sug?.due_date ? `Due date (AI guess: ${shortDate(sug.due_date)})` : 'Due date'} aria-label="Due date: {title}" aria-expanded={open === 'date'}><Icon name="calendar" /></button>
 		<button type="button" onclick={() => toggle('edit')} title="Edit" aria-label="Edit: {title}" aria-expanded={open === 'edit'}><Icon name="pen" /></button>
 		<form method="POST" action={act('remove')} use:enhance={hide}>
 			<input type="hidden" name="id" value={task.id} />
@@ -117,17 +124,17 @@
 			{#if !compact}{@render icons()}{/if}
 		</div>
 
-		<div class="meta">
-			{#if compact}<span class="needs">needs sorting</span>{/if}
-			{#if cat}<span>{catName(cat)}</span>{:else if sug?.category_id}<span class="guess">{catName(sug.category_id)}?</span>{/if}
-			{#if rank}<span>{rankLabel(rank)}</span>{:else if sug?.rank}<span class="guess">{rankLabel(sug.rank)}?</span>{/if}
-			{#if due}<span>due {shortDate(due)}</span>{:else if sug?.due_date}<span class="guess">due {shortDate(sug.due_date)}?</span>{/if}
-			{#each sug?.flags ?? [] as f (f)}<span class="flag">{f}</span>{/each}
-			{#if sug?.question}<span class="q">? {sug.question}</span>{/if}
-		</div>
 		{#if compact}{@render icons()}{/if}
 
-		{#if open === 'bump' && bumpTo}
+		{#if open === 'sort'}
+			<form method="POST" action={act('update')} use:enhance={saveField} class="pop ask">
+				<input type="hidden" name="id" value={task.id} />
+				{#if sug?.question}<p class="q">AI asks: {sug.question}</p>{/if}
+				{#each sug?.flags ?? [] as f (f)}<p class="q">{f}</p>{/each}
+				<SortChips key="{task.id}-s" {categories} suggestion={{ category_id: cat ?? sug?.category_id ?? null, rank: rank ?? sug?.rank ?? null }} compact />
+				<button>Save</button>
+			</form>
+		{:else if open === 'bump' && bumpTo}
 			<form method="POST" action={act('sortAndPlan')} use:enhance={hide} class="pop ask">
 				<input type="hidden" name="id" value={task.id} />
 				<input type="hidden" name="day" value={bumpTo} />
@@ -185,25 +192,24 @@
 	.title { font-weight: 500; overflow-wrap: anywhere; }
 	.compact .title { font-size: 0.95rem; }
 	li.done .title { text-decoration: line-through; color: var(--muted); }
-	.meta { display: flex; flex-wrap: wrap; gap: 0 0.5rem; font-size: 0.75rem; color: var(--muted); margin: 0.1rem 0 0 1.9rem; }
-	.compact .meta { margin-left: 0; }
-	.meta:empty { display: none; }
-	.needs { color: var(--hot-text); font-style: italic; }
-	.guess { font-style: italic; color: var(--hot-text); }
-	.flag { color: var(--hot-text); }
-	.q { font-style: italic; color: var(--text); }
+	.q { font-style: italic; color: var(--text); font-size: 0.8rem; margin: 0; }
 	.icons { display: flex; align-items: center; gap: 0; flex: none; }
 	.compact .icons { flex-wrap: wrap; margin-top: 0.15rem; margin-left: -0.3rem; }
 	.icons button {
 		display: grid; place-items: center; width: 1.75rem; height: 1.9rem; padding: 0;
 		border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer;
 	}
-	.compact .icons button { width: 1.5rem; }
-	.compact .icons button.bump { width: 1.9rem; }
+	.compact .icons { flex-wrap: nowrap; }
+	.compact .icons button { width: 1.32rem; }
+	.compact .icons button.bump { width: 1.7rem; margin-right: 0.1rem; }
+	.compact .icons :global(svg) { width: 16px; height: 16px; }
 	.icons button.set { color: var(--text); }
 	.icons button.guessed { color: var(--hot-text); }
 	.icons button.ok { color: var(--accent-text); }
 	.icons button.bin { color: var(--danger); }
+	.icons button.sortme { color: var(--hot-text); }
+	.icons button.sortme .pulse { display: grid; place-items: center; }
+	.icons button.faint { opacity: 0.55; }
 	.icons button.bump { background: var(--hot); color: var(--on-hot); font-weight: 700; font-size: 1rem; width: 2rem; margin-right: 0.2rem; }
 	.icons button[aria-expanded='true'] { background: var(--line); }
 	.icons button.bump[aria-expanded='true'] { background: var(--hot); outline: 2px solid var(--line); }
