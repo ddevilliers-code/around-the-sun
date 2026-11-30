@@ -12,62 +12,10 @@
 
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
 
-	<section class="switch" class:paused={data.paused}>
-		<h2>Pause all AI and syncs</h2>
-		{#if data.paused}
-			<p><strong>Paused.</strong> No agent can do anything until you switch it back on.</p>
-			<form method="POST" action="?/resume"><button>Switch AI and syncs back on</button></form>
-		{:else}
-			<p>AI and syncs are on.</p>
-			<form method="POST" action="?/pause"><button class="stop">Pause everything</button></form>
-		{/if}
-	</section>
-
-	<section>
-		<h2>AI spending</h2>
-		<p>
-			This month: <strong>US${data.ai.spentUsd.toFixed(4)}</strong> of US${data.ai.capUsd.toFixed(2)}
-			{#if data.ai.capUsd > 0}({Math.floor(data.ai.percent)}%){/if}
-		</p>
-		{#if data.ai.capUsd <= 0}
-			<p class="small">AI is off. Set a monthly cap to switch it on: use the same figure as the hard limit in Anthropic’s console.</p>
-		{:else if data.ai.percent >= 100}
-			<p class="small warn">Cap reached: AI is paused until {data.ai.resetsOn}. Everything else works as normal.</p>
-		{:else if data.ai.percent >= 80}
-			<p class="small">80% of this month’s AI budget is used.</p>
-		{/if}
-		{#if data.ai.baseCapUsd > 0}
-			<p class="small">
-				Your monthly cap: US${data.ai.baseCapUsd.toFixed(2)}{#if data.ai.boostUsd > 0}, plus US${data.ai.boostUsd.toFixed(2)} added this month (back to US${data.ai.baseCapUsd.toFixed(2)} on {data.ai.resetsOn}){/if}.
-			</p>
-			<details class="boost">
-				<summary>+ US$1 this month</summary>
-				<form method="POST" action="?/aiBoost" class="boost-form">
-					<p>
-						Add US$1 to this month’s AI cap? It goes from US${data.ai.capUsd.toFixed(2)} to US${(data.ai.capUsd + 1).toFixed(2)},
-						for this month only. Anthropic’s console limit still applies on top.
-					</p>
-					<label class="check"><input type="checkbox" name="confirm" value="yes" required /> Yes, allow US$1 more this month</label>
-					<button>Add US$1</button>
-				</form>
-			</details>
-		{/if}
-		<form method="POST" action="?/aiCap" class="cap">
-			<label>Monthly cap (US$) <input type="number" name="cap" min="0" max="1000" step="0.01" value={data.ai.capUsd} /></label>
-			<button>Save</button>
-		</form>
-		{#if data.ai.byFeature.length}
-			<ul class="usage">
-				{#each data.ai.byFeature as f (f.feature)}
-					<li>{f.feature.replace('_', ' ')}: {f.calls} call{f.calls === 1 ? '' : 's'} · {f.tokens.toLocaleString()} tokens · US${f.cost.toFixed(4)}</li>
-				{/each}
-			</ul>
-		{/if}
-		<p class="small">
-			Model: {data.ai.model}, US${data.ai.price.inputPerMTok.toFixed(2)} per million input tokens and US${data.ai.price.outputPerMTok.toFixed(2)} per million output tokens
-			(source: {data.ai.priceSource}). The cap resets on the 1st (UTC). The pause switch above also stops all AI.
-		</p>
-	</section>
+	<p class="small">
+		{#if data.paused}<strong class="warn">AI and syncs are paused.</strong>{:else}AI and syncs are on.{/if}
+		The pause switch and AI spending are in <a href="/settings">Settings</a>.
+	</p>
 
 	<section>
 		<h2>Waiting for your OK</h2>
@@ -149,18 +97,9 @@
 	button, input { font: inherit; padding: 0.5rem 0.9rem; border-radius: var(--radius); border: 1px solid var(--line); }
 	button { background: var(--accent); color: var(--on-accent); border: none; cursor: pointer; }
 	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
-	button.stop { background: var(--danger); }
 	ul { list-style: none; padding: 0; }
 	li { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 	.small { font-size: 0.9rem; color: var(--muted); }
-	.boost { margin: 0.5rem 0; }
-	.boost summary { cursor: pointer; color: var(--text); font-weight: 600; }
-	.boost-form { display: grid; gap: 0.5rem; margin-top: 0.5rem; padding: 0.6rem; border: 1px solid var(--line); border-radius: var(--radius); }
-	.boost-form p { margin: 0; font-size: 0.9rem; }
-	.boost-form .check { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
-	.cap { display: flex; gap: 0.5rem; align-items: flex-end; flex-wrap: wrap; }
-	.cap label { display: grid; gap: 0.2rem; font-size: 0.85rem; }
-	.usage li { border: none; padding: 0.2rem 0; font-size: 0.9rem; }
 	.note { background: var(--panel); padding: 0.6rem 0.9rem; border-radius: var(--radius); }
 	.warn { color: var(--danger); }
 	.result.blocked, .result.failed { color: var(--danger); }

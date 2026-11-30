@@ -6,7 +6,7 @@
 // Tests pass in a pretend sender, so they never spend money.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isPaused, writeLog } from '../safety/shared.ts';
-import { AI_MODEL, costUsd, worstCaseUsd } from './pricing.ts';
+import { aiModel, costUsd, worstCaseUsd } from './pricing.ts';
 
 export interface AiRequest {
 	feature: string;
@@ -94,14 +94,25 @@ export async function addBoost(supabase: SupabaseClient): Promise<{ ok: boolean;
 
 async function logUsage(
 	supabase: SupabaseClient,
+	model: string,
 	row: { feature: string; input_tokens?: number; output_tokens?: number; cost_usd?: number; outcome: 'ok' | 'blocked' | 'failed' }
 ) {
-	await supabase.from('ai_usage').insert({ model: AI_MODEL, ...row });
+	await supabase.from('ai_usage').insert({ model, ...row });
 }
 
 export async function callClaude(supabase: SupabaseClient, req: AiRequest, send: Sender = realSender): Promise<AiResult> {
+	// The model comes from the server setting; an unpriced model is refused, never guessed.
+	let model: string;
+	try {
+		model = aiModel();
+	} catch (e) {
+		const reason = e instanceof Error ? e.message : 'Unknown AI model.';
+		await writeLog(supabase, { agent: 'ai', action: req.feature, result: 'blocked', detail: reason.slice(0, 200) });
+		return { ok: false, reason, blocked: true };
+	}
+
 	const blocked = async (reason: string): Promise<AiResult> => {
-		await logUsage(supabase, { feature: req.feature, outcome: 'blocked' });
+		await logUsage(supabase, model, { feature: req.feature, outcome: 'blocked' });
 		await writeLog(supabase, { agent: 'ai', action: req.feature, result: 'blocked', detail: reason });
 		return { ok: false, reason, blocked: true };
 	};
@@ -112,7 +123,7 @@ export async function callClaude(supabase: SupabaseClient, req: AiRequest, send:
 	// 2. Monthly cap: refuse unless even the most expensive outcome fits.
 	const b = await budget(supabase);
 	if (b.capUsd <= 0) return blocked('AI is off: no monthly cap set yet (Safety page).');
-	const worst = worstCaseUsd(AI_MODEL, req.system.length + req.user.length, req.maxTokens);
+	const worst = worstCaseUsd(model, req.system.length + req.user.length, req.maxTokens);
 	if (b.spentUsd + worst > b.capUsd) {
 		return blocked(`Monthly AI cap reached (US$${b.spentUsd.toFixed(2)} of US$${b.capUsd.toFixed(2)}). Back on ${b.resetsOn}.`);
 	}
@@ -120,16 +131,16 @@ export async function callClaude(supabase: SupabaseClient, req: AiRequest, send:
 	// 3. The call.
 	let reply: SenderReply;
 	try {
-		reply = await send(AI_MODEL, req);
+		reply = await send(model, req);
 	} catch (e) {
-		await logUsage(supabase, { feature: req.feature, outcome: 'failed' });
+		await logUsage(supabase, model, { feature: req.feature, outcome: 'failed' });
 		return { ok: false, reason: e instanceof Error ? e.message : 'The AI could not be reached.', blocked: false };
 	}
 
 	// 4. Cost log (always, even if the answer is unusable: it was still billed).
-	const cost = costUsd(AI_MODEL, reply.inputTokens, reply.outputTokens);
+	const cost = costUsd(model, reply.inputTokens, reply.outputTokens);
 	const usable = reply.stopReason === 'end_turn';
-	await logUsage(supabase, {
+	await logUsage(supabase, model, {
 		feature: req.feature,
 		input_tokens: reply.inputTokens,
 		output_tokens: reply.outputTokens,
