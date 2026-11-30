@@ -26,26 +26,26 @@ Dave's running list of changes noticed while using the app. Nothing here is plan
 Captured from Dave's voice note. Not planned or approved yet; questions for Dave are at the end.
 
 ### A. Dump rows on the Plan screen
-6. **One line per item.** Order, left to right: ← bump · ⇅ reorder/sort · tick box · item text · then the icons (flag, sort, the rest). Icons sit to the right of the text. They only drop to a second line when the text is too long.
-7. **Tap the flag to rank, no dropdown.** Each tap cycles the rank and changes the colour: red time-sensitive → yellow important → green less important. The flag and the pulsing "needs sorting" icon sit right next to the text.
+6. ✅ *Built in batch A.* **One line per item.** Order, left to right: ← bump · ⇅ reorder/sort · tick box · item text · then the icons (flag, sort, the rest). Icons sit to the right of the text. They only drop to a second line when the text is too long.
+7. ✅ *Built in batch A.* **Tap the flag to rank, no dropdown.** Each tap cycles the rank and changes the colour: red time-sensitive → yellow important → green less important. The flag and the pulsing "needs sorting" icon sit right next to the text.
 
 ### B. Dump AI (voice, paste, typed)
-8. **Use what I say.** When the date, rank, category or time needed is in the dump ("clean the house tomorrow, should take 3 hours"), fill it in directly instead of leaving it as a guess. Manual editing stays.
-9. **Time estimates come from the dump.** The dump is the main place estimates get set.
+8. ✅ *Built in batch A (voice and typed; never from a paste).* **Use what I say.** When the date, rank, category or time needed is in the dump ("clean the house tomorrow, should take 3 hours"), fill it in directly instead of leaving it as a guess. Manual editing stays.
+9. ✅ *Built in batch A.* **Time estimates come from the dump.** The dump is the main place estimates get set.
 
 ### C. Categories
-10. **More basic categories** (no subcategories for now). Current list: Work, Money, Health, Family, Friends & social, Home, Admin, Growth, Projects.
+10. ✅ *Built in batch A (15 + 3 hidden, search, most used).* **More basic categories** (no subcategories for now). Current list: Work, Money, Health, Family, Friends & social, Home, Admin, Growth, Projects.
 
 ### D. Today screen
-11. **Habits move into the nightly review** as well.
-12. **Habit check-ins on one line.** Bare minimum / good / fully done becomes a single tap icon: 1 tap ✓, 2 taps ✓✓, 3 taps 👍. The time, untick and allowance details hide behind the pen.
-13. **Compact, collapsible habits section.** Habits sit in a grid of tap targets ("tick tick tick") with as little text as possible. The task list gets most of the space.
-14. **Every section collapsible**, for easier scrolling on a phone.
-15. Frog: keep as is (Dave likes it).
+11. ✅ *Built in batch B.* **Habits move into the nightly review** as well.
+12. ✅ *Built in batch B, then simplified to done / not done (item 20).* **Habit check-ins on one line.** Bare minimum / good / fully done becomes a single tap icon: 1 tap ✓, 2 taps ✓✓, 3 taps 👍. The time, untick and allowance details hide behind the pen.
+13. ✅ *Built in batch B.* **Compact, collapsible habits section.** Habits sit in a grid of tap targets ("tick tick tick") with as little text as possible. The task list gets most of the space.
+14. ✅ *Built in batch B.* **Every section collapsible**, for easier scrolling on a phone.
+15. ✅ *Nothing needed.* Frog: keep as is (Dave likes it).
 
 ### E. Work blocks (Section 3: shifts)
-16. **"Add work day" on the Plan screen.** For example: Wednesday 9–5, or "sit down and do X hours of work". It shows on Today like any block.
-17. **Nest tasks inside a work block.** This works for all three work modes: employee shifts, self-employed work and hybrid. Related tasks sit inside the block.
+16. ✅ *Built in batch C part 1.* **"Add work day" on the Plan screen.** For example: Wednesday 9–5, or "sit down and do X hours of work". It shows on Today like any block.
+17. ✅ *Built in batch C part 1.* **Nest tasks inside a work block.** This works for all three work modes: employee shifts, self-employed work and hybrid. Related tasks sit inside the block.
 18. Settings (work mode, fortnightly cycle, recent payday): revisit once work blocks exist.
 
 ### Dave's answers (30 Nov 2026, second voice note): these update items 6–18
@@ -85,17 +85,17 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
 
 19. ✅ *Built: wheels for times (batch C part 2) and for every other dropdown (batch D-0).* **Carousel ("wheel") pickers instead of dropdowns**, like the iPhone alarm clock. This covers all of the app's dropdowns, and especially "time needed" as an hours + minutes wheel. Best on the phone. Not planned yet; it gets its own plan when Dave picks it up.
 
-20. **Habits back to plain done / not done** (Dave, 30 Nov 2026, after batch B). Drop the ⅓ and ⅔ levels: the square just fills in the app's accent colour when done. Half-done levels complicate things. Not planned yet; it gets its own plan.
+20. ✅ *Built in batch C part 2.* **Habits back to plain done / not done** (Dave, 30 Nov 2026, after batch B). Drop the ⅓ and ⅔ levels: the square just fills in the app's accent colour when done. Half-done levels complicate things. Not planned yet; it gets its own plan.
 
 ## Voice note, 30 Nov 2026 (Settings and Habits tab look)
 
 **Moved into batch C part 2 (30 Nov 2026), at Dave's request:** items 19 (wheel pickers for times; other dropdowns left for later), 20 and 23 (habits done / not done), 21 and 24 (folding sections), 22 (four look choices). Item 25 needed nothing.
 
-21. **Settings: every section collapsible.** The settings screen is a long scroll, so each section folds up, like the Today sections.
-22. **Look setting: four plain choices.** Clean dark, clean light, sci-fi dark, sci-fi light. **Remove "follow my phone"**, since Dave finds it pointless.
-23. **Habits on or off only.** Same as item 20: a habit is done or not done, with no part-done levels.
-24. **Habits tab: every section collapsible.** Your habits, starter habits and add your own each fold up.
-25. Today screen: looks good so far (Dave, 30 Nov 2026). No changes asked for.
+21. ✅ *Built in batch C part 2.* **Settings: every section collapsible.** The settings screen is a long scroll, so each section folds up, like the Today sections.
+22. ✅ *Built in batch C part 2.* **Look setting: four plain choices.** Clean dark, clean light, sci-fi dark, sci-fi light. **Remove "follow my phone"**, since Dave finds it pointless.
+23. ✅ *Built in batch C part 2.* **Habits on or off only.** Same as item 20: a habit is done or not done, with no part-done levels.
+24. ✅ *Built in batch C part 2.* **Habits tab: every section collapsible.** Your habits, starter habits and add your own each fold up.
+25. ✅ *Nothing needed.* Today screen: looks good so far (Dave, 30 Nov 2026). No changes asked for.
 26. ✅ *Built in batch D-0.* **Flag taps don't reorder the Dump straight away.** Tapping a flag changes its colour, but the item stays where it is. A new **"re-sort" icon in the Dump toolbar** (for example a circular-arrows icon, label "Re-sort") puts everything back in order when Dave taps it.
 27. ✅ *Fixed in batch D-0.* **Bug: the category picker won't confirm the category that's already chosen.** If the sort icon's picker already shows Family (for example as the AI's suggestion), tapping Family does nothing. Dave has to pick another category, reopen the picker, then tap Family again. Tapping the already-chosen category should save it.
 28. ✅ *Built in batch D-0 (dated = has a due date).* **Calendar mark on dated items, and they stop rising to the top.** Items already pinned to a day on the calendar get a small calendar-tick icon next to them in the Dump. When Dave plans tomorrow from the Dump, a dated item marked important or time-sensitive shouldn't float to the top, since it already has its day. Instead, dated items sit in their own group, for example "Has a calendar date", apart from the ranked list.
