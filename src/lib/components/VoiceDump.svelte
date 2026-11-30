@@ -18,10 +18,15 @@
 	interface Props {
 		ai: { on: boolean; percent: number; resetsOn: string };
 		result: VoiceResult | null | undefined;
+		/** Opened from the Plan screen's 🎤 or 📋 icon: that mode only, no tabs. */
+		only?: 'voice' | 'paste';
+		/** Keeps the page's query when sending (e.g. "day=tomorrow&"). */
+		query?: string;
 	}
-	let { ai, result }: Props = $props();
+	let { ai, result, only, query = '' }: Props = $props();
 
-	let mode = $state<'voice' | 'paste'>('voice');
+	// svelte-ignore state_referenced_locally
+	let mode = $state<'voice' | 'paste'>(only ?? 'voice');
 	let text = $state('');
 	let busy = $state(false);
 	let listening = $state(false);
@@ -146,20 +151,22 @@
 </script>
 
 <section class="voice">
+	{#if !only}
 	<div class="tabs" role="tablist">
 		<button type="button" role="tab" aria-selected={mode === 'voice'} class:on={mode === 'voice'} onclick={() => (mode = 'voice')}>🎤 Voice dump</button>
 		<button type="button" role="tab" aria-selected={mode === 'paste'} class:on={mode === 'paste'} onclick={() => (mode = 'paste')}>📋 Paste in</button>
 	</div>
+	{/if}
 
 	{#if !ai.on}
-		<p class="small">AI is off until you set a monthly cap on the <a href="/safety">Safety</a> page.</p>
+		<p class="small">AI is off until you set a monthly cap in <a href="/settings">Settings</a>.</p>
 	{:else if ai.percent >= 100}
 		<p class="small">AI paused: this month’s cap is used up. Back on {ai.resetsOn}. Everything else works as normal.</p>
 	{:else if ai.percent >= 80}
 		<p class="small quiet">AI budget {Math.floor(ai.percent)}% used this month.</p>
 	{/if}
 
-	<form method="POST" action="?/voiceDump" use:enhance={submit} bind:this={formEl}>
+	<form method="POST" action="?{query}/voiceDump" use:enhance={submit} bind:this={formEl}>
 		<input type="hidden" name="source" value={mode} />
 		<textarea
 			name="text"
@@ -214,7 +221,7 @@
 							{#if i.question}<br /><span class="q">? {i.question}</span>{/if}
 						</span>
 						{#if i.kind === 'event' && i.id}
-							<form method="POST" action="?/removeEvent" use:enhance>
+							<form method="POST" action="?{query}/removeEvent" use:enhance>
 								<input type="hidden" name="id" value={i.id} />
 								<button class="plain small-btn">Remove</button>
 							</form>

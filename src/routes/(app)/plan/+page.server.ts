@@ -1,22 +1,28 @@
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { compareDump, needsSorting } from '#lib/ranking.ts';
 import { freeMinutes, loadCheck } from '#lib/load-check.ts';
-import { addDays, habitDueOn, weekStart } from '#lib/recurrence.ts';
-import { TASK_COLUMNS, type Task } from '#lib/server/tasks.ts';
+import { addDays, habitDueOn, weekStart, weekday } from '#lib/recurrence.ts';
+import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { dayInfo, eventsOn, todayAndTomorrow } from '#lib/server/plan.ts';
 import { loadCategories, planActions, taskActions } from '#lib/server/task-actions.ts';
 import { timingHistory } from '#lib/server/timers.ts';
+import { linkableGoals } from '#lib/server/goals.ts';
+import { budget } from '#lib/server/ai/claude.ts';
+import { sortDump, type DumpSource } from '#lib/server/ai/dump-sorter.ts';
+import { applySuggestions } from '#lib/server/ai/apply.ts';
+
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const { today, tomorrow } = await todayAndTomorrow(db);
-	const which = url.searchParams.get('day') === 'tomorrow' ? 'tomorrow' : 'today';
+	const which: 'today' | 'tomorrow' = url.searchParams.get('day') === 'tomorrow' ? 'tomorrow' : 'today';
 	const day = which === 'today' ? today : tomorrow;
 
-	const [categories, info, events, onDay, open, habits, ticks, timing] = await Promise.all([
+	const [categories, info, events, onDay, open, habits, ticks, timing, goals, ai] = await Promise.all([
 		loadCategories(db),
 		dayInfo(db, day),
 		eventsOn(db, day),
@@ -24,7 +30,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).returns<Task[]>(),
 		db.from('habits').select(HABIT_COLUMNS).eq('active', true).returns<Habit[]>(),
 		loadTicks(db, weekStart(day), day),
-		timingHistory(db)
+		timingHistory(db),
+		linkableGoals(db),
+		budget(db)
 	]);
 
 	const dayTasks = timing.apply(onDay.data ?? []);
@@ -32,8 +40,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const dump = timing.apply(open.data ?? [])
 		.filter((t) => (!t.planned_for || t.planned_for < today) && !needsSorting(t))
 		.sort(compareDump);
-	// Unsorted items show in the Dump column too, marked "needs sorting": the ← asks two quick questions first.
-	const unsorted = (open.data ?? [])
+	// Unsorted items (To sort) show in the Dump column too, marked "needs sorting".
+	const unsorted = timing.apply(open.data ?? [])
 		.filter((t) => (!t.planned_for || t.planned_for < today) && needsSorting(t))
 		.sort((a, b) => a.created_at.localeCompare(b.created_at));
 
@@ -56,6 +64,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		tomorrow,
 		yesterdayOfDay: addDays(day, -1),
 		categories,
+		goals,
+		ai: { on: ai.capUsd > 0, percent: ai.percent, resetsOn: ai.resetsOn },
 		info,
 		events,
 		dayTasks: dayTasks.filter((t) => !t.done_at).sort(compareDump),
@@ -67,4 +77,34 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	};
 };
 
-export const actions: Actions = { ...taskActions, ...planActions };
+export const actions: Actions = {
+	...taskActions,
+	...planActions,
+
+	// Voice dump / paste in (moved here from the old Dump screen, unchanged): the AI
+	// suggests items; only the dump agent (through the safety gate) adds them, and
+	// only to your own Dump or in-app calendar.
+	voiceDump: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const db = locals.supabase;
+		const form = await request.formData();
+		const source: DumpSource = form.get('source') === 'paste' ? 'paste' : 'voice';
+		const text = String(form.get('text') ?? '');
+		const [today, categories] = await Promise.all([todayFor(db), loadCategories(db)]);
+
+		const sorted = await sortDump(db, {
+			text,
+			source,
+			today,
+			weekday: DAY_NAMES[weekday(today) - 1],
+			categoryNames: categories.map((c) => c.name)
+		});
+		if (!sorted.ok) return fail(sorted.blocked ? 403 : 400, { message: sorted.reason, voice: null });
+
+		const items = await applySuggestions(db, sorted.items, source);
+		return {
+			message: '',
+			voice: { items, containedInstructions: sorted.containedInstructions, costUsd: sorted.costUsd, source }
+		};
+	}
+};

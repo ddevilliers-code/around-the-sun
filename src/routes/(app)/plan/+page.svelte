@@ -3,13 +3,18 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { crossfade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
+	import { onMount } from 'svelte';
 	import Notice from '#lib/components/Notice.svelte';
-	import SortChips from '#lib/components/SortChips.svelte';
+	import SortRow from '#lib/components/SortRow.svelte';
+	import TaskEdit from '#lib/components/TaskEdit.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import VoiceDump, { type VoiceResult } from '#lib/components/VoiceDump.svelte';
+	import { DEFAULT_DUMP_SORT, DUMP_SORTS, DUMP_SORT_KEY, isDumpSort, sortDump, type DumpSort } from '#lib/dump-sort.ts';
 	import { page } from '$app/state';
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import EventForm from '#lib/components/EventForm.svelte';
 	import { shortDate } from '#lib/days.ts';
-	import { compareDump, rankLabel } from '#lib/ranking.ts';
+	import { rankLabel } from '#lib/ranking.ts';
 	import { duration, hhmm, DEFAULT_TASK_MINUTES } from '#lib/load-check.ts';
 	import type { PageProps } from './$types';
 
@@ -31,11 +36,39 @@
 			(a, b) => crownOrder(a) - crownOrder(b)
 		)
 	);
+	// The Dump's sort menu: remembered on this device.
+	let sortBy = $state<DumpSort>(DEFAULT_DUMP_SORT);
+	onMount(() => {
+		try {
+			const saved = localStorage.getItem(DUMP_SORT_KEY);
+			if (isDumpSort(saved)) sortBy = saved;
+		} catch {
+			// storage unavailable: use the usual order
+		}
+	});
+	function chooseSort(how: DumpSort) {
+		sortBy = how;
+		panel = '';
+		try {
+			localStorage.setItem(DUMP_SORT_KEY, how);
+		} catch {
+			// storage unavailable: still sorted for now
+		}
+	}
+	const sortLabel = $derived(DUMP_SORTS.find((x) => x.value === sortBy)?.short ?? '');
+
+	// Ticked or deleted from the Dump: gone straight away while saving.
+	let hidden = $state<Record<string, true>>({});
 	const dumpList = $derived<T[]>(
-		[...data.dump.filter((t) => moving[t.id] !== 'day'), ...data.dayTasks.filter((t) => moving[t.id] === 'dump')].sort(
-			compareDump
+		sortDump(
+			[...data.dump.filter((t) => moving[t.id] !== 'day'), ...data.dayTasks.filter((t) => moving[t.id] === 'dump')].filter(
+				(t) => !hidden[t.id]
+			),
+			sortBy,
+			data.categories
 		)
 	);
+	const unsortedList = $derived(sortDump(data.unsorted, sortBy, data.categories));
 
 	const isFrog = (t: T) => (crowning[t.id] ? crowning[t.id] === 'frog' : t.is_frog && !Object.values(crowning).includes('frog'));
 	const isLittle = (t: T) =>
@@ -63,17 +96,41 @@
 	};
 	// Every button keeps the day you're looking at (so Tomorrow stays Tomorrow after saving).
 	const act = (name: string) => `?${data.which === 'tomorrow' ? 'day=tomorrow&' : ''}/${name}`;
-	// Unsorted items: which one has its quick questions open, and which are on their way across.
-	let asking = $state<string | null>(null);
-	let sortedAway = $state<Record<string, true>>({});
-	const sortAndMove = (id: string): SubmitFunction => () => {
-		sortedAway[id] = true;
-		asking = null;
+	const query = $derived(data.which === 'tomorrow' ? 'day=tomorrow&' : '');
+	// Which task has its edit box open (one at a time).
+	let editing = $state<string | null>(null);
+	const hide = (id: string): SubmitFunction => () => {
+		hidden[id] = true;
+		if (editing === id) editing = null;
 		return async ({ update }) => {
 			try {
 				await update({ reset: false });
 			} finally {
-				delete sortedAway[id];
+				delete hidden[id];
+			}
+		};
+	};
+	const saveEdit: SubmitFunction = () => {
+		editing = null;
+		return async ({ update }) => update({ reset: false });
+	};
+
+	// The Dump's toolbar: one box open at a time, shown full width above both columns.
+	let panel = $state<'' | 'voice' | 'paste' | 'add' | 'sort'>('');
+	const openPanel = (which: typeof panel) => (panel = panel === which ? '' : which);
+	const voiceResult = $derived(form && 'voice' in form ? (form.voice as VoiceResult | null) : null);
+
+	// Quick add: shows straight away, greyed out until saved; the box stays open for the next one.
+	let saving = $state<string[]>([]);
+	const capture: SubmitFunction = ({ formData, formElement }) => {
+		const title = String(formData.get('title') ?? '').trim();
+		if (title) saving = [...saving, title];
+		formElement.reset();
+		return async ({ update }) => {
+			try {
+				await update({ reset: false });
+			} finally {
+				saving = saving.filter((t) => t !== title);
 			}
 		};
 	};
@@ -103,6 +160,31 @@
 		<a href="/plan" aria-current={data.which === 'today' ? 'page' : undefined}>Today · {shortDate(data.today)}</a>
 		<a href="/plan?day=tomorrow" aria-current={data.which === 'tomorrow' ? 'page' : undefined}>Tomorrow · {shortDate(data.tomorrow)}</a>
 	</nav>
+
+	{#if panel}
+		<div class="panel">
+			{#if panel === 'voice' || panel === 'paste'}
+				{#key panel}
+					<VoiceDump ai={data.ai} result={voiceResult} only={panel} {query} />
+				{/key}
+			{:else if panel === 'add'}
+				<form method="POST" action={act('capture')} class="capture" use:enhance={capture}>
+					<!-- svelte-ignore a11y_autofocus -->
+					<input name="title" placeholder="Get it out of your head…" maxlength="200" autocomplete="off" required aria-label="New item" autofocus />
+					<button>Add</button>
+				</form>
+				<p class="small">Lands in the Dump as “needs sorting”.</p>
+			{:else if panel === 'sort'}
+				<fieldset class="sorts">
+					<legend>Sort the Dump by</legend>
+					{#each DUMP_SORTS as o (o.value)}
+						<button type="button" class:on={sortBy === o.value} aria-pressed={sortBy === o.value} onclick={() => chooseSort(o.value)}>{o.label}</button>
+					{/each}
+				</fieldset>
+			{/if}
+			<button type="button" class="close" onclick={() => (panel = '')} aria-label="Close">×</button>
+		</div>
+	{/if}
 
 	<div class="columns">
 		<!-- LEFT: the day -->
@@ -163,11 +245,15 @@
 									<input type="hidden" name="id" value={t.id} /><button class="plain small-frog" title="Make little frog" aria-label="Make little frog: {t.title}">½🐸</button>
 								</form>
 							{/if}
+							<button type="button" class="plain icon" title="Edit (time needed, title, rank…)" aria-label="Edit: {t.title}" aria-expanded={editing === t.id} onclick={() => (editing = editing === t.id ? null : t.id)}><Icon name="pen" size={15} /></button>
 							<form method="POST" action={act('offToday')} use:enhance={move(t.id, 'dump')}>
 								<input type="hidden" name="id" value={t.id} />
 								<button class="arrow" aria-label="Back to the Dump: {t.title}" title="Back to the Dump">→</button>
 							</form>
 						</div>
+						{#if editing === t.id}
+							<TaskEdit task={t} categories={data.categories} goals={data.goals} {query} submit={saveEdit} onclose={() => (editing = null)} narrow />
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -207,38 +293,54 @@
 
 		<!-- RIGHT: the Dump -->
 		<section class="dump" aria-label="The Dump">
-			<h2>Dump</h2>
-			{#each data.unsorted.filter((t) => !sortedAway[t.id]) as t (t.id)}
-				<div class="unsorted">
-					<div class="row">
-						<button type="button" class="arrow" aria-expanded={asking === t.id} aria-label="Sort and bump to {data.which}: {t.title}" onclick={() => (asking = asking === t.id ? null : t.id)}>←</button>
-						<div>
-							<div class="title">{t.title}</div>
-							<div class="meta needs">needs sorting</div>
-						</div>
-					</div>
-					{#if asking === t.id}
-						<form method="POST" action={act('sortAndPlan')} use:enhance={sortAndMove(t.id)} class="ask">
-							<input type="hidden" name="id" value={t.id} />
-							<input type="hidden" name="day" value={data.which} />
-							<SortChips key={t.id} categories={data.categories} suggestion={t.ai_suggestion} compact />
-							<button>Sort and move to {data.which}</button>
-						</form>
-					{/if}
+			<div class="dump-head">
+				<h2>Dump</h2>
+				<div class="toolbar" role="toolbar" aria-label="Dump tools">
+					<button type="button" title="Voice dump" aria-label="Voice dump" aria-expanded={panel === 'voice'} onclick={() => openPanel('voice')}><Icon name="mic" /></button>
+					<button type="button" title="Paste in an email or message" aria-label="Paste in" aria-expanded={panel === 'paste'} onclick={() => openPanel('paste')}><Icon name="paste" /></button>
+					<button type="button" title="Add one thing" aria-label="Add" aria-expanded={panel === 'add'} onclick={() => openPanel('add')}><Icon name="plus" /></button>
+					<button type="button" title="Sort: {sortLabel}" aria-label="Sort (now: {sortLabel})" aria-expanded={panel === 'sort'} onclick={() => openPanel('sort')} class:sorted={sortBy !== DEFAULT_DUMP_SORT}><Icon name="sort" /></button>
 				</div>
-			{/each}
+			</div>
+			{#if sortBy !== DEFAULT_DUMP_SORT}<p class="small sorted-by">Sorted: {sortLabel}</p>{/if}
+
+			{#if data.unsorted.some((t) => t.ai_suggestion?.category_id && t.ai_suggestion?.rank)}
+				<form method="POST" action={act('acceptAll')} use:enhance={quiet} class="accept-all">
+					<button>✓ Accept all suggestions</button>
+				</form>
+			{/if}
+			<ul class="unsorted-list">
+				{#each saving as title, i (i)}
+					<li class="saving">{title} <span class="small">saving…</span></li>
+				{/each}
+				{#each unsortedList as t (t.id)}
+					<SortRow task={t} categories={data.categories} {query} compact bumpTo={data.which} />
+				{/each}
+			</ul>
 			<ul class="tasks">
 				{#each dumpList as t (t.id)}
 					<li in:receive={{ key: t.id }} out:send={{ key: t.id }} animate:flip={{ duration: 250 }}>
-						<form method="POST" action={act('planOn')} use:enhance={move(t.id, 'day')} class="bump">
-							<input type="hidden" name="id" value={t.id} />
-							<input type="hidden" name="day" value={data.which} />
-							<button class="arrow" aria-label="Bump to {data.which}: {t.title}">←</button>
-						</form>
-						<div>
-							<div class="title">{t.title}</div>
-							<div class="meta">{rankLabel(t.rank)}{t.due_date ? ` · due ${shortDate(t.due_date)}` : ''} · {time(t)}</div>
+						<div class="title">{t.title}</div>
+						<div class="meta">{rankLabel(t.rank)}{t.due_date ? ` · due ${shortDate(t.due_date)}` : ''} · {time(t)}</div>
+						<div class="btns">
+							<form method="POST" action={act('planOn')} use:enhance={move(t.id, 'day')} class="bump">
+								<input type="hidden" name="id" value={t.id} />
+								<input type="hidden" name="day" value={data.which} />
+								<button class="arrow" aria-label="Bump to {data.which}: {t.title}" title="Bump to {data.which}">←</button>
+							</form>
+							<form method="POST" action={act('tick')} use:enhance={hide(t.id)}>
+								<input type="hidden" name="id" value={t.id} />
+								<button class="plain icon" title="Tick done" aria-label="Tick done: {t.title}"><Icon name="check" size={15} /></button>
+							</form>
+							<button type="button" class="plain icon" title="Edit" aria-label="Edit: {t.title}" aria-expanded={editing === t.id} onclick={() => (editing = editing === t.id ? null : t.id)}><Icon name="pen" size={15} /></button>
+							<form method="POST" action={act('remove')} use:enhance={hide(t.id)}>
+								<input type="hidden" name="id" value={t.id} />
+								<button class="plain icon bin" title="Delete" aria-label="Delete: {t.title}"><Icon name="bin" size={15} /></button>
+							</form>
 						</div>
+						{#if editing === t.id}
+							<TaskEdit task={t} categories={data.categories} goals={data.goals} {query} submit={saveEdit} onclose={() => (editing = null)} narrow />
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -264,7 +366,31 @@
 	.tasks li { padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--line); background: var(--bg); }
 	.tasks li.frog { background: var(--hot-soft); border-radius: var(--radius); }
 	.tasks li.little { background: var(--hot-soft); border-radius: var(--radius); }
-	.dump li { display: flex; gap: 0.5rem; align-items: flex-start; }
+	.dump-head { display: flex; justify-content: space-between; align-items: center; gap: 0.25rem; margin-bottom: 0.4rem; }
+	.dump-head h2 { margin: 0; }
+	.toolbar { display: flex; }
+	.toolbar button {
+		display: grid; place-items: center; width: 1.9rem; height: 1.9rem; padding: 0;
+		background: none; color: var(--muted); border: none; border-radius: var(--radius);
+	}
+	.toolbar button[aria-expanded='true'] { background: var(--accent); color: var(--on-accent); }
+	.toolbar button.sorted { color: var(--accent-text); }
+	.sorted-by { margin: -0.2rem 0 0.3rem; }
+	.panel { position: relative; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 2rem 0.6rem 0.6rem; margin-bottom: 0.75rem; background: var(--panel); }
+	.panel :global(.voice) { border: none; padding: 0; margin: 0; }
+	.panel .close { position: absolute; top: 0.25rem; right: 0.25rem; background: none; color: var(--muted); font-size: 1.1rem; padding: 0.1rem 0.45rem; }
+	.capture { display: flex; gap: 0.5rem; }
+	.capture input { flex: 1; min-width: 0; font: inherit; padding: 0.55rem 0.7rem; border-radius: var(--radius); border: 1px solid var(--line); }
+	.capture button { font-size: 0.9rem; padding: 0.5rem 0.9rem; }
+	.sorts { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+	.sorts legend { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.3rem; padding: 0; }
+	.sorts button { background: none; color: inherit; border: 1px solid var(--line); font-size: 0.85rem; }
+	.sorts button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	.accept-all { margin-bottom: 0.3rem; }
+	.unsorted-list .saving { list-style: none; padding: 0.45rem 0; color: var(--muted); border-bottom: 1px dashed var(--line); font-size: 0.9rem; }
+	button.plain.icon { display: inline-grid; place-items: center; color: var(--muted); border: none; }
+	button.plain.icon.bin { color: var(--danger); }
+	button.plain.icon[aria-expanded='true'] { background: var(--line); color: var(--text); }
 	.title { font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
 	.meta, .small { font-size: 0.8rem; color: var(--muted); }
 	.btns { display: flex; flex-wrap: nowrap; gap: 0.2rem; margin-top: 0.25rem; }
@@ -273,7 +399,7 @@
 	button { font: inherit; font-size: 0.8rem; padding: 0.3rem 0.55rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 	button.arrow { background: var(--accent); font-weight: 700; }
-	.bump button { min-width: 2.2rem; min-height: 2.2rem; font-size: 1rem; }
+	.bump button { min-width: 2rem; min-height: 1.9rem; font-size: 1rem; }
 	.events li { display: flex; gap: 0.4rem; align-items: center; font-size: 0.85rem; padding: 0.3rem 0; border-bottom: 1px dashed var(--line); }
 	.events .when { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 	.events .title { flex: 1; font-size: 0.85rem; }
@@ -295,11 +421,6 @@
 	.bar span { display: block; height: 100%; background: var(--accent); }
 	.load.over .bar span { background: var(--danger); }
 	.bar i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); }
-	.unsorted { padding: 0.45rem 0.4rem; border-bottom: 1px dashed var(--line); }
-	.unsorted .row { display: flex; gap: 0.5rem; align-items: flex-start; }
-	.unsorted .arrow { min-width: 2.2rem; min-height: 2.2rem; font-size: 1rem; background: var(--hot); }
-	.needs { color: var(--hot-text); font-style: italic; }
-	.ask { margin-top: 0.4rem; display: grid; gap: 0.3rem; }
 	.estimate { font-style: italic; color: var(--hot-text); }
 	.confirm { margin-top: 0.75rem; width: 100%; padding: 0.6rem; font-size: 0.95rem; }
 	.confirmed { color: var(--accent-text); font-weight: 600; }

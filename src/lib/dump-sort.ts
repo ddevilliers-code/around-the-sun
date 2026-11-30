@@ -1,0 +1,57 @@
+// The Dump's sort menu (Dave, 30 Nov 2026): every way the Dump can be ordered.
+// Plain code, no database. The choice is remembered on the device, not saved anywhere.
+import { compareDump } from './ranking.ts';
+
+export const DUMP_SORTS = [
+	{ value: 'urgent', label: 'Most urgent first', short: 'Urgent' },
+	{ value: 'newest', label: 'Newest added', short: 'Newest' },
+	{ value: 'oldest', label: 'Oldest added', short: 'Oldest' },
+	{ value: 'due', label: 'Due date (soonest first)', short: 'Due' },
+	{ value: 'rank', label: 'Rank', short: 'Rank' },
+	{ value: 'category', label: 'Category (A–Z)', short: 'Category' },
+	{ value: 'time', label: 'Time needed (shortest first)', short: 'Time' },
+	{ value: 'name', label: 'Name (A–Z)', short: 'A–Z' }
+] as const;
+
+export type DumpSort = (typeof DUMP_SORTS)[number]['value'];
+
+export const DEFAULT_DUMP_SORT: DumpSort = 'urgent';
+export const DUMP_SORT_KEY = 'ats-dump-sort';
+
+export const isDumpSort = (v: unknown): v is DumpSort => DUMP_SORTS.some((s) => s.value === v);
+
+export interface Sortable {
+	title: string;
+	rank: string | null;
+	due_date: string | null;
+	created_at: string;
+	category_id: string | null;
+	/** The best estimate. A plain 30-min default counts as "no time set" and goes last. */
+	estimate?: { minutes: number; source: string } | null;
+	estimate_minutes?: number | null;
+}
+
+const LAST = '￿';
+const minutesOf = (t: Sortable) =>
+	t.estimate ? (t.estimate.source === 'default' ? Infinity : t.estimate.minutes) : (t.estimate_minutes ?? Infinity);
+
+/** A new, sorted copy. Ties always fall back to the usual Dump order, so the list never jumps about. */
+export function sortDump<T extends Sortable>(list: T[], how: DumpSort, categories: { id: string; name: string }[] = []): T[] {
+	const catName = (id: string | null) => categories.find((c) => c.id === id)?.name.toLowerCase() ?? LAST;
+	const by: Record<DumpSort, (a: T, b: T) => number> = {
+		urgent: () => 0,
+		newest: (a, b) => b.created_at.localeCompare(a.created_at),
+		oldest: (a, b) => a.created_at.localeCompare(b.created_at),
+		due: (a, b) => (a.due_date ?? LAST).localeCompare(b.due_date ?? LAST),
+		rank: () => 0, // the usual order is already rank first
+		category: (a, b) => catName(a.category_id).localeCompare(catName(b.category_id)),
+		time: (a, b) => {
+			const x = minutesOf(a);
+			const y = minutesOf(b);
+			return x === y ? 0 : x < y ? -1 : 1;
+		},
+		name: (a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' })
+	};
+	const first = by[how] ?? by.urgent;
+	return [...list].sort((a, b) => first(a, b) || compareDump(a, b));
+}

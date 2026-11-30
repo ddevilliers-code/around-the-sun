@@ -7,7 +7,6 @@
 
 	const tabs = [
 		{ href: '/today', label: 'Today', icon: 'today' },
-		{ href: '/dump', label: 'Dump', icon: 'dump' },
 		{ href: '/plan', label: 'Plan', icon: 'plan' },
 		{ href: '/goals', label: 'Goals', icon: 'goals' }
 	] as const;
@@ -36,8 +35,6 @@
 			<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
 				{#if t.icon === 'today'}
 					<rect x="7" y="7" width="8" height="8" /><path d="M11 2 V5 M11 17 V20 M2 11 H5 M17 11 H20 M4.6 4.6 L6.3 6.3 M15.7 15.7 L17.4 17.4 M4.6 17.4 L6.3 15.7 M15.7 6.3 L17.4 4.6" />
-				{:else if t.icon === 'dump'}
-					<path d="M3 3 H19 V19 H3 Z M3 13 H8 V16 H14 V13 H19" />
 				{:else if t.icon === 'plan'}
 					<path d="M3 4 H9 V18 H3 Z M13 4 H19 V18 H13 Z" /><path d="M9 11 H13 M11 9 L13 11 L11 13" />
 				{:else}
@@ -45,7 +42,7 @@
 				{/if}
 			</svg>
 			<span>{t.label}</span>
-			{#if t.icon === 'dump' && data.toSortCount > 0}
+			{#if t.icon === 'plan' && data.toSortCount > 0}
 				<span class="badge attention" aria-label="{data.toSortCount} to sort">{data.toSortCount}</span>
 			{/if}
 		</a>
@@ -66,7 +63,7 @@
 	.content { padding-bottom: 5.5rem; }
 	.tabs {
 		position: fixed; left: 0; right: 0; bottom: 0; z-index: 4;
-		display: grid; grid-template-columns: repeat(4, 1fr);
+		display: grid; grid-template-columns: repeat(3, 1fr);
 		background: var(--nav-bg); border-top: 1px solid var(--line);
 		padding-bottom: env(safe-area-inset-bottom);
 	}

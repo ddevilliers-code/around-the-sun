@@ -70,7 +70,7 @@
 	<section>
 		<h2>Also today</h2>
 		{#if data.todo.length === 0}
-			<p class="small">Nothing else on today. Use “Do today” in the <a href="/dump">Dump</a> to add things.</p>
+			<p class="small">Nothing else on today. Bump things across from the Dump on the <a href="/plan">Plan</a> screen.</p>
 		{/if}
 		<ul>
 			{#each data.todo as task (task.id)}

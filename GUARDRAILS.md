@@ -33,6 +33,14 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 - Migration 0011 run on the test project; 230/230 tests passing; clicked through at phone size in dark and light ✓
 - Not in this section: passkeys (later section)
 
+## Plan screen holds the Dump (30 Nov 2026, Dave's request)
+
+- Dump tab removed; `/dump` redirects to Plan; To-sort count shows on the Plan tab ✓
+- Dump toolbar (voice, paste, add, sort) and per-item icons; voice dump and paste in use the same server code and safety path as before (pause → cap → call → cost log, dump agent through the gate, untrusted paste) ✓
+- Sort menu: 8 orders, tested in `tests/dump-sort.test.ts` ✓
+- Edit (incl. time needed) on Today/Tomorrow tasks and Dump items from the Plan screen; one shared edit box (`TaskEdit.svelte`) ✓
+- 260/260 tests passing (1 live AI test skipped, opt-in); clicked through at phone size (add, sort-and-move, edit estimate → load check updates, back to Dump, sort, delete, Tomorrow stays Tomorrow, voice box opens, Clean look) ✓
+
 ## "Everything else" batch, Section 2: Safety & Rhythm (30 Nov 2026)
 
 - Nightly encrypted backups per person (guardrail 6 above) with a restore script; quiet status square beside Settings ✓
