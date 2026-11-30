@@ -538,7 +538,7 @@
 	button.plain.icon[aria-expanded='true'] { background: var(--line); color: var(--text); }
 	.title { font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
 	.meta, .small { font-size: 0.8rem; color: var(--muted); }
-	.btns { display: flex; flex-wrap: nowrap; gap: 0.2rem; margin-top: 0.25rem; }
+	.btns { display: flex; flex-wrap: wrap; gap: 0.2rem; margin-top: 0.25rem; }
 	.btns button { min-width: 1.9rem; padding: 0.2rem 0.35rem; font-size: 0.8rem; }
 	.btns .small-frog { font-size: 0.7rem; }
 	@media (min-width: 900px) { .btns button { min-width: 2.4rem; min-height: 2.3rem; } .toolbar button { width: 2.3rem; height: 2.3rem; } }
