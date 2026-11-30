@@ -3,18 +3,19 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { crossfade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import SortRow from '#lib/components/SortRow.svelte';
+	import RankFlag from '#lib/components/RankFlag.svelte';
+	import { dragHandle } from '#lib/drag-order.ts';
 	import TaskEdit from '#lib/components/TaskEdit.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import VoiceDump, { type VoiceResult } from '#lib/components/VoiceDump.svelte';
-	import { DEFAULT_DUMP_SORT, DUMP_SORTS, DUMP_SORT_KEY, isDumpSort, sortDump, type DumpSort } from '#lib/dump-sort.ts';
+	import { DEFAULT_DUMP_SORT, DUMP_SORTS, DUMP_SORT_KEY, isDumpSort, moveItem, sortDump, type DumpSort } from '#lib/dump-sort.ts';
 	import { page } from '$app/state';
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import EventForm from '#lib/components/EventForm.svelte';
 	import { shortDate } from '#lib/days.ts';
-	import { rankLabel } from '#lib/ranking.ts';
 	import { duration, hhmm, DEFAULT_TASK_MINUTES } from '#lib/load-check.ts';
 	import type { PageProps } from './$types';
 
@@ -31,11 +32,62 @@
 	type T = (typeof data.dump)[number];
 	// The frog first, then the little frog, then the rest.
 	const crownOrder = (t: T) => (isFrog(t) ? 0 : isLittle(t) ? 1 : 2);
+	// While dragging (or saving a new order): the ids of the un-crowned tasks, in the new order.
+	let order = $state<string[] | null>(null);
+	let dragging = $state<string | null>(null);
+	const orderAt = (t: T) => {
+		const i = order?.indexOf(t.id) ?? -1;
+		return i === -1 ? Infinity : i;
+	};
 	const dayList = $derived<T[]>(
 		[...data.dayTasks.filter((t) => moving[t.id] !== 'dump'), ...data.dump.filter((t) => moving[t.id] === 'day')].sort(
-			(a, b) => crownOrder(a) - crownOrder(b)
+			(a, b) => crownOrder(a) - crownOrder(b) || (order ? (orderAt(a) === orderAt(b) ? 0 : orderAt(a) < orderAt(b) ? -1 : 1) : 0)
 		)
 	);
+	const plainIds = () => dayList.filter((t) => crownOrder(t) === 2).map((t) => t.id);
+
+	// Saving the order: a hidden form, so it goes through the usual form action.
+	let orderForm = $state<HTMLFormElement>();
+	let orderIds = $state<string[]>([]);
+	async function saveOrder(ids: string[]) {
+		orderIds = ids;
+		await tick();
+		orderForm?.requestSubmit();
+	}
+	const savedOrder: SubmitFunction = () => async ({ update }) => {
+		await update({ reset: false });
+		order = null;
+	};
+	const drag = (id: string) => ({
+		id,
+		onstart: (x: string) => {
+			dragging = x;
+			order = plainIds();
+		},
+		onover: (over: string) => {
+			if (!order || !dragging) return;
+			const to = order.indexOf(over);
+			if (to !== -1) order = moveItem(order, order.indexOf(dragging), to);
+		},
+		ondrop: () => {
+			const before = data.dayTasks.filter((t) => crownOrder(t) === 2).map((t) => t.id).join();
+			dragging = null;
+			if (order && order.join() !== before) saveOrder(order);
+			else order = null;
+		}
+	});
+	// Keyboard: arrow keys on the handle move the task up or down.
+	function keyMove(e: KeyboardEvent, id: string) {
+		if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+		e.preventDefault();
+		const ids = plainIds();
+		const from = ids.indexOf(id);
+		const to = from + (e.key === 'ArrowUp' ? -1 : 1);
+		if (from === -1 || to < 0 || to >= ids.length) return;
+		order = moveItem(ids, from, to);
+		saveOrder(order);
+		tick().then(() => document.querySelector<HTMLElement>(`[data-order-id="${id}"] .handle`)?.focus());
+	}
 	// The Dump's sort menu: remembered on this device.
 	let sortBy = $state<DumpSort>(DEFAULT_DUMP_SORT);
 	onMount(() => {
@@ -225,10 +277,28 @@
 				</form>
 			</details>
 
+			<form method="POST" action={act('reorderDay')} use:enhance={savedOrder} bind:this={orderForm} hidden>
+				<input type="hidden" name="day" value={data.day} />
+				{#each orderIds as id (id)}<input type="hidden" name="ids" value={id} />{/each}
+			</form>
 			<ul class="tasks">
 				{#each dayList as t (t.id)}
-					<li in:receive={{ key: t.id }} out:send={{ key: t.id }} animate:flip={{ duration: 250 }} class:frog={isFrog(t)} class:little={isLittle(t)}>
-						<div class="title">{isFrog(t) ? '🐸 ' : isLittle(t) ? '🐸 little · ' : ''}{t.title}</div>
+					{@const plain = !isFrog(t) && !isLittle(t)}
+					<li
+						in:receive={{ key: t.id }}
+						out:send={{ key: t.id }}
+						animate:flip={{ duration: dragging ? 120 : 250 }}
+						class:frog={isFrog(t)}
+						class:little={isLittle(t)}
+						class:dragging={dragging === t.id}
+						data-order-id={plain ? t.id : undefined}
+					>
+						<div class="day-line">
+							{#if plain}
+								<button type="button" class="handle" use:dragHandle={drag(t.id)} onkeydown={(e) => keyMove(e, t.id)} title="Drag to put in order (or use the arrow keys)" aria-label="Move up or down: {t.title}">⠿</button>
+							{/if}
+							<div class="title">{isFrog(t) ? '🐸 ' : isLittle(t) ? '🐸 little · ' : ''}{t.title}</div>
+						</div>
 						<div class="meta">{time(t)}</div>
 						<div class="btns">
 							<form method="POST" action={page.data.timer?.task_id === t.id ? '/timer?/stop' : '/timer?/start'} use:enhance={timerForm}>
@@ -314,30 +384,34 @@
 					<li class="saving">{title} <span class="small">saving…</span></li>
 				{/each}
 				{#each unsortedList as t (t.id)}
-					<SortRow task={t} categories={data.categories} {query} compact bumpTo={data.which} />
+					<SortRow task={t} categories={data.categories} used={data.used} {query} bumpTo={data.which} />
 				{/each}
 			</ul>
 			<ul class="tasks">
 				{#each dumpList as t (t.id)}
 					<li in:receive={{ key: t.id }} out:send={{ key: t.id }} animate:flip={{ duration: 250 }}>
-						<div class="title">{t.title}</div>
-						<div class="meta">{t.due_date ? `due ${shortDate(t.due_date)} · ` : ''}{time(t)}</div>
-						<div class="btns">
+						<div class="row">
 							<form method="POST" action={act('planOn')} use:enhance={move(t.id, 'day')} class="bump">
 								<input type="hidden" name="id" value={t.id} />
 								<input type="hidden" name="day" value={data.which} />
 								<button class="arrow" aria-label="Bump to {data.which}: {t.title}" title="Bump to {data.which}">←</button>
 							</form>
-							<span class="rankflag rank-{t.rank}" role="img" title="Rank: {rankLabel(t.rank)}" aria-label="Rank: {rankLabel(t.rank)}"><Icon name="flag" size={15} /></span>
-							<form method="POST" action={act('tick')} use:enhance={hide(t.id)}>
+							<form method="POST" action={act('tick')} use:enhance={hide(t.id)} class="tickbox">
 								<input type="hidden" name="id" value={t.id} />
-								<button class="plain icon" title="Tick done" aria-label="Tick done: {t.title}"><Icon name="check" size={15} /></button>
+								<button title="Tick done" aria-label="Tick done: {t.title}"></button>
 							</form>
-							<button type="button" class="plain icon" title="Edit" aria-label="Edit: {t.title}" aria-expanded={editing === t.id} onclick={() => (editing = editing === t.id ? null : t.id)}><Icon name="pen" size={15} /></button>
-							<form method="POST" action={act('remove')} use:enhance={hide(t.id)}>
-								<input type="hidden" name="id" value={t.id} />
-								<button class="plain icon bin" title="Delete" aria-label="Delete: {t.title}"><Icon name="bin" size={15} /></button>
-							</form>
+							<div class="text">
+								<span class="title">{t.title}</span>
+								<span class="meta">{t.due_date ? `due ${shortDate(t.due_date)} · ` : ''}{time(t)}</span>
+							</div>
+							<div class="icons">
+								<RankFlag id={t.id} rank={t.rank} title={t.title} {query} />
+								<button type="button" class="plain icon" title="Edit" aria-label="Edit: {t.title}" aria-expanded={editing === t.id} onclick={() => (editing = editing === t.id ? null : t.id)}><Icon name="pen" size={16} /></button>
+								<form method="POST" action={act('remove')} use:enhance={hide(t.id)}>
+									<input type="hidden" name="id" value={t.id} />
+									<button class="plain icon bin" title="Delete" aria-label="Delete: {t.title}"><Icon name="bin" size={16} /></button>
+								</form>
+							</div>
 						</div>
 						{#if editing === t.id}
 							<TaskEdit task={t} categories={data.categories} goals={data.goals} {query} submit={saveEdit} onclose={() => (editing = null)} narrow />
@@ -391,7 +465,23 @@
 	.unsorted-list .saving { list-style: none; padding: 0.45rem 0; color: var(--muted); border-bottom: 1px dashed var(--line); font-size: 0.9rem; }
 	button.plain.icon { display: inline-grid; place-items: center; color: var(--muted); border: none; }
 	button.plain.icon.bin { color: var(--danger); }
-	.rankflag { display: inline-grid; place-items: center; width: 1.6rem; color: var(--muted); }
+	/* Sorted Dump rows: one line where it fits; the icons drop under the title only when there's no room. */
+	.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.35rem; }
+	.row .text { flex: 1 1 4.5rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; }
+	.row .icons { display: flex; align-items: center; margin-left: auto; flex: none; }
+	.row .icons form { display: contents; }
+	.row .icons button.plain.icon { width: 1.45rem; height: 1.9rem; padding: 0; min-width: 0; }
+	.tickbox { display: grid; flex: none; }
+	.tickbox button { width: 1.3rem; height: 1.3rem; min-width: 0; padding: 0; border-radius: 0; border: 2px solid var(--muted); background: none; }
+	.bump button { min-width: 1.7rem; width: 1.7rem; padding: 0; }
+	/* Day rows: the drag handle. */
+	.day-line { display: flex; align-items: flex-start; gap: 0.3rem; }
+	.handle {
+		flex: none; width: 1.3rem; min-width: 0; height: 1.5rem; padding: 0; margin-left: -0.2rem;
+		background: none; color: var(--muted); font-size: 1rem; line-height: 1; cursor: grab; user-select: none;
+	}
+	.handle:active { cursor: grabbing; }
+	.tasks li.dragging { outline: 2px solid var(--accent); border-radius: var(--radius); position: relative; z-index: 1; }
 	button.plain.icon[aria-expanded='true'] { background: var(--line); color: var(--text); }
 	.title { font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
 	.meta, .small { font-size: 0.8rem; color: var(--muted); }

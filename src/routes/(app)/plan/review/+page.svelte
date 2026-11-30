@@ -59,7 +59,7 @@
 					<input type="hidden" name="id" value={current.id} />
 					<div class="title">{current.title}</div>
 					{#if current.ai_suggestion?.question}<div class="q">? {current.ai_suggestion.question}</div>{/if}
-					<SortChips key={current.id} categories={data.categories} suggestion={current.ai_suggestion} />
+					<SortChips key={current.id} categories={data.categories} used={data.used} suggestion={current.ai_suggestion} />
 					<label class="date">Due date (optional) <input type="date" name="due_date" value={current.due_date ?? current.ai_suggestion?.due_date ?? ''} /></label>
 					<div class="btns">
 						<button>Save</button>

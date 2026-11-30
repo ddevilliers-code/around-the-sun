@@ -35,11 +35,32 @@ async function row(id: string) {
 }
 
 describe('Categories', () => {
-	it('everyone has the 9 life categories, in order', () => {
-		expect(aliceCats.map((c) => c.name)).toEqual([
-			'Work', 'Money', 'Health', 'Family', 'Friends & social', 'Home', 'Admin', 'Growth', 'Projects'
+	it('everyone has the basic categories in order, with the 3 optional extras hidden (SPEC v0.8)', async () => {
+		const rows = (await alice.from('categories').select('name, hidden').order('position')).data ?? [];
+		expect(rows.map((c) => c.name)).toEqual([
+			'Work', 'Money', 'Health', 'Fitness', 'Food', 'Self-care', 'Family', 'Partner', 'Friends & social',
+			'Home', 'Errands & shopping', 'Admin', 'Growth & learning', 'Creative', 'Projects',
+			'Pets', 'Car & transport', 'Travel'
 		]);
-		expect(bobCats).toHaveLength(9);
+		expect(rows.filter((c) => c.hidden).map((c) => c.name)).toEqual(['Pets', 'Car & transport', 'Travel']);
+		expect(bobCats).toHaveLength(18);
+	});
+
+	it("Alice can hide or show her own categories, but not rename them, and not touch Bob's", async () => {
+		const pets = (await alice.from('categories').select('id').eq('name', 'Pets').single()).data!.id as string;
+		expect((await tasks.setCategoryHidden(alice, pets, false)).ok).toBe(true);
+		expect((await alice.from('categories').select('hidden').eq('id', pets).single()).data?.hidden).toBe(false);
+		expect((await tasks.setCategoryHidden(alice, pets, true)).ok).toBe(true);
+		expect((await alice.from('categories').select('hidden').eq('id', pets).single()).data?.hidden).toBe(true);
+
+		// Renaming isn't allowed (only "hidden" can change).
+		const r = await alice.from('categories').update({ name: 'Renamed' }).eq('id', pets);
+		expect(r.error).not.toBeNull();
+
+		// Bob's category: not found for Alice, and unchanged.
+		const bobWork = bobCats.find((c) => c.name === 'Work')!.id;
+		expect((await tasks.setCategoryHidden(alice, bobWork, true)).ok).toBe(false);
+		expect((await adminClient().from('categories').select('hidden').eq('id', bobWork).single()).data?.hidden).toBe(false);
 	});
 
 	it("Bob can't see Alice's categories, or change any category", async () => {
@@ -188,5 +209,27 @@ describe('Undo', () => {
 		await tasks.remove(alice, id);
 		expect((await tasks.undo(bob, 'delete', id)).ok).toBe(false);
 		expect((await row(id))?.deleted_at).not.toBeNull();
+	});
+});
+
+describe('Day order (drag to reorder, batch A)', () => {
+	it('saves your order, and only on your own tasks for that day', async () => {
+		const a = await newTask(alice, 'First', { planned_for: today });
+		const b = await newTask(alice, 'Second', { planned_for: today });
+		const c = await newTask(alice, 'Third', { planned_for: today });
+		expect((await tasks.reorderDay(alice, today, [c, a, b])).ok).toBe(true);
+		const rows = (await alice.from('tasks').select('id, day_order').in('id', [a, b, c])).data ?? [];
+		expect(Object.fromEntries(rows.map((r) => [r.id, r.day_order]))).toEqual({ [c]: 0, [a]: 1, [b]: 2 });
+
+		// Bob can't reorder Alice's tasks.
+		expect((await tasks.reorderDay(bob, today, [b, a])).ok).toBe(false);
+		expect((await row(b)).day_order).toBe(2);
+	});
+
+	it('refuses nonsense', async () => {
+		expect((await tasks.reorderDay(alice, 'tuesday', [])).ok).toBe(false);
+		expect((await tasks.reorderDay(alice, today, ['not-an-id'])).ok).toBe(false);
+		const a = await newTask(alice, 'Twice', { planned_for: today });
+		expect((await tasks.reorderDay(alice, today, [a, a])).ok).toBe(false);
 	});
 });

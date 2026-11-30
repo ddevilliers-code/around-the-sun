@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import { RANKS } from '#lib/ranking.ts';
+	import { pickable, type Category } from '#lib/categories.ts';
 	import { TASK_REPEATS, WEEKDAYS } from '#lib/recurrence.ts';
 	import { timerSubmit } from '#lib/timer-forms.ts';
 
@@ -21,7 +22,7 @@
 			quantity?: number | null;
 			runs?: { id: string; minutes: number; check: boolean }[];
 		};
-		categories: { id: string; name: string }[];
+		categories: Category[];
 		goals?: { id: string; title: string }[];
 		/** Keeps the page's query when saving (e.g. "day=tomorrow&" on the Plan screen). */
 		query?: string;
@@ -50,7 +51,7 @@
 		Category
 		<select name="category_id">
 			<option value="" selected={!task.category_id}>None (back to To sort)</option>
-			{#each categories as c (c.id)}
+			{#each pickable(categories, task.category_id) as c (c.id)}
 				<option value={c.id} selected={c.id === task.category_id}>{c.name}</option>
 			{/each}
 		</select>

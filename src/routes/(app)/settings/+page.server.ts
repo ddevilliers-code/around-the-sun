@@ -5,6 +5,8 @@ import { addBoost, budget, monthStartIso } from '#lib/server/ai/claude.ts';
 import { aiModel, PRICES, PRICE_SOURCE } from '#lib/server/ai/pricing.ts';
 import { dayInfo, setAwake, todayAndTomorrow } from '#lib/server/plan.ts';
 import { backupStatus } from '#lib/server/backup/status.ts';
+import { loadCategories } from '#lib/server/task-actions.ts';
+import { setCategoryHidden } from '#lib/server/tasks.ts';
 
 const THEMES = ['system', 'dark', 'light'] as const;
 const LOOKS = ['sci-fi', 'clean'] as const;
@@ -16,13 +18,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
-	const [profile, safety, ai, usage, info, backup] = await Promise.all([
+	const [profile, safety, ai, usage, info, backup, categories] = await Promise.all([
 		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes').maybeSingle(),
 		db.from('safety_settings').select('ai_paused').maybeSingle(),
 		budget(db),
 		db.from('ai_usage').select('feature, input_tokens, output_tokens, cost_usd').gte('at', monthStartIso()),
 		dayInfo(db, today),
-		backupStatus(db)
+		backupStatus(db),
+		loadCategories(db)
 	]);
 	const byFeature = new Map<string, { calls: number; tokens: number; cost: number }>();
 	for (const c of usage.data ?? []) {
@@ -33,6 +36,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		email: locals.user.email ?? '',
 		backup,
+		categories,
 		settings: {
 			theme: profile.data?.theme ?? 'system',
 			look: profile.data?.look ?? 'sci-fi',
@@ -70,6 +74,14 @@ async function saveProfile(locals: App.Locals, changes: Record<string, unknown>)
 }
 
 export const actions: Actions = {
+	// Show or hide a category in the pickers (only your own; tasks keep it either way).
+	categoryHidden: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const f = await request.formData();
+		const r = await setCategoryHidden(locals.supabase, f.get('id'), f.get('hidden') === 'on');
+		return r.ok ? { message: r.message } : fail(400, { message: r.message });
+	},
+
 	// Dark / light / follow phone. Saved to the profile (all devices) and a cookie (first paint).
 	theme: async ({ locals, request, cookies }) => {
 		if (!locals.user) redirect(303, '/login');

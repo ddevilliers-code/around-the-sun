@@ -1,29 +1,24 @@
 <script lang="ts">
 	// The two quick questions for an unsorted item: category and rank, as tap-buttons.
 	// The AI's guess (if any) starts selected. Used inside a <form>.
+	// Category uses the shared picker (search + most used); rank stays as three chips.
 	import { RANKS } from '#lib/ranking.ts';
+	import type { Category } from '#lib/categories.ts';
+	import CategoryPicker from './CategoryPicker.svelte';
 
 	interface Props {
 		/** Makes the radio groups unique when several items are on one page. */
 		key: string;
-		categories: { id: string; name: string }[];
+		categories: Category[];
+		/** Your tasks' categories, for the most-used quick buttons. */
+		used?: { category_id: string | null }[];
 		suggestion?: { category_id: string | null; rank: string | null } | null;
 		compact?: boolean;
 	}
-	let { key, categories, suggestion = null, compact = false }: Props = $props();
+	let { key, categories, used = [], suggestion = null, compact = false }: Props = $props();
 </script>
 
-<fieldset class:compact>
-	<legend>Category</legend>
-	<div class="chips">
-		{#each categories as c (c.id)}
-			<label class="chip">
-				<input type="radio" name="category_id" value={c.id} checked={c.id === suggestion?.category_id} required id="{key}-c-{c.id}" />
-				<span>{c.name}</span>
-			</label>
-		{/each}
-	</div>
-</fieldset>
+<CategoryPicker {key} {categories} {used} selected={suggestion?.category_id ?? null} required />
 <fieldset class:compact>
 	<legend>Rank</legend>
 	<div class="chips">

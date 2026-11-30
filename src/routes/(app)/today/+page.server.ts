@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { compareDump } from '#lib/ranking.ts';
+import { sortDay } from '#lib/dump-sort.ts';
 import { ROUTINES } from '#lib/habit-library.ts';
 import { addDays, habitDueOn, weekStart } from '#lib/recurrence.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
@@ -77,7 +77,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		// Light nudge: the goal today's frog works towards, if any.
 		frogGoal: frog?.goal_id ? (goals.find((g) => g.id === frog.goal_id)?.title ?? null) : null,
 		frog: all.find((t) => t.is_frog) ?? null,
-		todo: all.filter((t) => !t.is_frog && !t.done_at).sort(compareDump),
+		todo: sortDay(all.filter((t) => !t.is_frog && !t.done_at)),
 		done: all.filter((t) => !t.is_frog && t.done_at),
 		routines,
 		hasHabits: (habits.data ?? []).length > 0,

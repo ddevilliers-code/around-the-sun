@@ -32,6 +32,15 @@ export function compareDump(a: Rankable, b: Rankable): number {
 	);
 }
 
+/**
+ * Tapping the flag (Dave, 30 Nov 2026): unranked → time-sensitive (red) → important (yellow)
+ * → less important (green) → back to time-sensitive. There's no way back to "unranked".
+ */
+export function nextRank(r: string | null | undefined): Rank {
+	const i = RANKS.findIndex((x) => x.value === r);
+	return RANKS[(i + 1) % RANKS.length].value;
+}
+
 /** Still in "To sort": no category or no rank yet. */
 export const needsSorting = (t: { category_id: string | null; rank: string | null }) =>
 	!t.category_id || !t.rank;

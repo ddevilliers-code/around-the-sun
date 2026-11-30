@@ -33,6 +33,47 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 - Migration 0011 run on the test project; 230/230 tests passing; clicked through at phone size in dark and light ✓
 - Not in this section: passkeys (later section)
 
+## Batch A: Dump and Plan polish (30 Nov 2026, plan approved by Dave)
+
+**Wider write for the dump agent (approved with the batch A plan).** What you *said* in a voice/typed dump is filled in for real: category, rank, due date and time needed. Before this, those were only ever saved as suggestions.
+
+| Rule | How it's enforced | Test that proves it |
+|---|---|---|
+| Only *your own words* fill fields in. A paste (someone else's words, untrusted) never does. | `apply.ts` only sends said values when the source is voice. The `dump.add_to_sort` gate action ignores them for any other source. | `tests/ai-dump.test.ts`: "a PASTE never fills anything in for real" |
+| A guess is never treated as said | The AI's `said` list only counts for a field that has a valid value; unknown names are dropped (`validateSorted`) | `tests/ai-dump.test.ts`: "what you SAID is filled in…" |
+| The dump agent can't use someone else's category or bad values | Each value is checked in the gate action, and the database refuses a category that isn't the person's own | `tests/ai-dump.test.ts`: "can't file a task under someone else's category" |
+| It stays undoable and logged | It's still the "in_app" level, adding only to your own Dump; every action goes in the activity log | the existing safety and AI tests |
+
+**New permissions** (`supabase/migrations/0014_categories_order.sql`)
+- `categories.hidden`: each person can change it on their own categories only. Renaming is still not allowed.
+- `tasks.day_order`: each person can change it on their own tasks only.
+- Tests: `tests/tasks.test.ts` (hide own, can't rename, can't touch Bob's; reorder own only).
+
+**Built:**
+- one-line Dump rows (they wrap only on narrow screens)
+- tap-to-rank flag
+- pulsing ⇅ = needs a category
+- category picker with search and most-used buttons
+- 15 basic categories plus 3 hidden extras, with show/hide in Settings
+- drag (or arrow keys) to order the day; Today follows the order
+- helpers tested in `tests/batch-a.test.ts`
+
+**Checked:**
+- Migration 0014 run on the test project ✓
+- Full suite: 272 passing, 1 skipped (the opt-in live AI test). The goals tests were rerun after renaming "Growth" ✓
+- Clicked through as Test Alice at 1280px and 375px, Sci-fi dark and Clean light ✓
+  - flag cycles red → yellow → green
+  - search and pick a category; "Most used" fills in
+  - item moves to the sorted Dump
+  - drag the day order → "Order saved", and Today follows it
+  - unhide Pets in Settings
+
+**Seen once, not reproduced:**
+- Once, after picking a category, the item left To sort but didn't appear in the sorted list until a reload. The save itself had worked.
+- The same steps were tried 4 more times and refreshed correctly each time.
+
+**Still to do:** Dave runs 0014 on the real project before pushing.
+
 ## Plan screen holds the Dump (30 Nov 2026, Dave's request)
 
 - Dump tab removed; `/dump` redirects to Plan; To-sort count shows on the Plan tab ✓

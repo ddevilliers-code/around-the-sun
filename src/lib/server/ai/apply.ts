@@ -69,9 +69,19 @@ export async function applySuggestions(
 			continue;
 		}
 
+		// What the person SAID in their own words is filled in for real; guesses stay suggestions.
+		// Never from a paste: those are someone else's words (untrusted content, CLAUDE.md §4).
+		const said = source === 'voice' ? (item.said ?? []) : [];
+		const set = {
+			category_id: said.includes('category') && item.category ? (catId.get(item.category) ?? null) : null,
+			rank: said.includes('rank') ? item.rank : null,
+			due_date: said.includes('due_date') ? item.due_date : null,
+			estimate_minutes: said.includes('estimate') ? item.estimate_minutes : null
+		};
 		const r = await gate.run('dump.add_to_sort', {
 			title: item.title,
 			source,
+			set,
 			ai_estimate_minutes: item.estimate_minutes,
 			ai_suggestion: {
 				category_id: item.category ? (catId.get(item.category) ?? null) : null,

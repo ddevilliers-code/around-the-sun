@@ -55,3 +55,25 @@ export function sortDump<T extends Sortable>(list: T[], how: DumpSort, categorie
 	const first = by[how] ?? by.urgent;
 	return [...list].sort((a, b) => first(a, b) || compareDump(a, b));
 }
+
+/**
+ * The day's order (batch A): tasks you've dragged into place come first, in your order;
+ * the rest follow in the usual rank order.
+ */
+export function sortDay<T extends { day_order?: number | null; rank: string | null; due_date: string | null; created_at: string }>(list: T[]): T[] {
+	const pos = (t: T) => (t.day_order ?? null) === null ? Infinity : (t.day_order as number);
+	return [...list].sort((a, b) => {
+		const x = pos(a);
+		const y = pos(b);
+		return (x === y ? 0 : x < y ? -1 : 1) || compareDump(a, b);
+	});
+}
+
+/** Moves one item from one place to another (for drag-to-reorder). Returns a new list. */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+	if (from === to || from < 0 || from >= list.length) return [...list];
+	const out = [...list];
+	const [x] = out.splice(from, 1);
+	out.splice(Math.max(0, Math.min(to, out.length)), 0, x);
+	return out;
+}

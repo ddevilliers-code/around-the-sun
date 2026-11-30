@@ -3,7 +3,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { compareDump, needsSorting } from '#lib/ranking.ts';
 import { TASK_COLUMNS, type Task } from '#lib/server/tasks.ts';
 import { todayAndTomorrow } from '#lib/server/plan.ts';
-import { loadCategories, planActions, taskActions } from '#lib/server/task-actions.ts';
+import { loadCategories, loadCategoryUse, planActions, taskActions } from '#lib/server/task-actions.ts';
 import { saveCheckin, todaysCheckin } from '#lib/server/review.ts';
 import { fail } from '@sveltejs/kit';
 
@@ -12,7 +12,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
-	const [categories, leftovers, open, checkin] = await Promise.all([
+	const [categories, leftovers, open, checkin, used] = await Promise.all([
 		loadCategories(db),
 		db
 			.from('tasks')
@@ -22,7 +22,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.eq('planned_for', today)
 			.returns<Task[]>(),
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).returns<Task[]>(),
-		todaysCheckin(db)
+		todaysCheckin(db),
+		loadCategoryUse(db)
 	]);
 	// Step 1: anything still unsorted (no category or rank), oldest first.
 	const unsorted = (open.data ?? []).filter(needsSorting).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -30,6 +31,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		today,
 		checkin,
 		categories,
+		used,
 		unsorted,
 		leftovers: (leftovers.data ?? []).filter((t) => !needsSorting(t)).sort(compareDump)
 	};

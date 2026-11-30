@@ -3,7 +3,7 @@
 	import { canSitUnder, levelLabel } from '#lib/goals.ts';
 
 	interface Props {
-		categories: { id: string; name: string }[];
+		categories: { id: string; name: string; hidden?: boolean }[];
 		levels: readonly { value: string; label: string; defaultDate: string }[];
 		parents: { id: string; title: string; level: string }[];
 		goal?: { id: string; title: string; level: string; category_id: string; parent_id: string | null; target_date: string };
@@ -40,7 +40,7 @@
 		Category
 		<select name="category_id" required>
 			<option value="" disabled selected={!goal}>Pick…</option>
-			{#each categories as c (c.id)}
+			{#each categories.filter((c) => !c.hidden || c.id === goal?.category_id) as c (c.id)}
 				<option value={c.id} selected={c.id === goal?.category_id}>{c.name}</option>
 			{/each}
 		</select>

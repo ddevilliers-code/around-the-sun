@@ -217,6 +217,8 @@ Personal budget
   - CSV import is the backup.
   - Both go through one duplicate check, so the same transaction never lands twice.
   - Live use starts only after the Gate, and once Dave has confirmed the Basiq price.
+  - Dave (30 Nov 2026): a different bank-sync service might replace Basiq. The choice is made in the batch D plan by comparing price and read-only access.
+- **Before building the budget:** ask Dave for his old budget spreadsheet first. Its layout shows how he has kept his money data, and the budget follows it.
 - Categorisation rules: a repeat payer/payee is auto-categorised after the first time. On opening the budget, a "to sort" prompt shows only uncategorised items. A detail tab drills into nested categories.
 
 Savings and investments
@@ -357,7 +359,7 @@ Phases 0–5 are built, along with Sections 1 (core and look) and 2 (backups, we
 | A. Dump and Plan polish | <ul><li>one-line dump rows</li><li>tap-to-rank flag</li><li>pulsing sort icon for category only</li><li>more categories, with search and most-used quick buttons</li><li>AI fills in the date, rank, category and time you say</li><li>drag to reorder the day's tasks</li></ul> | Used every day; builds on the current Plan screen; no new services. |
 | B. Habits and Today | <ul><li>Habits tab</li><li>three-level tap box (red, orange, green)</li><li>delete habits (with confirm)</li><li>compact habit grid and history</li><li>habits in the nightly review</li><li>every Today section collapsible</li><li>one-line tasks</li></ul> | Same daily-use reason; no new services. |
 | C. Section 3: calendar and shifts | <ul><li>work blocks (set times or a length) with optional nested tasks</li><li>month roster calendar with repeats and deletes</li><li>then Google Calendar sync and Gmail</li></ul> | Work blocks are the start of shifts. Google needs a Google Cloud project and test data only until the Gate. |
-| D. Section 4: money and add-ons | Basiq sandbox plus CSV import, Xero, workouts | Needs Section 3's work mode. Live bank use only after the Gate and Dave's price check. |
+| D. Section 4: money and add-ons | <ul><li>first: ask Dave for his old budget spreadsheet</li><li>business section (Xero) and personal budget section</li><li>bank feed (Basiq or another bank-sync service) plus CSV import</li><li>workouts</li></ul> | Needs Section 3's work mode. Live bank use only after the Gate and Dave's price check. |
 | E. Section 5: polish | More menu, seed data, passkeys, QA | Last, once the features settle. |
 
 Ideas not yet placed stay in ADD-LATER.md until Dave decides where they go.

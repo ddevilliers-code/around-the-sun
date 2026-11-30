@@ -1,12 +1,13 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { compareDump, needsSorting } from '#lib/ranking.ts';
+import { sortDay } from '#lib/dump-sort.ts';
 import { freeMinutes, loadCheck } from '#lib/load-check.ts';
 import { addDays, habitDueOn, weekStart, weekday } from '#lib/recurrence.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { dayInfo, eventsOn, todayAndTomorrow } from '#lib/server/plan.ts';
-import { loadCategories, planActions, taskActions } from '#lib/server/task-actions.ts';
+import { loadCategories, loadCategoryUse, planActions, taskActions } from '#lib/server/task-actions.ts';
 import { timingHistory } from '#lib/server/timers.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { budget } from '#lib/server/ai/claude.ts';
@@ -22,7 +23,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const which: 'today' | 'tomorrow' = url.searchParams.get('day') === 'tomorrow' ? 'tomorrow' : 'today';
 	const day = which === 'today' ? today : tomorrow;
 
-	const [categories, info, events, onDay, open, habits, ticks, timing, goals, ai] = await Promise.all([
+	const [categories, info, events, onDay, open, habits, ticks, timing, goals, ai, used] = await Promise.all([
 		loadCategories(db),
 		dayInfo(db, day),
 		eventsOn(db, day),
@@ -32,7 +33,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		loadTicks(db, weekStart(day), day),
 		timingHistory(db),
 		linkableGoals(db),
-		budget(db)
+		budget(db),
+		loadCategoryUse(db)
 	]);
 
 	const dayTasks = timing.apply(onDay.data ?? []);
@@ -64,11 +66,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		tomorrow,
 		yesterdayOfDay: addDays(day, -1),
 		categories,
+		used,
 		goals,
 		ai: { on: ai.capUsd > 0, percent: ai.percent, resetsOn: ai.resetsOn },
 		info,
 		events,
-		dayTasks: dayTasks.filter((t) => !t.done_at).sort(compareDump),
+		dayTasks: sortDay(dayTasks.filter((t) => !t.done_at)),
 		doneCount: dayTasks.filter((t) => t.done_at).length,
 		dump,
 		unsorted,
@@ -97,7 +100,7 @@ export const actions: Actions = {
 			source,
 			today,
 			weekday: DAY_NAMES[weekday(today) - 1],
-			categoryNames: categories.map((c) => c.name)
+			categoryNames: categories.filter((c) => !c.hidden).map((c) => c.name)
 		});
 		if (!sorted.ok) return fail(sorted.blocked ? 403 : 400, { message: sorted.reason, voice: null });
 

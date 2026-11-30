@@ -13,6 +13,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cleanTitle } from '../tasks.ts';
 import { addEvent } from '../plan.ts';
+import { isRank } from '../../ranking.ts';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type Risk = 'read' | 'in_app' | 'change' | 'destructive';
 
@@ -77,17 +80,29 @@ export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze
 	'dump.add_to_sort': {
 		agent: 'dump',
 		risk: 'in_app',
-		describe: 'Add an item to your To sort list (with suggestions you confirm)',
+		describe: 'Add an item to your Dump (what you said is filled in; guesses are suggestions you confirm)',
 		run: async (params, { supabase }) => {
 			const title = cleanTitle(params.title);
 			if (!title) throw new Error('No title.');
 			const source = params.source === 'paste' ? 'paste' : 'voice';
 			const guess = Number(params.ai_estimate_minutes);
+			// Fields the person said themselves (voice/typed only; apply.ts never sends these for a paste).
+			// Each one is checked; the database also refuses a category that isn't the person's own.
+			const set = (params.set && typeof params.set === 'object' ? params.set : {}) as Record<string, unknown>;
+			const said: Record<string, unknown> = {};
+			if (source === 'voice') {
+				if (typeof set.category_id === 'string' && UUID.test(set.category_id)) said.category_id = set.category_id;
+				if (isRank(set.rank)) said.rank = set.rank;
+				if (typeof set.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(set.due_date)) said.due_date = set.due_date;
+				const est = Number(set.estimate_minutes);
+				if (Number.isInteger(est) && est >= 1 && est <= 1440) said.estimate_minutes = est;
+			}
 			const { data, error } = await supabase
 				.from('tasks')
 				.insert({
 					title,
 					source,
+					...said,
 					ai_suggestion: params.ai_suggestion ?? null,
 					ai_estimate_minutes: Number.isInteger(guess) && guess >= 1 && guess <= 1440 ? guess : null
 				})

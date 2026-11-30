@@ -63,7 +63,8 @@ export const planActions = {
 	removeEvent: action((db, f) => plan.removeEvent(db, id(f))),
 	awake: action((db, f) => plan.setAwake(db, String(f.get('day') ?? ''), f.get('wake'), f.get('sleep'), f.get('usual') === 'on')),
 	awakeReset: action((db, f) => plan.resetAwake(db, String(f.get('day') ?? ''))),
-	confirmDay: action((db, f) => plan.confirmDay(db, String(f.get('day') ?? '')))
+	confirmDay: action((db, f) => plan.confirmDay(db, String(f.get('day') ?? ''))),
+	reorderDay: action((db, f) => tasks.reorderDay(db, f.get('day'), f.getAll('ids')))
 };
 
 const eventFields = (f: FormData) => ({
@@ -74,7 +75,19 @@ const eventFields = (f: FormData) => ({
 	ends: f.get('ends')
 });
 
+/** Your tasks' categories (latest 500), for the most-used quick buttons in the category picker. */
+export async function loadCategoryUse(db: RequestEvent['locals']['supabase']) {
+	const { data } = await db
+		.from('tasks')
+		.select('category_id')
+		.is('deleted_at', null)
+		.not('category_id', 'is', null)
+		.order('created_at', { ascending: false })
+		.limit(500);
+	return (data ?? []) as { category_id: string | null }[];
+}
+
 export async function loadCategories(db: RequestEvent['locals']['supabase']) {
-	const { data } = await db.from('categories').select('id, name').order('position');
+	const { data } = await db.from('categories').select('id, name, hidden').order('position');
 	return data ?? [];
 }

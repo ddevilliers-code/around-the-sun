@@ -3,7 +3,7 @@
 	import { WEEKDAYS } from '#lib/recurrence.ts';
 
 	interface Props {
-		categories: { id: string; name: string }[];
+		categories: { id: string; name: string; hidden?: boolean }[];
 		routines: readonly { value: string; label: string }[];
 		goals?: { id: string; title: string }[];
 		habit?: {
@@ -30,7 +30,7 @@
 		Category
 		<select name="category_id" required>
 			<option value="" disabled selected={!habit}>Pick…</option>
-			{#each categories as c (c.id)}
+			{#each categories.filter((c) => !c.hidden || c.id === habit?.category_id) as c (c.id)}
 				<option value={c.id} selected={c.id === habit?.category_id}>{c.name}</option>
 			{/each}
 		</select>

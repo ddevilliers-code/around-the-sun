@@ -24,7 +24,12 @@ export interface SuggestedItem {
 	estimate_minutes: number | null;
 	quantity: number | null;
 	question: string | null;
+	/** Which fields the person actually SAID (not guessed). Used for real only from a voice/typed dump. */
+	said?: SaidField[];
 }
+
+export const SAID_FIELDS = ['category', 'rank', 'due_date', 'estimate'] as const;
+export type SaidField = (typeof SAID_FIELDS)[number];
 
 export interface SortedDump {
 	items: SuggestedItem[];
@@ -57,6 +62,9 @@ Rules:
 - due_date: YYYY-MM-DD only if a date was said or clearly implied, else "".
 - estimate_minutes: your best guess of how long the task takes, or 0 if you can't tell. Never invent precision.
 - quantity: a count when the task is about many of something (e.g. "reply to 10 emails" → 10), else 0.
+- said: list which of "category", "rank", "due_date", "estimate" the person clearly STATED themselves
+  (e.g. "it's for home", "it's urgent" / "important" / "not important", "by Friday" / "tomorrow", "takes 3 hours").
+  Leave out anything you worked out or guessed. When unsure, leave it out.
 - question: one short question if something important is unclear (e.g. which Friday), else "".
 - Work out relative dates ("next Tuesday", "tomorrow") from the date given.
 
@@ -77,7 +85,7 @@ function schemaFor(categoryNames: string[]) {
 				items: {
 					type: 'object',
 					additionalProperties: false,
-					required: ['kind', 'title', 'category', 'rank', 'due_date', 'day', 'starts', 'ends', 'estimate_minutes', 'quantity', 'question'],
+					required: ['kind', 'title', 'category', 'rank', 'due_date', 'day', 'starts', 'ends', 'estimate_minutes', 'quantity', 'question', 'said'],
 					properties: {
 						kind: { type: 'string', enum: ['task', 'event'] },
 						title: str,
@@ -89,7 +97,8 @@ function schemaFor(categoryNames: string[]) {
 						ends: str,
 						estimate_minutes: { type: 'integer' },
 						quantity: { type: 'integer' },
-						question: str
+						question: str,
+						said: { type: 'array', items: { type: 'string', enum: [...SAID_FIELDS] } }
 					}
 				}
 			}
@@ -121,7 +130,7 @@ export function validateSorted(raw: unknown, categoryNames: string[]): SortedDum
 		const isEvent = r.kind === 'event' && !!day && !!starts;
 		const est = Number(r.estimate_minutes);
 		const qty = Number(r.quantity);
-		items.push({
+		const item: SuggestedItem = {
 			kind: isEvent ? 'event' : 'task',
 			title,
 			category: categoryNames.includes(str(r.category)) ? str(r.category) : null,
@@ -133,7 +142,17 @@ export function validateSorted(raw: unknown, categoryNames: string[]): SortedDum
 			estimate_minutes: Number.isInteger(est) && est >= 1 && est <= 1440 ? est : null,
 			quantity: Number.isInteger(qty) && qty >= 1 && qty <= 10000 ? qty : null,
 			question: str(r.question).slice(0, 200) || null
-		});
+		};
+		// "Said" only counts for a field that has a valid value.
+		const has: Record<SaidField, boolean> = {
+			category: !!item.category,
+			rank: !!item.rank,
+			due_date: !!item.due_date,
+			estimate: !!item.estimate_minutes
+		};
+		const said = Array.isArray(r.said) ? r.said : [];
+		item.said = SAID_FIELDS.filter((f) => said.includes(f) && has[f]);
+		items.push(item);
 	}
 	return { items, containedInstructions: obj.contained_instructions === true };
 }

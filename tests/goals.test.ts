@@ -43,7 +43,7 @@ beforeEach(async () => {
 async function goal(c: SupabaseClient, catMap: Record<string, string>, title: string, level: string, extra: Record<string, unknown> = {}) {
 	const { data, error } = await c
 		.from('goals')
-		.insert({ title, level, category_id: catMap.Growth, target_date: addDays(today, 30), ...extra })
+		.insert({ title, level, category_id: catMap['Growth & learning'], target_date: addDays(today, 30), ...extra })
 		.select('id')
 		.single();
 	if (error) throw error;
@@ -55,7 +55,7 @@ describe('Goals are walled off between people', () => {
 	it("Bob can't see, edit, reach or let go Alice's goal", async () => {
 		const g = await goal(alice, aliceCats, 'Run 10k', 'quarter');
 		expect((await bob.from('goals').select('id').eq('id', g)).data).toEqual([]);
-		expect((await goals.updateGoal(bob, g, { title: 'x', level: 'quarter', category_id: bobCats.Growth })).ok).toBe(false);
+		expect((await goals.updateGoal(bob, g, { title: 'x', level: 'quarter', category_id: bobCats['Growth & learning'] })).ok).toBe(false);
 		expect((await goals.reachGoal(bob, g)).ok).toBe(false);
 		expect((await goals.letGoGoal(bob, g)).ok).toBe(false);
 		expect(await row(g)).toMatchObject({ title: 'Run 10k', achieved_at: null, dropped_at: null });
@@ -63,7 +63,7 @@ describe('Goals are walled off between people', () => {
 
 	it("Bob can't put his goal under Alice's goal, or link his task or habit to it", async () => {
 		const g = await goal(alice, aliceCats, 'Run 10k', 'year_1');
-		const under = await bob.from('goals').insert({ title: 'x', level: 'month', category_id: bobCats.Growth, target_date: today, parent_id: g });
+		const under = await bob.from('goals').insert({ title: 'x', level: 'month', category_id: bobCats['Growth & learning'], target_date: today, parent_id: g });
 		expect(under.error).not.toBeNull();
 		const t = await bob.from('tasks').insert({ title: 'x', goal_id: g });
 		expect(t.error).not.toBeNull();

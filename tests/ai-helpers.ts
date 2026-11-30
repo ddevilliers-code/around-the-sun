@@ -42,5 +42,6 @@ export const task = (title: string, extra: Record<string, unknown> = {}) => ({
 	estimate_minutes: 0,
 	quantity: 0,
 	question: '',
+	said: [],
 	...extra
 });

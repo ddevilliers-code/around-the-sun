@@ -28,6 +28,8 @@ export interface Task {
 	ai_estimate_minutes: number | null;
 	ai_suggestion: AiSuggestion | null;
 	source: 'voice' | 'paste' | null;
+	/** Your drag order on the day (empty = by rank). */
+	day_order: number | null;
 }
 
 /** What the AI suggested for a dumped item: shown pre-picked in To sort, never applied without you. */
@@ -41,7 +43,7 @@ export interface AiSuggestion {
 }
 
 export const TASK_COLUMNS =
-	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source';
+	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source, day_order';
 
 export type UndoKind = 'delete' | 'tick' | 'event' | 'reach' | 'letgo';
 
@@ -327,4 +329,30 @@ export async function undo(supabase: SupabaseClient, kind: string, id: string): 
 		return r.found ? ok('Brought back.') : no('Could not undo.');
 	}
 	return no('Could not undo.');
+}
+
+/**
+ * Saves the order you dragged a day's tasks into (batch A). Only your own tasks on
+ * that day are changed (row-level security plus the day check); others are ignored.
+ */
+export async function reorderDay(supabase: SupabaseClient, day: unknown, ids: unknown[]): Promise<TaskResult> {
+	const d = String(day ?? '');
+	if (!DATE.test(d)) return no('Which day?');
+	const list = ids.map(String).filter((x) => UUID.test(x));
+	if (!list.length || list.length > 200 || new Set(list).size !== list.length) return no('Nothing to put in order.');
+	const results = await Promise.all(
+		list.map((id, i) => supabase.from('tasks').update({ day_order: i }).eq('id', id).eq('planned_for', d).is('deleted_at', null).select('id'))
+	);
+	if (results.some((r) => r.error)) return no('Couldn’t save the order. Try again.');
+	if (!results.some((r) => r.data?.length)) return no('Nothing to put in order.');
+	return ok('Order saved.');
+}
+
+/** Shows or hides one of your categories in the pickers (Settings → Categories). Tasks keep it either way. */
+export async function setCategoryHidden(supabase: SupabaseClient, id: unknown, hidden: boolean): Promise<TaskResult> {
+	const c = String(id ?? '');
+	if (!UUID.test(c)) return no('Category not found.');
+	const { data, error } = await supabase.from('categories').update({ hidden }).eq('id', c).select('name');
+	if (error || !data?.length) return no('Category not found.');
+	return ok(`${data[0].name} ${hidden ? 'hidden' : 'shown'}.`);
 }

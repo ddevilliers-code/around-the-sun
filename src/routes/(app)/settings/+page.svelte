@@ -49,6 +49,23 @@
 	</section>
 
 	<section>
+		<h2>Categories</h2>
+		<p class="small">Hidden ones don’t show when you pick a category. Tasks already filed under one keep it.</p>
+		<ul class="cats">
+			{#each data.categories as c (c.id)}
+				<li class:off={c.hidden}>
+					<span>{c.name}</span>
+					<form method="POST" action="?/categoryHidden" use:enhance={keep}>
+						<input type="hidden" name="id" value={c.id} />
+						<input type="hidden" name="hidden" value={c.hidden ? 'off' : 'on'} />
+						<button class="toggle" aria-pressed={!c.hidden} aria-label="{c.hidden ? 'Show' : 'Hide'} {c.name}">{c.hidden ? 'Hidden' : 'Shown'}</button>
+					</form>
+				</li>
+			{/each}
+		</ul>
+	</section>
+
+	<section>
 		<h2>Awake hours (usual)</h2>
 		<form method="POST" action="?/awake" use:enhance={keep} class="row">
 			<label>Up <input type="time" name="wake" value={data.usualWake} required /></label>
@@ -169,6 +186,11 @@
 	h2 { margin: 0 0 0.5rem; }
 	.panel { background: var(--panel); border: 1px solid var(--line); padding: 0.75rem 1rem; }
 	.switch.paused { border-color: var(--hot); }
+	.cats { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0 1rem; }
+	.cats li { display: flex; justify-content: space-between; align-items: center; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+	.cats li.off span { color: var(--muted); }
+	.cats .toggle { font: inherit; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--accent); color: var(--on-accent); cursor: pointer; min-width: 4.5rem; }
+	.cats li.off .toggle { background: none; color: var(--muted); }
 	.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); }
 	.seg.two { grid-template-columns: repeat(2, 1fr); margin-bottom: 0.5rem; }
 	.seg button { background: none; color: var(--muted); border: none; padding: 0.6rem 0.4rem; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }

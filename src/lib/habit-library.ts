@@ -29,12 +29,12 @@ export const HABIT_LIBRARY: readonly LibraryHabit[] = Object.freeze([
 	{ key: 'water-on-waking', name: 'Glass of water on waking', routine: 'morning', category: 'Health', allowance: 1 },
 	{ key: 'brush-teeth-am', name: 'Brush teeth', routine: 'morning', category: 'Health', allowance: 3 },
 	{ key: 'make-bed', name: 'Make the bed', routine: 'morning', category: 'Home', allowance: 2 },
-	{ key: 'stretch', name: 'Stretch', routine: 'morning', category: 'Health', allowance: 5 },
+	{ key: 'stretch', name: 'Stretch', routine: 'morning', category: 'Fitness', allowance: 5 },
 	{ key: 'daylight', name: 'Daylight outside', routine: 'morning', category: 'Health', allowance: 10 },
-	{ key: 'walk-10', name: '10-minute walk', routine: 'midday', category: 'Health', allowance: 10 },
+	{ key: 'walk-10', name: '10-minute walk', routine: 'midday', category: 'Fitness', allowance: 10 },
 	{ key: 'tidy-5', name: '5-minute tidy', routine: 'night', category: 'Home', allowance: 5 },
 	{ key: 'screens-off', name: 'Screens off before bed', routine: 'night', category: 'Health', allowance: 1 },
-	{ key: 'read-10', name: 'Read 10 minutes', routine: 'night', category: 'Growth', allowance: 10 },
+	{ key: 'read-10', name: 'Read 10 minutes', routine: 'night', category: 'Growth & learning', allowance: 10 },
 	{ key: 'floss', name: 'Floss', routine: 'night', category: 'Health', allowance: 2 },
 	{ key: 'brush-teeth-pm', name: 'Brush teeth', routine: 'night', category: 'Health', allowance: 3 }
 ]);
