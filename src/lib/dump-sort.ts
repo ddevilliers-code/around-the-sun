@@ -77,3 +77,35 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
 	out.splice(Math.max(0, Math.min(to, out.length)), 0, x);
 	return out;
 }
+
+/** Dated items (they have a due date) sit in their own group, apart from the ranked list (ADD-LATER 28). */
+export function splitDated<T extends { due_date: string | null }>(list: T[]): { ranked: T[]; dated: T[] } {
+	return { ranked: list.filter((t) => !t.due_date), dated: list.filter((t) => !!t.due_date) };
+}
+
+/**
+ * Possible duplicates (ADD-LATER 5): same title, ignoring capitals and spaces.
+ * Each item points at the title of another item it matches. Nothing is merged.
+ */
+export function duplicateOf<T extends { id: string; title: string }>(list: T[]): Record<string, string> {
+	const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+	const groups = new Map<string, T[]>();
+	for (const t of list) groups.set(key(t.title), [...(groups.get(key(t.title)) ?? []), t]);
+	const out: Record<string, string> = {};
+	for (const g of groups.values()) {
+		if (g.length < 2) continue;
+		for (const t of g) out[t.id] = (g.find((x) => x.id !== t.id) as T).title;
+	}
+	return out;
+}
+
+/**
+ * Keeps the list in the order it was in (ADD-LATER 26): items in `ids` keep their place,
+ * new items go at the end in the given order, removed ones drop out.
+ */
+export function applyFrozenOrder<T extends { id: string }>(list: T[], ids: string[] | null): T[] {
+	if (!ids) return list;
+	const at = new Map(ids.map((id, i) => [id, i]));
+	const known = list.filter((t) => at.has(t.id)).sort((a, b) => (at.get(a.id) as number) - (at.get(b.id) as number));
+	return [...known, ...list.filter((t) => !at.has(t.id))];
+}

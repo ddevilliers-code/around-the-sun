@@ -16,7 +16,7 @@ Dave's running list of changes noticed while using the app. Nothing here is plan
    - Note for planning: the weekly voice dump is already in the spec as part of Phase 4 (AI).
    - A speech-to-text service would be a new vendor with its own cost. It needs Dave's approval and has to fit the AUD 20/month API cap.
    - Discussed 28 Nov 2026: keep the dump inside the app (self-reliant, works for other users), not in the Claude chat app. Start with the phone's built-in dictation (free). Add a paid speech-to-text service only if that isn't good enough.
-5. *Partly built: the weekly review lists possible duplicates (Section 2). Rest is in spec v0.8.* **Duplicate checker for the dump.**
+5. ✅ *Built: the weekly review lists possible duplicates (Section 2), and the Dump marks them with ≈ (batch D-0).* **Duplicate checker for the dump.**
    - When a Sunday dump brings up something already in the app, flag it as a duplicate or possible duplicate.
    - Once the dump is done, show a short "these look like duplicates" review that Dave and the app go through together.
    - Nothing is merged or deleted without Dave's OK.
@@ -83,7 +83,7 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
 
 ## Voice note, 30 Nov 2026 (later, not in batch B)
 
-19. **Carousel ("wheel") pickers instead of dropdowns**, like the iPhone alarm clock. This covers all of the app's dropdowns, and especially "time needed" as an hours + minutes wheel. Best on the phone. Not planned yet; it gets its own plan when Dave picks it up.
+19. ✅ *Built: wheels for times (batch C part 2) and for every other dropdown (batch D-0).* **Carousel ("wheel") pickers instead of dropdowns**, like the iPhone alarm clock. This covers all of the app's dropdowns, and especially "time needed" as an hours + minutes wheel. Best on the phone. Not planned yet; it gets its own plan when Dave picks it up.
 
 20. **Habits back to plain done / not done** (Dave, 30 Nov 2026, after batch B). Drop the ⅓ and ⅔ levels: the square just fills in the app's accent colour when done. Half-done levels complicate things. Not planned yet; it gets its own plan.
 
@@ -96,9 +96,9 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
 23. **Habits on or off only.** Same as item 20: a habit is done or not done, with no part-done levels.
 24. **Habits tab: every section collapsible.** Your habits, starter habits and add your own each fold up.
 25. Today screen: looks good so far (Dave, 30 Nov 2026). No changes asked for.
-26. **Flag taps don't reorder the Dump straight away.** Tapping a flag changes its colour, but the item stays where it is. A new **"re-sort" icon in the Dump toolbar** (for example a circular-arrows icon, label "Re-sort") puts everything back in order when Dave taps it.
-27. **Bug: the category picker won't confirm the category that's already chosen.** If the sort icon's picker already shows Family (for example as the AI's suggestion), tapping Family does nothing. Dave has to pick another category, reopen the picker, then tap Family again. Tapping the already-chosen category should save it.
-28. **Calendar mark on dated items, and they stop rising to the top.** Items already pinned to a day on the calendar get a small calendar-tick icon next to them in the Dump. When Dave plans tomorrow from the Dump, a dated item marked important or time-sensitive shouldn't float to the top, since it already has its day. Instead, dated items sit in their own group, for example "Has a calendar date", apart from the ranked list.
+26. ✅ *Built in batch D-0.* **Flag taps don't reorder the Dump straight away.** Tapping a flag changes its colour, but the item stays where it is. A new **"re-sort" icon in the Dump toolbar** (for example a circular-arrows icon, label "Re-sort") puts everything back in order when Dave taps it.
+27. ✅ *Fixed in batch D-0.* **Bug: the category picker won't confirm the category that's already chosen.** If the sort icon's picker already shows Family (for example as the AI's suggestion), tapping Family does nothing. Dave has to pick another category, reopen the picker, then tap Family again. Tapping the already-chosen category should save it.
+28. ✅ *Built in batch D-0 (dated = has a due date).* **Calendar mark on dated items, and they stop rising to the top.** Items already pinned to a day on the calendar get a small calendar-tick icon next to them in the Dump. When Dave plans tomorrow from the Dump, a dated item marked important or time-sensitive shouldn't float to the top, since it already has its day. Instead, dated items sit in their own group, for example "Has a calendar date", apart from the ranked list.
 29. **Bank feed: Bank Sync instead of Basiq** (Dave, 30 Nov 2026). Dave isn't using Basiq any more; the bank feed is likely to come from Bank Sync, a paid service that does what we need. SPEC.md still says Basiq + CSV and isn't changed yet. Before the money batch: confirm the exact service, check its price, what access it asks for and how consent and revoking work, and get Dave's OK. It's a new paid vendor, so it needs its own approval and has to fit the cost rules. CSV import stays as the free fallback.
 30. **Move the nightly backup from Vercel "Cron jobs" to "Schedules"** (30 Nov 2026). Vercel shows a notice that Cron jobs are being replaced by Schedules. The existing cron job is still Active and runs nightly, so this isn't urgent. It changes how the backup is started, so it needs a short plan and Dave's OK; check Vercel's migration guide then.
 31. **Finish guardrail test 6 (backups)** (Dave, 30 Nov 2026: do this tomorrow). Where it stands:

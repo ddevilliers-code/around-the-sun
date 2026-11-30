@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Small line icons drawn in code (they look the same on every phone, unlike emoji).
 	interface Props {
-		name: 'tag' | 'flag' | 'calendar' | 'pen' | 'bin' | 'check' | 'sun' | 'timer' | 'stop' | 'back' | 'mic' | 'paste' | 'plus' | 'sort';
+		name: 'tag' | 'flag' | 'calendar' | 'pen' | 'bin' | 'check' | 'sun' | 'timer' | 'stop' | 'back' | 'mic' | 'paste' | 'plus' | 'sort' | 'resort';
 		size?: number;
 	}
 	let { name, size = 18 }: Props = $props();
@@ -36,5 +36,7 @@
 		<path d="M12 5v14M5 12h14" />
 	{:else if name === 'sort'}
 		<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" />
+	{:else if name === 'resort'}
+		<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" /><path d="M4 3v5h5" /><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" /><path d="M20 21v-5h-5" />
 	{/if}
 </svg>

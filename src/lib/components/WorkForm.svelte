@@ -6,6 +6,7 @@
 	import { WORK_KINDS, WORK_REPEATS } from '#lib/work.ts';
 	import { WEEKDAYS, weekday } from '#lib/recurrence.ts';
 	import WheelPicker from './WheelPicker.svelte';
+	import WheelSelect from './WheelSelect.svelte';
 
 	interface Props {
 		day: string;
@@ -65,13 +66,7 @@
 		</div>
 	{/if}
 	{#if !block}
-		<label>
-			Repeat
-			<select name="repeat" bind:value={repeat}>
-				<option value="">Doesn’t repeat</option>
-				{#each WORK_REPEATS as r (r.value)}<option value={r.value}>{r.label}</option>{/each}
-			</select>
-		</label>
+		<div class="field"><span>Repeat</span><WheelSelect name="repeat" label="Repeat" bind:value={repeat} options={[{ value: '', label: 'Doesn’t repeat' }, ...WORK_REPEATS.map((r) => ({ value: r.value, label: r.label }))]} /></div>
 		{#if repeat === 'weekly' || repeat === 'fortnightly'}
 			<fieldset class="days">
 				<legend>On</legend>
@@ -101,7 +96,7 @@
 	.chip input:focus-visible + span { outline: 2px solid var(--accent); }
 	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	label, .field { display: grid; gap: 0.15rem; font-size: 0.75rem; color: var(--muted); }
-	input:not([type='radio']):not([type='checkbox']), select { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.45rem; border-radius: var(--radius); border: 1px solid var(--line); color: var(--text); min-width: 0; }
+	input:not([type='radio']):not([type='checkbox']) { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.45rem; border-radius: var(--radius); border: 1px solid var(--line); color: var(--text); min-width: 0; }
 	.days .day { display: flex; gap: 0.2rem; align-items: center; font-size: 0.8rem; color: var(--text); }
 	.buttons { display: flex; gap: 0.5rem; }
 	button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }

@@ -26,6 +26,8 @@
 	const rest = $derived(list.filter((c) => !favIds.has(c.id)));
 	const preset = $derived(selected ?? guess);
 
+	// Saves on any tap, including the choice that's already highlighted (a radio that's
+	// already selected sends no "change", so we listen for the tap itself; ADD-LATER 27).
 	const pick = (e: Event) => {
 		if (autoSubmit) (e.currentTarget as HTMLInputElement).form?.requestSubmit();
 	};
@@ -33,7 +35,7 @@
 
 {#snippet chip(c: Category)}
 	<label class="chip" class:guess={!selected && c.id === guess}>
-		<input type="radio" name="category_id" value={c.id} checked={c.id === preset} {required} id="{key}-c-{c.id}" onchange={pick} />
+		<input type="radio" name="category_id" value={c.id} checked={c.id === preset} {required} id="{key}-c-{c.id}" onclick={pick} />
 		<span>{c.name}</span>
 	</label>
 {/snippet}

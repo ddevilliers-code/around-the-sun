@@ -13,7 +13,7 @@
 	import TaskEdit from '#lib/components/TaskEdit.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import VoiceDump, { type VoiceResult } from '#lib/components/VoiceDump.svelte';
-	import { DEFAULT_DUMP_SORT, DUMP_SORTS, DUMP_SORT_KEY, isDumpSort, moveItem, sortDump, type DumpSort } from '#lib/dump-sort.ts';
+	import { applyFrozenOrder, DEFAULT_DUMP_SORT, DUMP_SORTS, DUMP_SORT_KEY, duplicateOf, isDumpSort, moveItem, sortDump, splitDated, type DumpSort } from '#lib/dump-sort.ts';
 	import { page } from '$app/state';
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import EventForm from '#lib/components/EventForm.svelte';
@@ -122,7 +122,25 @@
 			data.categories
 		)
 	);
-	const unsortedList = $derived(sortDump(data.unsorted, sortBy, data.categories));
+	const unsortedSorted = $derived(sortDump(data.unsorted, sortBy, data.categories));
+	// Dated items (with a due date) sit in their own group, ordered by date (ADD-LATER 28).
+	const split = $derived(splitDated(dumpList));
+	const datedSorted = $derived(sortDump(split.dated, sortBy === DEFAULT_DUMP_SORT ? 'due' : sortBy, data.categories));
+	// Tapping a flag or picking a category doesn't make the list jump: the order stays put
+	// until you tap Re-sort (ADD-LATER 26).
+	let frozen = $state<string[] | null>(null);
+	const freeze = () => {
+		if (!frozen) frozen = [...unsortedSorted, ...split.ranked, ...datedSorted].map((t) => t.id);
+	};
+	const unsortedList = $derived(applyFrozenOrder(unsortedSorted, frozen));
+	const rankedList = $derived(applyFrozenOrder(split.ranked, frozen));
+	const datedList = $derived(applyFrozenOrder(datedSorted, frozen));
+	const outOfOrder = $derived(
+		!!frozen &&
+			[...unsortedList, ...rankedList, ...datedList].map((t) => t.id).join() !== [...unsortedSorted, ...split.ranked, ...datedSorted].map((t) => t.id).join()
+	);
+	// Possible duplicates across the Dump and the day (ADD-LATER 5): marked, never merged.
+	const dupes = $derived(duplicateOf([...data.unsorted, ...data.dump, ...data.dayTasks]));
 
 	const isFrog = (t: T) => (crowning[t.id] ? crowning[t.id] === 'frog' : t.is_frog && !Object.values(crowning).includes('frog'));
 	const isLittle = (t: T) =>
@@ -203,6 +221,39 @@
 	const levelLabel = { room: 'Room to breathe', big: 'Big day', over: 'Overloaded' } as const;
 	const pct = $derived(data.check.free > 0 ? Math.min(100, Math.round((data.check.planned / data.check.free) * 100)) : 100);
 </script>
+
+{#snippet dumpRow(t: T)}
+		<li in:receive={{ key: t.id }} out:send={{ key: t.id }}>
+			<div class="row">
+				<form method="POST" action={act('planOn')} use:enhance={move(t.id, 'day')} class="bump">
+					<input type="hidden" name="id" value={t.id} />
+					<input type="hidden" name="day" value={data.which} />
+					<button class="arrow" aria-label="Bump to {data.which}: {t.title}" title="Bump to {data.which}">←</button>
+				</form>
+				<form method="POST" action={act('tick')} use:enhance={hide(t.id)} class="tickbox">
+					<input type="hidden" name="id" value={t.id} />
+					<button title="Tick done" aria-label="Tick done: {t.title}"></button>
+				</form>
+				<div class="text">
+					<span class="title">{t.title}</span>
+					{#if t.due_date}<span class="date" title="Has a date: {shortDate(t.due_date)}"><Icon name="calendar" size={13} />{shortDate(t.due_date)}</span>{/if}
+					{#if dupes[t.id]}<span class="dup" title="Possible duplicate of “{dupes[t.id]}”" aria-label="Possible duplicate of {dupes[t.id]}">≈</span>{/if}
+					<span class="meta">{time(t)}</span>
+				</div>
+				<div class="icons">
+					<RankFlag id={t.id} rank={t.rank} title={t.title} {query} />
+					<button type="button" class="plain icon" title="Edit" aria-label="Edit: {t.title}" aria-expanded={editing === t.id} onclick={() => (editing = editing === t.id ? null : t.id)}><Icon name="pen" size={16} /></button>
+					<form method="POST" action={act('remove')} use:enhance={hide(t.id)}>
+						<input type="hidden" name="id" value={t.id} />
+						<button class="plain icon bin" title="Delete" aria-label="Delete: {t.title}"><Icon name="bin" size={16} /></button>
+					</form>
+				</div>
+			</div>
+			{#if editing === t.id}
+				<TaskEdit task={t} categories={data.categories} goals={data.goals} {query} submit={saveEdit} onclose={() => (editing = null)} narrow />
+			{/if}
+		</li>
+{/snippet}
 
 <main>
 	<div class="head">
@@ -390,7 +441,7 @@
 		</section>
 
 		<!-- RIGHT: the Dump -->
-		<section class="dump" aria-label="The Dump">
+		<section class="dump" aria-label="The Dump" onsubmitcapture={freeze}>
 			<div class="dump-head">
 				<h2>Dump</h2>
 				<div class="toolbar" role="toolbar" aria-label="Dump tools">
@@ -398,6 +449,7 @@
 					<button type="button" title="Paste in an email or message" aria-label="Paste in" aria-expanded={panel === 'paste'} onclick={() => openPanel('paste')}><Icon name="paste" /></button>
 					<button type="button" title="Add one thing" aria-label="Add" aria-expanded={panel === 'add'} onclick={() => openPanel('add')}><Icon name="plus" /></button>
 					<button type="button" title="Sort: {sortLabel}" aria-label="Sort (now: {sortLabel})" aria-expanded={panel === 'sort'} onclick={() => openPanel('sort')} class:sorted={sortBy !== DEFAULT_DUMP_SORT}><Icon name="sort" /></button>
+					<button type="button" class="resort" class:attention={outOfOrder} disabled={!outOfOrder} title={outOfOrder ? 'Re-sort: put everything back in order' : 'In order'} aria-label="Re-sort the Dump" onclick={() => (frozen = null)}><Icon name="resort" /></button>
 				</div>
 			</div>
 			{#if sortBy !== DEFAULT_DUMP_SORT}<p class="small sorted-by">Sorted: {sortLabel}</p>{/if}
@@ -412,41 +464,18 @@
 					<li class="saving">{title} <span class="small">saving…</span></li>
 				{/each}
 				{#each unsortedList as t (t.id)}
-					<SortRow task={t} categories={data.categories} used={data.used} {query} bumpTo={data.which} />
+					<SortRow task={t} categories={data.categories} used={data.used} {query} bumpTo={data.which} dupOf={dupes[t.id] ?? null} />
 				{/each}
 			</ul>
 			<ul class="tasks">
-				{#each dumpList as t (t.id)}
-					<li in:receive={{ key: t.id }} out:send={{ key: t.id }} animate:flip={{ duration: 250 }}>
-						<div class="row">
-							<form method="POST" action={act('planOn')} use:enhance={move(t.id, 'day')} class="bump">
-								<input type="hidden" name="id" value={t.id} />
-								<input type="hidden" name="day" value={data.which} />
-								<button class="arrow" aria-label="Bump to {data.which}: {t.title}" title="Bump to {data.which}">←</button>
-							</form>
-							<form method="POST" action={act('tick')} use:enhance={hide(t.id)} class="tickbox">
-								<input type="hidden" name="id" value={t.id} />
-								<button title="Tick done" aria-label="Tick done: {t.title}"></button>
-							</form>
-							<div class="text">
-								<span class="title">{t.title}</span>
-								<span class="meta">{t.due_date ? `due ${shortDate(t.due_date)} · ` : ''}{time(t)}</span>
-							</div>
-							<div class="icons">
-								<RankFlag id={t.id} rank={t.rank} title={t.title} {query} />
-								<button type="button" class="plain icon" title="Edit" aria-label="Edit: {t.title}" aria-expanded={editing === t.id} onclick={() => (editing = editing === t.id ? null : t.id)}><Icon name="pen" size={16} /></button>
-								<form method="POST" action={act('remove')} use:enhance={hide(t.id)}>
-									<input type="hidden" name="id" value={t.id} />
-									<button class="plain icon bin" title="Delete" aria-label="Delete: {t.title}"><Icon name="bin" size={16} /></button>
-								</form>
-							</div>
-						</div>
-						{#if editing === t.id}
-							<TaskEdit task={t} categories={data.categories} goals={data.goals} {query} submit={saveEdit} onclose={() => (editing = null)} narrow />
-						{/if}
-					</li>
-				{/each}
+				{#each rankedList as t (t.id)}{@render dumpRow(t)}{/each}
 			</ul>
+			{#if datedList.length}
+				<h3 class="group">Has a date</h3>
+				<ul class="tasks">
+					{#each datedList as t (t.id)}{@render dumpRow(t)}{/each}
+				</ul>
+			{/if}
 			{#if dumpList.length === 0 && data.unsorted.length === 0}<p class="small">The Dump is empty.</p>{/if}
 		</section>
 	</div>
@@ -469,7 +498,8 @@
 	.tasks li { padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--line); background: var(--bg); }
 	.tasks li.frog { background: var(--hot-soft); border-radius: var(--radius); }
 	.tasks li.little { background: var(--hot-soft); border-radius: var(--radius); }
-	.dump-head { display: flex; justify-content: space-between; align-items: center; gap: 0.25rem; margin-bottom: 0.4rem; }
+	.dump-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.25rem; margin-bottom: 0.4rem; min-width: 0; }
+	@media (max-width: 480px) { .toolbar button { width: 1.55rem !important; } .dump-head h2 { letter-spacing: 0.06em; } }
 	.dump-head h2 { margin: 0; }
 	.toolbar { display: flex; }
 	.toolbar button {
@@ -494,6 +524,11 @@
 	button.plain.icon { display: inline-grid; place-items: center; color: var(--muted); border: none; }
 	button.plain.icon.bin { color: var(--danger); }
 	button.plain.icon.tuck { font-size: 1rem; }
+	.toolbar button.resort:disabled { opacity: 0.35; cursor: default; }
+	.toolbar button.resort.attention { color: var(--hot-text); }
+	h3.group { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.8rem 0 0.2rem; font-weight: 600; }
+	.date { display: inline-flex; gap: 0.2rem; align-items: center; font-size: 0.75rem; color: var(--accent-text); }
+	.dup { font-weight: 700; color: var(--hot-text); }
 	/* Sorted Dump rows: one line where it fits; the icons drop under the title only when there's no room. */
 	.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.35rem; }
 	.row .text { flex: 1 1 4.5rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; }

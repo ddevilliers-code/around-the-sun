@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.10 · 30 Nov 2026
+# Life Planner – Spec v0.11 · 30 Nov 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -420,3 +420,11 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
     - It connects only after the Gate, using Dave's real account; there is no test account.
 
   Reason: Dave's ADD-LATER notes and the batch C part 2 plan.
+- **v0.11 — 30 Nov 2026:** Batch D-0 (the open ADD-LATER items):
+  - **Dump order:** stays put after a flag or category change until you tap ↻ Re-sort, which glows when the list is out of order.
+  - **Dated items:** shown with a calendar mark, in their own "Has a date" group.
+  - **Possible duplicates:** marked ≈ and never merged.
+  - **Category picker:** tapping the category already shown now saves it.
+  - **Wheel pickers:** replace every remaining dropdown.
+
+  Reason: ADD-LATER items 5, 19, 26, 27 and 28.

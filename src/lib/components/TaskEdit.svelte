@@ -8,6 +8,7 @@
 	import { TASK_REPEATS, WEEKDAYS } from '#lib/recurrence.ts';
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import WheelPicker from './WheelPicker.svelte';
+	import WheelSelect from './WheelSelect.svelte';
 
 	interface Props {
 		task: {
@@ -48,46 +49,15 @@
 		<span>Time needed</span>
 		<WheelPicker name="estimate_minutes" mode="duration" value={task.estimate_minutes ?? null} label="Time needed" />
 	</div>
-	<label>
-		Category
-		<select name="category_id">
-			<option value="" selected={!task.category_id}>None (back to To sort)</option>
-			{#each pickable(categories, task.category_id) as c (c.id)}
-				<option value={c.id} selected={c.id === task.category_id}>{c.name}</option>
-			{/each}
-		</select>
-	</label>
-	<label>
-		Rank
-		<select name="rank">
-			{#each RANKS as r (r.value)}
-				<option value={r.value} selected={r.value === task.rank}>{r.label}</option>
-			{/each}
-		</select>
-	</label>
+	<div class="field"><span>Category</span><WheelSelect name="category_id" label="Category" value={task.category_id ?? ''} options={[{ value: '', label: 'None (back to To sort)' }, ...pickable(categories, task.category_id).map((c) => ({ value: c.id, label: c.name }))]} /></div>
+	<div class="field"><span>Rank</span><WheelSelect name="rank" label="Rank" value={task.rank ?? RANKS[1].value} options={RANKS.map((r) => ({ value: r.value, label: r.label }))} /></div>
 	<label>Due date <input type="date" name="due_date" value={task.due_date ?? ''} /></label>
-	<label>
-		Goal
-		<select name="goal_id">
-			<option value="" selected={!task.goal_id}>None</option>
-			{#each goals as g (g.id)}
-				<option value={g.id} selected={g.id === task.goal_id}>{g.title}</option>
-			{/each}
-		</select>
-	</label>
+	<div class="field"><span>Goal</span><WheelSelect name="goal_id" label="Goal" value={task.goal_id ?? ''} options={[{ value: '', label: 'None' }, ...goals.map((g) => ({ value: g.id, label: g.title }))]} /></div>
 	<label>
 		How many (e.g. 10 emails)
 		<input type="number" name="quantity" min="1" max="10000" value={task.quantity ?? ''} placeholder="1" />
 	</label>
-	<label>
-		Repeats
-		<select name="repeat_kind" bind:value={repeatKind}>
-			<option value="">Doesn’t repeat</option>
-			{#each TASK_REPEATS as r (r.value)}
-				<option value={r.value}>{r.label}</option>
-			{/each}
-		</select>
-	</label>
+	<div class="field"><span>Repeats</span><WheelSelect name="repeat_kind" label="Repeats" bind:value={repeatKind} options={[{ value: '', label: 'Doesn’t repeat' }, ...TASK_REPEATS.map((r) => ({ value: r.value, label: r.label }))]} /></div>
 	{#if repeatKind === 'days'}
 		<fieldset class="days wide">
 			{#each WEEKDAYS as d (d.value)}
@@ -125,7 +95,7 @@
 	.wide { grid-column: 1 / -1; }
 	label, .field { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); }
 	.field { justify-items: start; }
-	input, select { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; color: var(--text); }
+	input { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; color: var(--text); }
 	.buttons { display: flex; gap: 0.5rem; }
 	.buttons button { font: inherit; font-size: 0.9rem; padding: 0.4rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	.buttons button.plain { background: none; color: inherit; border: 1px solid var(--line); }

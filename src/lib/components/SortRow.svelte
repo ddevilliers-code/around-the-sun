@@ -32,8 +32,10 @@
 		query?: string;
 		/** Plan screen: ← sorts it and puts it on this day. */
 		bumpTo?: 'today' | 'tomorrow';
+		/** Title of another open item with the same name (possible duplicate; never merged). */
+		dupOf?: string | null;
 	}
-	let { task, categories, used = [], query = '', bumpTo }: Props = $props();
+	let { task, categories, used = [], query = '', bumpTo, dupOf = null }: Props = $props();
 
 	const sug = $derived(task.ai_suggestion ?? null);
 	let gone = $state(false);
@@ -96,7 +98,9 @@
 				<input type="hidden" name="id" value={task.id} />
 				<button aria-label="Tick done: {title}">{doneNow ? '✓' : ''}</button>
 			</form>
-			<span class="title" title={notes.join(' · ') || undefined}>{title}{#if notes.length}<span class="note" aria-hidden="true"> ?</span>{/if}</span>
+			<span class="title" title={notes.join(' · ') || undefined}>{title}{#if notes.length}<span class="note" aria-hidden="true"> ?</span>{/if}
+				{#if due}<span class="date" title="Has a date: {shortDate(due)}"><Icon name="calendar" size={12} />{shortDate(due)}</span>{/if}
+				{#if dupOf}<span class="dup" title="Possible duplicate of “{dupOf}”" aria-label="Possible duplicate of {dupOf}">≈</span>{/if}</span>
 			<div class="icons">
 				<RankFlag id={task.id} rank={rank} guess={sug?.rank ?? null} {title} {query} onrank={ranked} onsaved={() => ((local = {}), (gone = false))} />
 				{#if !cat}
@@ -166,6 +170,8 @@
 	}
 	.title { flex: 1 1 4.5rem; min-width: 0; font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
 	.note { color: var(--hot-text); font-weight: 700; }
+	.date { display: inline-flex; gap: 0.15rem; align-items: center; margin-left: 0.35rem; font-size: 0.72rem; font-weight: 400; color: var(--accent-text); }
+	.dup { margin-left: 0.3rem; font-weight: 700; color: var(--hot-text); }
 	li.done .title { text-decoration: line-through; color: var(--muted); }
 	.icons { display: flex; align-items: center; flex: none; margin-left: auto; }
 	.icons button {

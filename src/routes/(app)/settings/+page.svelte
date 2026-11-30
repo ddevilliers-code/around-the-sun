@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Fold from '#lib/components/Fold.svelte';
+	import WheelSelect from '#lib/components/WheelSelect.svelte';
 	import { APPEARANCES, currentAppearance, parseAppearance } from '#lib/appearance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
@@ -76,22 +77,8 @@
 
 	<Fold key="settings-work-and-pay" title="Work and pay">
 		<form method="POST" action="?/work" use:enhance={keep} class="grid">
-			<label>
-				Work mode
-				<select name="work_mode">
-					<option value="employee" selected={data.settings.work_mode === 'employee'}>Employee (shifts set by someone else)</option>
-					<option value="self_employed" selected={data.settings.work_mode === 'self_employed'}>Self-employed (own work blocks)</option>
-					<option value="hybrid" selected={data.settings.work_mode === 'hybrid'}>Hybrid (a job plus your own business)</option>
-				</select>
-			</label>
-			<label>
-				Pay cycle
-				<select name="pay_cycle">
-					<option value="weekly" selected={data.settings.pay_cycle === 'weekly'}>Weekly</option>
-					<option value="fortnightly" selected={data.settings.pay_cycle === 'fortnightly'}>Fortnightly</option>
-					<option value="monthly" selected={data.settings.pay_cycle === 'monthly'}>Monthly</option>
-				</select>
-			</label>
+			<div class="field"><span>Work mode</span><WheelSelect name="work_mode" label="Work mode" value={data.settings.work_mode} options={[{ value: 'employee', label: 'Employee (shifts set by someone else)' }, { value: 'self_employed', label: 'Self-employed (own work blocks)' }, { value: 'hybrid', label: 'Hybrid (a job plus your own business)' }]} /></div>
+			<div class="field"><span>Pay cycle</span><WheelSelect name="pay_cycle" label="Pay cycle" value={data.settings.pay_cycle} options={[{ value: 'weekly', label: 'Weekly' }, { value: 'fortnightly', label: 'Fortnightly' }, { value: 'monthly', label: 'Monthly' }]} /></div>
 			<label>A recent payday <input type="date" name="pay_anchor" value={data.settings.pay_anchor} /></label>
 			<div><button>Save</button></div>
 		</form>
@@ -265,8 +252,8 @@
 	.seg button.on { background: var(--accent); color: var(--on-accent); }
 	.row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
 	.grid { display: grid; gap: 0.6rem; }
-	label { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); }
-	input, select, textarea { font: inherit; font-size: 0.95rem; padding: 0.45rem 0.55rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
+	label, .field { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); min-width: 0; }
+	input, textarea { font: inherit; font-size: 0.95rem; padding: 0.45rem 0.55rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
 	button { font: inherit; font-size: 0.9rem; padding: 0.5rem 0.9rem; border: none; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	button.stop { background: var(--hot); color: var(--on-hot); }
 	.small { font-size: 0.85rem; color: var(--muted); }
