@@ -24,6 +24,15 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | 6 | A backup restores correctly | — (Phase 5) | — | Not built | |
 | 7 | One user can't see another user's data | Row-level security on every table, rules "only your own rows" (`supabase/migrations/0001_profiles.sql`); logged-out visitors have no access; app connects to the database as the logged-in person, never as admin (`src/hooks.server.ts`) | `tests/rls.test.ts`: Bob can't read, change, delete or impersonate Alice; logged-out visitor sees nothing; every table has RLS on (`supabase/migrations/0001`, `0002`) | Signed off (12/12 passing, 28 Nov 2026) | Dave, 28 Nov 2026 |
 
+## "Everything else" batch, Section 1: Core & Look (30 Nov 2026)
+
+- Look: combined sci-fi, blue + orange (Dave's pick), dark and light; theme tokens in `src/lib/theme.css`; fonts bundled (no outside font service); attention glow respects "reduce motion"; day-blocks strip and habit blocks on Today; glowing frog and To-sort badge ✓
+- Settings screen: look (instant, saved to profile + cookie), usual awake hours, work mode, pay cycle, food likes/dislikes, connected accounts (none yet), pause switch and AI spending moved from Safety ✓
+- AI model is a server setting (`ANTHROPIC_MODEL`, default Haiku 5.5); a model with no known price is refused (`tests/look.test.ts`) ✓
+- Look rules enforced by test: no pill shapes, no hard-coded colours outside the theme (`tests/look.test.ts`) ✓
+- Migration 0011 run on the test project; 230/230 tests passing; clicked through at phone size in dark and light ✓
+- Not in this section: passkeys (later section)
+
 ## Phase 4 checks (29 Nov 2026)
 
 - Migration 0009 run on the test project ✓
