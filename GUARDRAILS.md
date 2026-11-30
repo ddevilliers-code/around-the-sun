@@ -10,7 +10,7 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | 1. Foundations | **Done**: signed off by Dave, 28 Nov 2026 |
 | 2. Safety core | **Done**: signed off by Dave, 28 Nov 2026 |
 | 3. Core app (manual, no AI) | **Done**: all five slices signed off by Dave (3a–3d on 28 Nov 2026, 3e on 29 Nov 2026) |
-| 4. AI | **Done**: built, tested, live-checked on the real app; guardrail tests 3 and 4 signed off by Dave, 30 Nov 2026 |
+| 4. AI | **Built and live-checked** on the real app; guardrail tests 3 and 4 signed off by Dave, 30 Nov 2026; the phase itself still needs Dave's sign-off |
 
 ## The 7 tests before real accounts are connected (CLAUDE.md §9)
 
