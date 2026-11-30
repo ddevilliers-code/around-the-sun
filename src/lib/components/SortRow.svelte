@@ -13,6 +13,7 @@
 	import CategoryPicker from './CategoryPicker.svelte';
 	import SortChips from './SortChips.svelte';
 	import TaskEdit from './TaskEdit.svelte';
+	import DateRepeat from './DateRepeat.svelte';
 	import WheelPicker from './WheelPicker.svelte';
 
 	interface Props {
@@ -148,16 +149,8 @@
 					{#each notes as n (n)}<p class="q">{n}</p>{/each}
 					<CategoryPicker key="{task.id}-c" {categories} {used} selected={cat} guess={sug?.category_id ?? null} autoSubmit />
 				{:else if open === 'date'}
-					<input type="date" name="due_date" value={due ?? sug?.due_date ?? ''} aria-label="Due date" />
+					<DateRepeat due={due ?? sug?.due_date ?? null} repeatKind={task.repeat_kind} repeatDays={task.repeat_days} />
 					<button>Save</button>
-					{#if due}
-						<button
-							class="plain"
-							onclick={(e) => {
-								const input = e.currentTarget.form?.querySelector<HTMLInputElement>('input[name="due_date"]');
-								if (input) input.value = '';
-							}}>No date</button>
-					{/if}
 				{:else if open === 'time'}
 					<WheelPicker name="estimate_minutes" mode="duration" value={mins} label="Time needed" />
 					<button>Save</button>
@@ -195,6 +188,7 @@
 	.icons button.sortme { color: var(--hot-text); }
 	.icons button.sortme .pulse { display: grid; place-items: center; }
 	.icons button.bin { color: var(--danger); }
+	@media (min-width: 900px) { .icons button { width: 2.3rem !important; height: 2.4rem; } .bump { width: 2.3rem; height: 2.4rem; } }
 	.icons button.time { width: auto; min-width: 1.32rem; gap: 0.1rem; display: inline-flex; align-items: center; }
 	.icons button small { font-size: 0.66rem; font-variant-numeric: tabular-nums; }
 	.icons button[aria-expanded='true'] { background: var(--line); }
@@ -204,5 +198,4 @@
 	.q { font-style: italic; color: var(--text); font-size: 0.8rem; margin: 0; }
 	.pop input:not([type='radio']):not([type='search']) { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; }
 	.pop > button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; justify-self: start; }
-	.pop button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 </style>

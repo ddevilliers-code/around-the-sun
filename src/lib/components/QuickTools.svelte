@@ -10,9 +10,10 @@
 	import RankFlag from './RankFlag.svelte';
 	import CategoryPicker from './CategoryPicker.svelte';
 	import WheelPicker from './WheelPicker.svelte';
+	import DateRepeat from './DateRepeat.svelte';
 
 	interface Props {
-		task: { id: string; title: string; rank: string | null; category_id: string | null; due_date: string | null; estimate_minutes?: number | null };
+		task: { id: string; title: string; rank: string | null; category_id: string | null; due_date: string | null; estimate_minutes?: number | null; repeat_kind?: string | null; repeat_days?: number[] | null };
 		categories: Category[];
 		used?: { category_id: string | null }[];
 		query?: string;
@@ -39,7 +40,7 @@
 <div class="tools">
 	<RankFlag id={task.id} rank={task.rank} title={task.title} {query} />
 	<button type="button" class="set" onclick={() => toggle('cat')} aria-expanded={open === 'cat'} title="Category: {catName}" aria-label="Category {catName}: {task.title}"><Icon name="tag" size={16} /></button>
-	<button type="button" class:set={!!task.due_date} onclick={() => toggle('date')} aria-expanded={open === 'date'} title={task.due_date ? `Due ${shortDate(task.due_date)}` : 'Due date'} aria-label="Due date: {task.title}"><Icon name="calendar" size={16} /></button>
+	<button type="button" class:set={!!task.due_date} onclick={() => toggle('date')} aria-expanded={open === 'date'} title={task.due_date ? `Due ${shortDate(task.due_date)}` : 'Due date'} aria-label="Due date: {task.title}"><Icon name="calendar" size={16} />{#if task.repeat_kind}<small>↻</small>{/if}</button>
 	<button type="button" class="time" class:set={!!mins} onclick={() => toggle('time')} aria-expanded={open === 'time'} title={mins ? `Time needed: ${timeLabel}` : 'Time needed'} aria-label="Time needed: {task.title}"><Icon name="timer" size={16} />{#if timeLabel}<small>{timeLabel}</small>{/if}</button>
 	<button type="button" onclick={onedit} aria-expanded={editing} title="Edit everything" aria-label="Edit: {task.title}"><Icon name="pen" size={16} /></button>
 	<form method="POST" action={act('remove')} use:enhance={remove}>
@@ -54,9 +55,8 @@
 		{#if open === 'cat'}
 			<CategoryPicker key="{task.id}-q" {categories} {used} selected={task.category_id} autoSubmit />
 		{:else if open === 'date'}
-			<input type="date" name="due_date" value={task.due_date ?? ''} aria-label="Due date" />
+			<DateRepeat due={task.due_date} repeatKind={task.repeat_kind} repeatDays={task.repeat_days} />
 			<button>Save</button>
-			{#if task.due_date}<button class="plain" name="due_date" value="">No date</button>{/if}
 		{:else}
 			<WheelPicker name="estimate_minutes" mode="duration" value={mins} label="Time needed" />
 			<button>Save</button>
@@ -74,9 +74,8 @@
 	.tools button.set { color: var(--text); }
 	.tools button.bin { color: var(--danger); }
 	.tools button[aria-expanded='true'] { background: var(--line); color: var(--text); }
+	@media (min-width: 900px) { .tools button { min-width: 2.3rem; height: 2.4rem; } }
 	.tools small { font-size: 0.68rem; font-variant-numeric: tabular-nums; }
 	.pop { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0 0.2rem; }
-	.pop input[type='date'] { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); }
 	.pop > button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-	.pop > button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 </style>

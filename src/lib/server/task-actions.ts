@@ -19,7 +19,7 @@ const id = (f: FormData) => String(f.get('id') ?? '');
 const optional = (f: FormData, name: string) => (f.has(name) ? f.get(name) : undefined);
 
 export const taskActions = {
-	capture: action((db, f) => tasks.capture(db, f.get('title'))),
+	capture: action((db, f) => tasks.capture(db, f.get('title'), f.get('due_date'))),
 	// "Make this a habit" from the edit box (only on your press of "Create habit").
 	taskToHabit: action((db, f) =>
 		habits.habitFromTask(db, id(f), {

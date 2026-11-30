@@ -58,7 +58,7 @@
 <style>
 	header {
 		display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
-		max-width: 40rem; margin: 0 auto; padding: 0.75rem 1.25rem;
+		max-width: 72rem; margin: 0 auto; padding: 0.75rem 1.25rem;
 		padding-top: max(0.75rem, env(safe-area-inset-top));
 	}
 	.name { font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8rem; white-space: nowrap; }
@@ -73,6 +73,7 @@
 		background: var(--nav-bg); border-top: 1px solid var(--line);
 		padding-bottom: env(safe-area-inset-bottom);
 	}
+	@media (min-width: 900px) { .tabs { padding-left: max(0px, calc((100% - 48rem) / 2)); padding-right: max(0px, calc((100% - 48rem) / 2)); } }
 	.tabs a {
 		position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem;
 		padding: 0.55rem 0 0.6rem; color: var(--muted); text-decoration: none;

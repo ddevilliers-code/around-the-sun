@@ -169,6 +169,7 @@
 	}
 	.icons button.on { color: var(--on-accent); background: var(--danger); }
 	.icons button.bin { color: var(--danger); }
+	@media (min-width: 900px) { .icons button { width: 2.3rem; height: 2.4rem; } }
 	.icons button.emoji { font-size: 1rem; }
 	.icons button[aria-expanded='true'] { background: var(--line); color: var(--text); }
 </style>

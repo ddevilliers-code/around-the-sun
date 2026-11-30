@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.12 · 30 Nov 2026
+# Life Planner – Spec v0.13 · 30 Nov 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -435,3 +435,9 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
   - **Edit boxes:** fields fold under one-line summaries; wheels show five rows; category is a dropdown again in edit boxes.
 
   Reason: Dave's request.
+- **v0.13 — 30 Nov 2026:** Batch D-2:
+  - **Calendar tab:** shows every dated item (due, planned, and coming repeats), and "+ Task" adds one for a day.
+  - **Date tool:** sets the repeat too.
+  - **iPad / large-screen layout:** two-column nightly review and landscape Today, bigger tap targets.
+
+  Reason: Dave's dated items weren't showing on the calendar, and he plans on an iPad Pro.

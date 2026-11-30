@@ -4,7 +4,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_TIME_ZONE, shortDate, todayIn } from '../days.ts';
 import { isRank } from '../ranking.ts';
-import { addDays, isTaskRepeat, nextTaskDate, type TaskRepeat } from '../recurrence.ts';
+import { addDays, isTaskRepeat, nextTaskDate, repeatDates, type TaskRepeat } from '../recurrence.ts';
 import { RANKS } from '../ranking.ts';
 import { stopIfTiming } from './timers.ts';
 
@@ -70,11 +70,15 @@ export async function todayFor(supabase: SupabaseClient): Promise<string> {
 	return todayIn(data?.time_zone ?? DEFAULT_TIME_ZONE);
 }
 
-export async function capture(supabase: SupabaseClient, rawTitle: unknown): Promise<TaskResult> {
+export async function capture(supabase: SupabaseClient, rawTitle: unknown, rawDue?: unknown): Promise<TaskResult> {
 	const title = cleanTitle(rawTitle);
 	if (!title) return no('Type something first (up to 200 characters).');
-	const { error } = await supabase.from('tasks').insert({ title });
-	return error ? no('Could not save that. Try again.') : ok(`Added “${title}” to To sort.`);
+	// Optional due date (the Calendar tab's "+ Task" adds an item already dated for that day).
+	const due = rawDue === undefined || rawDue === null || rawDue === '' ? null : String(rawDue);
+	if (due !== null && !DATE.test(due)) return no('That date doesn’t look right.');
+	const { error } = await supabase.from('tasks').insert(due ? { title, due_date: due } : { title });
+	if (error) return no('Could not save that. Try again.');
+	return ok(due ? `Added “${title}”, due ${shortDate(due)}.` : `Added “${title}” to To sort.`);
 }
 
 /**
@@ -357,4 +361,37 @@ export async function setCategoryHidden(supabase: SupabaseClient, id: unknown, h
 	const { data, error } = await supabase.from('categories').update({ hidden }).eq('id', c).select('name');
 	if (error || !data?.length) return no('Category not found.');
 	return ok(`${data[0].name} ${hidden ? 'hidden' : 'shown'}.`);
+}
+
+export interface CalendarTask {
+	task: Task;
+	day: string;
+	/** due = its due date · planned = put on that day · repeat = a coming repeat (worked out, not stored) */
+	kind: 'due' | 'planned' | 'repeat';
+}
+
+/**
+ * Every dated task for the Calendar tab (batch D-2): due dates and planned days in the
+ * window, plus the coming dates of repeating tasks. Only your own tasks (row-level security).
+ */
+export async function calendarTasks(supabase: SupabaseClient, from: string, to: string): Promise<CalendarTask[]> {
+	const [due, planned, repeating] = await Promise.all([
+		supabase.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).gte('due_date', from).lte('due_date', to).returns<Task[]>(),
+		supabase.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).gte('planned_for', from).lte('planned_for', to).returns<Task[]>(),
+		supabase.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).not('repeat_kind', 'is', null).not('due_date', 'is', null).lte('due_date', to).returns<Task[]>()
+	]);
+	const out: CalendarTask[] = [];
+	const seen = new Set<string>();
+	const add = (task: Task, day: string, kind: CalendarTask['kind']) => {
+		const key = `${task.id}:${day}`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		out.push({ task, day, kind });
+	};
+	for (const t of due.data ?? []) add(t, t.due_date as string, 'due');
+	for (const t of planned.data ?? []) if (t.planned_for) add(t, t.planned_for, 'planned');
+	for (const t of repeating.data ?? []) {
+		for (const d of repeatDates(t.repeat_kind as TaskRepeat, t.repeat_anchor ?? (t.due_date as string), t.due_date as string, from, to, t.repeat_days ?? [])) add(t, d, 'repeat');
+	}
+	return out.sort((a, b) => a.day.localeCompare(b.day) || a.kind.localeCompare(b.kind));
 }

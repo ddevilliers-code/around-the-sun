@@ -235,3 +235,22 @@ describe('Day order (drag to reorder, batch A)', () => {
 		expect((await tasks.reorderDay(alice, today, [a, a])).ok).toBe(false);
 	});
 });
+
+describe('Dated tasks on the Calendar (batch D-2)', () => {
+	it("due, planned and coming repeats show on their days; Bob never sees Alice's", async () => {
+		const due = await newTask(alice, 'Henry meeting', { due_date: '2027-02-10' });
+		const planned = await newTask(alice, 'Hang out with Dad', { planned_for: '2027-02-12' });
+		const weekly = await newTask(alice, 'Bins out', { due_date: '2027-02-02', repeat_kind: 'weekly', repeat_anchor: '2027-02-02' });
+		const items = await tasks.calendarTasks(alice, '2027-02-01', '2027-02-28');
+		const byKey = items.map((i) => `${i.task.id === due ? 'henry' : i.task.id === planned ? 'dad' : i.task.id === weekly ? 'bins' : '?'}:${i.day}:${i.kind}`);
+		expect(byKey).toEqual(expect.arrayContaining(['henry:2027-02-10:due', 'dad:2027-02-12:planned', 'bins:2027-02-02:due', 'bins:2027-02-09:repeat', 'bins:2027-02-23:repeat']));
+		expect(await tasks.calendarTasks(bob, '2027-02-01', '2027-02-28')).toEqual([]);
+	});
+
+	it('"+ Task" on a day saves the due date; a bad date is refused', async () => {
+		expect((await tasks.capture(alice, 'Book venue', '2027-03-05')).ok).toBe(true);
+		expect((await alice.from('tasks').select('due_date').eq('title', 'Book venue').single()).data?.due_date).toBe('2027-03-05');
+		expect((await tasks.capture(alice, 'Bad', 'next friday')).ok).toBe(false);
+	});
+});
+

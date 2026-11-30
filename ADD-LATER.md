@@ -120,3 +120,19 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
     - every wheel sits folded under a one-line summary until tapped
     - wheels show two choices above and below
     - category is a dropdown again in edit boxes (the Dump's quick picker keeps search and most used)
+
+## Voice note, 30 Nov 2026 (calendar and iPad): built in batch D-2
+
+36. ✅ *Built in batch D-2.* **Every dated item shows on the Calendar tab:**
+    - tasks due that day, and tasks planned for that day, show on the Calendar tab straight away
+    - repeating items show faint ↻ marks on their coming dates
+    - tap a day to tick or edit them
+    - "+ Task" adds an item already dated for that day
+37. ✅ *Built in batch D-2.* **Repeats next to the date:** the 📅 quick tool sets the date and the repeat together (daily, weekly, fortnightly, monthly, quarterly, yearly, or specific days).
+38. ✅ *Built in batch D-2.* **iPad Pro 12.9" (Chrome) sizing:**
+    - wider screens
+    - nightly review in two columns
+    - Today in two columns in landscape
+    - bigger tap targets from 900px wide
+    - taller calendar cells
+    - centred tabs

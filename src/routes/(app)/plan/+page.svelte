@@ -475,7 +475,7 @@
 </main>
 
 <style>
-	main { max-width: 60rem; margin: 0 auto; padding: 0 0.75rem; }
+	main { max-width: 72rem; margin: 0 auto; padding: 0 0.75rem; }
 	.head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 	.links { display: flex; gap: 0.9rem; }
 	.review { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; }
@@ -541,6 +541,7 @@
 	.btns { display: flex; flex-wrap: nowrap; gap: 0.2rem; margin-top: 0.25rem; }
 	.btns button { min-width: 1.9rem; padding: 0.2rem 0.35rem; font-size: 0.8rem; }
 	.btns .small-frog { font-size: 0.7rem; }
+	@media (min-width: 900px) { .btns button { min-width: 2.4rem; min-height: 2.3rem; } .toolbar button { width: 2.3rem; height: 2.3rem; } }
 	button { font: inherit; font-size: 0.8rem; padding: 0.3rem 0.55rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 	button.arrow { background: var(--accent); font-weight: 700; }

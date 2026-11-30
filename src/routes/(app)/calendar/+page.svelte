@@ -7,6 +7,8 @@
 	import WorkBlock from '#lib/components/WorkBlock.svelte';
 	import WorkForm from '#lib/components/WorkForm.svelte';
 	import EventForm from '#lib/components/EventForm.svelte';
+	import RankFlag from '#lib/components/RankFlag.svelte';
+	import TaskEdit from '#lib/components/TaskEdit.svelte';
 	import { addDays, WEEKDAYS } from '#lib/recurrence.ts';
 	import { shortDate } from '#lib/days.ts';
 	import type { PageProps } from './$types';
@@ -26,8 +28,19 @@
 	const blocksOn = (d: string) => data.blocks.filter((b) => b.day === d);
 	const eventsOn = (d: string) => data.events.filter((e) => e.day === d);
 	const googleOn = (d: string) => data.google.filter((e) => e.day === d);
+	// Dated tasks (batch D-2): due, planned for the day, or a coming repeat.
+	const tasksOn = (d: string) => data.tasks.filter((x) => x.day === d && !(x.task.done_at && x.kind !== 'due'));
+	// Everything for one day cell, in one list, so a busy day shows 4 bars and "+N more".
+	const barsOn = (d: string) => [
+		...blocksOn(d).map((b) => ({ key: 'b' + b.id, cls: `work ${b.kind}${b.done_at ? ' done' : ''}`, text: `${b.title} ${b.starts ? `${hm(b.starts)}–${hm(b.ends)}` : ''}` })),
+		...eventsOn(d).map((e) => ({ key: 'e' + e.id, cls: 'event', text: `${hm(e.starts)} ${e.title}` })),
+		...tasksOn(d).map((x) => ({ key: `t${x.task.id}${x.kind}`, cls: `task ${x.kind}${x.task.done_at ? ' done' : ''}`, text: `${x.kind === 'repeat' ? '↻ ' : ''}${x.task.title}` })),
+		...googleOn(d).map((e) => ({ key: 'g' + e.id, cls: 'google', text: `G ${e.starts ? hm(e.starts) : ''} ${e.title}` }))
+	];
+	let editingTask = $state<string | null>(null);
+	const kindLabel = { due: 'due', planned: 'planned for this day', repeat: '↻ repeats' } as const;
 
-	let adding = $state<'' | 'work' | 'event'>('');
+	let adding = $state<'' | 'work' | 'event' | 'task'>('');
 	const quiet: SubmitFunction = () => async ({ update }) => update({ reset: false });
 	const closeOnSave: SubmitFunction = () => async ({ result, update }) => {
 		await update({ reset: result.type === 'success' });
@@ -57,18 +70,11 @@
 				class:now={d === data.today}
 				class:picked={d === data.picked}
 				aria-current={d === data.picked ? 'date' : undefined}
-				aria-label="{shortDate(d)}: {blocksOn(d).length} work, {eventsOn(d).length} events"
+				aria-label="{shortDate(d)}: {blocksOn(d).length} work, {eventsOn(d).length} events, {tasksOn(d).length} tasks"
 			>
 				<span class="n">{Number(d.slice(8))}</span>
-				{#each blocksOn(d) as b (b.id)}
-					<span class="bar work {b.kind}" class:done={!!b.done_at}>{b.title} {b.starts ? `${hm(b.starts)}–${hm(b.ends)}` : ''}</span>
-				{/each}
-				{#each eventsOn(d) as e (e.id)}
-					<span class="bar event">{hm(e.starts)} {e.title}</span>
-				{/each}
-				{#each googleOn(d) as e (e.id)}
-					<span class="bar google">G {e.starts ? hm(e.starts) : ''} {e.title}</span>
-				{/each}
+				{#each barsOn(d).slice(0, 4) as x (x.key)}<span class="bar {x.cls}">{x.text}</span>{/each}
+				{#if barsOn(d).length > 4}<span class="more">+{barsOn(d).length - 4} more</span>{/if}
 			</a>
 		{/each}
 	</div>
@@ -78,8 +84,16 @@
 		<div class="adds">
 			<button type="button" aria-expanded={adding === 'work'} onclick={() => (adding = adding === 'work' ? '' : 'work')}>+ Work</button>
 			<button type="button" aria-expanded={adding === 'event'} onclick={() => (adding = adding === 'event' ? '' : 'event')}>+ Event</button>
+			<button type="button" aria-expanded={adding === 'task'} onclick={() => (adding = adding === 'task' ? '' : 'task')}>+ Task</button>
 		</div>
-		{#if adding === 'work'}
+		{#if adding === 'task'}
+			<form method="POST" action={act('capture')} use:enhance={closeOnSave} class="task-form">
+				<input type="hidden" name="due_date" value={data.picked} />
+				<!-- svelte-ignore a11y_autofocus -->
+				<input name="title" placeholder="What's due on {shortDate(data.picked)}?" maxlength="200" required aria-label="New task for this day" autofocus />
+				<button>Add</button>
+			</form>
+		{:else if adding === 'work'}
 			<WorkForm day={data.picked} kind={data.workKind} {query} onclose={() => (adding = '')} />
 		{:else if adding === 'event'}
 			<form method="POST" action={act('addEvent')} use:enhance={closeOnSave} class="event-form">
@@ -112,7 +126,30 @@
 				{/each}
 			</ul>
 		{/if}
-		{#if !blocksOn(data.picked).length && !eventsOn(data.picked).length && !googleOn(data.picked).length}
+		{#if tasksOn(data.picked).length}
+			<h3 class="sub">Due / planned</h3>
+			<ul class="tasks">
+				{#each tasksOn(data.picked) as x (x.task.id + x.kind)}
+					<li class:done={!!x.task.done_at} class:ghost={x.kind === 'repeat'}>
+						<div class="trow">
+							{#if x.kind !== 'repeat'}
+								<form method="POST" action={act('tick')} use:enhance={quiet} class="tickf">
+									<input type="hidden" name="id" value={x.task.id} />
+									<button class="tick" disabled={!!x.task.done_at} aria-label="Tick done: {x.task.title}">{x.task.done_at ? '✓' : ''}</button>
+								</form>
+							{/if}
+							<span class="t">{x.task.title} <small>{kindLabel[x.kind]}</small></span>
+							{#if x.kind !== 'repeat' && !x.task.done_at}<RankFlag id={x.task.id} rank={x.task.rank} title={x.task.title} {query} />{/if}
+							<button type="button" class="pen" aria-expanded={editingTask === x.task.id + x.kind} onclick={() => (editingTask = editingTask === x.task.id + x.kind ? null : x.task.id + x.kind)} aria-label="Edit: {x.task.title}">✏</button>
+						</div>
+						{#if editingTask === x.task.id + x.kind}
+							<TaskEdit task={x.task} categories={data.categories} goals={data.goals} {query} submit={quiet} onclose={() => (editingTask = null)} narrow />
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if !blocksOn(data.picked).length && !eventsOn(data.picked).length && !googleOn(data.picked).length && !tasksOn(data.picked).length}
 			<p class="small">Nothing on this day yet.</p>
 		{/if}
 		<p class="small">{data.google.length ? 'G = from Google Calendar (read-only here; change it in Google).' : 'Google Calendar: connect a test account in Settings → Connected accounts.'}</p>
@@ -120,7 +157,7 @@
 </main>
 
 <style>
-	main { max-width: 60rem; margin: 0 auto; padding: 0 0.75rem; }
+	main { max-width: 72rem; margin: 0 auto; padding: 0 0.75rem; }
 	.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
 	.months { display: flex; align-items: center; gap: 0.6rem; font-size: 0.95rem; }
 	.months a { color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 0 0.3rem; }
@@ -140,6 +177,26 @@
 	.bar.work.shift { background: var(--hot); color: var(--on-hot); }
 	.bar.work.done { opacity: 0.5; text-decoration: line-through; }
 	.bar.event { border-left: 2px solid var(--muted); color: var(--text); }
+	.bar.task { border-left: 2px solid var(--accent); color: var(--text); }
+	.bar.task.planned { border-left-style: dotted; }
+	.bar.task.repeat { opacity: 0.55; }
+	.bar.task.done { text-decoration: line-through; opacity: 0.5; }
+	.more { font-size: 0.6rem; color: var(--muted); }
+	h3.sub { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.8rem 0 0.2rem; }
+	.tasks { list-style: none; padding: 0; margin: 0; }
+	.tasks li { padding: 0.3rem 0; border-bottom: 1px dashed var(--line); }
+	.tasks li.ghost { opacity: 0.6; }
+	.tasks li.done .t { text-decoration: line-through; color: var(--muted); }
+	.trow { display: flex; align-items: center; gap: 0.4rem; }
+	.trow .t { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.92rem; }
+	.trow small { color: var(--muted); font-size: 0.72rem; }
+	.tickf { display: grid; }
+	.tick { width: 1.3rem; height: 1.3rem; padding: 0; border-radius: 0; border: 2px solid var(--muted); background: none; color: var(--accent-text); font-weight: 700; cursor: pointer; }
+	.pen { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 0.95rem; padding: 0.2rem 0.4rem; border-radius: var(--radius); }
+	.pen[aria-expanded='true'] { background: var(--line); }
+	.task-form { display: flex; gap: 0.5rem; margin: 0.4rem 0; }
+	.task-form input[name='title'] { flex: 1; min-width: 0; font: inherit; padding: 0.45rem 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); }
+	.task-form button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	.bar.google { border-left: 2px dashed var(--muted); color: var(--muted); }
 	.events li.g { color: var(--muted); }
 	.tag { font-size: 0.65rem; border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
@@ -157,4 +214,5 @@
 	button.x { background: none; border: none; color: var(--danger); font-size: 1rem; cursor: pointer; }
 	.small { font-size: 0.8rem; color: var(--muted); }
 	@media (min-width: 700px) { .day { min-height: 5.5rem; } .bar { font-size: 0.7rem; } }
+	@media (min-width: 900px) { .day { min-height: 7rem; padding: 0.3rem; } .bar { font-size: 0.74rem; padding: 0.05rem 0.25rem; } }
 </style>

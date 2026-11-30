@@ -142,7 +142,7 @@
 </main>
 
 <style>
-	main { max-width: 40rem; margin: 0 auto; padding: 0 1.5rem; }
+	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
 	ul { padding: 0; margin: 0; }
 	li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
 	.line { display: flex; align-items: center; gap: 0.5rem; }

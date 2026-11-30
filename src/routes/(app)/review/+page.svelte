@@ -132,7 +132,7 @@
 </main>
 
 <style>
-	main { max-width: 40rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
+	main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
 	h1 { margin-bottom: 0.2rem; }
 	section { margin-top: 1.5rem; }
 	.mono { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); letter-spacing: 0.06em; }

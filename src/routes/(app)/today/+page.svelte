@@ -22,6 +22,8 @@
 	{#if data.isSunday}<a class="weekly attention" href="/review">It’s Sunday: your weekly review →</a>{/if}
 	<Notice {form} />
 
+	<div class="areas">
+	<div class="area fixed">
 	{#if data.timeline.length}
 		<Fold key="today-fixed" title="Fixed today">
 			<ul class="timeline">
@@ -34,7 +36,9 @@
 			</ul>
 		</Fold>
 	{/if}
+	</div>
 
+	<div class="area frog">
 	<Fold key="today-frog" title="The frog" note={data.frog && !data.frog.done_at ? '// awaiting you' : ''}>
 		{#if data.frog}
 			<!-- The frog needs you until it's done: corner brackets and a slow glow. -->
@@ -50,7 +54,9 @@
 			<p class="small">No frog yet. Pick the one task that would make today a win and press “Make frog”.</p>
 		{/if}
 	</Fold>
+	</div>
 
+	<div class="area habits">
 	<Fold key="today-habits" title="Habits">
 		{#snippet aside()}<a class="manage" href="/habits">Manage</a>{/snippet}
 		{#if !data.hasHabits}
@@ -61,7 +67,9 @@
 			<HabitGrid routines={data.routines} minutes={data.habitMinutes} />
 		{/if}
 	</Fold>
+	</div>
 
+	<div class="area work">
 	{#if data.blocks.some((b) => b.id !== data.shiftFrog)}
 		<Fold key="today-work" title="Work">
 			{#each data.blocks.filter((b) => b.id !== data.shiftFrog) as b (b.id)}
@@ -69,7 +77,9 @@
 			{/each}
 		</Fold>
 	{/if}
+	</div>
 
+	<div class="area tasks">
 	<Fold key="today-tasks" title="Also today">
 		{#if data.todo.length === 0}
 			<p class="small">Nothing else on today. Bump things across from the Dump on the <a href="/plan">Plan</a> screen.</p>
@@ -80,7 +90,9 @@
 			{/each}
 		</ul>
 	</Fold>
+	</div>
 
+	<div class="area done">
 	{#if data.done.length}
 		<Fold key="today-done" title="Done ({data.done.length})" open={false}>
 			<ul>
@@ -90,7 +102,9 @@
 			</ul>
 		</Fold>
 	{/if}
+	</div>
 
+	</div>
 	<p class="small leave-room">Leave room for yourself.</p>
 </main>
 
@@ -99,7 +113,15 @@
 	.top h1 { margin: 0; font-size: 1.9rem; }
 	.frog-panel { background: var(--panel); padding: 0.4rem 0.6rem; margin: 0; }
 	.trace { display: inline-block; width: 18px; height: 2px; background: var(--trace); vertical-align: middle; margin-right: 0.5rem; }
-	main { max-width: 40rem; margin: 0 auto; padding: 0 1.5rem; }
+	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
+	.areas { display: grid; gap: 0 2.5rem; }
+	.area { min-width: 0; }
+	@media (min-width: 1200px) {
+		main { max-width: 72rem; }
+		.areas { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: 'frog fixed' 'work habits' 'tasks habits' 'done habits'; align-items: start; }
+		.area.frog { grid-area: frog; } .area.fixed { grid-area: fixed; } .area.habits { grid-area: habits; }
+		.area.work { grid-area: work; } .area.tasks { grid-area: tasks; } .area.done { grid-area: done; }
+	}
 	.date { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
 	ul { padding: 0; margin: 0; }
 	.small { font-size: 0.9rem; color: var(--muted); }

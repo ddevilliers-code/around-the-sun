@@ -222,7 +222,7 @@
 </main>
 
 <style>
-	main { max-width: 40rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
+	main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
 	section { margin-top: 1.5rem; }
 	h2 { margin: 0 0 0.5rem; }
 	.panel { background: var(--panel); border: 1px solid var(--line); padding: 0.75rem 1rem; }

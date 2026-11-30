@@ -108,6 +108,29 @@ export function nextTaskDate(
 	return null;
 }
 
+/**
+ * The coming dates of a repeating task after its current due date, between `from`
+ * and `to` (both included), at most `max`. For showing on the calendar only: they
+ * aren't stored; ticking the real task makes the next real copy (batch D-2).
+ */
+export function repeatDates(
+	kind: TaskRepeat,
+	anchor: string,
+	due: string,
+	from: string,
+	to: string,
+	days: number[] = [],
+	max = 60
+): string[] {
+	if (kind === 'days' && days.length === 0) return [];
+	const out: string[] = [];
+	const start = addDays(due, 1) > from ? addDays(due, 1) : from;
+	for (let d = start; d <= to && out.length < max; d = addDays(d, 1)) {
+		if (taskRepeatsOn(kind, anchor, d, days)) out.push(d);
+	}
+	return out;
+}
+
 export function repeatLabel(kind: string | null, days: number[] | null = []): string | null {
 	if (!kind) return null;
 	if (kind === 'days') {

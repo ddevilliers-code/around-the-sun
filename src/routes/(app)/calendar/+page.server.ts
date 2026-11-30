@@ -3,11 +3,12 @@
 import { redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { addDays, addMonths, weekStart } from '#lib/recurrence.ts';
-import { todayFor } from '#lib/server/tasks.ts';
+import { calendarTasks, todayFor } from '#lib/server/tasks.ts';
+import { linkableGoals } from '#lib/server/goals.ts';
 import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
 import { loadBlocks } from '#lib/server/work.ts';
 import { googleEventsFor } from '#lib/server/google/sync.ts';
-import { loadCategories, planActions, taskActions, workActions } from '#lib/server/task-actions.ts';
+import { loadCategories, loadCategoryUse, planActions, taskActions, workActions } from '#lib/server/task-actions.ts';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -26,12 +27,16 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const d = url.searchParams.get('d') ?? '';
 	const picked = DATE.test(d) ? d : today.slice(0, 7) === month ? today : first;
 
-	const [blocks, events, categories, profile, google] = await Promise.all([
+	const [blocks, events, categories, profile, google, tasks, goals, used] = await Promise.all([
 		loadBlocks(db, gridFrom, gridTo, today),
 		db.from('events').select(EVENT_COLUMNS).is('deleted_at', null).gte('day', gridFrom).lte('day', gridTo).order('starts').returns<EventRow[]>(),
 		loadCategories(db),
 		db.from('profiles').select('work_mode').maybeSingle(),
-		googleEventsFor(db, gridFrom, gridTo)
+		googleEventsFor(db, gridFrom, gridTo),
+		// Every dated task: due dates, planned days and coming repeats (batch D-2).
+		calendarTasks(db, gridFrom, gridTo),
+		linkableGoals(db),
+		loadCategoryUse(db)
 	]);
 	return {
 		today,
@@ -44,6 +49,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		blocks,
 		events: events.data ?? [],
 		google,
+		tasks,
+		goals,
+		used,
 		categories,
 		workKind: profile.data?.work_mode === 'self_employed' ? 'own' : profile.data?.work_mode === 'hybrid' ? 'hybrid' : 'shift'
 	};

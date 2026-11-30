@@ -38,6 +38,8 @@
 	</ol>
 	<Notice {form} />
 
+	<div class="cols">
+	<div class="col">
 	<section>
 		<h2>Check in</h2>
 		<form method="POST" action="?/checkin" use:enhance={quiet} class="checkin">
@@ -62,6 +64,8 @@
 		</section>
 	{/if}
 
+	</div>
+	<div class="col">
 	<section>
 		<h2>Sort new items</h2>
 		{#if current}
@@ -122,13 +126,18 @@
 			</ul>
 		{/if}
 	</section>
+	</div>
+	</div>
 
 	<a class="next" href="/plan?day=tomorrow">Next: plan tomorrow →</a>
 	<p class="small">On the next screen, bump things across from the Dump, crown the frog, watch the load check, then press Confirm tomorrow.</p>
 </main>
 
 <style>
-	main { max-width: 40rem; margin: 0 auto; padding: 0 1.5rem; }
+	main { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
+	.cols { display: grid; gap: 0 2.5rem; }
+	.col { min-width: 0; }
+	@media (min-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } }
 	.steps { display: flex; gap: 0.75rem; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); flex-wrap: wrap; }
 	.steps li { border: none; padding: 0; }
 	.steps li::before { content: '○ '; }
