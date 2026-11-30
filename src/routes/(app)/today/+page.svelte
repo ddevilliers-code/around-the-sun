@@ -1,9 +1,9 @@
 <script lang="ts">
 	import TaskRow from '#lib/components/TaskRow.svelte';
-	import HabitRow from '#lib/components/HabitRow.svelte';
+	import HabitGrid from '#lib/components/HabitGrid.svelte';
+	import Fold from '#lib/components/Fold.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import DayBlocks from '#lib/components/DayBlocks.svelte';
-	import HabitBlocks from '#lib/components/HabitBlocks.svelte';
 	import { shortDate } from '#lib/days.ts';
 	import { duration } from '#lib/load-check.ts';
 	import type { PageProps } from './$types';
@@ -22,8 +22,7 @@
 	<Notice {form} />
 
 	{#if data.timeline.length}
-		<section>
-			<h2>Fixed today</h2>
+		<Fold key="today-fixed" title="Fixed today">
 			<ul class="timeline">
 				{#each data.timeline as b (b.starts + b.kind)}
 					<li class={b.kind}>
@@ -32,11 +31,10 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
+		</Fold>
 	{/if}
 
-	<section>
-		<h2>The frog{data.frog && !data.frog.done_at ? ' // awaiting you' : ''}</h2>
+	<Fold key="today-frog" title="The frog" note={data.frog && !data.frog.done_at ? '// awaiting you' : ''}>
 		{#if data.frog}
 			<!-- The frog needs you until it's done: corner brackets and a slow glow. -->
 			<ul class="frog-panel brackets" class:attention={!data.frog.done_at}>
@@ -46,29 +44,20 @@
 		{:else}
 			<p class="small">No frog yet. Pick the one task that would make today a win and press “Make frog”.</p>
 		{/if}
-	</section>
+	</Fold>
 
-	<section>
-		<h2>Habits <a class="manage" href="/habits">Manage habits</a></h2>
+	<Fold key="today-habits" title="Habits">
+		{#snippet aside()}<a class="manage" href="/habits">Manage</a>{/snippet}
 		{#if !data.hasHabits}
 			<p class="small">No habits yet. <a href="/habits">Switch some on</a> from the starter list or add your own.</p>
 		{:else if data.routines.length === 0}
 			<p class="small">No habits due today.</p>
 		{:else}
-			<HabitBlocks routines={data.routines} />
+			<HabitGrid routines={data.routines} minutes={data.habitMinutes} />
 		{/if}
-		{#each data.routines as r (r.value)}
-			<h3>{r.label}</h3>
-			<ul>
-				{#each r.habits as h (h.habit.id)}
-					<HabitRow habit={h.habit} rating={h.rating} minutes={data.habitMinutes[h.habit.id] ?? 0} />
-				{/each}
-			</ul>
-		{/each}
-	</section>
+	</Fold>
 
-	<section>
-		<h2>Also today</h2>
+	<Fold key="today-tasks" title="Also today">
 		{#if data.todo.length === 0}
 			<p class="small">Nothing else on today. Bump things across from the Dump on the <a href="/plan">Plan</a> screen.</p>
 		{/if}
@@ -77,17 +66,16 @@
 				<TaskRow {task} categories={data.categories} goals={data.goals} place="today" />
 			{/each}
 		</ul>
-	</section>
+	</Fold>
 
 	{#if data.done.length}
-		<section>
-			<h2>Done</h2>
+		<Fold key="today-done" title="Done ({data.done.length})" open={false}>
 			<ul>
 				{#each data.done as task (task.id)}
 					<TaskRow {task} categories={data.categories} goals={data.goals} place="today" />
 				{/each}
 			</ul>
-		</section>
+		</Fold>
 	{/if}
 
 	<p class="small leave-room">Leave room for yourself.</p>
@@ -100,11 +88,9 @@
 	.trace { display: inline-block; width: 18px; height: 2px; background: var(--trace); vertical-align: middle; margin-right: 0.5rem; }
 	main { max-width: 40rem; margin: 0 auto; padding: 0 1.5rem; }
 	.date { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
-	section { margin-top: 1.5rem; }
 	ul { padding: 0; margin: 0; }
 	.small { font-size: 0.9rem; color: var(--muted); }
-	h3 { font-size: 0.95rem; margin: 1rem 0 0.25rem; color: var(--muted); }
-	.manage { font-size: 0.85rem; font-weight: 400; margin-left: 0.5rem; color: var(--muted); }
+	.manage { font-size: 0.8rem; color: var(--muted); }
 	.towards { font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); margin: 0.5rem 0 0; }
 	.weekly { display: block; margin: 0 0 0.75rem; padding: 0.55rem 0.75rem; background: var(--panel); color: var(--hot-text); text-decoration: none; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; }
 	.planned { color: var(--accent-text); font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; margin: 0 0 0.5rem; }

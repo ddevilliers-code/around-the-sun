@@ -80,3 +80,7 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
   - shifts can **repeat**, and a single day can be deleted when it's no longer worked
   - rostered shifts appear on Tomorrow and Today automatically
 - **Pay estimate from hours:** not needed for now, since bank data is planned. Revisit only if needed.
+
+## Voice note, 30 Nov 2026 (later, not in batch B)
+
+19. **Carousel ("wheel") pickers instead of dropdowns**, like the iPhone alarm clock. This covers all of the app's dropdowns, and especially "time needed" as an hours + minutes wheel. Best on the phone. Not planned yet; it gets its own plan when Dave picks it up.

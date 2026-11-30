@@ -71,10 +71,52 @@ describe('Habits are walled off between people', () => {
 		expect(r.error).not.toBeNull();
 	});
 
-	it('nobody can hard-delete a habit (switching off keeps history)', async () => {
+	it("Bob can't delete Alice's habit, even with its name", async () => {
 		const id = await newHabit(alice, aliceCats);
-		await alice.from('habits').delete().eq('id', id);
+		expect((await habits.deleteHabit(bob, id, 'Stretch')).ok).toBe(false);
+		await bob.from('habits').delete().eq('id', id);
 		expect((await adminClient().from('habits').select('id').eq('id', id)).data).toHaveLength(1);
+	});
+});
+
+describe('Deleting a habit (batch B)', () => {
+	it('needs the confirm name; then it goes for good with its ticks and timed runs', async () => {
+		const admin = adminClient();
+		const id = await newHabit(alice, aliceCats);
+		await habits.tickHabit(alice, id, 3);
+		await admin.from('time_logs').insert({ user_id: ids.alice, habit_id: id, ended_at: new Date().toISOString() });
+
+		expect((await habits.deleteHabit(alice, id, 'stretch')).ok).toBe(false); // wrong name: not deleted
+		expect((await habits.deleteHabit(alice, id, '')).ok).toBe(false);
+		expect((await admin.from('habits').select('id').eq('id', id)).data).toHaveLength(1);
+
+		const r = await habits.deleteHabit(alice, id, 'Stretch');
+		expect(r).toMatchObject({ ok: true });
+		expect((await admin.from('habits').select('id').eq('id', id)).data).toEqual([]);
+		expect(await ticksOf(id)).toEqual([]);
+		expect((await admin.from('time_logs').select('id').eq('habit_id', id)).data).toEqual([]);
+	});
+
+	it('switching off still keeps the habit and its history', async () => {
+		const id = await newHabit(alice, aliceCats);
+		await habits.tickHabit(alice, id, 1);
+		expect((await habits.setHabitActive(alice, id, false)).ok).toBe(true);
+		expect(await ticksOf(id)).toHaveLength(1);
+	});
+});
+
+describe('Habits due today, grouped (Today and the nightly review)', () => {
+	it("groups by routine and carries today's level", async () => {
+		const a = await newHabit(alice, aliceCats, { name: 'Floss', routine: 'night' });
+		await newHabit(alice, aliceCats, { name: 'Water', routine: 'morning' });
+		await habits.tickHabit(alice, a, 2);
+		const list = (await alice.from('habits').select(habits.HABIT_COLUMNS).returns<habits.Habit[]>()).data ?? [];
+		const ticks = await habits.loadTicks(alice, today, today);
+		const groups = habits.dueRoutines(list, ticks, today);
+		expect(groups.map((g) => [g.value, g.habits.map((x) => [x.habit.name, x.rating])])).toEqual([
+			['morning', [['Water', null]]],
+			['night', [['Floss', 2]]]
+		]);
 	});
 });
 

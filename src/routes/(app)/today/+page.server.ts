@@ -1,10 +1,9 @@
 import { redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { sortDay } from '#lib/dump-sort.ts';
-import { ROUTINES } from '#lib/habit-library.ts';
-import { addDays, habitDueOn, weekStart } from '#lib/recurrence.ts';
+import { addDays } from '#lib/recurrence.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
-import { HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
+import { dueRoutines, HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { habitTickActions, loadCategories, taskActions } from '#lib/server/task-actions.ts';
 import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
@@ -50,22 +49,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const sleep = (plan?.sleep ?? profile.data?.usual_sleep ?? '22:00').slice(0, 5);
 
 	// Habits due today, grouped into morning / midday / night.
-	const ws = weekStart(today);
-	const weekTicks = ticks.filter((t) => t.day >= ws && t.day <= today);
-	const dueHabits = (habits.data ?? [])
-		.map((h) => {
-			const mine = weekTicks.filter((t) => t.habit_id === h.id);
-			return {
-				habit: h,
-				rating: mine.find((t) => t.day === today)?.rating ?? null,
-				due: habitDueOn(h, today, mine.map((t) => t.day))
-			};
-		})
-		.filter((x) => x.due);
-	const routines = ROUTINES.map((r) => ({
-		...r,
-		habits: dueHabits.filter((x) => x.habit.routine === r.value).map(({ habit, rating }) => ({ habit, rating }))
-	})).filter((r) => r.habits.length > 0);
+	const routines = dueRoutines(habits.data ?? [], ticks, today);
 
 	const frog = all.find((t) => t.is_frog) ?? null;
 	const habitMinutes = habitMinutesOn(habitRuns, today, profile.data?.time_zone ?? DEFAULT_TIME_ZONE);

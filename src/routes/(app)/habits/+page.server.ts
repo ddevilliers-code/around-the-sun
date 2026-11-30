@@ -1,7 +1,8 @@
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { HABIT_LIBRARY, ROUTINES } from '#lib/habit-library.ts';
-import { addDays, consistency, habitScheduleLabel, lastSevenDays, weekStart } from '#lib/recurrence.ts';
+import { addDays, consistency, habitScheduleLabel, weekStart } from '#lib/recurrence.ts';
+import { habitHistory } from '#lib/habit-levels.ts';
 import { todayFor } from '#lib/server/tasks.ts';
 import * as habits from '#lib/server/habits.ts';
 import { loadCategories } from '#lib/server/task-actions.ts';
@@ -20,13 +21,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const all = list.data ?? [];
 
 	const withStats = all.map((h) => {
-		const days = ticks.filter((t) => t.habit_id === h.id).map((t) => t.day);
+		const mine = ticks.filter((t) => t.habit_id === h.id);
+		const days = mine.map((t) => t.day);
 		const since = h.created_at.slice(0, 10) > today ? today : h.created_at.slice(0, 10);
 		return {
 			...h,
 			schedule: habitScheduleLabel(h),
 			consistency: consistency(h, days, today, since),
-			week: lastSevenDays(h, days, today, since)
+			history: habitHistory(h, mine, today, since, 28)
 		};
 	});
 
@@ -62,5 +64,7 @@ export const actions: Actions = {
 	library: (e) => run(e, (db, f) => habits.setLibraryHabit(db, String(f.get('key') ?? ''), f.get('on') === 'true')),
 	add: (e) => run(e, (db, f) => habits.addHabit(db, fields(f))),
 	update: (e) => run(e, (db, f) => habits.updateHabit(db, String(f.get('id') ?? ''), fields(f))),
-	active: (e) => run(e, (db, f) => habits.setHabitActive(db, String(f.get('id') ?? ''), f.get('on') === 'true'))
+	active: (e) => run(e, (db, f) => habits.setHabitActive(db, String(f.get('id') ?? ''), f.get('on') === 'true')),
+	// Delete for good (asked twice on screen; the name comes back as a second check).
+	delete: (e) => run(e, (db, f) => habits.deleteHabit(db, String(f.get('id') ?? ''), f.get('confirm_name')))
 };

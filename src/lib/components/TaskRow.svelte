@@ -9,6 +9,7 @@
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import Icon from './Icon.svelte';
 	import TaskEdit from './TaskEdit.svelte';
+	import RankFlag from './RankFlag.svelte';
 
 	interface Props {
 		task: {
@@ -107,9 +108,11 @@
 			</form>
 			<div class="text">
 				<span class="title">{isFrog ? '🐸 ' : ''}{title}</span>
+				<span class="meta" title="{categoryName} · {rankLabel(task.rank)}{repeats ? ` · repeats ${repeats}` : ''}">{task.estimate?.label ?? (task.estimate_minutes ? `${task.estimate_minutes} min · you set` : '30 min · estimate')}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}{repeats ? ' · ↻' : ''}{task.worked ? ` · worked ${task.worked} min` : ''}</span>
 			</div>
 			{#if !isDone}
 				<div class="icons">
+					<RankFlag id={task.id} rank={task.rank} {title} />
 					{#if place === 'dump'}
 						<form method="POST" action="?/today" use:enhance={hide}>
 							<input type="hidden" name="id" value={task.id} />
@@ -141,9 +144,6 @@
 			{/if}
 		</div>
 
-		<div class="meta">
-					{categoryName} · {rankLabel(task.rank)}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}{repeats ? ` · ↻ ${repeats}` : ''} · {task.estimate?.label ?? (task.estimate_minutes ? `${task.estimate_minutes} min · you set` : '30 min · estimate')}{task.worked ? ` · worked ${task.worked} min` : ''}
-		</div>
 		{#if editOpen && !isDone}
 			<TaskEdit {task} {categories} {goals} submit={saveEdit} onclose={() => (editOpen = false)} />
 		{/if}
@@ -153,16 +153,16 @@
 <style>
 	li { border-bottom: 1px solid var(--line); padding: 0.4rem 0; list-style: none; }
 	li.frog { background: transparent; border-bottom: none; }
-	.line { display: flex; gap: 0.5rem; align-items: center; }
+	.line { display: flex; flex-wrap: wrap; gap: 0.1rem 0.5rem; align-items: center; }
 	.tick button {
 		width: 1.4rem; height: 1.4rem; border-radius: 0; border: 2px solid var(--muted);
 		background: none; cursor: pointer; padding: 0; color: var(--accent-text); font-weight: 700; flex: none;
 	}
-	.text { flex: 1; min-width: 0; display: grid; }
+	.text { flex: 1 1 8rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
 	.title { font-weight: 500; overflow-wrap: anywhere; }
 	li.done .title { text-decoration: line-through; color: var(--muted); }
-	.meta { font-size: 0.75rem; color: var(--muted); margin: 0.1rem 0 0 1.9rem; }
-	.icons { display: flex; align-items: center; gap: 0; flex: none; }
+	.meta { font-size: 0.75rem; color: var(--muted); }
+	.icons { display: flex; align-items: center; gap: 0; flex: none; margin-left: auto; }
 	.icons button {
 		display: grid; place-items: center; width: 1.75rem; height: 1.9rem; padding: 0;
 		border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer;

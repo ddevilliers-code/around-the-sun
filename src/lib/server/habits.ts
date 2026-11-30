@@ -1,8 +1,8 @@
 // Everything the Today and Habits screens can do with habits.
 // The person's own manual edits; row-level security limits them to their own habits.
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { findLibraryHabit, isRoutine } from '../habit-library.ts';
-import { addDays, weekStart, type HabitRepeat } from '../recurrence.ts';
+import { findLibraryHabit, isRoutine, ROUTINES } from '../habit-library.ts';
+import { addDays, habitDueOn, weekStart, type HabitRepeat } from '../recurrence.ts';
 import { todayFor, type TaskResult } from './tasks.ts';
 
 export interface Habit {
@@ -175,4 +175,40 @@ export async function setLibraryHabit(supabase: SupabaseClient, key: string, on:
 		library_key: item.key
 	});
 	return error ? no('Could not switch it on.') : ok(`“${item.name}” is on.`);
+}
+
+/**
+ * Deletes one of your habits for good, with its ticks and timed runs (batch B).
+ * The screen asks twice; the habit's name is sent back with the "Yes, delete" as a
+ * second check, so a stray click on another row can't delete the wrong habit.
+ * Row-level security: only your own habits can be deleted.
+ */
+export async function deleteHabit(supabase: SupabaseClient, id: string, confirmName: unknown): Promise<TaskResult> {
+	if (!UUID.test(id)) return no('Habit not found.');
+	const { data: h } = await supabase.from('habits').select('name').eq('id', id).maybeSingle();
+	if (!h) return no('Habit not found.');
+	if (String(confirmName ?? '') !== h.name) return no('Not deleted: please confirm the habit’s name.');
+	const { data, error } = await supabase.from('habits').delete().eq('id', id).select('id');
+	if (error || (data ?? []).length !== 1) return no('Could not delete that habit.');
+	return ok(`“${h.name}” deleted, with its history.`);
+}
+
+/** Habits due on `day`, grouped into morning / midday / night (Today and the nightly review). */
+export function dueRoutines(list: Habit[], ticks: { habit_id: string; day: string; rating: number }[], day: string) {
+	const ws = weekStart(day);
+	const weekTicks = ticks.filter((t) => t.day >= ws && t.day <= day);
+	const due = list
+		.map((h) => {
+			const mine = weekTicks.filter((t) => t.habit_id === h.id);
+			return {
+				habit: h,
+				rating: mine.find((t) => t.day === day)?.rating ?? null,
+				due: habitDueOn(h, day, mine.map((t) => t.day))
+			};
+		})
+		.filter((x) => x.due);
+	return ROUTINES.map((r) => ({
+		...r,
+		habits: due.filter((x) => x.habit.routine === r.value).map(({ habit, rating }) => ({ habit, rating }))
+	})).filter((r) => r.habits.length > 0);
 }

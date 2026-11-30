@@ -41,6 +41,7 @@
 	--rank-hi: var(--danger);
 	--rank-mid: #ffd24a;
 	--rank-lo: #5fd38a;
+	--level-mid: #ff9a3c;
 	--nav-bg: #070b11;
 	--nav-on: rgba(63, 216, 255, 0.08);
 	--past: #1e5f7d;
@@ -71,6 +72,7 @@
 	--rank-hi: var(--danger);
 	--rank-mid: #8a6a00;
 	--rank-lo: #1e7a3c;
+	--level-mid: #b35400;
 	--nav-bg: #ffffff;
 	--nav-on: rgba(0, 114, 163, 0.08);
 	--past: #9dc3d6;
@@ -103,6 +105,7 @@
 		--rank-hi: var(--danger);
 		--rank-mid: #8a6a00;
 		--rank-lo: #1e7a3c;
+		--level-mid: #b35400;
 		--nav-bg: #ffffff;
 		--nav-on: rgba(0, 114, 163, 0.08);
 		--past: #9dc3d6;
@@ -169,6 +172,7 @@ h2 {
 	--rank-hi: var(--danger);
 	--rank-mid: #ffd24a;
 	--rank-lo: #5fd38a;
+	--level-mid: #ff9a3c;
 	--nav-bg: #0f0f11;
 	--nav-on: rgba(255, 122, 61, 0.08);
 	--past: #3a3a42;
@@ -198,6 +202,7 @@ h2 {
 	--rank-hi: var(--danger);
 	--rank-mid: #8a6a00;
 	--rank-lo: #1e7a3c;
+	--level-mid: #b35400;
 	--nav-bg: #ffffff;
 	--nav-on: rgba(232, 89, 12, 0.06);
 	--past: #d4d4da;
@@ -228,6 +233,7 @@ h2 {
 		--rank-hi: var(--danger);
 		--rank-mid: #8a6a00;
 		--rank-lo: #1e7a3c;
+		--level-mid: #b35400;
 		--nav-bg: #ffffff;
 		--nav-on: rgba(232, 89, 12, 0.06);
 		--past: #d4d4da;

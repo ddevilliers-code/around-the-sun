@@ -36,6 +36,8 @@ async function row(id: string) {
 
 describe('Categories', () => {
 	it('everyone has the basic categories in order, with the 3 optional extras hidden (SPEC v0.8)', async () => {
+		// Start from the defaults (a click-through may have switched one on).
+		await adminClient().from('categories').update({ hidden: true }).eq('user_id', ids.alice).in('name', ['Pets', 'Car & transport', 'Travel']);
 		const rows = (await alice.from('categories').select('name, hidden').order('position')).data ?? [];
 		expect(rows.map((c) => c.name)).toEqual([
 			'Work', 'Money', 'Health', 'Fitness', 'Food', 'Self-care', 'Family', 'Partner', 'Friends & social',

@@ -5,6 +5,7 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import { rankLabel } from '#lib/ranking.ts';
 	import SortChips from '#lib/components/SortChips.svelte';
+	import HabitGrid from '#lib/components/HabitGrid.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -49,6 +50,14 @@
 			<div><button>{data.checkin ? 'Update check-in' : 'Save check-in'}</button></div>
 		</form>
 	</section>
+
+	{#if data.habits.length}
+		<section>
+			<h2>Habits</h2>
+			<p class="small">Tap each box: once = bare minimum, twice = good, three times = fully done.</p>
+			<HabitGrid routines={data.habits} />
+		</section>
+	{/if}
 
 	<section>
 		<h2>Sort new items</h2>

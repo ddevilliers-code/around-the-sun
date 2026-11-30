@@ -33,6 +33,39 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 - Migration 0011 run on the test project; 230/230 tests passing; clicked through at phone size in dark and light ✓
 - Not in this section: passkeys (later section)
 
+## Batch B: Habits and Today (30 Nov 2026, plan approved by Dave)
+
+**Deleting a habit** is a destructive action you do yourself; no agent is involved.
+
+| Rule | How it's enforced | Test that proves it |
+|---|---|---|
+| It asks twice before anything is deleted | First "Delete habit…", then a red "for good?" box with Yes / Cancel. "Switch off" (keeps history) sits beside it. | Click-through |
+| A stray click can't delete the wrong habit | The habit's name is sent with "Yes, delete", and the server deletes only if it matches exactly | `tests/habits.test.ts`: "needs the confirm name…" |
+| Only your own habits can be deleted | Row-level security "habits: delete own" (`supabase/migrations/0015_habit_delete.sql`) | `tests/habits.test.ts`: "Bob can't delete Alice's habit" |
+| Its ticks and timed runs go with it | `on delete cascade` (set up in 0005 and 0008) | `tests/habits.test.ts`: same test checks ticks and runs are gone |
+
+**Built:**
+- Habits tab (Today · Plan · Habits · Goals) with a 4-week history grid
+- one tap box per habit: red ⅓ → orange ⅔ → green full → empty
+- compact habit grid on Today and in the nightly review, with the details behind a pen
+- every Today section folds, remembered on the device; Done starts folded
+- Today tasks on one line, with the tap-to-rank flag
+- helpers tested in `tests/batch-b.test.ts`
+
+**Checked:**
+- Migration 0015 run on the test project ✓
+- Full suite: 279 passing, 1 skipped (the opt-in live AI test). The one failure in the first run was Test Alice's "Pets", left switched on by a click-through. The category test now resets that first, and it passes ✓
+- Clicked through as Test Alice at 375px and 1280px, in Sci-fi dark and Clean light ✓
+  - switched on starter habits
+  - tapped every level (red → orange → green → empty)
+  - folded The frog section and it stayed folded after a reload
+  - 4-week squares show on the Habits tab
+  - ticked a habit in the nightly review
+  - one-line task on Today
+  - delete: Cancel left the habit; Yes, delete removed it
+
+**Still to do:** Dave runs 0015 on the real project before pushing.
+
 ## Batch A: Dump and Plan polish (30 Nov 2026, plan approved by Dave)
 
 **Wider write for the dump agent (approved with the batch A plan).** What you *said* in a voice/typed dump is filled in for real: category, rank, due date and time needed. Before this, those were only ever saved as suggestions.
