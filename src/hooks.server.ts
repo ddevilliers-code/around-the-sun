@@ -25,9 +25,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// very first paint is already right: no flash of the wrong colours).
 	const savedTheme = event.cookies.get('theme');
 	const theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system';
+	const look = event.cookies.get('look') === 'clean' ? 'clean' : 'sci-fi';
 
 	return resolve(event, {
 		filterSerializedResponseHeaders: (name) => name === 'content-range' || name === 'x-supabase-api-version',
-		transformPageChunk: ({ html }) => html.replace('%around.theme%', theme)
+		transformPageChunk: ({ html }) => html.replace('%around.theme%', theme).replace('%around.look%', look)
 	});
 };

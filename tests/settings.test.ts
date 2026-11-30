@@ -35,9 +35,15 @@ describe('Settings', () => {
 	});
 
 	it('made-up values are refused by the database', async () => {
-		for (const bad of [{ theme: 'neon' }, { work_mode: 'astronaut' }, { pay_cycle: 'daily' }, { food_likes: 'x'.repeat(1001) }]) {
+		for (const bad of [{ theme: 'neon' }, { look: 'retro' }, { work_mode: 'astronaut' }, { pay_cycle: 'daily' }, { food_likes: 'x'.repeat(1001) }]) {
 			expect((await alice.from('profiles').update(bad).eq('id', ids.alice)).error).not.toBeNull();
 		}
+	});
+
+	it('the look can be Sci-fi or Clean', async () => {
+		expect((await alice.from('profiles').update({ look: 'clean' }).eq('id', ids.alice)).error).toBeNull();
+		expect((await alice.from('profiles').select('look').single()).data?.look).toBe('clean');
+		await alice.from('profiles').update({ look: 'sci-fi' }).eq('id', ids.alice);
 	});
 
 	it("Bob can't see or change Alice's settings", async () => {

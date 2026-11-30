@@ -7,6 +7,7 @@ import { dayInfo, setAwake, todayAndTomorrow } from '#lib/server/plan.ts';
 import { backupStatus } from '#lib/server/backup/status.ts';
 
 const THEMES = ['system', 'dark', 'light'] as const;
+const LOOKS = ['sci-fi', 'clean'] as const;
 const WORK_MODES = ['employee', 'self_employed', 'hybrid'] as const;
 const PAY_CYCLES = ['weekly', 'fortnightly', 'monthly'] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -16,7 +17,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
 	const [profile, safety, ai, usage, info, backup] = await Promise.all([
-		db.from('profiles').select('theme, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes').maybeSingle(),
+		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes').maybeSingle(),
 		db.from('safety_settings').select('ai_paused').maybeSingle(),
 		budget(db),
 		db.from('ai_usage').select('feature, input_tokens, output_tokens, cost_usd').gte('at', monthStartIso()),
@@ -34,6 +35,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		backup,
 		settings: {
 			theme: profile.data?.theme ?? 'system',
+			look: profile.data?.look ?? 'sci-fi',
 			work_mode: profile.data?.work_mode ?? 'employee',
 			pay_cycle: profile.data?.pay_cycle ?? 'fortnightly',
 			pay_anchor: profile.data?.pay_anchor ?? '',
@@ -75,6 +77,16 @@ export const actions: Actions = {
 		if (!(THEMES as readonly string[]).includes(theme)) return fail(400, { message: 'Pick dark, light or follow my phone.' });
 		if (!(await saveProfile(locals, { theme }))) return fail(500, { message: 'Could not save that.' });
 		cookies.set('theme', theme, { path: '/', maxAge: 60 * 60 * 24 * 400, httpOnly: false, sameSite: 'lax' });
+		return { message: 'Look saved.' };
+	},
+
+	// Sci-fi or Clean. Saved to the profile (all devices) and a cookie (first paint).
+	look: async ({ locals, request, cookies }) => {
+		if (!locals.user) redirect(303, '/login');
+		const look = String((await request.formData()).get('look') ?? '');
+		if (!(LOOKS as readonly string[]).includes(look)) return fail(400, { message: 'Pick Sci-fi or Clean.' });
+		if (!(await saveProfile(locals, { look }))) return fail(500, { message: 'Could not save that.' });
+		cookies.set('look', look, { path: '/', maxAge: 60 * 60 * 24 * 400, httpOnly: false, sameSite: 'lax' });
 		return { message: 'Look saved.' };
 	},
 

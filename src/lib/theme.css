@@ -1,4 +1,8 @@
-/* Around the Sun look: "Combined sci-fi, blue + orange" (Dave's pick, 30 Nov 2026).
+/* Around the Sun looks (Dave, 30 Nov 2026): two looks, each with dark and light.
+   - Sci-fi (default): "Combined sci-fi, blue + orange".
+   - Clean: "Combined clean" (white / near-black with one sun-orange accent).
+   Picked in Settings; set on <html> as data-look="sci-fi|clean" and data-theme="system|dark|light".
+   Original sci-fi notes: "Combined sci-fi, blue + orange" (Dave's pick, 30 Nov 2026).
    All colours, lines, glow and fonts live here as variables, for dark and light.
    Rules: square or barely-rounded corners (no pills); things that need you glow (.attention). */
 
@@ -8,6 +12,10 @@
 @import '@fontsource/chakra-petch/700.css';
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/inter-tight/400.css';
+@import '@fontsource/inter-tight/500.css';
+@import '@fontsource/inter-tight/600.css';
+@import '@fontsource/inter-tight/700.css';
 
 :root,
 :root[data-theme='dark'] {
@@ -122,6 +130,101 @@ h2 {
 	letter-spacing: 0.14em;
 	text-transform: uppercase;
 	color: var(--muted);
+}
+
+/* ---- Clean look ---------------------------------------------------------------- */
+:root[data-look='clean'],
+:root[data-look='clean'][data-theme='dark'] {
+	color-scheme: dark;
+	--bg: #0f0f11;
+	--frame: #2a2a30;
+	--panel: #18181b;
+	--panel-2: #1d1d21;
+	--line: #2a2a30;
+	--text: #f2f2f4;
+	--muted: #9a9aa3;
+	--accent: #ff7a3d;
+	--accent-text: #ff9a66;
+	--on-accent: #1a0b02;
+	--trace: transparent;
+	--hot: #ff7a3d;
+	--hot-text: #ff9a66;
+	--on-hot: #1a0b02;
+	--glow: rgba(255, 122, 61, 0.38);
+	--danger: #ff6b5e;
+	--danger-soft: rgba(255, 107, 94, 0.12);
+	--nav-bg: #0f0f11;
+	--nav-on: rgba(255, 122, 61, 0.08);
+	--past: #3a3a42;
+	--hot-soft: rgba(255, 122, 61, 0.1);
+	--accent-soft: rgba(255, 122, 61, 0.1);
+}
+:root[data-look='clean'][data-theme='light'] {
+	color-scheme: light;
+	--bg: #ffffff;
+	--frame: #e6e6ea;
+	--panel: #f6f6f7;
+	--panel-2: #f0f0f2;
+	--line: #e6e6ea;
+	--text: #141416;
+	--muted: #5f5f68;
+	--accent: #e8590c;
+	--accent-text: #b93e05;
+	--on-accent: #ffffff;
+	--trace: transparent;
+	--hot: #e8590c;
+	--hot-text: #b93e05;
+	--on-hot: #ffffff;
+	--glow: rgba(232, 89, 12, 0.25);
+	--danger: #c0261b;
+	--danger-soft: rgba(192, 38, 27, 0.08);
+	--nav-bg: #ffffff;
+	--nav-on: rgba(232, 89, 12, 0.06);
+	--past: #d4d4da;
+	--hot-soft: rgba(232, 89, 12, 0.06);
+	--accent-soft: rgba(232, 89, 12, 0.06);
+}
+@media (prefers-color-scheme: light) {
+	:root[data-look='clean'][data-theme='system'] {
+		color-scheme: light;
+		--bg: #ffffff;
+		--frame: #e6e6ea;
+		--panel: #f6f6f7;
+		--panel-2: #f0f0f2;
+		--line: #e6e6ea;
+		--text: #141416;
+		--muted: #5f5f68;
+		--accent: #e8590c;
+		--accent-text: #b93e05;
+		--on-accent: #ffffff;
+		--trace: transparent;
+		--hot: #e8590c;
+		--hot-text: #b93e05;
+		--on-hot: #ffffff;
+		--glow: rgba(232, 89, 12, 0.25);
+		--danger: #c0261b;
+		--danger-soft: rgba(192, 38, 27, 0.08);
+		--nav-bg: #ffffff;
+		--nav-on: rgba(232, 89, 12, 0.06);
+		--past: #d4d4da;
+		--hot-soft: rgba(232, 89, 12, 0.06);
+		--accent-soft: rgba(232, 89, 12, 0.06);
+	}
+}
+:root[data-look='clean'] {
+	--font: 'Inter Tight', system-ui, sans-serif;
+	--font-mono: 'Inter Tight', system-ui, sans-serif;
+	--radius: 5px;
+}
+/* Clean has no sci-fi decoration (corner brackets, circuit lines). */
+:root[data-look='clean'] .brackets::before,
+:root[data-look='clean'] .brackets::after {
+	display: none;
+}
+:root[data-look='clean'] h1 {
+	text-transform: none;
+	letter-spacing: -0.02em;
+	font-weight: 700;
 }
 
 /* Things that need you: a slow amber pulse and glow. Calm if the phone asks for less motion. */

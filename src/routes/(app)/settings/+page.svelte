@@ -11,6 +11,10 @@
 		document.documentElement.dataset.theme = t;
 		return async ({ update }) => update({ reset: false });
 	};
+	const applyLook: SubmitFunction = ({ formData }) => {
+		document.documentElement.dataset.look = String(formData.get('look') ?? 'sci-fi');
+		return async ({ update }) => update({ reset: false });
+	};
 	const keep: SubmitFunction = () => async ({ update }) => update({ reset: false });
 	const label = (f: string) => f.replace(/_/g, ' ');
 </script>
@@ -21,6 +25,11 @@
 
 	<section>
 		<h2>Look</h2>
+		<form method="POST" action="?/look" use:enhance={applyLook} class="seg two" aria-label="Style">
+			{#each [['sci-fi', 'Sci-fi'], ['clean', 'Clean']] as [value, text] (value)}
+				<button name="look" {value} class:on={data.settings.look === value} aria-pressed={data.settings.look === value}>{text}</button>
+			{/each}
+		</form>
 		<form method="POST" action="?/theme" use:enhance={applyTheme} class="seg" aria-label="Look">
 			{#each [['dark', 'Dark'], ['light', 'Light'], ['system', 'Follow my phone']] as [value, text] (value)}
 				<button name="theme" {value} class:on={data.settings.theme === value} aria-pressed={data.settings.theme === value}>{text}</button>
@@ -161,6 +170,7 @@
 	.panel { background: var(--panel); border: 1px solid var(--line); padding: 0.75rem 1rem; }
 	.switch.paused { border-color: var(--hot); }
 	.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); }
+	.seg.two { grid-template-columns: repeat(2, 1fr); margin-bottom: 0.5rem; }
 	.seg button { background: none; color: var(--muted); border: none; padding: 0.6rem 0.4rem; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
 	.seg button + button { border-left: 1px solid var(--line); }
 	.seg button.on { background: var(--accent); color: var(--on-accent); }
