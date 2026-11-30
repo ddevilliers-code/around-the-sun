@@ -110,3 +110,13 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
       2. If it still hasn't run, make a new `CRON_SECRET` (made in the Terminal and copied to the clipboard, never pasted in chat), save it in Vercel, and redeploy.
       3. Start the backup from the Terminal with the PowerShell command that asks for the app address and the secret. Read the STATUS (200 / 401 / 503 / 500) and the message.
       4. Fix whatever that shows, do the test restore, and get Dave's sign-off. That's the 7th test, then the Gate.
+
+## Voice note, 30 Nov 2026 (habits and quick tools): built in batch D-1
+
+32. ✅ *Built in batch D-1.* **Quick tools on every Dump item:** flag (rank), category, calendar (date), and a new clock (time needed, shown on the icon), each saving straight away. The **pen opens the full edit** with every field.
+33. ✅ *Built in batch D-1.* **"Make this a habit"** in the edit box (Dump, Today, and the nightly review leftovers via a new Edit button): pick the routine, every day or specific days, and the time allowance. The task leaves the Dump, with Undo.
+34. ✅ *Built in batch D-1.* **Workout starter habit:** Fitness, 90 min, Monday to Friday. Any habit can be set to specific days with the pen on the Habits tab.
+35. ✅ *Built in batch D-1.* **Tidier edit boxes:**
+    - every wheel sits folded under a one-line summary until tapped
+    - wheels show two choices above and below
+    - category is a dropdown again in edit boxes (the Dump's quick picker keeps search and most used)

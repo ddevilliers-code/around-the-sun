@@ -170,7 +170,7 @@ export async function setLibraryHabit(supabase: SupabaseClient, key: string, on:
 		name: item.name,
 		category_id: cat.data.id,
 		routine: item.routine,
-		repeat_kind: 'daily',
+		...(item.days?.length ? { repeat_kind: 'days', repeat_days: item.days } : { repeat_kind: 'daily' }),
 		allowance_minutes: item.allowance,
 		library_key: item.key
 	});
@@ -211,4 +211,25 @@ export function dueRoutines(list: Habit[], ticks: { habit_id: string; day: strin
 		...r,
 		habits: due.filter((x) => x.habit.routine === r.value).map(({ habit, rating }) => ({ habit, rating }))
 	})).filter((r) => r.habits.length > 0);
+}
+
+/**
+ * "Make this a habit" (batch D-1): turns one of your tasks into a habit, only when you
+ * press "Create habit". The habit gets the task's name and category (or Admin), the
+ * routine and days you picked, and its time allowance; the task then leaves the Dump
+ * with the usual Undo. Row-level security: only your own tasks.
+ */
+export async function habitFromTask(supabase: SupabaseClient, taskId: string, f: HabitFields): Promise<TaskResult> {
+	if (!UUID.test(taskId)) return no('Task not found.');
+	const { data: t } = await supabase.from('tasks').select('id, title, category_id').eq('id', taskId).is('deleted_at', null).maybeSingle();
+	if (!t) return no('Task not found.');
+	let category_id = t.category_id as string | null;
+	if (!category_id) category_id = ((await supabase.from('categories').select('id').eq('name', 'Admin').maybeSingle()).data?.id as string | undefined) ?? null;
+	const clean = cleanHabitFields({ ...f, name: String(t.title).slice(0, 60), category_id });
+	if ('error' in clean) return no(clean.error);
+	const { error } = await supabase.from('habits').insert(clean.values);
+	if (error) return no('Could not make the habit.');
+	const gone = await supabase.from('tasks').update({ deleted_at: new Date().toISOString() }).eq('id', taskId).is('deleted_at', null).select('id');
+	if (!gone.data?.length) return no('The habit was made, but the task could not be removed.');
+	return { ok: true, message: `“${clean.values.name}” is now a habit. The task left the Dump.`, undo: { kind: 'delete', id: taskId } };
 }

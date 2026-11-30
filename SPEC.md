@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.11 · 30 Nov 2026
+# Life Planner – Spec v0.12 · 30 Nov 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -428,3 +428,10 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
   - **Wheel pickers:** replace every remaining dropdown.
 
   Reason: ADD-LATER items 5, 19, 26, 27 and 28.
+- **v0.12 — 30 Nov 2026:** Batch D-1:
+  - **Quick tools on Dump items:** rank, category, date and a new time-needed clock. The pen opens the full edit.
+  - **"Make this a habit"** from the edit box (only when you press it).
+  - **Workout starter habit:** Mon–Fri, 90 min.
+  - **Edit boxes:** fields fold under one-line summaries; wheels show five rows; category is a dropdown again in edit boxes.
+
+  Reason: Dave's request.

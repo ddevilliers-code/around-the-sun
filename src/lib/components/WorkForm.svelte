@@ -6,6 +6,7 @@
 	import { WORK_KINDS, WORK_REPEATS } from '#lib/work.ts';
 	import { WEEKDAYS, weekday } from '#lib/recurrence.ts';
 	import WheelPicker from './WheelPicker.svelte';
+	import FoldField from './FoldField.svelte';
 	import WheelSelect from './WheelSelect.svelte';
 
 	interface Props {
@@ -25,6 +26,11 @@
 	let repeat = $state('');
 	// svelte-ignore state_referenced_locally
 	const thisWeekday = weekday(block?.day ?? day);
+	// Words for each folded line (filled in by the wheels).
+	let f0 = $state('');
+	let f1 = $state('');
+	let f2 = $state('');
+	let f3 = $state('');
 </script>
 
 <form
@@ -57,16 +63,16 @@
 	</fieldset>
 	{#if timing === 'times'}
 		<div class="row">
-			<div class="field"><span>From</span><WheelPicker name="starts" mode="time" value={block?.starts ?? '09:00'} label="From" /></div>
-			<div class="field"><span>To</span><WheelPicker name="ends" mode="time" value={block?.ends ?? '17:00'} label="To" /></div>
+			<FoldField label="From" summary={f0}><WheelPicker name="starts" mode="time" value={block?.starts ?? '09:00'} label="From" bind:display={f0} /></FoldField>
+			<FoldField label="To" summary={f1}><WheelPicker name="ends" mode="time" value={block?.ends ?? '17:00'} label="To" bind:display={f1} /></FoldField>
 		</div>
 	{:else}
 		<div class="row">
-			<div class="field"><span>How long</span><WheelPicker name="mins" mode="duration" value={block?.minutes ?? 180} label="How long" /></div>
+			<FoldField label="How long" summary={f2}><WheelPicker name="mins" mode="duration" value={block?.minutes ?? 180} label="How long" bind:display={f2} /></FoldField>
 		</div>
 	{/if}
 	{#if !block}
-		<div class="field"><span>Repeat</span><WheelSelect name="repeat" label="Repeat" bind:value={repeat} options={[{ value: '', label: 'Doesn’t repeat' }, ...WORK_REPEATS.map((r) => ({ value: r.value, label: r.label }))]} /></div>
+		<FoldField label="Repeat" summary={f3}><WheelSelect name="repeat" label="Repeat" bind:value={repeat} options={[{ value: '', label: 'Doesn’t repeat' }, ...WORK_REPEATS.map((r) => ({ value: r.value, label: r.label }))]} bind:display={f3} /></FoldField>
 		{#if repeat === 'weekly' || repeat === 'fortnightly'}
 			<fieldset class="days">
 				<legend>On</legend>
@@ -95,7 +101,7 @@
 	.chip input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 	.chip input:focus-visible + span { outline: 2px solid var(--accent); }
 	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-	label, .field { display: grid; gap: 0.15rem; font-size: 0.75rem; color: var(--muted); }
+	label { display: grid; gap: 0.15rem; font-size: 0.75rem; color: var(--muted); }
 	input:not([type='radio']):not([type='checkbox']) { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.45rem; border-radius: var(--radius); border: 1px solid var(--line); color: var(--text); min-width: 0; }
 	.days .day { display: flex; gap: 0.2rem; align-items: center; font-size: 0.8rem; color: var(--text); }
 	.buttons { display: flex; gap: 0.5rem; }

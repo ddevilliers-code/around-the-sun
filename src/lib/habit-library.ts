@@ -17,6 +17,8 @@ export interface LibraryHabit {
 	routine: Routine;
 	category: string;
 	allowance: number; // minutes
+	/** Only on these weekdays (1 = Monday … 7 = Sunday); empty = every day. */
+	days?: number[];
 }
 
 export const HABIT_LIBRARY: readonly LibraryHabit[] = Object.freeze([
@@ -25,6 +27,7 @@ export const HABIT_LIBRARY: readonly LibraryHabit[] = Object.freeze([
 	{ key: 'make-bed', name: 'Make the bed', routine: 'morning', category: 'Home', allowance: 2 },
 	{ key: 'stretch', name: 'Stretch', routine: 'morning', category: 'Fitness', allowance: 5 },
 	{ key: 'daylight', name: 'Daylight outside', routine: 'morning', category: 'Health', allowance: 10 },
+	{ key: 'workout', name: 'Workout', routine: 'morning', category: 'Fitness', allowance: 90, days: [1, 2, 3, 4, 5] },
 	{ key: 'walk-10', name: '10-minute walk', routine: 'midday', category: 'Fitness', allowance: 10 },
 	{ key: 'tidy-5', name: '5-minute tidy', routine: 'night', category: 'Home', allowance: 5 },
 	{ key: 'screens-off', name: 'Screens off before bed', routine: 'night', category: 'Health', allowance: 1 },

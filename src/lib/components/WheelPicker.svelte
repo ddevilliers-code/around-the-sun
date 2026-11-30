@@ -15,9 +15,11 @@
 		/** Shown on the wheel when a duration starts empty (it isn't sent unless you move it). */
 		placeholder?: number;
 		label: string;
+		/** The value in words (e.g. "1 h 30", "09:05", "not set"), for a folded field's summary. Can be bound. */
+		display?: string;
 		maxHours?: number;
 	}
-	let { name, mode, value = null, placeholder = 30, label, maxHours = 12 }: Props = $props();
+	let { name, mode, value = null, placeholder = 30, label, maxHours = 12, display = $bindable('') }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	const start = mode === 'time' ? timeToParts(String(value ?? '')) : minutesToParts(value === null || value === '' ? placeholder : Number(value));
@@ -31,13 +33,23 @@
 	const minutes = range(0, 60 - MINUTE_STEP, MINUTE_STEP);
 	const out = $derived(!touched ? '' : mode === 'time' ? partsToTime(h, m) : String(partsToMinutes(h, m)));
 	const pad = (n: number) => String(n).padStart(2, '0');
+	$effect(() => {
+		display = !touched ? 'not set' : mode === 'time' ? partsToTime(h, m) : h && m ? `${h} h ${m}` : h ? `${h} h` : `${m} min`;
+	});
 
 	const ITEM = 32; // px, one row
 	let hCol = $state<HTMLDivElement>();
 	let mCol = $state<HTMLDivElement>();
 	onMount(() => {
+		// Inside a folded field the wheel starts hidden: put it in place again when it opens.
+		const ro = new ResizeObserver(() => {
+			hCol?.scrollTo({ top: hours.indexOf(h) * ITEM });
+			mCol?.scrollTo({ top: minutes.indexOf(m) * ITEM });
+		});
+		if (hCol) ro.observe(hCol);
 		hCol?.scrollTo({ top: hours.indexOf(h) * ITEM });
 		mCol?.scrollTo({ top: minutes.indexOf(m) * ITEM });
+		return () => ro.disconnect();
 	});
 
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -114,13 +126,13 @@
 <style>
 	.wheel { position: relative; display: inline-flex; align-items: center; gap: 0.25rem; }
 	.col {
-		height: 96px; width: 2.8rem; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none;
+		height: 160px; width: 2.8rem; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none;
 		border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
 		mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
 	}
 	.col::-webkit-scrollbar { display: none; }
 	.col:focus-visible { outline: 2px solid var(--accent); }
-	.pad { height: 32px; }
+	.pad { height: 64px; }
 	.col button {
 		display: block; width: 100%; height: 32px; padding: 0; border: none; background: none; cursor: pointer;
 		scroll-snap-align: center; font: inherit; font-size: 1rem; font-variant-numeric: tabular-nums; color: var(--muted);

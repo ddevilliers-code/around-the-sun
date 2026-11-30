@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Fields for adding or editing a goal. Used inside a <form>.
 	import WheelSelect from './WheelSelect.svelte';
+	import FoldField from './FoldField.svelte';
 	import { canSitUnder, levelLabel } from '#lib/goals.ts';
 
 	interface Props {
@@ -24,20 +25,31 @@
 	});
 
 	const possibleParents = $derived(parents.filter((p) => p.id !== goal?.id && canSitUnder(level, p.level)));
+	// Words for each folded line (filled in by the wheels).
+	let f0 = $state('');
+	let f1 = $state('');
 </script>
 
 <label>Goal <input name="title" value={goal?.title ?? ''} maxlength="120" required /></label>
 <div class="row">
-	<div class="field"><span>Level</span><WheelSelect name="level" label="Level" bind:value={level} options={levels.map((l) => ({ value: l.value, label: l.label }))} /></div>
+	<FoldField label="Level" summary={f0}><WheelSelect name="level" label="Level" bind:value={level} options={levels.map((l) => ({ value: l.value, label: l.label }))} bind:display={f0} /></FoldField>
 	<label>By <input type="date" name="target_date" bind:value={date} oninput={() => (datePicked = true)} required /></label>
 </div>
 <div class="row">
-	<div class="field"><span>Category</span><WheelSelect name="category_id" label="Category" value={goal?.category_id ?? ''} options={[{ value: '', label: 'Pick…' }, ...categories.filter((c) => !c.hidden || c.id === goal?.category_id).map((c) => ({ value: c.id, label: c.name }))]} /></div>
-	<div class="field"><span>Part of a bigger goal</span><WheelSelect name="parent_id" label="Sits under" value={goal?.parent_id ?? ''} options={[{ value: '', label: 'None (stands alone)' }, ...possibleParents.map((x) => ({ value: x.id, label: `${x.title} (${levelLabel(x.level)})` }))]} /></div>
+	<label>
+		Category
+		<select name="category_id" required>
+			<option value="" disabled selected={!goal}>Pick…</option>
+			{#each categories.filter((c) => !c.hidden || c.id === goal?.category_id) as c (c.id)}
+				<option value={c.id} selected={c.id === goal?.category_id}>{c.name}</option>
+			{/each}
+		</select>
+	</label>
+	<FoldField label="Part of a bigger goal" summary={f1}><WheelSelect name="parent_id" label="Sits under" value={goal?.parent_id ?? ''} options={[{ value: '', label: 'None (stands alone)' }, ...possibleParents.map((x) => ({ value: x.id, label: `${x.title} (${levelLabel(x.level)})` }))]} bind:display={f1} /></FoldField>
 </div>
 
 <style>
-	label, .field { display: grid; gap: 0.2rem; font-size: 0.85rem; min-width: 0; flex: 1 1 9rem; }
+	label { display: grid; gap: 0.2rem; font-size: 0.85rem; min-width: 0; flex: 1 1 9rem; }
 	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-	input { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 0.9rem; padding: 0.4rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); }
+	input, select { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 0.9rem; padding: 0.4rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); }
 </style>

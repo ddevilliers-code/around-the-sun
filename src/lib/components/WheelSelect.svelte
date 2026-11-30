@@ -9,17 +9,26 @@
 		/** The chosen value ('' = nothing chosen yet, e.g. "Pick…"). Can be bound. */
 		value?: string;
 		label: string;
+		/** The chosen choice's words, for a folded field's summary. Can be bound. */
+		display?: string;
 	}
-	let { name, options, value = $bindable(''), label }: Props = $props();
+	let { name, options, value = $bindable(''), label, display = $bindable('') }: Props = $props();
 	const uid = $props.id();
 
 	const ITEM = 32; // px, one row
 	let col = $state<HTMLDivElement>();
 	const index = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
 
+	$effect(() => {
+		display = options[index]?.label ?? '';
+	});
 	onMount(() => {
 		if (!options.some((o) => o.value === value) && options.length) value = options[0].value;
+		// Inside a folded field the wheel starts hidden: put it in place again when it opens.
+		const ro = new ResizeObserver(() => col?.scrollTo({ top: index * ITEM }));
+		if (col) ro.observe(col);
 		col?.scrollTo({ top: index * ITEM });
+		return () => ro.disconnect();
 	});
 
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -62,13 +71,13 @@
 
 <style>
 	.wheel {
-		height: 96px; width: 100%; max-width: 18rem; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none;
+		height: 160px; width: 100%; max-width: 18rem; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none;
 		border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
 		mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
 	}
 	.wheel::-webkit-scrollbar { display: none; }
 	.wheel:focus-visible { outline: 2px solid var(--accent); }
-	.pad { height: 32px; }
+	.pad { height: 64px; }
 	button {
 		display: block; width: 100%; height: 32px; padding: 0 0.6rem; border: none; background: none; cursor: pointer;
 		scroll-snap-align: center; font: inherit; font-size: 0.9rem; color: var(--muted);

@@ -20,6 +20,15 @@ const optional = (f: FormData, name: string) => (f.has(name) ? f.get(name) : und
 
 export const taskActions = {
 	capture: action((db, f) => tasks.capture(db, f.get('title'))),
+	// "Make this a habit" from the edit box (only on your press of "Create habit").
+	taskToHabit: action((db, f) =>
+		habits.habitFromTask(db, id(f), {
+			routine: f.get('routine'),
+			repeat_kind: f.get('repeat_kind'),
+			repeat_days: f.getAll('repeat_days'),
+			allowance_minutes: f.get('allowance_minutes')
+		})
+	),
 	update: action((db, f) =>
 		tasks.updateTask(db, id(f), {
 			title: optional(f, 'title'),

@@ -12,6 +12,7 @@
 	import RankFlag from './RankFlag.svelte';
 	import CategoryPicker from './CategoryPicker.svelte';
 	import SortChips from './SortChips.svelte';
+	import TaskEdit from './TaskEdit.svelte';
 	import WheelPicker from './WheelPicker.svelte';
 
 	interface Props {
@@ -22,6 +23,10 @@
 			rank: string | null;
 			due_date: string | null;
 			estimate_minutes?: number | null;
+			repeat_kind?: string | null;
+			repeat_days?: number[] | null;
+			goal_id?: string | null;
+			quantity?: number | null;
 			source?: 'voice' | 'paste' | null;
 			ai_suggestion?: { category_id: string | null; rank: string | null; due_date: string | null; question: string | null; flags: string[] } | null;
 		};
@@ -34,15 +39,17 @@
 		bumpTo?: 'today' | 'tomorrow';
 		/** Title of another open item with the same name (possible duplicate; never merged). */
 		dupOf?: string | null;
+		/** Goals the task can link to (for the full edit box). */
+		goals?: { id: string; title: string }[];
 	}
-	let { task, categories, used = [], query = '', bumpTo, dupOf = null }: Props = $props();
+	let { task, categories, used = [], query = '', bumpTo, dupOf = null, goals = [] }: Props = $props();
 
 	const sug = $derived(task.ai_suggestion ?? null);
 	let gone = $state(false);
 	let doneNow = $state(false);
 	// Values changed here, shown straight away while saving.
 	let local = $state<{ category_id?: string | null; rank?: string | null; due_date?: string | null; title?: string }>({});
-	let open = $state<'' | 'cat' | 'date' | 'edit' | 'bump'>('');
+	let open = $state<'' | 'cat' | 'date' | 'time' | 'edit' | 'bump'>('');
 
 	const cat = $derived(local.category_id !== undefined ? local.category_id : task.category_id);
 	const rank = $derived(local.rank !== undefined ? local.rank : task.rank);
@@ -79,6 +86,12 @@
 			gone = false;
 		};
 	};
+	const mins = $derived(task.estimate_minutes ?? null);
+	const timeLabel = $derived(mins ? (mins >= 60 ? `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60}` : ''}` : `${mins} min`) : '');
+	const editSaved: SubmitFunction = () => {
+		open = '';
+		return async ({ update }) => update({ reset: false });
+	};
 	const tick: SubmitFunction = () => {
 		doneNow = true;
 		return async ({ update }) => {
@@ -109,7 +122,8 @@
 					<button type="button" class="set" onclick={() => toggle('cat')} title="Category: {catName(cat)}" aria-label="Category {catName(cat)}: {title}" aria-expanded={open === 'cat'}><Icon name="tag" /></button>
 				{/if}
 				<button type="button" class:set={!!due} onclick={() => toggle('date')} title={due ? `Due ${shortDate(due)}` : sug?.due_date ? `Due date (AI guess: ${shortDate(sug.due_date)})` : 'Due date'} aria-label="Due date: {title}" aria-expanded={open === 'date'}><Icon name="calendar" /></button>
-				<button type="button" onclick={() => toggle('edit')} title="Edit" aria-label="Edit: {title}" aria-expanded={open === 'edit'}><Icon name="pen" /></button>
+				<button type="button" class="time" class:set={!!mins} onclick={() => toggle('time')} title={mins ? `Time needed: ${timeLabel}` : 'Time needed'} aria-label="Time needed: {title}" aria-expanded={open === 'time'}><Icon name="timer" />{#if timeLabel}<small>{timeLabel}</small>{/if}</button>
+				<button type="button" onclick={() => toggle('edit')} title="Edit everything" aria-label="Edit: {title}" aria-expanded={open === 'edit'}><Icon name="pen" /></button>
 				<form method="POST" action={act('remove')} use:enhance={hide}>
 					<input type="hidden" name="id" value={task.id} />
 					<button class="bin" title="Delete" aria-label="Delete: {title}"><Icon name="bin" /></button>
@@ -125,6 +139,8 @@
 				<SortChips key="{task.id}-b" {categories} {used} suggestion={{ category_id: cat ?? sug?.category_id ?? null, rank: rank ?? sug?.rank ?? null }} compact />
 				<button>Sort and move to {bumpTo}</button>
 			</form>
+		{:else if open === 'edit'}
+			<TaskEdit {task} {categories} {goals} {query} submit={editSaved} onclose={() => (open = '')} narrow />
 		{:else if open}
 			<form method="POST" action={act('update')} use:enhance={saveField} class="pop" class:ask={open === 'cat'}>
 				<input type="hidden" name="id" value={task.id} />
@@ -142,12 +158,8 @@
 								if (input) input.value = '';
 							}}>No date</button>
 					{/if}
-				{:else if open === 'edit'}
-					<input name="title" value={title} maxlength="200" required aria-label="Title" />
-					<div class="mins">
-						<span>Time needed</span>
-						<WheelPicker name="estimate_minutes" mode="duration" value={task.estimate_minutes ?? null} label="Time needed" />
-					</div>
+				{:else if open === 'time'}
+					<WheelPicker name="estimate_minutes" mode="duration" value={mins} label="Time needed" />
 					<button>Save</button>
 				{/if}
 			</form>
@@ -183,14 +195,14 @@
 	.icons button.sortme { color: var(--hot-text); }
 	.icons button.sortme .pulse { display: grid; place-items: center; }
 	.icons button.bin { color: var(--danger); }
+	.icons button.time { width: auto; min-width: 1.32rem; gap: 0.1rem; display: inline-flex; align-items: center; }
+	.icons button small { font-size: 0.66rem; font-variant-numeric: tabular-nums; }
 	.icons button[aria-expanded='true'] { background: var(--line); }
 	.icons form { display: contents; }
 	.pop { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0 0.2rem; }
 	.pop.ask { display: grid; }
 	.q { font-style: italic; color: var(--text); font-size: 0.8rem; margin: 0; }
 	.pop input:not([type='radio']):not([type='search']) { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; }
-	.pop input[name='title'] { flex: 1; min-width: 8rem; }
-	.mins { display: grid; gap: 0.1rem; font-size: 0.75rem; color: var(--muted); }
 	.pop > button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; justify-self: start; }
 	.pop button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 </style>

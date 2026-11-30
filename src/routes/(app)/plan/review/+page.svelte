@@ -6,9 +6,12 @@
 	import { rankLabel } from '#lib/ranking.ts';
 	import SortChips from '#lib/components/SortChips.svelte';
 	import HabitGrid from '#lib/components/HabitGrid.svelte';
+	import TaskEdit from '#lib/components/TaskEdit.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	// Which leftover has its full edit box open (it includes "Make this a habit").
+	let editing = $state<string | null>(null);
 
 	// Items leave the list straight away when moved or deleted.
 	let gone = $state<Record<string, true>>({});
@@ -109,7 +112,11 @@
 								<input type="hidden" name="id" value={t.id} />
 								<button class="plain danger">Delete</button>
 							</form>
+							<button type="button" class="plain" aria-expanded={editing === t.id} onclick={() => (editing = editing === t.id ? null : t.id)}>✏ Edit</button>
 						</div>
+						{#if editing === t.id}
+							<TaskEdit task={t} categories={data.categories} goals={data.goals} submit={quiet} onclose={() => (editing = null)} narrow />
+						{/if}
 					</li>
 				{/each}
 			</ul>

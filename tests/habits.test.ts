@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient, ensureTestUsers, signInAs, type TestUser } from './test-supabase.ts';
 import * as tasks from '../src/lib/server/tasks.ts';
 import * as habits from '../src/lib/server/habits.ts';
-import { addMonths } from '../src/lib/recurrence.ts';
+import { addMonths, habitDueOn } from '../src/lib/recurrence.ts';
 
 let ids: Record<TestUser, string>;
 let alice: SupabaseClient;
@@ -247,3 +247,33 @@ describe('Delete button', () => {
 		expect((await alice.from('tasks').select('id').is('deleted_at', null)).data).toEqual([{ id }]);
 	});
 });
+
+describe('Make this a habit, and the Workout starter (batch D-1)', () => {
+	it('turns your task into a habit with the days and time you picked; the task leaves, Undo brings it back', async () => {
+		const { data: t } = await alice.from('tasks').insert({ title: 'Gym session', category_id: aliceCats.Fitness }).select('id').single();
+		const r = await habits.habitFromTask(alice, t!.id, { routine: 'morning', repeat_kind: 'days', repeat_days: ['1', '2', '3', '4', '5'], allowance_minutes: '90' });
+		expect(r.ok).toBe(true);
+		const h = (await alice.from('habits').select('name, category_id, routine, repeat_kind, repeat_days, allowance_minutes').eq('name', 'Gym session').single()).data;
+		expect(h).toEqual({ name: 'Gym session', category_id: aliceCats.Fitness, routine: 'morning', repeat_kind: 'days', repeat_days: [1, 2, 3, 4, 5], allowance_minutes: 90 });
+		expect((await adminClient().from('tasks').select('deleted_at').eq('id', t!.id).single()).data?.deleted_at).not.toBeNull();
+		expect((await tasks.undo(alice, 'delete', t!.id)).ok).toBe(true);
+		expect((await adminClient().from('tasks').select('deleted_at').eq('id', t!.id).single()).data?.deleted_at).toBeNull();
+	});
+
+	it("refuses bad days or routines, and Bob can't turn Alice's task into a habit", async () => {
+		const { data: t } = await alice.from('tasks').insert({ title: 'Stretch more' }).select('id').single();
+		expect((await habits.habitFromTask(alice, t!.id, { routine: 'never', repeat_kind: 'daily' })).ok).toBe(false);
+		expect((await habits.habitFromTask(alice, t!.id, { routine: 'night', repeat_kind: 'days', repeat_days: ['9'] })).ok).toBe(false);
+		expect((await habits.habitFromTask(bob, t!.id, { routine: 'night', repeat_kind: 'daily' })).ok).toBe(false);
+		expect((await adminClient().from('habits').select('id').eq('name', 'Stretch more')).data).toEqual([]);
+	});
+
+	it('Workout: Fitness, 90 min, Monday to Friday only', async () => {
+		expect((await habits.setLibraryHabit(alice, 'workout', true)).ok).toBe(true);
+		const h = (await alice.from('habits').select(habits.HABIT_COLUMNS).eq('library_key', 'workout').single<habits.Habit>()).data!;
+		expect(h).toMatchObject({ name: 'Workout', category_id: aliceCats.Fitness, allowance_minutes: 90, repeat_kind: 'days', repeat_days: [1, 2, 3, 4, 5] });
+		expect(habitDueOn(h, '2026-11-30', [])).toBe(true); // Monday
+		expect(habitDueOn(h, '2026-12-05', [])).toBe(false); // Saturday
+	});
+});
+

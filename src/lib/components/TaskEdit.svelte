@@ -9,6 +9,8 @@
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import WheelPicker from './WheelPicker.svelte';
 	import WheelSelect from './WheelSelect.svelte';
+	import FoldField from './FoldField.svelte';
+	import { ROUTINES } from '#lib/habit-library.ts';
 
 	interface Props {
 		task: {
@@ -40,42 +42,112 @@
 	// svelte-ignore state_referenced_locally
 	let repeatKind = $state(task.repeat_kind ?? '');
 	const timerForm = timerSubmit();
+	// Words for each folded line (filled in by the wheels).
+	let timeText = $state('');
+	let rankText = $state('');
+	let goalText = $state('');
+	let repeatText = $state('');
+	// "Make this a habit" (batch D-1): only happens when you press "Create habit".
+	let habitOpen = $state(false);
+	let habitHow = $state<'daily' | 'days'>('daily');
+	let routineText = $state('');
+	let allowText = $state('');
+	const habitMade: SubmitFunction = () => async ({ result, update }) => {
+		await update({ reset: false });
+		if (result.type === 'success') onclose();
+	};
 </script>
 
 <form method="POST" action="?{query}/update" class="edit" class:narrow use:enhance={submit}>
 	<input type="hidden" name="id" value={task.id} />
 	<label class="wide">Title <input name="title" value={task.title} maxlength="200" required /></label>
-	<div class="field">
-		<span>Time needed</span>
-		<WheelPicker name="estimate_minutes" mode="duration" value={task.estimate_minutes ?? null} label="Time needed" />
+	<div class="wide">
+		<FoldField label="Time needed" summary={timeText}>
+			<WheelPicker name="estimate_minutes" mode="duration" value={task.estimate_minutes ?? null} label="Time needed" bind:display={timeText} />
+		</FoldField>
 	</div>
-	<div class="field"><span>Category</span><WheelSelect name="category_id" label="Category" value={task.category_id ?? ''} options={[{ value: '', label: 'None (back to To sort)' }, ...pickable(categories, task.category_id).map((c) => ({ value: c.id, label: c.name }))]} /></div>
-	<div class="field"><span>Rank</span><WheelSelect name="rank" label="Rank" value={task.rank ?? RANKS[1].value} options={RANKS.map((r) => ({ value: r.value, label: r.label }))} /></div>
+	<label>
+		Category
+		<select name="category_id">
+			<option value="" selected={!task.category_id}>None (back to To sort)</option>
+			{#each pickable(categories, task.category_id) as c (c.id)}
+				<option value={c.id} selected={c.id === task.category_id}>{c.name}</option>
+			{/each}
+		</select>
+	</label>
 	<label>Due date <input type="date" name="due_date" value={task.due_date ?? ''} /></label>
-	<div class="field"><span>Goal</span><WheelSelect name="goal_id" label="Goal" value={task.goal_id ?? ''} options={[{ value: '', label: 'None' }, ...goals.map((g) => ({ value: g.id, label: g.title }))]} /></div>
+	<div class="wide">
+		<FoldField label="Rank" summary={rankText}>
+			<WheelSelect name="rank" label="Rank" value={task.rank ?? RANKS[1].value} options={RANKS.map((r) => ({ value: r.value, label: r.label }))} bind:display={rankText} />
+		</FoldField>
+	</div>
+	<div class="wide">
+		<FoldField label="Goal" summary={goalText}>
+			<WheelSelect name="goal_id" label="Goal" value={task.goal_id ?? ''} options={[{ value: '', label: 'None' }, ...goals.map((g) => ({ value: g.id, label: g.title }))]} bind:display={goalText} />
+		</FoldField>
+	</div>
 	<label>
 		How many (e.g. 10 emails)
 		<input type="number" name="quantity" min="1" max="10000" value={task.quantity ?? ''} placeholder="1" />
 	</label>
-	<div class="field"><span>Repeats</span><WheelSelect name="repeat_kind" label="Repeats" bind:value={repeatKind} options={[{ value: '', label: 'Doesn’t repeat' }, ...TASK_REPEATS.map((r) => ({ value: r.value, label: r.label }))]} /></div>
-	{#if repeatKind === 'days'}
-		<fieldset class="days wide">
-			{#each WEEKDAYS as d (d.value)}
-				<label class="day">
-					<input type="checkbox" name="repeat_days" value={d.value} checked={task.repeat_days?.includes(d.value) ?? false} />
-					{d.short}
-				</label>
-			{/each}
-		</fieldset>
-	{/if}
-	{#if repeatKind}
-		<p class="hint wide">Counts from the due date (or today if there isn’t one). Ticking it done makes the next one.</p>
-	{/if}
+	<div class="wide">
+		<FoldField label="Repeats" summary={repeatText}>
+			<WheelSelect name="repeat_kind" label="Repeats" bind:value={repeatKind} options={[{ value: '', label: 'Doesn’t repeat' }, ...TASK_REPEATS.map((r) => ({ value: r.value, label: r.label }))]} bind:display={repeatText} />
+			{#if repeatKind === 'days'}
+				<fieldset class="days">
+					{#each WEEKDAYS as d (d.value)}
+						<label class="day">
+							<input type="checkbox" name="repeat_days" value={d.value} checked={task.repeat_days?.includes(d.value) ?? false} />
+							{d.short}
+						</label>
+					{/each}
+				</fieldset>
+			{/if}
+			{#if repeatKind}
+				<p class="hint">Counts from the due date (or today if there isn’t one). Ticking it done makes the next one.</p>
+			{/if}
+		</FoldField>
+	</div>
 	<div class="buttons wide">
 		<button>Save</button>
 		<button type="button" class="plain" onclick={onclose}>Close</button>
+		<button type="button" class="plain habit-btn" aria-expanded={habitOpen} onclick={() => (habitOpen = !habitOpen)}>Make this a habit…</button>
 	</div>
 </form>
+{#if habitOpen}
+	<form method="POST" action="?{query}/taskToHabit" use:enhance={habitMade} class="edit habit" class:narrow>
+		<input type="hidden" name="id" value={task.id} />
+		<p class="hint wide">Turns “{task.title}” into a habit (same name and category). The task leaves the Dump; Undo brings it back.</p>
+		<div class="wide">
+			<FoldField label="Routine" summary={routineText} open>
+				<WheelSelect name="routine" label="Routine" value="morning" options={ROUTINES.map((r) => ({ value: r.value, label: r.label }))} bind:display={routineText} />
+			</FoldField>
+		</div>
+		<fieldset class="days wide">
+			<label class="day"><input type="radio" name="repeat_kind" value="daily" bind:group={habitHow} /> Every day</label>
+			<label class="day"><input type="radio" name="repeat_kind" value="days" bind:group={habitHow} /> Specific days</label>
+		</fieldset>
+		{#if habitHow === 'days'}
+			<fieldset class="days wide">
+				{#each WEEKDAYS as d (d.value)}
+					<label class="day">
+						<input type="checkbox" name="repeat_days" value={d.value} checked={task.repeat_kind === 'days' ? (task.repeat_days?.includes(d.value) ?? false) : d.value <= 5} />
+						{d.short}
+					</label>
+				{/each}
+			</fieldset>
+		{/if}
+		<div class="wide">
+			<FoldField label="Time allowance" summary={allowText}>
+				<WheelPicker name="allowance_minutes" mode="duration" value={task.estimate_minutes ?? 30} label="Time allowance" bind:display={allowText} />
+			</FoldField>
+		</div>
+		<div class="buttons wide">
+			<button>Create habit</button>
+			<button type="button" class="plain" onclick={() => (habitOpen = false)}>Cancel</button>
+		</div>
+	</form>
+{/if}
 {#if task.runs?.length}
 	<div class="runs" class:narrow>
 		<span class="hint">Timed runs (remove any started by accident):</span>
@@ -93,10 +165,11 @@
 	.edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; margin: 0.5rem 0 0.25rem 1.9rem; }
 	.edit.narrow { grid-template-columns: minmax(0, 1fr); margin-left: 0; }
 	.wide { grid-column: 1 / -1; }
-	label, .field { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); }
-	.field { justify-items: start; }
-	input { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; color: var(--text); }
-	.buttons { display: flex; gap: 0.5rem; }
+	label { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); }
+	input, select { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; color: var(--text); }
+	.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+	.buttons .habit-btn { margin-left: auto; }
+	.edit.habit { border-top: 1px dashed var(--line); padding-top: 0.5rem; }
 	.buttons button { font: inherit; font-size: 0.9rem; padding: 0.4rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	.buttons button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 	.days { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }

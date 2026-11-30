@@ -6,7 +6,7 @@
 	import { onMount, tick } from 'svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import SortRow from '#lib/components/SortRow.svelte';
-	import RankFlag from '#lib/components/RankFlag.svelte';
+	import QuickTools from '#lib/components/QuickTools.svelte';
 	import WorkBlock from '#lib/components/WorkBlock.svelte';
 	import WorkForm from '#lib/components/WorkForm.svelte';
 	import { dragHandle } from '#lib/drag-order.ts';
@@ -240,14 +240,7 @@
 					{#if dupes[t.id]}<span class="dup" title="Possible duplicate of “{dupes[t.id]}”" aria-label="Possible duplicate of {dupes[t.id]}">≈</span>{/if}
 					<span class="meta">{time(t)}</span>
 				</div>
-				<div class="icons">
-					<RankFlag id={t.id} rank={t.rank} title={t.title} {query} />
-					<button type="button" class="plain icon" title="Edit" aria-label="Edit: {t.title}" aria-expanded={editing === t.id} onclick={() => (editing = editing === t.id ? null : t.id)}><Icon name="pen" size={16} /></button>
-					<form method="POST" action={act('remove')} use:enhance={hide(t.id)}>
-						<input type="hidden" name="id" value={t.id} />
-						<button class="plain icon bin" title="Delete" aria-label="Delete: {t.title}"><Icon name="bin" size={16} /></button>
-					</form>
-				</div>
+				<QuickTools task={t} categories={data.categories} used={data.used} {query} editing={editing === t.id} onedit={() => (editing = editing === t.id ? null : t.id)} remove={hide(t.id)} />
 			</div>
 			{#if editing === t.id}
 				<TaskEdit task={t} categories={data.categories} goals={data.goals} {query} submit={saveEdit} onclose={() => (editing = null)} narrow />
@@ -464,7 +457,7 @@
 					<li class="saving">{title} <span class="small">saving…</span></li>
 				{/each}
 				{#each unsortedList as t (t.id)}
-					<SortRow task={t} categories={data.categories} used={data.used} {query} bumpTo={data.which} dupOf={dupes[t.id] ?? null} />
+					<SortRow task={t} categories={data.categories} used={data.used} {query} bumpTo={data.which} dupOf={dupes[t.id] ?? null} goals={data.goals} />
 				{/each}
 			</ul>
 			<ul class="tasks">
@@ -522,7 +515,6 @@
 	.accept-all { margin-bottom: 0.3rem; }
 	.unsorted-list .saving { list-style: none; padding: 0.45rem 0; color: var(--muted); border-bottom: 1px dashed var(--line); font-size: 0.9rem; }
 	button.plain.icon { display: inline-grid; place-items: center; color: var(--muted); border: none; }
-	button.plain.icon.bin { color: var(--danger); }
 	button.plain.icon.tuck { font-size: 1rem; }
 	.toolbar button.resort:disabled { opacity: 0.35; cursor: default; }
 	.toolbar button.resort.attention { color: var(--hot-text); }
@@ -532,9 +524,6 @@
 	/* Sorted Dump rows: one line where it fits; the icons drop under the title only when there's no room. */
 	.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.35rem; }
 	.row .text { flex: 1 1 4.5rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; }
-	.row .icons { display: flex; align-items: center; margin-left: auto; flex: none; }
-	.row .icons form { display: contents; }
-	.row .icons button.plain.icon { width: 1.45rem; height: 1.9rem; padding: 0; min-width: 0; }
 	.tickbox { display: grid; flex: none; }
 	.tickbox button { width: 1.3rem; height: 1.3rem; min-width: 0; padding: 0; border-radius: 0; border: 2px solid var(--muted); background: none; }
 	.bump button { min-width: 1.7rem; width: 1.7rem; padding: 0; }
