@@ -7,7 +7,9 @@ import { addDays, habitDueOn, weekStart, weekday } from '#lib/recurrence.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { dayInfo, eventsOn, todayAndTomorrow } from '#lib/server/plan.ts';
-import { loadCategories, loadCategoryUse, planActions, taskActions } from '#lib/server/task-actions.ts';
+import { loadCategories, loadCategoryUse, planActions, taskActions, workActions } from '#lib/server/task-actions.ts';
+import { loadBlocks } from '#lib/server/work.ts';
+import { lengthBlocks, timedBlocks } from '#lib/work.ts';
 import { timingHistory } from '#lib/server/timers.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { budget } from '#lib/server/ai/claude.ts';
@@ -23,7 +25,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const which: 'today' | 'tomorrow' = url.searchParams.get('day') === 'tomorrow' ? 'tomorrow' : 'today';
 	const day = which === 'today' ? today : tomorrow;
 
-	const [categories, info, events, onDay, open, habits, ticks, timing, goals, ai, used] = await Promise.all([
+	const [categories, info, events, onDay, open, habits, ticks, timing, goals, ai, used, blocks, profile] = await Promise.all([
 		loadCategories(db),
 		dayInfo(db, day),
 		eventsOn(db, day),
@@ -34,7 +36,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		timingHistory(db),
 		linkableGoals(db),
 		budget(db),
-		loadCategoryUse(db)
+		loadCategoryUse(db),
+		loadBlocks(db, day, day, today),
+		db.from('profiles').select('work_mode').maybeSingle()
 	]);
 
 	const dayTasks = timing.apply(onDay.data ?? []);
@@ -51,11 +55,16 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const dueHabits = (habits.data ?? []).filter((h) =>
 		habitDueOn(h, day, ticks.filter((t) => t.habit_id === h.id && t.day >= weekStart(day)).map((t) => t.day))
 	);
-	const free = freeMinutes(info.wake, info.sleep, events);
+	// Work blocks with set times count like fixed events; length-only blocks are planned time.
+	const free = freeMinutes(info.wake, info.sleep, [...events, ...timedBlocks(blocks)]);
 	const check = loadCheck(
 		free,
 		// Uses the best estimate for each: you set → learned → 30-min default (still labelled).
-		dayTasks.filter((t) => !t.done_at).map((t) => ({ estimate_minutes: t.estimate.source === 'default' ? null : t.estimate.minutes })),
+		// Tasks tucked into a block add nothing extra: the block's own time covers them.
+		[
+			...dayTasks.filter((t) => !t.done_at && !t.block_id).map((t) => ({ estimate_minutes: t.estimate.source === 'default' ? null : t.estimate.minutes })),
+			...lengthBlocks(blocks)
+		],
 		dueHabits.map((h) => h.allowance_minutes ?? 0)
 	);
 
@@ -71,7 +80,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		ai: { on: ai.capUsd > 0, percent: ai.percent, resetsOn: ai.resetsOn },
 		info,
 		events,
-		dayTasks: sortDay(dayTasks.filter((t) => !t.done_at)),
+		blocks,
+		// New blocks start from the work mode in Settings.
+		workKind: profile.data?.work_mode === 'self_employed' ? 'own' : profile.data?.work_mode === 'hybrid' ? 'hybrid' : 'shift',
+		// Tasks tucked into a block (shown inside it, not in the day list).
+		nested: dayTasks.filter((t) => t.block_id).map((t) => ({ id: t.id, title: t.title, done_at: t.done_at, block_id: t.block_id as string })),
+		dayTasks: sortDay(dayTasks.filter((t) => !t.done_at && !t.block_id)),
 		doneCount: dayTasks.filter((t) => t.done_at).length,
 		dump,
 		unsorted,
@@ -83,6 +97,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 export const actions: Actions = {
 	...taskActions,
 	...planActions,
+	...workActions,
 
 	// Voice dump / paste in (moved here from the old Dump screen, unchanged): the AI
 	// suggests items; only the dump agent (through the safety gate) adds them, and

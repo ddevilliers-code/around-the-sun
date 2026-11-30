@@ -84,3 +84,15 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
 ## Voice note, 30 Nov 2026 (later, not in batch B)
 
 19. **Carousel ("wheel") pickers instead of dropdowns**, like the iPhone alarm clock. This covers all of the app's dropdowns, and especially "time needed" as an hours + minutes wheel. Best on the phone. Not planned yet; it gets its own plan when Dave picks it up.
+
+20. **Habits back to plain done / not done** (Dave, 30 Nov 2026, after batch B). Drop the ⅓ and ⅔ levels: the square just fills in the app's accent colour when done. Half-done levels complicate things. Not planned yet; it gets its own plan.
+
+## Voice note, 30 Nov 2026 (Settings and Habits tab look)
+
+**Hold:** don't move these into SPEC.md or a build batch until Dave says so, or tells the build to draw from this section.
+
+21. **Settings: every section collapsible.** The settings screen is a long scroll, so each section folds up, like the Today sections.
+22. **Look setting: four plain choices.** Clean dark, clean light, sci-fi dark, sci-fi light. **Remove "follow my phone"**, since Dave finds it pointless.
+23. **Habits on or off only.** Same as item 20: a habit is done or not done, with no part-done levels.
+24. **Habits tab: every section collapsible.** Your habits, starter habits and add your own each fold up.
+25. Today screen: looks good so far (Dave, 30 Nov 2026). No changes asked for.

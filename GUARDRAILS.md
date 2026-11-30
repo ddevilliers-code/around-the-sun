@@ -33,6 +33,38 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 - Migration 0011 run on the test project; 230/230 tests passing; clicked through at phone size in dark and light ✓
 - Not in this section: passkeys (later section)
 
+## Batch C part 1: Work blocks and the Calendar tab (30 Nov 2026, plan approved by Dave)
+
+| Rule | How it's enforced | Test that proves it |
+|---|---|---|
+| Your blocks and repeats are only yours | Row-level security "only your own" on `work_blocks` and `work_series`, plus column-level grants (`supabase/migrations/0016_work_blocks.sql`) | `tests/work.test.ts`: "Bob can't see, change, tick or delete Alice's blocks" |
+| A task can only go into your own block, on the same day | Foreign key `(block_id, user_id)` → your block; `nestTask` checks the day | `tests/work.test.ts`: "Bob can't tuck his task into Alice's block…", "only a task on the same day…" |
+| Deleting can be undone | Blocks are hidden (`deleted_at`), not wiped. A deleted repeat day stays deleted (`unique (series_id, day)`) | `tests/work.test.ts`: "delete one day only…" |
+| Ticking a block never loses tasks | One database step (`tick_work_block`) moves unticked tasks inside back to the Dump | `tests/work.test.ts`: "…ticking sends the unticked ones to the Dump" |
+| Nothing leaves the app | No outside service in this batch. Google Calendar sync is part 2 (own plan, after the Gate). | Code review: no new services or keys |
+
+**Built:**
+- "+ Work" on the Plan day and the Calendar tab
+- set times or a length; repeats weekly, fortnightly or monthly, with an optional end date
+- tuck tasks in (⤓) or take them out (⤒)
+- a block counts its own time only (timed blocks as fixed, length-only blocks as planned)
+- a shift stands in as the frog when none is picked
+- 5th tab: Calendar (month grid; tap a day to plan it)
+- date maths tested in `tests/work-logic.test.ts`
+
+**Checked:**
+- Migration 0016 run on the test project ✓
+- Full suite: 297 passing, 1 skipped (the opt-in live AI test) ✓
+- Clicked through as Test Alice at 375px and 1280px ✓
+  - weekly shift (Tue, Wed, Thu) shows on Tomorrow and in the Calendar
+  - deleting 9 December only kept the other days
+  - added an event from the Calendar tab
+  - tucked 2 tasks into the shift; ticked one, then the shift: the other went back to the Dump
+  - a 3-hour block gives "3 h planned of 7 h free"
+  - the shift shows as the frog on Today
+
+**Still to do:** Dave runs 0016 on the real project before pushing.
+
 ## Batch B: Habits and Today (30 Nov 2026, plan approved by Dave)
 
 **Deleting a habit** is a destructive action you do yourself; no agent is involved.

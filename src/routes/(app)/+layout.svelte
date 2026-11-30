@@ -8,6 +8,7 @@
 	const tabs = [
 		{ href: '/today', label: 'Today', icon: 'today' },
 		{ href: '/plan', label: 'Plan', icon: 'plan' },
+		{ href: '/calendar', label: 'Calendar', icon: 'calendar' },
 		{ href: '/habits', label: 'Habits', icon: 'habits' },
 		{ href: '/goals', label: 'Goals', icon: 'goals' }
 	] as const;
@@ -38,6 +39,8 @@
 					<rect x="7" y="7" width="8" height="8" /><path d="M11 2 V5 M11 17 V20 M2 11 H5 M17 11 H20 M4.6 4.6 L6.3 6.3 M15.7 15.7 L17.4 17.4 M4.6 17.4 L6.3 15.7 M15.7 6.3 L17.4 4.6" />
 				{:else if t.icon === 'plan'}
 					<path d="M3 4 H9 V18 H3 Z M13 4 H19 V18 H13 Z" /><path d="M9 11 H13 M11 9 L13 11 L11 13" />
+				{:else if t.icon === 'calendar'}
+					<rect x="3" y="5" width="16" height="14" /><path d="M3 9 H19 M7 3 V6 M15 3 V6" /><rect x="6" y="12" width="3" height="3" fill="currentColor" />
 				{:else if t.icon === 'habits'}
 					<rect x="3" y="3" width="6" height="6" /><rect x="13" y="3" width="6" height="6" fill="currentColor" /><rect x="3" y="13" width="6" height="6" fill="currentColor" /><rect x="13" y="13" width="6" height="6" />
 				{:else}
@@ -66,14 +69,14 @@
 	.content { padding-bottom: 5.5rem; }
 	.tabs {
 		position: fixed; left: 0; right: 0; bottom: 0; z-index: 4;
-		display: grid; grid-template-columns: repeat(4, 1fr);
+		display: grid; grid-template-columns: repeat(5, 1fr);
 		background: var(--nav-bg); border-top: 1px solid var(--line);
 		padding-bottom: env(safe-area-inset-bottom);
 	}
 	.tabs a {
 		position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem;
 		padding: 0.55rem 0 0.6rem; color: var(--muted); text-decoration: none;
-		font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+		font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
 		border-top: 2px solid transparent;
 	}
 	.tabs a[aria-current='page'] { color: var(--accent-text); background: var(--nav-on); border-top-color: var(--accent); }

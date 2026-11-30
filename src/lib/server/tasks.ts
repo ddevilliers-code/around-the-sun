@@ -30,6 +30,8 @@ export interface Task {
 	source: 'voice' | 'paste' | null;
 	/** Your drag order on the day (empty = by rank). */
 	day_order: number | null;
+	/** The work block it's tucked into, if any (batch C). */
+	block_id: string | null;
 }
 
 /** What the AI suggested for a dumped item: shown pre-picked in To sort, never applied without you. */
@@ -43,7 +45,7 @@ export interface AiSuggestion {
 }
 
 export const TASK_COLUMNS =
-	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source, day_order';
+	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source, day_order, block_id';
 
 export type UndoKind = 'delete' | 'tick' | 'event' | 'reach' | 'letgo';
 
@@ -190,7 +192,7 @@ async function setFields(
 
 export async function planToday(supabase: SupabaseClient, id: string): Promise<TaskResult> {
 	const today = await todayFor(supabase);
-	const r = await setFields(supabase, id, { planned_for: today }, { notDeleted: true, notDone: true });
+	const r = await setFields(supabase, id, { planned_for: today, block_id: null }, { notDeleted: true, notDone: true });
 	return r.found ? ok('Added to today.') : no('Task not found.');
 }
 
@@ -200,7 +202,7 @@ export async function planOn(supabase: SupabaseClient, id: string, which: unknow
 	const today = await todayFor(supabase);
 	const day = which === 'today' ? today : addDays(today, 1);
 	// Moving between days takes off any crown from the old day.
-	const r = await setFields(supabase, id, { planned_for: day, is_frog: false, is_little_frog: false }, { notDeleted: true, notDone: true });
+	const r = await setFields(supabase, id, { planned_for: day, block_id: null, is_frog: false, is_little_frog: false }, { notDeleted: true, notDone: true });
 	return r.found ? ok(which === 'today' ? 'Added to today.' : 'Added to tomorrow.') : no('Task not found.');
 }
 
@@ -274,7 +276,7 @@ export async function sortAndPlan(
 }
 
 export async function takeOffToday(supabase: SupabaseClient, id: string): Promise<TaskResult> {
-	const r = await setFields(supabase, id, { planned_for: null, is_frog: false, is_little_frog: false }, { notDeleted: true });
+	const r = await setFields(supabase, id, { planned_for: null, block_id: null, is_frog: false, is_little_frog: false }, { notDeleted: true });
 	return r.found ? ok('Taken off today. It’s back in the Dump.') : no('Task not found.');
 }
 

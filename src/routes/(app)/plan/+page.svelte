@@ -7,6 +7,8 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import SortRow from '#lib/components/SortRow.svelte';
 	import RankFlag from '#lib/components/RankFlag.svelte';
+	import WorkBlock from '#lib/components/WorkBlock.svelte';
+	import WorkForm from '#lib/components/WorkForm.svelte';
 	import { dragHandle } from '#lib/drag-order.ts';
 	import TaskEdit from '#lib/components/TaskEdit.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -190,6 +192,7 @@
 	// The "change hours" and "add event" boxes close after a successful save.
 	let awakeOpen = $state(false);
 	let eventOpen = $state(false);
+	let workOpen = $state(false);
 	const closeOnSave = (close: () => void): SubmitFunction => () => async ({ result, update }) => {
 		await update({ reset: result.type === 'success' });
 		if (result.type === 'success') close();
@@ -276,6 +279,13 @@
 					<button>Add event</button>
 				</form>
 			</details>
+			<details class="add-event" bind:open={workOpen}>
+				<summary>+ Work</summary>
+				<WorkForm day={data.day} kind={data.workKind} {query} onclose={() => (workOpen = false)} />
+			</details>
+			{#each data.blocks as b (b.id)}
+				<WorkBlock block={b} tasks={data.nested.filter((t) => t.block_id === b.id)} {query} />
+			{/each}
 
 			<form method="POST" action={act('reorderDay')} use:enhance={savedOrder} bind:this={orderForm} hidden>
 				<input type="hidden" name="day" value={data.day} />
@@ -315,6 +325,13 @@
 									<input type="hidden" name="id" value={t.id} /><button class="plain small-frog" title="Make little frog" aria-label="Make little frog: {t.title}">½🐸</button>
 								</form>
 							{/if}
+							{#each data.blocks.filter((x) => !x.done_at) as blk (blk.id)}
+								<form method="POST" action={act('nestTask')} use:enhance={quiet}>
+									<input type="hidden" name="id" value={t.id} />
+									<input type="hidden" name="block" value={blk.id} />
+									<button class="plain icon tuck" title="Tuck into {blk.title}" aria-label="Tuck into {blk.title}: {t.title}">⤓</button>
+								</form>
+							{/each}
 							<button type="button" class="plain icon" title="Edit (time needed, title, rank…)" aria-label="Edit: {t.title}" aria-expanded={editing === t.id} onclick={() => (editing = editing === t.id ? null : t.id)}><Icon name="pen" size={15} /></button>
 							<form method="POST" action={act('offToday')} use:enhance={move(t.id, 'dump')}>
 								<input type="hidden" name="id" value={t.id} />
@@ -465,6 +482,7 @@
 	.unsorted-list .saving { list-style: none; padding: 0.45rem 0; color: var(--muted); border-bottom: 1px dashed var(--line); font-size: 0.9rem; }
 	button.plain.icon { display: inline-grid; place-items: center; color: var(--muted); border: none; }
 	button.plain.icon.bin { color: var(--danger); }
+	button.plain.icon.tuck { font-size: 1rem; }
 	/* Sorted Dump rows: one line where it fits; the icons drop under the title only when there's no room. */
 	.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.35rem; }
 	.row .text { flex: 1 1 4.5rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; }

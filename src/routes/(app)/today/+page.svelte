@@ -2,6 +2,7 @@
 	import TaskRow from '#lib/components/TaskRow.svelte';
 	import HabitGrid from '#lib/components/HabitGrid.svelte';
 	import Fold from '#lib/components/Fold.svelte';
+	import WorkBlock from '#lib/components/WorkBlock.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import DayBlocks from '#lib/components/DayBlocks.svelte';
 	import { shortDate } from '#lib/days.ts';
@@ -41,6 +42,10 @@
 				<TaskRow task={data.frog} categories={data.categories} goals={data.goals} place="today" />
 			</ul>
 			{#if data.frogGoal}<p class="towards"><span class="trace"></span>FEEDS GOAL → {data.frogGoal.toUpperCase()}</p>{/if}
+		{:else if data.shiftFrog}
+			{@const b = data.blocks.find((x) => x.id === data.shiftFrog)!}
+			<WorkBlock block={b} tasks={data.nested.filter((t) => t.block_id === b.id)} frog />
+			<p class="small">Your shift is today’s frog. Pick a task with 🐸 if you’d rather.</p>
 		{:else}
 			<p class="small">No frog yet. Pick the one task that would make today a win and press “Make frog”.</p>
 		{/if}
@@ -56,6 +61,14 @@
 			<HabitGrid routines={data.routines} minutes={data.habitMinutes} />
 		{/if}
 	</Fold>
+
+	{#if data.blocks.some((b) => b.id !== data.shiftFrog)}
+		<Fold key="today-work" title="Work">
+			{#each data.blocks.filter((b) => b.id !== data.shiftFrog) as b (b.id)}
+				<WorkBlock block={b} tasks={data.nested.filter((t) => t.block_id === b.id)} />
+			{/each}
+		</Fold>
+	{/if}
 
 	<Fold key="today-tasks" title="Also today">
 		{#if data.todo.length === 0}

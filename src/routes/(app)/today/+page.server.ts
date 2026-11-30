@@ -4,7 +4,9 @@ import { sortDay } from '#lib/dump-sort.ts';
 import { addDays } from '#lib/recurrence.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { dueRoutines, HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
-import { habitTickActions, loadCategories, taskActions } from '#lib/server/task-actions.ts';
+import { habitTickActions, loadCategories, taskActions, workActions } from '#lib/server/task-actions.ts';
+import { loadBlocks } from '#lib/server/work.ts';
+import { shiftFrog, timedBlocks } from '#lib/work.ts';
 import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { habitMinutesOn, habitRunsSince, timingHistory } from '#lib/server/timers.ts';
@@ -42,8 +44,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 		timingHistory(db),
 		habitRunsSince(db, `${addDays(lo, -1)}T00:00:00Z`)
 	]);
+	const blocks = await loadBlocks(db, today, today, today);
 	const all = timing.apply((nearby.data ?? []).filter((t) => t.planned_for === today));
-	const events = (eventsNear.data ?? []).filter((e) => e.day === today);
+	// Work blocks with set times sit alongside events (in the strip and the timeline).
+	const events = [
+		...(eventsNear.data ?? []).filter((e) => e.day === today),
+		...timedBlocks(blocks).map((b) => ({ ...b, title: `${b.title} (work)` }))
+	];
 	const plan = (plansNear.data ?? []).find((p) => p.day === today);
 	const wake = (plan?.wake ?? profile.data?.usual_wake ?? '07:00').slice(0, 5);
 	const sleep = (plan?.sleep ?? profile.data?.usual_sleep ?? '22:00').slice(0, 5);
@@ -61,8 +68,12 @@ export const load: PageServerLoad = async ({ locals }) => {
 		// Light nudge: the goal today's frog works towards, if any.
 		frogGoal: frog?.goal_id ? (goals.find((g) => g.id === frog.goal_id)?.title ?? null) : null,
 		frog: all.find((t) => t.is_frog) ?? null,
-		todo: sortDay(all.filter((t) => !t.is_frog && !t.done_at)),
-		done: all.filter((t) => !t.is_frog && t.done_at),
+		todo: sortDay(all.filter((t) => !t.is_frog && !t.done_at && !t.block_id)),
+		blocks,
+		nested: all.filter((t) => t.block_id).map((t) => ({ id: t.id, title: t.title, done_at: t.done_at, block_id: t.block_id as string })),
+		// No frog picked? The day's shift stands in as the frog (spec: a booked shift is the frog).
+		shiftFrog: shiftFrog(blocks, !!frog)?.id ?? null,
+		done: all.filter((t) => !t.is_frog && t.done_at && !t.block_id),
 		routines,
 		hasHabits: (habits.data ?? []).length > 0,
 		timeline: events.length ? timeline(wake, sleep, events) : [],
@@ -77,4 +88,4 @@ export const load: PageServerLoad = async ({ locals }) => {
 	};
 };
 
-export const actions: Actions = { ...taskActions, ...habitTickActions };
+export const actions: Actions = { ...taskActions, ...habitTickActions, ...workActions };

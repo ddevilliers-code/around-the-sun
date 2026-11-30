@@ -3,6 +3,7 @@ import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import * as tasks from './tasks.ts';
 import * as habits from './habits.ts';
 import * as plan from './plan.ts';
+import * as work from './work.ts';
 
 type Handler = (event: RequestEvent) => Promise<unknown>;
 
@@ -66,6 +67,31 @@ export const planActions = {
 	confirmDay: action((db, f) => plan.confirmDay(db, String(f.get('day') ?? ''))),
 	reorderDay: action((db, f) => tasks.reorderDay(db, f.get('day'), f.getAll('ids')))
 };
+
+/** Work blocks (batch C): Plan, Today and the Calendar tab. */
+export const workActions = {
+	addBlock: action((db, f) => work.addBlock(db, blockFields(f))),
+	updateBlock: action((db, f) => work.updateBlock(db, id(f), blockFields(f))),
+	deleteBlock: action((db, f) => work.deleteBlock(db, id(f), f.get('scope') === 'later' ? 'later' : 'one')),
+	tickBlock: action((db, f) => work.tickBlock(db, id(f))),
+	untickBlock: action((db, f) => work.untickBlock(db, id(f))),
+	nestTask: action((db, f) => work.nestTask(db, id(f), String(f.get('block') ?? ''))),
+	unnestTask: action((db, f) => work.unnestTask(db, id(f)))
+};
+
+const blockFields = (f: FormData): work.BlockFields => ({
+	kind: f.get('kind'),
+	title: f.get('title'),
+	day: f.get('day'),
+	timing: f.get('timing'),
+	starts: f.get('starts'),
+	ends: f.get('ends'),
+	hours: f.get('hours'),
+	mins: f.get('mins'),
+	repeat: f.get('repeat'),
+	weekdays: f.getAll('weekdays'),
+	until: f.get('until')
+});
 
 const eventFields = (f: FormData) => ({
 	title: f.get('title'),

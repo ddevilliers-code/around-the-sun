@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.8 · 30 Nov 2026
+# Life Planner – Spec v0.9 · 30 Nov 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -56,9 +56,11 @@ One task per day is flagged as the frog. A booked work shift is automatically th
 
 An optional little frog (secondary focus task) can be added per day during the nightly review, depending on capacity: e.g. none on a 12-hour shift day, yes on a 4–6 hour shift day.
 
-## Screens (4)
+## Screens (5)
 
-Bottom bar: Today · Plan · Habits · Goals.
+Bottom bar: Today · Plan · Calendar · Habits · Goals.
+
+- **Calendar:** a month to plan in. Each day shows its work blocks and events; tap a day to add work or an event there. Google Calendar sync, email and notifications come here later.
 
 1. **Today:** the frog, habits (a compact grid), today's events and tasks.
    - Every section can be collapsed, so it's easy to scroll on a phone.
@@ -399,3 +401,10 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
   - **Build order:** a "Near-term order" (batches A–E).
 
   Reason: Dave asked for all add-later items to go into the spec where they fit the long-term plan.
+- **v0.9 — 30 Nov 2026:** Batch C part 1 decisions:
+  - **Frog:** only a rostered employee shift becomes the frog by itself. Your own work blocks don't.
+  - **Repeats:** work blocks repeat weekly, fortnightly or monthly (same date; a shorter month uses its last day).
+  - **Calendar tab:** Calendar gets its own tab, so the screens become 5: Today · Plan · Calendar · Habits · Goals. It's where the month is planned. Google Calendar sync, email and notifications join it later, each with its own plan.
+  - **Pay from shift hours:** still parked.
+
+  Reason: Dave's answers when planning batch C.
