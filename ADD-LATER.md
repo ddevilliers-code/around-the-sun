@@ -101,3 +101,12 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
 28. **Calendar mark on dated items, and they stop rising to the top.** Items already pinned to a day on the calendar get a small calendar-tick icon next to them in the Dump. When Dave plans tomorrow from the Dump, a dated item marked important or time-sensitive shouldn't float to the top, since it already has its day. Instead, dated items sit in their own group, for example "Has a calendar date", apart from the ranked list.
 29. **Bank feed: Bank Sync instead of Basiq** (Dave, 30 Nov 2026). Dave isn't using Basiq any more; the bank feed is likely to come from Bank Sync, a paid service that does what we need. SPEC.md still says Basiq + CSV and isn't changed yet. Before the money batch: confirm the exact service, check its price, what access it asks for and how consent and revoking work, and get Dave's OK. It's a new paid vendor, so it needs its own approval and has to fit the cost rules. CSV import stays as the free fallback.
 30. **Move the nightly backup from Vercel "Cron jobs" to "Schedules"** (30 Nov 2026). Vercel shows a notice that Cron jobs are being replaced by Schedules. The existing cron job is still Active and runs nightly, so this isn't urgent. It changes how the backup is started, so it needs a short plan and Dave's OK; check Vercel's migration guide then.
+31. **Finish guardrail test 6 (backups)** (Dave, 30 Nov 2026: do this tomorrow). Where it stands:
+    - The cron job is Active (4pm UTC), but it has never run ("Invocations: —"), and pressing Vercel's Run did nothing.
+    - The app's Settings → Backups still says "Backups aren't set up yet".
+    - `CRON_SECRET` is a protected value in Vercel and can't be revealed.
+    - Next steps:
+      1. Check Settings → Backups after tonight's automatic run.
+      2. If it still hasn't run, make a new `CRON_SECRET` (made in the Terminal and copied to the clipboard, never pasted in chat), save it in Vercel, and redeploy.
+      3. Start the backup from the Terminal with the PowerShell command that asks for the app address and the secret. Read the STATUS (200 / 401 / 503 / 500) and the message.
+      4. Fix whatever that shows, do the test restore, and get Dave's sign-off. That's the 7th test, then the Gate.
