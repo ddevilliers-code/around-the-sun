@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.6 · 29 Nov 2026
+# Life Planner – Spec v0.8 · 30 Nov 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -15,17 +15,31 @@ A calm, all-in-one life planner for ADHD, creative and entrepreneurial people. B
 - Don't overfill days; leave room for yourself.
 - Runs on phone, Mac and PC as an installable web app (PWA) with a cloud database.
 
-## Life categories (9 tracked + unplugged)
+## Life categories (basic list + unplugged)
+
+One flat list of basic categories, with no subcategories. The starting list (final wording is confirmed in the build plan):
 
 1. Work (job or business; a job ties rigidly to the calendar)
 2. Money
-3. Health (includes sport and training)
-4. Family
-5. Friends & social
-6. Home
-7. Admin
-8. Growth
-9. Projects
+3. Health (doctors, medication, sleep)
+4. Fitness (training and sport)
+5. Food (meals, cooking, groceries)
+6. Self-care
+7. Family
+8. Partner
+9. Friends & social
+10. Home
+11. Errands & shopping
+12. Admin
+13. Growth & learning
+14. Creative
+15. Projects
+
+Optional extras that people can switch on: Pets, Car & transport, Travel. People can add, rename or hide categories.
+
+Picking a category:
+- The picker has a search box.
+- The most-used categories (top 3–6) sit at the top as quick buttons.
 
 Unplugged: rest and play. Protected space that is never planned, tracked or timed. Sport does not count as play.
 
@@ -44,22 +58,47 @@ An optional little frog (secondary focus task) can be added per day during the n
 
 ## Screens (4)
 
-1. Today: frog, habits, today's events, a few tasks.
-2. Dump: the inbox for everything captured.
-3. Plan: two columns, a day on the left (switch between Today and Tomorrow) and the ranked Dump on the right. An arrow on each Dump item bumps it across into the day, and it visibly moves. The nightly review runs here with Tomorrow picked. (A week/calendar view comes with calendar sync.)
-4. Goals: the goals ladder and long-term overview.
+Bottom bar: Today · Plan · Habits · Goals.
+
+1. **Today:** the frog, habits (a compact grid), today's events and tasks.
+   - Every section can be collapsed, so it's easy to scroll on a phone.
+   - Tasks get most of the space.
+   - Each task sits on one line where it fits: the extra details (timer, levels, allowance) hide behind the pen icon.
+2. **Plan:** two columns.
+   - On the left is a day (switch between Today and Tomorrow). On the right is the Dump (see "Capture: the dump"). An arrow on each Dump item bumps it across into the day, and it visibly moves.
+   - The day's tasks have a drag handle, so you can put them in a rough order for the day.
+   - Tasks on the day can be edited in place, including the time estimate.
+   - A work block (see "Calendar and shifts") can be added here.
+   - The nightly review runs here with Tomorrow picked.
+   - A week/calendar view comes with calendar sync.
+3. **Habits:** where habits and routines are set up and organised (anything recurring), with a history grid of past days. Ticking happens on Today and in the nightly review.
+4. **Goals:** the goals ladder and long-term overview.
 
 Money, workouts, email and other areas come later as add-on modules.
+
+Look (both apply everywhere):
+- Two switchable looks in Settings, Sci-fi (blue + orange) and Clean (white/near-black + sun orange), each in dark and light.
+- No pill shapes; anything that needs attention gently glows or pulses, and stays still if the phone asks for less motion.
+- A day-blocks strip on Today: one square per waking hour, showing where you are in the day.
 
 ## Capture: the dump
 
 - A weekly voice brain dump: talk freely; the AI turns it into dump items, flags clashes and asks questions to qualify tasks/events.
 - Fixed-time items from the voice dump go straight onto the calendar; the user deletes any that are wrong. Everything else lands in a 'to sort' section where the user quickly ranks, tags (category) and sets due dates before it joins the ranked dump.
 - The dump list is ranked Eisenhower-style: time-sensitive first, then important, then less important. Rank is set at capture and editable on the fly.
+- **What you say is used.** If a voice, paste or typed dump states a due date, rank, category or time needed ("clean the house tomorrow, should take 3 hours"), the AI fills those in directly. Anything only guessed stays a labelled suggestion. Everything stays editable by hand. Filling in an item in your own To sort is the in-app, undoable action level (see Guardrails).
+- **The dump is the main place time estimates get set:** spoken estimates first, then your own edits.
+- **Dump rows:**
+  - Items are listed as just the title, with small icons in this order: ← bump · tick box · title · flag · sort icon · the rest (date, edit, delete).
+  - On a computer everything stays on one line. On a phone the icons may drop under the title.
+  - **Flag = rank, tap to change.** It's a grey outline when unranked. Each tap fills it: red time-sensitive → yellow important → green less important. There's no dropdown.
+  - **A pulsing sort icon** marks an item that still needs a category. Tapping it opens the category picker.
+- **Possible duplicates** are flagged. The weekly review lists them, and nothing is merged or deleted without the user's OK.
 
 ## Nightly review (after dinner, before bed)
 
-1. Leftovers: unfinished items from today drop back into the dump. Review each one: bump up importance/urgency, reduce, or delete.
+1. Leftovers: unfinished items from today drop back into the dump. Review each one: bump up importance/urgency, reduce, or delete. This includes unticked tasks from a ticked-off work block.
+   - Habits: tick off today's habits (same tick levels as Today).
 2. Plan tomorrow on a two-column screen: ranked dump on one side, tomorrow's column on the other. One click moves an item across. Crown the frog.
 3. Load check: totals tomorrow's estimated time. Tasks with no time set count as 30 minutes and are always labelled as an estimate.
    - Big day: heads-up to stay focused.
@@ -70,7 +109,8 @@ Money, workouts, email and other areas come later as add-on modules.
 
 - Tap any task to start a count-up timer; actual time is logged.
 - Every task has an estimated duration:
-  - First estimate is a sensible guess (e.g. from general info). Until the AI phase, that's your own time or a 30-minute default labelled as an estimate; the AI guess comes in Phase 4.
+  - A time said in the dump ("about 3 hours") is used as the estimate straight away.
+  - Otherwise the first estimate is a sensible guess (e.g. from general info). Until the AI phase, that's your own time or a 30-minute default labelled as an estimate; the AI guess comes in Phase 4.
   - It then learns from past runs of the same task.
   - It scales with a quantity variable (e.g. 10 emails takes longer than 2).
 - Time tracking is useful but not make-or-break.
@@ -78,11 +118,21 @@ Money, workouts, email and other areas come later as add-on modules.
 ## Habits
 
 - Grouped into morning, midday and night routines.
+- Has its own Habits tab (between Plan and Goals) for setting up and organising habits and routines, with a history grid of past days.
 - Adjustable frequency per habit (daily, X times a week, weekly, specific days) so people can set things up their way.
 - Time allowance per habit; time spent is a metric.
-- Tick box plus a satisfaction rating (bare minimum through to fully done and happy).
+- **One tap box with three levels.** Each tap fills it another third:
+
+  | Taps | Colour | Fill | Level |
+  |---|---|---|---|
+  | 1 | red | ⅓ | bare minimum |
+  | 2 | orange | ⅔ | good |
+  | 3 | green | full | fully done |
+
+  Ticking happens on Today (a compact, collapsible grid of tap boxes with as little text as possible) and in the nightly review. Details (time, allowance, untick) are behind the pen.
 - Done or not done; no 'skipped on purpose' status.
 - Consistency tracked over time.
+- **Turning off or deleting a habit.** A habit can be turned off (kept, with its history) or deleted. Deleting is permanent and asks for confirmation first.
 - Starter library of common everyday habits with long-term health impact (e.g. brushing teeth) that users switch on/off.
 
 ## Goals
@@ -102,7 +152,18 @@ Money, workouts, email and other areas come later as add-on modules.
 - Shifts can arrive by app, email, PDF or text, so they are entered manually or said in the voice dump (e.g. "working Tuesday 9 to 5") and become calendar events.
 - A shift is a special event type that automatically becomes that day's frog.
 
-Shifts carry pay info (rate, hours, expected earnings), which feeds the money module.
+Work blocks (all work modes):
+- **What a block is.** An "Add work day" button on the Plan screen adds a work block. It has either set times (Wednesday 9–5) or just a length ("sit down and do 3 hours of work"). It shows on Today like any block.
+- **Nested tasks.** Tasks can optionally be tucked inside a block, for specific things to remember at work. This works for employee shifts, self-employed work and hybrid.
+- **Time.** A block counts only its own time; nested tasks add nothing extra to the day's load.
+- **Ticking off a block.** Any unticked nested tasks go back to the Dump for the nightly review.
+- **Rostering ahead.**
+  - Blocks are planned ahead on a month calendar: rostered, moved and deleted.
+  - A block can repeat, and a single day can be deleted when it's no longer worked.
+  - Rostered blocks show on Tomorrow and Today automatically.
+- **Which blocks are the frog.** Employee shifts stay the automatic frog. Whether self-employed blocks do too is decided in the Section 3 plan.
+
+Pay from shift hours (rate × hours) is parked. Income comes from bank data instead (see Money), and a pay estimate is added only if it turns out to be needed.
 
 Work mode setting (switchable any time):
 
@@ -148,10 +209,14 @@ Business
 Personal budget
 
 - Pay cycle is customisable (weekly or fortnightly for now); views switch across week, fortnight, month, quarter, year.
-- Income streams set manually; can auto-update when a payment lands (bank API). Shift pay and work mode feed in.
+- Income streams set manually; can auto-update when a payment lands (bank API). Work mode feeds in (pay from shift hours is parked; see Calendar and shifts).
 - Allocate income into broad buckets, with optional nested detail categories and source/destination tags.
 - Log recurring direct debits and scheduled payments, plus variable weekly, fortnightly and quarterly expenses.
-- Account overview via a bank-aggregator API later.
+- **Bank feed (decided 30 Nov 2026).**
+  - It comes through Basiq: a read-only feed of accounts and transactions only, through Basiq's own consent screen. It's built in from the start, using Basiq's free sandbox while building.
+  - CSV import is the backup.
+  - Both go through one duplicate check, so the same transaction never lands twice.
+  - Live use starts only after the Gate, and once Dave has confirmed the Basiq price.
 - Categorisation rules: a repeat payer/payee is auto-categorised after the first time. On opening the budget, a "to sort" prompt shows only uncategorised items. A detail tab drills into nested categories.
 
 Savings and investments
@@ -283,6 +348,20 @@ Each phase gets its own plan and its own approval from Dave before any code is w
 
 Why this order: safety and data separation come before features, the app is useful without AI, and nothing real gets connected until all 7 tests pass.
 
+### Near-term order (30 Nov 2026)
+
+Phases 0–5 are built, along with Sections 1 (core and look) and 2 (backups, weekly review, metrics) of the "everything else" plan, and the Dump moving onto the Plan screen. The Gate still needs Dave's sign-off. Next, one batch at a time, each with its own plan and Dave's OK:
+
+| Batch | What | Why here |
+|---|---|---|
+| A. Dump and Plan polish | <ul><li>one-line dump rows</li><li>tap-to-rank flag</li><li>pulsing sort icon for category only</li><li>more categories, with search and most-used quick buttons</li><li>AI fills in the date, rank, category and time you say</li><li>drag to reorder the day's tasks</li></ul> | Used every day; builds on the current Plan screen; no new services. |
+| B. Habits and Today | <ul><li>Habits tab</li><li>three-level tap box (red, orange, green)</li><li>delete habits (with confirm)</li><li>compact habit grid and history</li><li>habits in the nightly review</li><li>every Today section collapsible</li><li>one-line tasks</li></ul> | Same daily-use reason; no new services. |
+| C. Section 3: calendar and shifts | <ul><li>work blocks (set times or a length) with optional nested tasks</li><li>month roster calendar with repeats and deletes</li><li>then Google Calendar sync and Gmail</li></ul> | Work blocks are the start of shifts. Google needs a Google Cloud project and test data only until the Gate. |
+| D. Section 4: money and add-ons | Basiq sandbox plus CSV import, Xero, workouts | Needs Section 3's work mode. Live bank use only after the Gate and Dave's price check. |
+| E. Section 5: polish | More menu, seed data, passkeys, QA | Last, once the features settle. |
+
+Ideas not yet placed stay in ADD-LATER.md until Dave decides where they go.
+
 ## Tech stack (agreed direction, refine later)
 
 - App: SvelteKit, built as an installable PWA (phone, Mac, PC). Chosen for low bloat.
@@ -306,3 +385,15 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
 - **v0.5 — 29 Nov 2026:** The "first estimate from general info" needs AI, so it moves to Phase 4; until then the first estimate is the time you set or the labelled 30-minute default. Reason: slice 3e has no AI.
 - **v0.6 — 29 Nov 2026:** Phase 4 decisions: a new "in-app and undoable" action level for the dump agent (add to own To sort / own in-app calendar, logged, undoable); a Paste in path for untrusted text (emails, messages) handled as data only; Claude Haiku 5.5 for the dump; in-app AI cap starts at US$0 (off). Reason: approved with the Phase 4 plan.
 - **v0.7 — 30 Nov 2026:** The Dump lives on the Plan screen; the separate Dump tab is gone (bottom bar: Today · Plan · Goals, with the To-sort count on Plan). The Dump side has a small toolbar (voice dump, paste in, add, sort) whose boxes open full width, and each item has a row of small icons. The Dump can be sorted by urgency, date added, due date, rank, category, time needed or name (remembered on the device). Tasks already on Today or Tomorrow can be edited from the Plan screen, including the time estimate. Reason: Dave's request; the separate tab felt pointless.
+- **v0.8 — 30 Nov 2026:** The ADD-LATER wish list, folded into the spec:
+  - **Categories:** a longer basic list (no subcategories), with search and most-used quick buttons.
+  - **Screens:** Today · Plan · Habits · Goals. The Screens section now matches v0.7 (the Dump lives on Plan), and the Plan day can be reordered by dragging.
+  - **Dump:** the AI fills in a stated date, rank, category and time needed; the dump is the main place for estimates; one-line rows; a tap-to-cycle rank flag; a pulsing sort icon for category; duplicates flagged.
+  - **Habits:** their own tab; a three-level tap box (red, orange, green, filling in thirds); a compact grid on Today; ticked in the nightly review; can be deleted (with confirmation).
+  - **Today:** collapsible sections.
+  - **Work blocks** for all work modes: optional nested tasks that add no extra time; unticked nested tasks go back to the Dump; a month roster with repeats.
+  - **Pay from shift hours:** parked.
+  - **Also recorded, already decided or built:** the Basiq bank feed plus CSV import; the look rules (Sci-fi/Clean, dark/light, no pills, glow on attention); the day-blocks strip.
+  - **Build order:** a "Near-term order" (batches A–E).
+
+  Reason: Dave asked for all add-later items to go into the spec where they fit the long-term plan.
