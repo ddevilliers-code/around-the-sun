@@ -74,13 +74,13 @@
 	main { max-width: 40rem; margin: 0 auto; padding: 0 1.5rem; }
 	.capture { display: flex; gap: 0.5rem; }
 	.capture input { flex: 1; }
-	input, button { font: inherit; padding: 0.6rem 0.75rem; border-radius: 0.5rem; border: 1px solid #c9c2b6; }
-	button { background: #1f2a44; color: #fbf8f3; border: none; cursor: pointer; }
+	input, button { font: inherit; padding: 0.6rem 0.75rem; border-radius: var(--radius); border: 1px solid var(--line); }
+	button { background: var(--accent); color: var(--on-accent); border: none; cursor: pointer; }
 	section { margin-top: 1.75rem; }
 	ul { padding: 0; margin: 0; }
-	.small { font-size: 0.9rem; color: #4a5468; }
-	.saving { list-style: none; padding: 0.6rem 0 0.6rem 2.35rem; color: #8a8f9c; border-bottom: 1px solid #eee7dc; }
+	.small { font-size: 0.9rem; color: var(--muted); }
+	.saving { list-style: none; padding: 0.6rem 0 0.6rem 2.35rem; color: var(--muted); border-bottom: 1px solid var(--line); }
 	.accept-all { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
-	.accept-all button { background: #2f6b3a; }
-	.count { font-size: 0.9rem; font-weight: 400; color: #4a5468; }
+	.accept-all button { background: var(--accent); }
+	.count { font-size: 0.9rem; font-weight: 400; color: var(--muted); }
 </style>

@@ -30,7 +30,7 @@
 <style>
 	.note {
 		display: flex; justify-content: space-between; align-items: center; gap: 1rem;
-		background: #eef3ea; padding: 0.6rem 0.9rem; border-radius: 0.5rem; margin: 0.5rem 0 1rem;
+		background: var(--panel); padding: 0.6rem 0.9rem; border-radius: var(--radius); margin: 0.5rem 0 1rem;
 	}
-	button { font: inherit; background: none; border: 1px solid #1f2a44; border-radius: 0.5rem; padding: 0.3rem 0.8rem; cursor: pointer; }
+	button { font: inherit; background: none; border: 1px solid var(--muted); border-radius: var(--radius); padding: 0.3rem 0.8rem; cursor: pointer; }
 </style>

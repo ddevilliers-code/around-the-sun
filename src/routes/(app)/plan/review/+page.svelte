@@ -96,23 +96,23 @@
 
 <style>
 	main { max-width: 40rem; margin: 0 auto; padding: 0 1.5rem; }
-	.steps { display: flex; gap: 0.75rem; padding: 0; list-style: none; font-size: 0.85rem; color: #4a5468; flex-wrap: wrap; }
+	.steps { display: flex; gap: 0.75rem; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); flex-wrap: wrap; }
 	.steps li { border: none; padding: 0; }
 	.steps li::before { content: '○ '; }
-	.steps .now { color: #1f2a44; font-weight: 600; }
+	.steps .now { color: var(--text); font-weight: 600; }
 	.steps .now::before { content: '● '; }
 	ul { padding: 0; margin: 0; }
-	li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid #eee7dc; }
+	li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
 	.title { font-weight: 500; }
-	.meta, .small { font-size: 0.85rem; color: #4a5468; }
+	.meta, .small { font-size: 0.85rem; color: var(--muted); }
 	.btns { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
-	button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: 0.5rem; border: none; background: #1f2a44; color: #fbf8f3; cursor: pointer; }
-	button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; }
-	button.danger { color: #9b2c2c; border-color: #e0b4b4; }
-	.sort-card { display: grid; gap: 0.4rem; border: 1px solid #e4ddd1; border-radius: 0.6rem; padding: 0.75rem; }
-	.q { font-size: 0.85rem; font-style: italic; color: #1f2a44; }
-	.date { display: grid; gap: 0.2rem; font-size: 0.8rem; color: #4a5468; max-width: 12rem; }
-	.date input { font: inherit; padding: 0.3rem 0.5rem; border-radius: 0.45rem; border: 1px solid #c9c2b6; }
+	button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
+	button.danger { color: var(--danger); border-color: var(--danger); }
+	.sort-card { display: grid; gap: 0.4rem; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem; }
+	.q { font-size: 0.85rem; font-style: italic; color: var(--text); }
+	.date { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); max-width: 12rem; }
+	.date input { font: inherit; padding: 0.3rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); }
 	section { margin-top: 1.25rem; }
-	.next { display: block; margin-top: 1.5rem; text-align: center; padding: 0.7rem; border-radius: 0.5rem; background: #2f6b3a; color: #fbf8f3; text-decoration: none; font-weight: 600; }
+	.next { display: block; margin-top: 1.5rem; text-align: center; padding: 0.7rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); text-decoration: none; font-weight: 600; }
 </style>

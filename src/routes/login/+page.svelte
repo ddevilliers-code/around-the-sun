@@ -33,8 +33,8 @@
 	main { max-width: 24rem; margin: 4rem auto; padding: 0 1.5rem; }
 	form { display: grid; gap: 1rem; }
 	label { display: grid; gap: 0.35rem; }
-	input, button { font: inherit; padding: 0.6rem 0.75rem; border-radius: 0.5rem; border: 1px solid #c9c2b6; }
-	button { background: #1f2a44; color: #fbf8f3; border: none; cursor: pointer; }
-	[role='alert'] { color: #9b2c2c; }
-	.small { font-size: 0.9rem; color: #4a5468; }
+	input, button { font: inherit; padding: 0.6rem 0.75rem; border-radius: var(--radius); border: 1px solid var(--line); }
+	button { background: var(--accent); color: var(--on-accent); border: none; cursor: pointer; }
+	[role='alert'] { color: var(--danger); }
+	.small { font-size: 0.9rem; color: var(--muted); }
 </style>

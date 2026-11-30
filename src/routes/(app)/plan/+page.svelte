@@ -252,54 +252,54 @@
 	.head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 	.review { font-size: 0.9rem; }
 	.switch { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
-	.switch a { flex: 1; text-align: center; padding: 0.5rem; border: 1px solid #c9c2b6; border-radius: 0.5rem; color: inherit; text-decoration: none; font-size: 0.9rem; }
-	.switch a[aria-current='page'] { background: #1f2a44; color: #fbf8f3; border-color: #1f2a44; }
+	.switch a { flex: 1; text-align: center; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); color: inherit; text-decoration: none; font-size: 0.9rem; }
+	.switch a[aria-current='page'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 	.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; align-items: start; }
 	section { min-width: 0; }
-	.day { border-right: 1px solid #e4ddd1; padding-right: 0.75rem; }
+	.day { border-right: 1px solid var(--line); padding-right: 0.75rem; }
 	h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
 	ul { padding: 0; margin: 0; }
 	li { list-style: none; }
-	.tasks li { padding: 0.45rem 0.4rem; border-bottom: 1px solid #eee7dc; background: #fbf8f3; }
-	.tasks li.frog { background: #e7f0df; border-radius: 0.4rem; }
-	.tasks li.little { background: #f1f6ec; border-radius: 0.4rem; }
+	.tasks li { padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--line); background: var(--bg); }
+	.tasks li.frog { background: var(--hot-soft); border-radius: var(--radius); }
+	.tasks li.little { background: var(--hot-soft); border-radius: var(--radius); }
 	.dump li { display: flex; gap: 0.5rem; align-items: flex-start; }
 	.title { font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
-	.meta, .small { font-size: 0.8rem; color: #4a5468; }
+	.meta, .small { font-size: 0.8rem; color: var(--muted); }
 	.btns { display: flex; flex-wrap: nowrap; gap: 0.2rem; margin-top: 0.25rem; }
 	.btns button { min-width: 1.9rem; padding: 0.2rem 0.35rem; font-size: 0.8rem; }
 	.btns .small-frog { font-size: 0.7rem; }
-	button { font: inherit; font-size: 0.8rem; padding: 0.3rem 0.55rem; border-radius: 0.45rem; border: none; background: #1f2a44; color: #fbf8f3; cursor: pointer; }
-	button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; }
-	button.arrow { background: #2f6b3a; font-weight: 700; }
+	button { font: inherit; font-size: 0.8rem; padding: 0.3rem 0.55rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
+	button.arrow { background: var(--accent); font-weight: 700; }
 	.bump button { min-width: 2.2rem; min-height: 2.2rem; font-size: 1rem; }
-	.events li { display: flex; gap: 0.4rem; align-items: center; font-size: 0.85rem; padding: 0.3rem 0; border-bottom: 1px dashed #e4ddd1; }
-	.events .when { font-variant-numeric: tabular-nums; color: #4a5468; white-space: nowrap; }
+	.events li { display: flex; gap: 0.4rem; align-items: center; font-size: 0.85rem; padding: 0.3rem 0; border-bottom: 1px dashed var(--line); }
+	.events .when { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 	.events .title { flex: 1; font-size: 0.85rem; }
-	button.x { background: none; color: #9b2c2c; font-size: 1rem; padding: 0 0.3rem; }
+	button.x { background: none; color: var(--danger); font-size: 1rem; padding: 0 0.3rem; }
 	details { margin-bottom: 0.5rem; font-size: 0.85rem; }
-	summary { cursor: pointer; color: #4a5468; }
+	summary { cursor: pointer; color: var(--muted); }
 	.mini { display: grid; gap: 0.4rem; margin-top: 0.4rem; }
 	.mini label { display: grid; gap: 0.15rem; font-size: 0.8rem; }
 	.mini .check { display: flex; gap: 0.3rem; align-items: center; }
-	.mini input { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 0.85rem; padding: 0.3rem 0.4rem; border-radius: 0.4rem; border: 1px solid #c9c2b6; }
-	.load { margin-top: 1rem; padding: 0.6rem; border-radius: 0.5rem; border: 1px solid #e4ddd1; font-size: 0.85rem; }
+	.mini input { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 0.85rem; padding: 0.3rem 0.4rem; border-radius: var(--radius); border: 1px solid var(--line); }
+	.load { margin-top: 1rem; padding: 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); font-size: 0.85rem; }
 	.load p { margin: 0.3rem 0 0; }
-	.load.room strong { color: #2f6b3a; }
-	.load.big { border-color: #d9b45a; }
-	.load.big strong { color: #8a6a12; }
-	.load.over { border-color: #9b2c2c; }
-	.load.over strong { color: #9b2c2c; }
-	.bar { position: relative; height: 0.5rem; background: #eee7dc; border-radius: 0.25rem; margin-top: 0.35rem; overflow: hidden; }
-	.bar span { display: block; height: 100%; background: #1f2a44; }
-	.load.over .bar span { background: #9b2c2c; }
-	.bar i { position: absolute; top: 0; bottom: 0; width: 2px; background: #9b2c2c; }
-	.unsorted { padding: 0.45rem 0.4rem; border-bottom: 1px dashed #e4ddd1; }
+	.load.room strong { color: var(--accent-text); }
+	.load.big { border-color: var(--hot); }
+	.load.big strong { color: var(--hot-text); }
+	.load.over { border-color: var(--danger); }
+	.load.over strong { color: var(--danger); }
+	.bar { position: relative; height: 0.5rem; background: var(--line); border-radius: var(--radius); margin-top: 0.35rem; overflow: hidden; }
+	.bar span { display: block; height: 100%; background: var(--accent); }
+	.load.over .bar span { background: var(--danger); }
+	.bar i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); }
+	.unsorted { padding: 0.45rem 0.4rem; border-bottom: 1px dashed var(--line); }
 	.unsorted .row { display: flex; gap: 0.5rem; align-items: flex-start; }
-	.unsorted .arrow { min-width: 2.2rem; min-height: 2.2rem; font-size: 1rem; background: #c28f1a; }
-	.needs { color: #8a6a12; font-style: italic; }
+	.unsorted .arrow { min-width: 2.2rem; min-height: 2.2rem; font-size: 1rem; background: var(--hot); }
+	.needs { color: var(--hot-text); font-style: italic; }
 	.ask { margin-top: 0.4rem; display: grid; gap: 0.3rem; }
-	.estimate { font-style: italic; color: #8a6a12; }
+	.estimate { font-style: italic; color: var(--hot-text); }
 	.confirm { margin-top: 0.75rem; width: 100%; padding: 0.6rem; font-size: 0.95rem; }
-	.confirmed { color: #2f6b3a; font-weight: 600; }
+	.confirmed { color: var(--accent-text); font-weight: 600; }
 </style>

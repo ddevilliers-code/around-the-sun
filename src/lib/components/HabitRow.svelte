@@ -54,16 +54,16 @@
 </li>
 
 <style>
-	li { list-style: none; padding: 0.5rem 0; border-bottom: 1px solid #eee7dc; }
+	li { list-style: none; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 	.name { font-weight: 500; }
-	li.done .name { color: #2f6b3a; }
+	li.done .name { color: var(--accent-text); }
 	.buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.35rem; }
 	button {
-		font: inherit; font-size: 0.85rem; padding: 0.3rem 0.65rem; border-radius: 1rem;
-		border: 1px solid #c9c2b6; background: none; color: inherit; cursor: pointer;
+		font: inherit; font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.3rem 0.5rem; border-radius: var(--radius);
+		border: 1px solid var(--line); background: none; color: inherit; cursor: pointer;
 	}
-	button.chosen { background: #2f6b3a; border-color: #2f6b3a; color: #fbf8f3; }
-	.time { display: block; font-size: 0.8rem; color: #4a5468; }
-	button.timer.on { background: #9b2c2c; border-color: #9b2c2c; color: #fbf8f3; }
-	button.untick { border: none; text-decoration: underline; color: #4a5468; }
+	button.chosen { background: var(--accent); border-color: var(--accent-text); color: var(--on-accent); }
+	.time { display: block; font-size: 0.8rem; color: var(--muted); }
+	button.timer.on { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+	button.untick { border: none; text-decoration: underline; color: var(--muted); }
 </style>

@@ -91,6 +91,6 @@
 	fieldset { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; font-size: 0.9rem; }
 	legend { padding: 0; margin-bottom: 0.25rem; }
 	.day { display: flex; gap: 0.25rem; align-items: center; }
-	input, select { font: inherit; padding: 0.4rem 0.6rem; border-radius: 0.5rem; border: 1px solid #c9c2b6; }
+	input, select { font: inherit; padding: 0.4rem 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); }
 	input[type='number'] { width: 6rem; }
 </style>

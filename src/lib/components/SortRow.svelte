@@ -141,33 +141,33 @@
 {/if}
 
 <style>
-	li { list-style: none; border-bottom: 1px solid #eee7dc; padding: 0.4rem 0; }
+	li { list-style: none; border-bottom: 1px solid var(--line); padding: 0.4rem 0; }
 	.line { display: flex; align-items: center; gap: 0.5rem; }
 	.tick button {
-		width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid #1f2a44;
-		background: none; cursor: pointer; padding: 0; color: #2f6b3a; font-weight: 700; flex: none;
+		width: 1.4rem; height: 1.4rem; border-radius: 0; border: 2px solid var(--muted);
+		background: none; cursor: pointer; padding: 0; color: var(--accent-text); font-weight: 700; flex: none;
 	}
 	.text { flex: 1; min-width: 0; display: grid; }
 	.title { font-weight: 500; overflow-wrap: anywhere; }
-	li.done .title { text-decoration: line-through; color: #4a5468; }
-	.meta { display: flex; flex-wrap: wrap; gap: 0 0.5rem; font-size: 0.75rem; color: #4a5468; margin: 0.1rem 0 0 1.9rem; }
+	li.done .title { text-decoration: line-through; color: var(--muted); }
+	.meta { display: flex; flex-wrap: wrap; gap: 0 0.5rem; font-size: 0.75rem; color: var(--muted); margin: 0.1rem 0 0 1.9rem; }
 	.meta:empty { display: none; }
-	.guess { font-style: italic; color: #8a6a12; }
-	.flag { color: #8a6a12; }
-	.q { font-style: italic; color: #1f2a44; }
+	.guess { font-style: italic; color: var(--hot-text); }
+	.flag { color: var(--hot-text); }
+	.q { font-style: italic; color: var(--text); }
 	.icons { display: flex; align-items: center; gap: 0; flex: none; }
 	.icons button {
 		display: grid; place-items: center; width: 1.75rem; height: 1.9rem; padding: 0;
-		border: none; background: none; color: #9aa1ad; border-radius: 0.4rem; cursor: pointer;
+		border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer;
 	}
-	.icons button.set { color: #1f2a44; }
-	.icons button.guessed { color: #c28f1a; }
-	.icons button.ok { color: #2f6b3a; }
-	.icons button.bin { color: #b05a5a; }
-	.icons button[aria-expanded='true'] { background: #eee7dc; }
+	.icons button.set { color: var(--text); }
+	.icons button.guessed { color: var(--hot-text); }
+	.icons button.ok { color: var(--accent-text); }
+	.icons button.bin { color: var(--danger); }
+	.icons button[aria-expanded='true'] { background: var(--line); }
 	.pop { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0 0 1.9rem; }
-	.pop select, .pop input { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: 0.45rem; border: 1px solid #c9c2b6; min-width: 0; }
+	.pop select, .pop input { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; }
 	.pop input[name='title'] { flex: 1; }
-	.pop button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: 0.45rem; border: none; background: #1f2a44; color: #fbf8f3; cursor: pointer; }
-	.pop button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; }
+	.pop button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+	.pop button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 </style>

@@ -59,5 +59,5 @@
 <style>
 	label { display: grid; gap: 0.2rem; font-size: 0.85rem; min-width: 0; flex: 1 1 9rem; }
 	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-	input, select { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 0.9rem; padding: 0.4rem 0.5rem; border-radius: 0.5rem; border: 1px solid #c9c2b6; }
+	input, select { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 0.9rem; padding: 0.4rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); }
 </style>

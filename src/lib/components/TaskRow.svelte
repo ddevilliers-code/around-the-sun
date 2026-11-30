@@ -229,38 +229,38 @@
 {/if}
 
 <style>
-	li { border-bottom: 1px solid #eee7dc; padding: 0.4rem 0; list-style: none; }
-	li.frog { background: #f1f6ec; border-radius: 0.5rem; padding: 0.4rem 0.5rem; }
+	li { border-bottom: 1px solid var(--line); padding: 0.4rem 0; list-style: none; }
+	li.frog { background: transparent; border-bottom: none; }
 	.line { display: flex; gap: 0.5rem; align-items: center; }
 	.tick button {
-		width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid #1f2a44;
-		background: none; cursor: pointer; padding: 0; color: #2f6b3a; font-weight: 700; flex: none;
+		width: 1.4rem; height: 1.4rem; border-radius: 0; border: 2px solid var(--muted);
+		background: none; cursor: pointer; padding: 0; color: var(--accent-text); font-weight: 700; flex: none;
 	}
 	.text { flex: 1; min-width: 0; display: grid; }
 	.title { font-weight: 500; overflow-wrap: anywhere; }
-	li.done .title { text-decoration: line-through; color: #4a5468; }
-	.meta { font-size: 0.75rem; color: #4a5468; margin: 0.1rem 0 0 1.9rem; }
+	li.done .title { text-decoration: line-through; color: var(--muted); }
+	.meta { font-size: 0.75rem; color: var(--muted); margin: 0.1rem 0 0 1.9rem; }
 	.icons { display: flex; align-items: center; gap: 0; flex: none; }
 	.icons button {
 		display: grid; place-items: center; width: 1.75rem; height: 1.9rem; padding: 0;
-		border: none; background: none; color: #6b7280; border-radius: 0.4rem; cursor: pointer;
+		border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer;
 	}
-	.icons button.on { color: #fbf8f3; background: #9b2c2c; }
-	.icons button.bin { color: #b05a5a; }
+	.icons button.on { color: var(--on-accent); background: var(--danger); }
+	.icons button.bin { color: var(--danger); }
 	.icons button.emoji { font-size: 1rem; }
-	.icons button[aria-expanded='true'] { background: #eee7dc; color: #1f2a44; }
+	.icons button[aria-expanded='true'] { background: var(--line); color: var(--text); }
 	.edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; margin: 0.5rem 0 0.25rem 1.9rem; }
 	.wide { grid-column: 1 / -1; }
-	label { display: grid; gap: 0.2rem; font-size: 0.8rem; color: #4a5468; }
-	input, select { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: 0.45rem; border: 1px solid #c9c2b6; min-width: 0; color: #1f2a44; }
+	label { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); }
+	input, select { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; color: var(--text); }
 	.buttons { display: flex; gap: 0.5rem; }
-	.buttons button { font: inherit; font-size: 0.9rem; padding: 0.4rem 0.8rem; border-radius: 0.45rem; border: none; background: #1f2a44; color: #fbf8f3; cursor: pointer; }
-	.buttons button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; }
+	.buttons button { font: inherit; font-size: 0.9rem; padding: 0.4rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+	.buttons button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 	.days { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.day { display: flex; gap: 0.25rem; align-items: center; font-size: 0.85rem; }
-	.hint { font-size: 0.8rem; color: #4a5468; margin: 0; }
+	.hint { font-size: 0.8rem; color: var(--muted); margin: 0; }
 	.runs { display: grid; gap: 0.25rem; margin: 0.25rem 0 0.25rem 1.9rem; }
 	.run { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
-	.run .check { color: #9b2c2c; }
-	button.x { background: none; border: 1px solid #c9c2b6; border-radius: 0.4rem; cursor: pointer; padding: 0 0.4rem; }
+	.run .check { color: var(--danger); }
+	button.x { background: none; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; padding: 0 0.4rem; }
 </style>

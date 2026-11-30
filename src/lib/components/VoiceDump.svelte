@@ -227,25 +227,25 @@
 </section>
 
 <style>
-	.voice { border: 1px solid #e4ddd1; border-radius: 0.75rem; padding: 0.75rem; margin-bottom: 1rem; }
+	.voice { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem; margin-bottom: 1rem; }
 	.tabs { display: flex; gap: 0.4rem; margin-bottom: 0.5rem; }
-	.tabs button { flex: 1; background: none; color: #4a5468; border: 1px solid #c9c2b6; }
-	.tabs button.on { background: #1f2a44; color: #fbf8f3; border-color: #1f2a44; }
-	textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.6rem; border-radius: 0.5rem; border: 1px solid #c9c2b6; resize: vertical; }
+	.tabs button { flex: 1; background: none; color: var(--muted); border: 1px solid var(--line); }
+	.tabs button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); resize: vertical; }
 	.row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
-	button { font: inherit; padding: 0.5rem 0.9rem; border-radius: 0.5rem; border: none; background: #1f2a44; color: #fbf8f3; cursor: pointer; }
+	button { font: inherit; padding: 0.5rem 0.9rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	button:disabled { opacity: 0.5; cursor: default; }
-	button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; }
-	button.listening { border-color: #9b2c2c; color: #9b2c2c; }
+	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
+	button.listening { border-color: var(--danger); color: var(--danger); }
 	.small-btn { font-size: 0.8rem; padding: 0.2rem 0.5rem; }
-	.small { font-size: 0.85rem; color: #4a5468; }
+	.small { font-size: 0.85rem; color: var(--muted); }
 	.quiet { font-style: italic; }
-	.result { margin-top: 0.75rem; background: #f6f3ed; border-radius: 0.5rem; padding: 0.6rem 0.75rem; font-size: 0.9rem; }
+	.result { margin-top: 0.75rem; background: var(--panel); border-radius: var(--radius); padding: 0.6rem 0.75rem; font-size: 0.9rem; }
 	.result ul { padding: 0; margin: 0.4rem 0 0; }
 	.result li { list-style: none; display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.25rem 0; }
 	.result li > span:nth-child(2) { flex: 1; }
-	.warn { color: #9b2c2c; font-weight: 600; }
-	.warn-soft { color: #9b2c2c; }
-	.flag { color: #8a6a12; }
-	.q { color: #1f2a44; font-style: italic; }
+	.warn { color: var(--danger); font-weight: 600; }
+	.warn-soft { color: var(--danger); }
+	.flag { color: var(--hot-text); }
+	.q { color: var(--text); font-style: italic; }
 </style>

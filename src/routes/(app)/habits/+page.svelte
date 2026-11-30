@@ -130,27 +130,27 @@
 	main { max-width: 40rem; margin: 0 auto; padding: 0 1.5rem; }
 	section { margin-top: 1.75rem; }
 	ul { padding: 0; margin: 0; }
-	li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid #eee7dc; }
+	li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
 	.line { display: flex; align-items: center; gap: 0.5rem; }
 	.text { flex: 1; min-width: 0; display: grid; }
-	button.icon { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; background: none; color: #6b7280; border-radius: 0.4rem; }
-	button.icon[aria-expanded='true'] { background: #eee7dc; color: #1f2a44; }
+	button.icon { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; background: none; color: var(--muted); border-radius: var(--radius); }
+	button.icon[aria-expanded='true'] { background: var(--line); color: var(--text); }
 	.name { font-weight: 500; }
-	.score { font-weight: 600; color: #2f6b3a; }
-	.meta, .small { font-size: 0.85rem; color: #4a5468; }
+	.score { font-weight: 600; color: var(--accent-text); }
+	.meta, .small { font-size: 0.85rem; color: var(--muted); }
 	.dots { display: flex; gap: 0.2rem; flex: none; }
-	.dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 1px solid #c9c2b6; }
-	.dot.done { background: #2f6b3a; border-color: #2f6b3a; }
-	.dot.missed { background: #f0e2e2; border-color: #e0b4b4; }
-	.dot.today { border-color: #1f2a44; }
+	.dot { width: 0.7rem; height: 0.7rem; border-radius: 0; border: 1px solid var(--line); }
+	.dot.done { background: var(--accent); border-color: var(--accent-text); }
+	.dot.missed { background: var(--danger-soft); border-color: var(--danger); }
+	.dot.today { border-color: var(--accent); }
 	.dot.not-due { opacity: 0.35; }
 	.edit { display: grid; gap: 0.6rem; margin-top: 0.5rem; }
 	.buttons { display: flex; gap: 0.5rem; }
-	button { font: inherit; padding: 0.45rem 0.9rem; border-radius: 0.5rem; border: none; background: #1f2a44; color: #fbf8f3; cursor: pointer; }
-	button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; font-size: 0.9rem; }
+	button { font: inherit; padding: 0.45rem 0.9rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+	button.plain { background: none; color: inherit; border: 1px solid var(--line); font-size: 0.9rem; }
 	.library li, li.off { display: flex; align-items: center; gap: 0.75rem; }
-	li.off { justify-content: space-between; color: #4a5468; }
-	.switch { width: 2.6rem; height: 1.5rem; border-radius: 1rem; padding: 0.15rem; background: #c9c2b6; display: flex; }
-	.switch.on { background: #2f6b3a; justify-content: flex-end; }
-	.knob { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fbf8f3; display: block; }
+	li.off { justify-content: space-between; color: var(--muted); }
+	.switch { width: 2.6rem; height: 1.5rem; border-radius: var(--radius); padding: 0.15rem; background: var(--line); display: flex; }
+	.switch.on { background: var(--accent); justify-content: flex-end; }
+	.knob { width: 1.2rem; height: 1.2rem; border-radius: 0; background: var(--bg); display: block; }
 </style>

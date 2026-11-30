@@ -2,6 +2,8 @@
 	import TaskRow from '#lib/components/TaskRow.svelte';
 	import HabitRow from '#lib/components/HabitRow.svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import DayBlocks from '#lib/components/DayBlocks.svelte';
+	import HabitBlocks from '#lib/components/HabitBlocks.svelte';
 	import { shortDate } from '#lib/days.ts';
 	import { duration } from '#lib/load-check.ts';
 	import type { PageProps } from './$types';
@@ -10,8 +12,12 @@
 </script>
 
 <main>
-	<h1>Today <span class="date">{shortDate(data.today)}</span></h1>
-	{#if data.plannedLastNight}<p class="planned">Planned last night ✓</p>{/if}
+	<div class="top">
+		<h1>Today</h1>
+		<span class="date">{shortDate(data.today).toUpperCase()}</span>
+	</div>
+	<DayBlocks wake={data.wake} sleep={data.sleep} events={data.events} timeZone={data.timeZone} />
+	{#if data.plannedLastNight}<p class="planned">PLANNED LAST NIGHT ✓</p>{/if}
 	<Notice {form} />
 
 	{#if data.timeline.length}
@@ -29,10 +35,13 @@
 	{/if}
 
 	<section>
-		<h2>The frog</h2>
+		<h2>The frog{data.frog && !data.frog.done_at ? ' // awaiting you' : ''}</h2>
 		{#if data.frog}
-			<ul><TaskRow task={data.frog} categories={data.categories} goals={data.goals} place="today" /></ul>
-			{#if data.frogGoal}<p class="towards">Towards: {data.frogGoal}</p>{/if}
+			<!-- The frog needs you until it's done: corner brackets and a slow glow. -->
+			<ul class="frog-panel brackets" class:attention={!data.frog.done_at}>
+				<TaskRow task={data.frog} categories={data.categories} goals={data.goals} place="today" />
+			</ul>
+			{#if data.frogGoal}<p class="towards"><span class="trace"></span>FEEDS GOAL → {data.frogGoal.toUpperCase()}</p>{/if}
 		{:else}
 			<p class="small">No frog yet. Pick the one task that would make today a win and press “Make frog”.</p>
 		{/if}
@@ -44,6 +53,8 @@
 			<p class="small">No habits yet. <a href="/habits">Switch some on</a> from the starter list or add your own.</p>
 		{:else if data.routines.length === 0}
 			<p class="small">No habits due today.</p>
+		{:else}
+			<HabitBlocks routines={data.routines} />
 		{/if}
 		{#each data.routines as r (r.value)}
 			<h3>{r.label}</h3>
@@ -82,18 +93,22 @@
 </main>
 
 <style>
+	.top { display: flex; justify-content: space-between; align-items: baseline; margin-top: 0.5rem; }
+	.top h1 { margin: 0; font-size: 1.9rem; }
+	.frog-panel { background: var(--panel); padding: 0.4rem 0.6rem; margin: 0; }
+	.trace { display: inline-block; width: 18px; height: 2px; background: var(--trace); vertical-align: middle; margin-right: 0.5rem; }
 	main { max-width: 40rem; margin: 0 auto; padding: 0 1.5rem; }
-	.date { font-size: 1rem; font-weight: 400; color: #4a5468; }
+	.date { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
 	section { margin-top: 1.5rem; }
 	ul { padding: 0; margin: 0; }
-	.small { font-size: 0.9rem; color: #4a5468; }
-	h3 { font-size: 0.95rem; margin: 1rem 0 0.25rem; color: #4a5468; }
-	.manage { font-size: 0.85rem; font-weight: 400; margin-left: 0.5rem; color: #4a5468; }
-	.towards { font-size: 0.85rem; color: #2f6b3a; margin: 0.35rem 0 0; }
-	.planned { color: #2f6b3a; font-size: 0.9rem; margin: -0.5rem 0 0.5rem; }
+	.small { font-size: 0.9rem; color: var(--muted); }
+	h3 { font-size: 0.95rem; margin: 1rem 0 0.25rem; color: var(--muted); }
+	.manage { font-size: 0.85rem; font-weight: 400; margin-left: 0.5rem; color: var(--muted); }
+	.towards { font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); margin: 0.5rem 0 0; }
+	.planned { color: var(--accent-text); font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; margin: 0 0 0.5rem; }
 	.timeline li { list-style: none; display: flex; gap: 0.75rem; padding: 0.35rem 0; font-size: 0.9rem; }
-	.timeline .when { font-variant-numeric: tabular-nums; color: #4a5468; min-width: 6.5rem; }
-	.timeline li.event { font-weight: 600; border-left: 3px solid #1f2a44; padding-left: 0.5rem; }
-	.timeline li.free { color: #2f6b3a; border-left: 3px dashed #c9dfc0; padding-left: 0.5rem; }
+	.timeline .when { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 6.5rem; }
+	.timeline li.event { font-weight: 600; border-left: 3px solid var(--muted); padding-left: 0.5rem; }
+	.timeline li.free { color: var(--accent-text); border-left: 3px dashed var(--accent); padding-left: 0.5rem; }
 	.leave-room { margin-top: 2.5rem; text-align: center; }
 </style>

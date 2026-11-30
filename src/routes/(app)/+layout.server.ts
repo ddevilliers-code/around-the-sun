@@ -4,8 +4,18 @@ import { runningTimer } from '#lib/server/timers.ts';
 
 // Every screen inside the menu needs a logged-in person.
 // (Each page's own load and actions also check, so nothing relies on this alone.)
-// Also loads the running timer for the bar at the top of every screen.
+// Also loads the running timer for the bar at the top of every screen, and the
+// To-sort count that glows on the Dump tab.
 export const load: LayoutServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
-	return { timer: await runningTimer(locals.supabase) };
+	const [timer, toSort] = await Promise.all([
+		runningTimer(locals.supabase),
+		locals.supabase
+			.from('tasks')
+			.select('id', { count: 'exact', head: true })
+			.is('deleted_at', null)
+			.is('done_at', null)
+			.or('category_id.is.null,rank.is.null')
+	]);
+	return { timer, toSortCount: toSort.count ?? 0 };
 };

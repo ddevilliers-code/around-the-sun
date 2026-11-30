@@ -84,13 +84,13 @@
 <style>
 	main { max-width: 40rem; margin: 0 auto; padding: 0 1.5rem; }
 	section { margin-top: 1.25rem; }
-	h2 { font-size: 1rem; color: #4a5468; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.25rem; border-bottom: 2px solid #e4ddd1; padding-bottom: 0.25rem; }
+	h2 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.25rem; border-bottom: 2px solid var(--line); padding-bottom: 0.25rem; }
 	ul { padding: 0; margin: 0; }
-	.small { font-size: 0.85rem; color: #4a5468; }
+	.small { font-size: 0.85rem; color: var(--muted); }
 	.add { margin: 0.5rem 0 1rem; }
-	.add summary, .history summary { cursor: pointer; color: #1f2a44; font-weight: 600; }
+	.add summary, .history summary { cursor: pointer; color: var(--text); font-weight: 600; }
 	.form { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
-	.form button { font: inherit; padding: 0.5rem; border-radius: 0.5rem; border: none; background: #1f2a44; color: #fbf8f3; cursor: pointer; }
+	.form button { font: inherit; padding: 0.5rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	.history { margin-top: 1.5rem; }
 	.history li { list-style: none; padding: 0.35rem 0; }
 	.celebrate { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }

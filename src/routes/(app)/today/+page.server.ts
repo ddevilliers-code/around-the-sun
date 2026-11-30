@@ -82,6 +82,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 		routines,
 		hasHabits: (habits.data ?? []).length > 0,
 		timeline: events.length ? timeline(wake, sleep, events) : [],
+		// For the day-blocks strip.
+		wake,
+		sleep,
+		events: events.map((e) => ({ title: e.title, starts: e.starts, ends: e.ends })),
+		timeZone: profile.data?.time_zone ?? DEFAULT_TIME_ZONE,
 		plannedLastNight: !!plan?.confirmed_at
 	};
 };

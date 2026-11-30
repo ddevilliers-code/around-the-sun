@@ -141,28 +141,28 @@
 <style>
 	main { max-width: 40rem; margin: 2rem auto 4rem; padding: 0 1.5rem; }
 	section { margin-top: 2rem; }
-	article { border: 1px solid #e4ddd1; border-radius: 0.75rem; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
-	.switch { border: 1px solid #e4ddd1; border-radius: 0.75rem; padding: 0.5rem 1rem 1rem; }
-	.switch.paused { border-color: #9b2c2c; }
+	article { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+	.switch { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem 1rem 1rem; }
+	.switch.paused { border-color: var(--danger); }
 	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.second { display: grid; gap: 0.5rem; }
-	button, input { font: inherit; padding: 0.5rem 0.9rem; border-radius: 0.5rem; border: 1px solid #c9c2b6; }
-	button { background: #1f2a44; color: #fbf8f3; border: none; cursor: pointer; }
-	button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; }
-	button.stop { background: #9b2c2c; }
+	button, input { font: inherit; padding: 0.5rem 0.9rem; border-radius: var(--radius); border: 1px solid var(--line); }
+	button { background: var(--accent); color: var(--on-accent); border: none; cursor: pointer; }
+	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
+	button.stop { background: var(--danger); }
 	ul { list-style: none; padding: 0; }
-	li { padding: 0.5rem 0; border-bottom: 1px solid #eee7dc; }
-	.small { font-size: 0.9rem; color: #4a5468; }
+	li { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+	.small { font-size: 0.9rem; color: var(--muted); }
 	.boost { margin: 0.5rem 0; }
-	.boost summary { cursor: pointer; color: #1f2a44; font-weight: 600; }
-	.boost-form { display: grid; gap: 0.5rem; margin-top: 0.5rem; padding: 0.6rem; border: 1px solid #e4ddd1; border-radius: 0.5rem; }
+	.boost summary { cursor: pointer; color: var(--text); font-weight: 600; }
+	.boost-form { display: grid; gap: 0.5rem; margin-top: 0.5rem; padding: 0.6rem; border: 1px solid var(--line); border-radius: var(--radius); }
 	.boost-form p { margin: 0; font-size: 0.9rem; }
 	.boost-form .check { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
 	.cap { display: flex; gap: 0.5rem; align-items: flex-end; flex-wrap: wrap; }
 	.cap label { display: grid; gap: 0.2rem; font-size: 0.85rem; }
 	.usage li { border: none; padding: 0.2rem 0; font-size: 0.9rem; }
-	.note { background: #eef3ea; padding: 0.6rem 0.9rem; border-radius: 0.5rem; }
-	.warn { color: #9b2c2c; }
-	.result.blocked, .result.failed { color: #9b2c2c; }
-	.result.done { color: #2f6b3a; }
+	.note { background: var(--panel); padding: 0.6rem 0.9rem; border-radius: var(--radius); }
+	.warn { color: var(--danger); }
+	.result.blocked, .result.failed { color: var(--danger); }
+	.result.done { color: var(--accent-text); }
 </style>

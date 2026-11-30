@@ -21,7 +21,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const { data } = await event.locals.supabase.auth.getUser();
 	event.locals.user = data.user ?? null;
 
+	// Dark / light / follow-phone, from the person's setting (kept in a cookie so the
+	// very first paint is already right: no flash of the wrong colours).
+	const savedTheme = event.cookies.get('theme');
+	const theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system';
+
 	return resolve(event, {
-		filterSerializedResponseHeaders: (name) => name === 'content-range' || name === 'x-supabase-api-version'
+		filterSerializedResponseHeaders: (name) => name === 'content-range' || name === 'x-supabase-api-version',
+		transformPageChunk: ({ html }) => html.replace('%around.theme%', theme)
 	});
 };

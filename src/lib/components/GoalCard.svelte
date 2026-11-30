@@ -113,26 +113,26 @@
 {/if}
 
 <style>
-	li { list-style: none; padding: 0.5rem 0; border-bottom: 1px solid #eee7dc; }
+	li { list-style: none; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 	.line { display: flex; align-items: center; gap: 0.5rem; }
 	.text { flex: 1; min-width: 0; display: grid; }
 	.title { font-weight: 600; overflow-wrap: anywhere; }
-	.meta { font-size: 0.78rem; color: #4a5468; margin-top: 0.1rem; }
-	li.missed .by { color: #9b2c2c; }
+	.meta { font-size: 0.78rem; color: var(--muted); margin-top: 0.1rem; }
+	li.missed .by { color: var(--danger); }
 	.quiet { font-style: italic; }
-	.bar { height: 0.35rem; background: #eee7dc; border-radius: 0.2rem; margin-top: 0.35rem; overflow: hidden; }
-	.bar span { display: block; height: 100%; background: #2f6b3a; transition: width 0.4s ease; }
-	.ask { margin: 0.3rem 0 0; font-size: 0.85rem; color: #2f6b3a; font-weight: 600; }
+	.bar { height: 0.35rem; background: var(--line); border-radius: var(--radius); margin-top: 0.35rem; overflow: hidden; }
+	.bar span { display: block; height: 100%; background: var(--accent); transition: width 0.4s ease; }
+	.ask { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--accent-text); font-weight: 600; }
 	.icons { display: flex; align-items: center; gap: 0.1rem; flex: none; }
-	.icons button { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: none; background: none; color: #6b7280; border-radius: 0.4rem; cursor: pointer; }
+	.icons button { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer; }
 	.icons button.reach { font-size: 1rem; }
-	.icons button[aria-expanded='true'] { background: #eee7dc; color: #1f2a44; }
+	.icons button[aria-expanded='true'] { background: var(--line); color: var(--text); }
 	.inline { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.4rem; flex-wrap: wrap; }
 	.edit { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
 	.btns { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 	button, input { font: inherit; font-size: 0.85rem; }
-	.inline button, .btns button { padding: 0.35rem 0.7rem; border-radius: 0.45rem; border: none; background: #2f6b3a; color: #fbf8f3; cursor: pointer; }
-	.btns button.dark { background: #1f2a44; }
-	.btns button.plain { background: none; color: inherit; border: 1px solid #c9c2b6; }
-	input { padding: 0.3rem 0.5rem; border-radius: 0.45rem; border: 1px solid #c9c2b6; }
+	.inline button, .btns button { padding: 0.35rem 0.7rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+	.btns button.dark { background: var(--accent); }
+	.btns button.plain { background: none; color: inherit; border: 1px solid var(--line); }
+	input { padding: 0.3rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); }
 </style>
