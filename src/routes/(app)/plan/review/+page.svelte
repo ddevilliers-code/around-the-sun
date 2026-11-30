@@ -25,8 +25,9 @@
 	<p><a href="/plan">← Plan</a></p>
 	<h1>Nightly review</h1>
 	<ol class="steps">
-		<li class:now={!!current}>Sort new items</li>
-		<li class:now={!current}>Leftovers</li>
+		<li class:now={!data.checkin}>Check in</li>
+		<li class:now={!!data.checkin && !!current}>Sort new items</li>
+		<li class:now={!!data.checkin && !current}>Leftovers</li>
 		<li>Plan tomorrow</li>
 		<li>Load check</li>
 		<li>Confirm</li>
@@ -34,7 +35,23 @@
 	<Notice {form} />
 
 	<section>
-		<h2>1. Sort new items</h2>
+		<h2>Check in</h2>
+		<form method="POST" action="?/checkin" use:enhance={quiet} class="checkin">
+			{#each [['mood', 'Mood'], ['energy', 'Energy'], ['sleep_quality', 'Sleep quality']] as [field, text] (field)}
+				<div class="scale" role="group" aria-label={text}>
+					<span class="lab">{text}</span>
+					{#each [1, 2, 3, 4, 5] as n (n)}
+						<label><input type="radio" name={field} value={n} checked={(data.checkin as Record<string, unknown> | null)?.[field] === n} /><span>{n}</span></label>
+					{/each}
+				</div>
+			{/each}
+			<label class="hours">Sleep last night (hours) <input type="number" name="sleep_hours" step="0.5" min="0" max="24" value={data.checkin?.sleep_hours ?? ''} /></label>
+			<div><button>{data.checkin ? 'Update check-in' : 'Save check-in'}</button></div>
+		</form>
+	</section>
+
+	<section>
+		<h2>Sort new items</h2>
 		{#if current}
 			<p class="small">{toSort.length} to go. Pick a category and a rank (the AI’s guess is already picked when it had one). A due date is optional.</p>
 			{#key current.id}
@@ -56,7 +73,7 @@
 	</section>
 
 	<section>
-		<h2>2. Today’s leftovers</h2>
+		<h2>Today’s leftovers</h2>
 		{#if left.length === 0}
 			<p>Nothing left over from today. 🎉</p>
 		{:else}
@@ -109,6 +126,15 @@
 	button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 	button.danger { color: var(--danger); border-color: var(--danger); }
+	.checkin { display: grid; gap: 0.4rem; }
+	.scale { display: flex; align-items: center; gap: 0.3rem; }
+	.scale .lab { width: 6.5rem; font-size: 0.85rem; }
+	.scale input { position: absolute; opacity: 0; width: 0; height: 0; }
+	.scale label span { display: grid; place-items: center; width: 1.9rem; height: 1.6rem; border: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.75rem; cursor: pointer; }
+	.scale input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	.scale input:focus-visible + span { outline: 2px solid var(--accent); }
+	.hours { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); max-width: 12rem; }
+	.hours input { font: inherit; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
 	.sort-card { display: grid; gap: 0.4rem; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem; }
 	.q { font-size: 0.85rem; font-style: italic; color: var(--text); }
 	.date { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); max-width: 12rem; }

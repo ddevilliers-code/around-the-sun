@@ -4,13 +4,15 @@ import { compareDump, needsSorting } from '#lib/ranking.ts';
 import { TASK_COLUMNS, type Task } from '#lib/server/tasks.ts';
 import { todayAndTomorrow } from '#lib/server/plan.ts';
 import { loadCategories, planActions, taskActions } from '#lib/server/task-actions.ts';
+import { saveCheckin, todaysCheckin } from '#lib/server/review.ts';
+import { fail } from '@sveltejs/kit';
 
 // Nightly review, step 1: today's leftovers (unfinished tasks on today).
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
-	const [categories, leftovers, open] = await Promise.all([
+	const [categories, leftovers, open, checkin] = await Promise.all([
 		loadCategories(db),
 		db
 			.from('tasks')
@@ -19,16 +21,27 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.is('done_at', null)
 			.eq('planned_for', today)
 			.returns<Task[]>(),
-		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).returns<Task[]>()
+		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).returns<Task[]>(),
+		todaysCheckin(db)
 	]);
 	// Step 1: anything still unsorted (no category or rank), oldest first.
 	const unsorted = (open.data ?? []).filter(needsSorting).sort((a, b) => a.created_at.localeCompare(b.created_at));
 	return {
 		today,
+		checkin,
 		categories,
 		unsorted,
 		leftovers: (leftovers.data ?? []).filter((t) => !needsSorting(t)).sort(compareDump)
 	};
 };
 
-export const actions: Actions = { ...taskActions, ...planActions };
+export const actions: Actions = {
+	...taskActions,
+	...planActions,
+	checkin: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const f = await request.formData();
+		const r = await saveCheckin(locals.supabase, { mood: f.get('mood'), energy: f.get('energy'), sleep_hours: f.get('sleep_hours'), sleep_quality: f.get('sleep_quality') });
+		return r.ok ? { message: r.message } : fail(400, { message: r.message });
+	}
+};

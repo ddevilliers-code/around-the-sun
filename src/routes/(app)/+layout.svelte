@@ -16,7 +16,9 @@
 <header>
 	<span class="name">Around the Sun</span>
 	<nav class="small-links">
-		<a href="/settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}>Settings</a>
+		<a href="/settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}>
+			{#if data.backup.state === 'problem'}<span class="dot" title={data.backup.detail} aria-label={data.backup.detail}></span>{/if}Settings
+		</a>
 		<a href="/safety" aria-current={page.url.pathname === '/safety' ? 'page' : undefined}>Safety</a>
 		<form method="POST" action="/logout"><button class="link">Log out</button></form>
 	</nav>
@@ -75,6 +77,7 @@
 		border-top: 2px solid transparent;
 	}
 	.tabs a[aria-current='page'] { color: var(--accent-text); background: var(--nav-on); border-top-color: var(--accent); }
+	.dot { display: inline-block; width: 7px; height: 7px; background: var(--hot); margin-right: 0.35rem; vertical-align: middle; }
 	.badge {
 		position: absolute; top: 0.4rem; left: 58%; min-width: 1.1rem; height: 1.1rem; padding: 0 0.2rem; box-sizing: border-box;
 		display: grid; place-items: center; background: var(--hot); color: var(--on-hot);

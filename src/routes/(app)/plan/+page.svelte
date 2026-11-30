@@ -95,7 +95,7 @@
 <main>
 	<div class="head">
 		<h1>Plan</h1>
-		<a class="review" href="/plan/review">Start nightly review</a>
+		<span class="links"><a class="review" href="/plan/review">Nightly review</a><a class="review" href="/review">Weekly review</a></span>
 	</div>
 	<Notice {form} base={data.which === 'tomorrow' ? '?day=tomorrow&' : '?'} />
 
@@ -250,7 +250,8 @@
 <style>
 	main { max-width: 60rem; margin: 0 auto; padding: 0 0.75rem; }
 	.head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
-	.review { font-size: 0.9rem; }
+	.links { display: flex; gap: 0.9rem; }
+	.review { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; }
 	.switch { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
 	.switch a { flex: 1; text-align: center; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); color: inherit; text-decoration: none; font-size: 0.9rem; }
 	.switch a[aria-current='page'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }

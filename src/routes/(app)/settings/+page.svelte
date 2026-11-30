@@ -83,6 +83,13 @@
 	</section>
 
 	<section>
+		<h2>Backups</h2>
+		<p class:warn={data.backup.state === 'problem'}>{data.backup.detail}</p>
+		{#if data.backup.lastOk}<p class="small">Last checked backup: {new Date(data.backup.lastOk).toLocaleString()}</p>{/if}
+		<p class="small">Every night your data is encrypted and stored separately (Cloudflare R2). A backup only counts once it has been read back and checked.</p>
+	</section>
+
+	<section>
 		<h2>Connected accounts</h2>
 		<ul class="accounts">
 			{#each data.accounts as a (a.name)}

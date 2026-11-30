@@ -87,6 +87,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		sleep,
 		events: events.map((e) => ({ title: e.title, starts: e.starts, ends: e.ends })),
 		timeZone: profile.data?.time_zone ?? DEFAULT_TIME_ZONE,
+		// Sunday: the weekly review is waiting (a gentle glow, no alert).
+		isSunday: new Date(`${today}T00:00:00Z`).getUTCDay() === 0,
 		plannedLastNight: !!plan?.confirmed_at
 	};
 };

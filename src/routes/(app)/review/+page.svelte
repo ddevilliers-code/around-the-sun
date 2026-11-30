@@ -1,0 +1,172 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import type { SubmitFunction } from '$app/forms';
+	import { shortDate } from '#lib/days.ts';
+	import { duration } from '#lib/load-check.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	const keep: SubmitFunction = () => async ({ update }) => update({ reset: false });
+	const maxMinutes = $derived(Math.max(1, ...data.balance.map((b) => b.minutes)));
+	const maxDone = $derived(Math.max(1, ...data.balance.map((b) => b.completed)));
+	const avg = (xs: (number | null)[]) => {
+		const v = xs.filter((x): x is number => x !== null);
+		return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : '–';
+	};
+</script>
+
+<main>
+	<h1>Weekly review</h1>
+	<p class="mono">{shortDate(data.week.start).toUpperCase()} → {shortDate(data.week.end).toUpperCase()}{data.review?.done_at ? ' · DONE ✓' : ''}</p>
+	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
+
+	<p class="health"><span class="mono">HEALTH</span> {data.health}</p>
+
+	<section>
+		<h2>Balance</h2>
+		<p class="small">Time actually timed and things finished this week, per area of life. Then your gut feel: 1 = neglected, 5 = great.</p>
+		<form method="POST" action="?/balance" use:enhance={keep}>
+			<input type="hidden" name="week" value={data.week.start} />
+			<ul class="balance">
+				{#each data.balance as b (b.category_id)}
+					<li>
+						<div class="name">{b.name}</div>
+						<div class="bars">
+							<span class="bar time" style="width: {(b.minutes / maxMinutes) * 100}%" title="{b.minutes} min timed"></span>
+							<span class="bar done" style="width: {(b.completed / maxDone) * 100}%" title="{b.completed} finished"></span>
+						</div>
+						<div class="nums">{b.minutes ? duration(b.minutes) : '–'} · {b.completed}</div>
+						<div class="gut" role="group" aria-label="Gut feel for {b.name}">
+							{#each [1, 2, 3, 4, 5] as n (n)}
+								<label><input type="radio" name="r_{b.category_id}" value={n} checked={b.rating === n} /><span>{n}</span></label>
+							{/each}
+						</div>
+					</li>
+				{/each}
+			</ul>
+			<p class="key"><span><i class="time"></i>TIME TIMED</span><span><i class="done"></i>FINISHED</span></p>
+			<button>Save balance</button>
+		</form>
+	</section>
+
+	{#if data.checkins.length}
+		<section>
+			<h2>Check-ins this week</h2>
+			<p class="small">
+				Mood {avg(data.checkins.map((c) => c.mood))} · Energy {avg(data.checkins.map((c) => c.energy))} · Sleep {avg(data.checkins.map((c) => (c.sleep_hours === null ? null : Number(c.sleep_hours))))} h ·
+				Sleep quality {avg(data.checkins.map((c) => c.sleep_quality))} <span class="mono">({data.checkins.length} DAY{data.checkins.length === 1 ? '' : 'S'})</span>
+			</p>
+		</section>
+	{/if}
+
+	{#if data.duplicates.length}
+		<section>
+			<h2>Possible duplicates</h2>
+			{#each data.duplicates as d (d.key)}
+				<div class="card">
+					{#each d.items as t, i (t.id)}
+						<div class="dup">
+							<span>{t.title}</span>
+							{#if i > 0}
+								<form method="POST" action="?/removeDuplicate" use:enhance={keep}>
+									<input type="hidden" name="id" value={t.id} /><button class="plain">Delete this one</button>
+								</form>
+							{/if}
+						</div>
+					{/each}
+					<form method="POST" action="?/dismiss" use:enhance={keep}>
+						<input type="hidden" name="kind" value="duplicate" /><input type="hidden" name="key" value={d.key} />
+						<button class="plain">They’re different</button>
+					</form>
+				</div>
+			{/each}
+		</section>
+	{/if}
+
+	{#if data.patterns.length}
+		<section>
+			<h2>Make it a habit?</h2>
+			<p class="small">You’ve done these by hand 3+ times in 4 weeks. Nothing changes unless you say yes.</p>
+			{#each data.patterns as p (p.key)}
+				<div class="card row">
+					<span class="grow">{p.title} <span class="mono">×{p.times}</span></span>
+					<form method="POST" action="?/makeHabit" use:enhance={keep}>
+						<input type="hidden" name="title" value={p.title} /><button>Make it a habit</button>
+					</form>
+					<form method="POST" action="?/dismiss" use:enhance={keep}>
+						<input type="hidden" name="kind" value="habit_pattern" /><input type="hidden" name="key" value={p.key} />
+						<button class="plain">No thanks</button>
+					</form>
+				</div>
+			{/each}
+		</section>
+	{/if}
+
+	{#if data.missed.length}
+		<section>
+			<h2>Missed goals: why</h2>
+			{#each data.missed as g (g.id)}
+				<div class="card">
+					<strong>{g.title}</strong> <span class="mono">DUE {shortDate(g.due).toUpperCase()}{g.timesMissed > 1 ? ` · MISSED ${g.timesMissed}×` : ''}</span>
+					<ul class="why">
+						{#if g.unfinished.length}<li>{g.unfinished.length} linked task{g.unfinished.length === 1 ? '' : 's'} not finished: {g.unfinished.join(', ')}</li>{/if}
+						{#if g.postponed.length}<li>Open for 2+ weeks: {g.postponed.join(', ')}</li>{/if}
+						{#if g.habitsOff.length}<li>Linked habits switched off: {g.habitsOff.join(', ')}</li>{/if}
+						{#if !g.unfinished.length && !g.habitsOff.length}<li>Nothing was linked to it, so there’s nothing to learn from yet.</li>{/if}
+					</ul>
+				</div>
+			{/each}
+		</section>
+	{/if}
+
+	<section>
+		<h2>Finish the week</h2>
+		<form method="POST" action="?/finish" use:enhance={keep} class="finish">
+			<input type="hidden" name="week" value={data.week.start} />
+			<label>Weight (kg, optional) <input type="number" name="weight_kg" step="0.1" min="20" max="400" value={data.review?.weight_kg ?? ''} /></label>
+			<label>A note to yourself (optional) <textarea name="note" rows="2" maxlength="1000">{data.review?.note ?? ''}</textarea></label>
+			<button>Week reviewed</button>
+		</form>
+	</section>
+</main>
+
+<style>
+	main { max-width: 40rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
+	h1 { margin-bottom: 0.2rem; }
+	section { margin-top: 1.5rem; }
+	.mono { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); letter-spacing: 0.06em; }
+	.small { font-size: 0.85rem; color: var(--muted); }
+	.health { font-size: 0.85rem; border: 1px solid var(--line); background: var(--panel); padding: 0.5rem 0.75rem; }
+	.note { background: var(--panel); border: 1px solid var(--line); padding: 0.6rem 0.9rem; }
+	ul { list-style: none; padding: 0; margin: 0; }
+	.balance li { display: grid; grid-template-columns: 6.5rem 1fr auto; grid-template-areas: 'name bars nums' 'gut gut gut'; gap: 0.3rem 0.6rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+	.name { grid-area: name; font-size: 0.9rem; }
+	.bars { grid-area: bars; display: grid; gap: 3px; }
+	.bar { display: block; height: 6px; min-width: 1px; }
+	.bar.time { background: var(--accent); }
+	.bar.done { background: var(--hot); }
+	.nums { grid-area: nums; font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); }
+	.gut { grid-area: gut; display: flex; gap: 0.3rem; }
+	.gut input { position: absolute; opacity: 0; width: 0; height: 0; }
+	.gut span { display: grid; place-items: center; width: 1.9rem; height: 1.6rem; border: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.75rem; cursor: pointer; }
+	.gut input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	.gut input:focus-visible + span { outline: 2px solid var(--accent); }
+	.key { display: flex; gap: 1rem; font-family: var(--font-mono); font-size: 0.6rem; color: var(--muted); }
+	.key span { display: flex; align-items: center; gap: 0.3rem; }
+	.key i { width: 10px; height: 6px; display: inline-block; }
+	.key i.time { background: var(--accent); }
+	.key i.done { background: var(--hot); }
+	.card { border: 1px solid var(--line); background: var(--panel); padding: 0.6rem 0.75rem; margin-bottom: 0.5rem; display: grid; gap: 0.4rem; }
+	.card.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+	.grow { flex: 1; }
+	.dup { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
+	.why { font-size: 0.85rem; color: var(--muted); }
+	.why li { padding: 0.15rem 0; }
+	.finish { display: grid; gap: 0.6rem; }
+	label { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); }
+	input[type='number'], textarea { font: inherit; font-size: 0.95rem; padding: 0.45rem 0.55rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
+	button { font: inherit; font-size: 0.85rem; padding: 0.45rem 0.85rem; border: none; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); cursor: pointer; margin-top: 0.5rem; }
+	button.plain { background: none; color: var(--text); border: 1px solid var(--line); margin-top: 0; }
+	.card button { margin-top: 0; }
+</style>

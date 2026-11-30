@@ -4,6 +4,7 @@ import { setPaused } from '#lib/server/safety/user-controls.ts';
 import { addBoost, budget, monthStartIso } from '#lib/server/ai/claude.ts';
 import { aiModel, PRICES, PRICE_SOURCE } from '#lib/server/ai/pricing.ts';
 import { dayInfo, setAwake, todayAndTomorrow } from '#lib/server/plan.ts';
+import { backupStatus } from '#lib/server/backup/status.ts';
 
 const THEMES = ['system', 'dark', 'light'] as const;
 const WORK_MODES = ['employee', 'self_employed', 'hybrid'] as const;
@@ -14,12 +15,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
-	const [profile, safety, ai, usage, info] = await Promise.all([
+	const [profile, safety, ai, usage, info, backup] = await Promise.all([
 		db.from('profiles').select('theme, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes').maybeSingle(),
 		db.from('safety_settings').select('ai_paused').maybeSingle(),
 		budget(db),
 		db.from('ai_usage').select('feature, input_tokens, output_tokens, cost_usd').gte('at', monthStartIso()),
-		dayInfo(db, today)
+		dayInfo(db, today),
+		backupStatus(db)
 	]);
 	const byFeature = new Map<string, { calls: number; tokens: number; cost: number }>();
 	for (const c of usage.data ?? []) {
@@ -29,6 +31,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const model = aiModel();
 	return {
 		email: locals.user.email ?? '',
+		backup,
 		settings: {
 			theme: profile.data?.theme ?? 'system',
 			work_mode: profile.data?.work_mode ?? 'employee',

@@ -1,0 +1,156 @@
+// Weekly review and nightly check-in: loading, saving, and acting on suggestions.
+// The person's own data and clicks; row-level security limits everything to their rows.
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { addDays } from '../recurrence.ts';
+import { balance, findDuplicates, findHabitPatterns, reviewWeek } from '../review.ts';
+import { goalStatus } from '../goals.ts';
+import { todayFor, type TaskResult } from './tasks.ts';
+import { backupStatus } from './backup/status.ts';
+import { addHabit } from './habits.ts';
+
+const ok = (message: string): TaskResult => ({ ok: true, message });
+const no = (message: string): TaskResult => ({ ok: false, message });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const rating = (v: unknown) => {
+	const n = Number(v);
+	return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
+};
+
+/** Nightly check-in: mood, energy, sleep. One per day; saving again replaces it. */
+export async function saveCheckin(supabase: SupabaseClient, f: { mood?: unknown; energy?: unknown; sleep_hours?: unknown; sleep_quality?: unknown }): Promise<TaskResult> {
+	const day = await todayFor(supabase);
+	const hoursRaw = String(f.sleep_hours ?? '').trim();
+	const hours = hoursRaw ? Number(hoursRaw) : null;
+	if (hours !== null && !(Number.isFinite(hours) && hours >= 0 && hours <= 24)) return no('Sleep hours must be between 0 and 24.');
+	const row = { day, mood: rating(f.mood), energy: rating(f.energy), sleep_hours: hours, sleep_quality: rating(f.sleep_quality) };
+	const changed = await supabase.from('checkins').update(row).eq('day', day).select('day');
+	if (changed.error) return no('Could not save the check-in.');
+	if ((changed.data ?? []).length === 0) {
+		const { error } = await supabase.from('checkins').insert(row);
+		if (error) return no('Could not save the check-in.');
+	}
+	return ok('Check-in saved.');
+}
+
+export async function todaysCheckin(supabase: SupabaseClient) {
+	const day = await todayFor(supabase);
+	const { data } = await supabase.from('checkins').select('mood, energy, sleep_hours, sleep_quality').eq('day', day).maybeSingle();
+	return data;
+}
+
+export async function loadWeeklyReview(supabase: SupabaseClient) {
+	const today = await todayFor(supabase);
+	const week = reviewWeek(today);
+	const from = `${week.start}T00:00:00Z`;
+	const to = `${addDays(week.end, 1)}T00:00:00Z`;
+	const fourWeeksAgo = `${addDays(today, -28)}T00:00:00Z`;
+
+	const [cats, done, ticks, runs, ratings, review, open, doneRecent, habits, dismissed, goals, checkins] = await Promise.all([
+		supabase.from('categories').select('id, name').order('position'),
+		supabase.from('tasks').select('category_id').is('deleted_at', null).gte('done_at', from).lt('done_at', to),
+		supabase.from('habit_ticks').select('day, habit:habits(category_id)').gte('day', week.start).lte('day', week.end),
+		supabase.from('time_logs').select('minutes, task:tasks(category_id), habit:habits(category_id)').not('ended_at', 'is', null).gte('started_at', from).lt('started_at', to),
+		supabase.from('balance_ratings').select('category_id, rating').eq('week_start', week.start),
+		supabase.from('weekly_reviews').select('weight_kg, note, done_at').eq('week_start', week.start).maybeSingle(),
+		supabase.from('tasks').select('id, title').is('deleted_at', null).is('done_at', null),
+		supabase.from('tasks').select('title, repeat_kind').is('deleted_at', null).gte('done_at', fourWeeksAgo),
+		supabase.from('habits').select('name'),
+		supabase.from('suggestion_dismissals').select('kind, key'),
+		supabase.from('goals').select('id, title, target_date, achieved_at, dropped_at'),
+		supabase.from('checkins').select('day, mood, energy, sleep_hours, sleep_quality').gte('day', week.start).lte('day', week.end).order('day')
+	]);
+	const catOf = (x: unknown) => ((x as { category_id: string | null } | null)?.category_id ?? null);
+	const dis = (kind: string) => (dismissed.data ?? []).filter((d) => d.kind === kind).map((d) => d.key);
+
+	// Why a goal was missed (the spec's "later" feature): what was linked and not done.
+	const missedGoals = (goals.data ?? []).filter((g) => goalStatus(g, today) === 'missed');
+	const missedWhy = await Promise.all(
+		missedGoals.map(async (g) => {
+			const [tasks, linkedHabits, misses] = await Promise.all([
+				supabase.from('tasks').select('title, done_at, created_at, planned_for').eq('goal_id', g.id).is('deleted_at', null),
+				supabase.from('habits').select('name, active').eq('goal_id', g.id),
+				supabase.from('goal_misses').select('due_date').eq('goal_id', g.id)
+			]);
+			const unfinished = (tasks.data ?? []).filter((t) => !t.done_at);
+			return {
+				id: g.id,
+				title: g.title,
+				due: g.target_date,
+				unfinished: unfinished.map((t) => t.title),
+				// "Postponed": still open a fortnight or more after it was added.
+				postponed: unfinished.filter((t) => Date.parse(t.created_at) < Date.parse(`${addDays(today, -14)}T00:00:00Z`)).map((t) => t.title),
+				habitsOff: (linkedHabits.data ?? []).filter((h) => !h.active).map((h) => h.name),
+				timesMissed: (misses.data ?? []).length + 1
+			};
+		})
+	);
+
+	const backup = await backupStatus(supabase);
+	return {
+		today,
+		week,
+		isSunday: new Date(`${today}T00:00:00Z`).getUTCDay() === 0,
+		balance: balance({
+			categories: cats.data ?? [],
+			doneTasks: done.data ?? [],
+			habitTicks: (ticks.data ?? []).map((t) => ({ category_id: catOf(t.habit) as string })).filter((t) => t.category_id),
+			timed: (runs.data ?? []).map((r) => ({ category_id: catOf(r.task) ?? catOf(r.habit), minutes: Number(r.minutes) })),
+			ratings: ratings.data ?? []
+		}),
+		review: review.data ?? null,
+		checkins: checkins.data ?? [],
+		health: backup.detail,
+		duplicates: findDuplicates(open.data ?? [], dis('duplicate')),
+		patterns: findHabitPatterns(doneRecent.data ?? [], (habits.data ?? []).map((h) => h.name), dis('habit_pattern')),
+		missed: missedWhy
+	};
+}
+
+export async function saveBalance(supabase: SupabaseClient, weekStartDay: string, ratings: Record<string, unknown>): Promise<TaskResult> {
+	if (!DATE.test(weekStartDay)) return no('Week not found.');
+	for (const [categoryId, value] of Object.entries(ratings)) {
+		const r = rating(value);
+		if (!UUID.test(categoryId) || r === null) continue;
+		const changed = await supabase.from('balance_ratings').update({ rating: r }).eq('week_start', weekStartDay).eq('category_id', categoryId).select('rating');
+		if ((changed.data ?? []).length === 0) {
+			const { error } = await supabase.from('balance_ratings').insert({ week_start: weekStartDay, category_id: categoryId, rating: r });
+			if (error) return no('Could not save the ratings. Are those your categories?');
+		}
+	}
+	return ok('Balance saved.');
+}
+
+export async function finishWeek(supabase: SupabaseClient, weekStartDay: string, f: { weight_kg?: unknown; note?: unknown }): Promise<TaskResult> {
+	if (!DATE.test(weekStartDay)) return no('Week not found.');
+	const w = String(f.weight_kg ?? '').trim();
+	const weight = w ? Number(w) : null;
+	if (weight !== null && !(Number.isFinite(weight) && weight >= 20 && weight <= 400)) return no('That weight doesn’t look right (kg).');
+	const row = { weight_kg: weight, note: String(f.note ?? '').trim().slice(0, 1000) || null, done_at: new Date().toISOString() };
+	const changed = await supabase.from('weekly_reviews').update(row).eq('week_start', weekStartDay).select('week_start');
+	if ((changed.data ?? []).length === 0) {
+		const { error } = await supabase.from('weekly_reviews').insert({ week_start: weekStartDay, ...row });
+		if (error) return no('Could not save the week.');
+	}
+	return ok('Week reviewed. Nice work.');
+}
+
+/** "No thanks" to a suggestion: it won't be suggested again. */
+export async function dismissSuggestion(supabase: SupabaseClient, kind: unknown, key: unknown): Promise<TaskResult> {
+	if (kind !== 'habit_pattern' && kind !== 'duplicate') return no('Unknown suggestion.');
+	const k = String(key ?? '').slice(0, 300);
+	if (!k) return no('Unknown suggestion.');
+	const { error } = await supabase.from('suggestion_dismissals').insert({ kind, key: k });
+	return error && error.code !== '23505' ? no('Could not save that.') : ok('Got it. Won’t suggest that again.');
+}
+
+/** "Yes, make it a habit": your OK creates it (never automatic). Daily, morning, its usual category. */
+export async function habitFromPattern(supabase: SupabaseClient, title: unknown): Promise<TaskResult> {
+	const name = String(title ?? '').trim().slice(0, 60);
+	if (!name) return no('Nothing to turn into a habit.');
+	const { data } = await supabase.from('tasks').select('category_id').ilike('title', name).not('category_id', 'is', null).limit(1);
+	const category_id = data?.[0]?.category_id ?? (await supabase.from('categories').select('id').eq('name', 'Admin').maybeSingle()).data?.id;
+	const r = await addHabit(supabase, { name, category_id, routine: 'morning', repeat_kind: 'daily' });
+	return r.ok ? ok(`“${name}” is now a daily habit. You can change it on the Habits screen.`) : r;
+}

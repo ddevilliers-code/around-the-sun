@@ -1,0 +1,106 @@
+// Backups: what's in one, how it's encrypted, and how a restore is checked.
+// One backup = one person's rows from every table, as JSON, encrypted with
+// AES-256-GCM (Node's built-in crypto) using a key kept in Vercel's secrets.
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+
+/** The database version (latest migration number). Bump with every new migration. */
+export const SCHEMA_VERSION = 12;
+
+/** Every table holding a person's data, in the order a restore must insert them. */
+export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; skip?: string[] }[] = Object.freeze([
+	{ name: 'profiles', owner: 'id' },
+	{ name: 'safety_settings', owner: 'user_id' },
+	{ name: 'categories', owner: 'user_id' },
+	{ name: 'goals', owner: 'user_id' },
+	{ name: 'goal_misses', owner: 'user_id' },
+	{ name: 'habits', owner: 'user_id' },
+	{ name: 'habit_ticks', owner: 'user_id' },
+	{ name: 'tasks', owner: 'user_id' },
+	{ name: 'events', owner: 'user_id' },
+	{ name: 'day_plans', owner: 'user_id' },
+	{ name: 'time_logs', owner: 'user_id', skip: ['minutes'] }, // worked out by the database
+	{ name: 'proposals', owner: 'user_id' },
+	{ name: 'activity_log', owner: 'user_id' },
+	{ name: 'ai_usage', owner: 'user_id' },
+	{ name: 'ai_cap_boosts', owner: 'user_id' },
+	{ name: 'checkins', owner: 'user_id' },
+	{ name: 'weekly_reviews', owner: 'user_id' },
+	{ name: 'balance_ratings', owner: 'user_id' },
+	{ name: 'suggestion_dismissals', owner: 'user_id' }
+]);
+
+export interface Backup {
+	format: 'around-the-sun-backup';
+	schema_version: number;
+	user_id: string;
+	created_at: string;
+	tables: Record<string, Record<string, unknown>[]>;
+}
+
+export function buildBackup(userId: string, tables: Record<string, Record<string, unknown>[]>, now = new Date()): Backup {
+	return { format: 'around-the-sun-backup', schema_version: SCHEMA_VERSION, user_id: userId, created_at: now.toISOString(), tables };
+}
+
+export const rowCount = (b: Backup) => Object.values(b.tables).reduce((a, rows) => a + rows.length, 0);
+
+// ---- encryption -----------------------------------------------------------------
+
+const MAGIC = Buffer.from('ATSB1'); // "Around The Sun Backup, v1"
+
+export function keyFrom(base64: string | undefined): Buffer {
+	const key = Buffer.from(base64 ?? '', 'base64');
+	if (key.length !== 32) throw new Error('BACKUP_ENCRYPTION_KEY must be 32 random bytes, base64-encoded.');
+	return key;
+}
+
+/** Encrypts a backup. Layout: "ATSB1" · 12-byte nonce · 16-byte tag · ciphertext. */
+export function encryptBackup(backup: Backup, key: Buffer): { bytes: Buffer; sha256: string } {
+	const plain = Buffer.from(JSON.stringify(backup), 'utf8');
+	const iv = randomBytes(12);
+	const cipher = createCipheriv('aes-256-gcm', key, iv);
+	const body = Buffer.concat([cipher.update(plain), cipher.final()]);
+	return { bytes: Buffer.concat([MAGIC, iv, cipher.getAuthTag(), body]), sha256: createHash('sha256').update(plain).digest('hex') };
+}
+
+/** Decrypts and checks a backup. Throws if the key is wrong or the file was changed. */
+export function decryptBackup(bytes: Buffer, key: Buffer): { backup: Backup; sha256: string } {
+	if (!bytes.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error('Not an Around the Sun backup.');
+	const iv = bytes.subarray(5, 17);
+	const tag = bytes.subarray(17, 33);
+	const decipher = createDecipheriv('aes-256-gcm', key, iv);
+	decipher.setAuthTag(tag);
+	const plain = Buffer.concat([decipher.update(bytes.subarray(33)), decipher.final()]);
+	const backup = JSON.parse(plain.toString('utf8')) as Backup;
+	if (backup.format !== 'around-the-sun-backup') throw new Error('Not an Around the Sun backup.');
+	return { backup, sha256: createHash('sha256').update(plain).digest('hex') };
+}
+
+// ---- restore checks ---------------------------------------------------------------
+
+/** Upgrades an older backup to the current database version (one step per version that changed tables). */
+const UPGRADES: Record<number, (b: Backup) => Backup> = {
+	// Example for the future: 12: (b) => ({ ...b, tables: { ...b.tables, new_table: [] }, schema_version: 13 })
+};
+
+/**
+ * Checks a backup can be restored for this person, upgrading it first if it's older.
+ * Refuses: someone else's backup, or a backup from a NEWER database version.
+ */
+export function prepareRestore(backup: Backup, targetUserId: string, current = SCHEMA_VERSION): Backup {
+	if (backup.user_id !== targetUserId) throw new Error('This backup belongs to someone else: refusing to restore it into this account.');
+	if (backup.schema_version > current) {
+		throw new Error(`This backup is from a newer version (${backup.schema_version}) than the database (${current}): refusing.`);
+	}
+	let b = backup;
+	while (b.schema_version < current) {
+		const step = UPGRADES[b.schema_version];
+		b = step ? step(b) : { ...b, schema_version: b.schema_version + 1 };
+	}
+	for (const rows of Object.values(b.tables)) {
+		for (const r of rows) {
+			const owner = (r.user_id ?? r.id) as string | undefined;
+			if (owner && owner !== targetUserId && 'user_id' in r) throw new Error('A row in this backup belongs to someone else: refusing.');
+		}
+	}
+	return b;
+}
