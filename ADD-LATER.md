@@ -159,6 +159,17 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
 40. **Just you, or other people one day?** (review §6) This changes the bank service, Gmail, the hosting plan and the privacy work. Sign-ups are off now, and everything is fine for one person.
     - **Q:** Is Around the Sun only for you, for a few friends for free, or something you might sell one day?
+    - **Dave (1 Dec 2026): "Others too, maybe."** Not decided, and nothing gets paid for yet. What it means for planning:
+      - Keep building on the free plans while it's only Dave, with sign-ups switched off.
+      - Avoid dead ends: build each connection so it can be swapped later. For example, the bank feed takes "sources" (CSV and BankSync for Dave now, an accredited provider for other people later).
+      - Lay privacy groundwork early, while it's cheap: "Download my data" (item 52), "Delete my account", and keeping health data (mood, sleep, weight, medication) easy to find and remove.
+      - **Before anyone else gets an account** (a second "gate"):
+        - a privacy policy and terms
+        - advice on health information
+        - Google verification if Gmail is in
+        - a bank provider that allows other people's accounts
+        - a sign-up flow and a support email
+        - paid plans if it's ever charged for
 
 **Safety and reliability (review §3)**
 
