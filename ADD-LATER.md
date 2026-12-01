@@ -225,6 +225,15 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
     The app would use a key that can only read bank data. CSV import stays free.
     - **Q:** Start with BankSync, or with free CSV import and add BankSync later if typing it in gets old?
+    - **Dave (1 Dec 2026): "BankSync now."** BankSync is the bank feed from the start of the money section, with CSV import kept as the free backup. This replaces Basiq; `SPEC.md` gets updated when the money batch is planned. **For that plan:**
+      - **When to sign up:** not yet. BankSync's 14-day trial starts at sign-up, and real bank data can only connect after the Gate (all 7 safety tests signed off). So Dave signs up once the bank part is built and tested. He enters his own card on BankSync's site; Claude never handles payment details.
+      - **Building it:** tested with a pretend BankSync and made-up transactions (like the pretend Google). No real bank data during development.
+      - **The key:** a BankSync API key with read-bank-data permission only (`banks:read`). It's stored only in Vercel's encrypted settings, never in code or chat. It can be revoked any time in BankSync, and "Disconnect bank" in Settings needs 2 OKs.
+      - **The money agent:** it can only read. It has no action that moves money (AUD 0 autonomous spending). Transaction text is untrusted data, so there are planted-instruction tests, as with email. The pause switch stops bank syncs.
+      - **Built as a swappable source** (CSV now, BankSync now, an accredited provider later if other people join; item 40).
+      - **Backups:** the new money tables go into the nightly backup.
+      - **Cost:** about A$10 a month on top of the app's other costs, checked at sign-up and in the monthly cost check.
+      - **First step of the money plan:** Dave's old budget spreadsheet (business and personal).
 57. **Budget features** that good budget apps have:
     - **(a)** transfers between your own accounts aren't counted as spending
     - **(b)** split one transaction across categories
