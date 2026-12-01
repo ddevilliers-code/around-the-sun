@@ -116,7 +116,9 @@ beforeEach(async () => {
 	googleEvents = {};
 	const admin = adminClient();
 	for (const id of Object.values(ids)) {
-		for (const t of ['sync_links', 'google_events', 'connections', 'work_blocks', 'work_series', 'proposals', 'activity_log']) await admin.from(t).delete().eq('user_id', id);
+		// `events` too: the push copies app events as well, so leftover events (e.g. from
+		// scripts/seed-demo.ts) would add extra writes and break the "exactly one write" checks.
+		for (const t of ['sync_links', 'google_events', 'connections', 'work_blocks', 'work_series', 'events', 'proposals', 'activity_log']) await admin.from(t).delete().eq('user_id', id);
 		await admin.from('safety_settings').upsert({ user_id: id, ai_paused: false });
 	}
 });

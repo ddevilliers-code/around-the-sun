@@ -105,6 +105,7 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
     - The cron job is Active (4pm UTC), but it has never run ("Invocations: —"), and pressing Vercel's Run did nothing.
     - The app's Settings → Backups still says "Backups aren't set up yet".
     - `CRON_SECRET` is a protected value in Vercel and can't be revealed.
+    - **Found 1 Dec 2026:** the backup leaves out the work-block tables (and the Google ones). A restore with a task tucked into a block would fail. Fix that first, with its own short plan (HANDOFF.md §3.1).
     - Next steps:
       1. Check Settings → Backups after tonight's automatic run.
       2. If it still hasn't run, make a new `CRON_SECRET` (made in the Terminal and copied to the clipboard, never pasted in chat), save it in Vercel, and redeploy.

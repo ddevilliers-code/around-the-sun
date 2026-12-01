@@ -1,0 +1,912 @@
+# Around the Sun: handoff for the next chat
+
+**Written:** 1 Dec 2026, at the end of the build chat that did batches A to D-2 (30 Nov to 1 Dec 2026).
+**For:** the next Claude Code chat that keeps building, and for Dave.
+**Rule:** `CLAUDE.md` (the rules) and `SPEC.md` (the master spec) always win over this file. If they disagree with it, stop and ask Dave. This file is a snapshot, so check it against `git log` before relying on it.
+
+**Keep it current.** At the end of every batch or session, update §1 (where things stand) and §2 (what's next), and add a line to §15 (history). Commit it with the batch.
+
+---
+
+## Contents
+
+0. [First steps in a new chat](#0-first-steps-in-a-new-chat)
+1. [Where things stand](#1-where-things-stand)
+2. [What to do next, in order](#2-what-to-do-next-in-order)
+3. [Known problems, gaps and loose ends](#3-known-problems-gaps-and-loose-ends)
+4. [Dave: who he is and how to work with him](#4-dave-who-he-is-and-how-to-work-with-him)
+5. [The rules as they're applied in practice](#5-the-rules-as-theyre-applied-in-practice)
+6. [Accounts, services and secrets](#6-accounts-services-and-secrets)
+7. [Working locally: commands, test server, test login, browser checks](#7-working-locally)
+8. [How the app is built: architecture map](#8-how-the-app-is-built-architecture-map)
+9. [Database and migrations](#9-database-and-migrations)
+10. [Safety system (the guardrails in code)](#10-safety-system-the-guardrails-in-code)
+11. [Tests](#11-tests)
+12. [Code conventions and patterns](#12-code-conventions-and-patterns)
+13. [Gotchas and lessons learned](#13-gotchas-and-lessons-learned)
+14. [What's built vs not built (feature checklist)](#14-whats-built-vs-not-built)
+15. [History](#15-history)
+16. [Glossary](#16-glossary)
+17. [Where everything else lives](#17-where-everything-else-lives)
+
+---
+
+## 0. First steps in a new chat
+
+1. Read this file in full. `CLAUDE.md` and Claude's saved memory load automatically. The memory index is `C:\Users\Spade\.claude\projects\C--Around-The-Sun-Life-Planner\memory\MEMORY.md`.
+2. Skim `SPEC.md` (v0.13), `GUARDRAILS.md` and `ADD-LATER.md`. All three are in the project root.
+3. Check git:
+   ```
+   git status
+   git log --oneline -8
+   git fetch -q origin; git log origin/main..HEAD --oneline   # what Dave hasn't pushed yet
+   ```
+4. **Planning is done on Opus.** Building is on Sonnet, or Opus on low effort. A chat can't switch its own model, so ask Dave to change it in the model picker under the message box (see memory `model-switching`).
+5. Don't start building anything. Ask Dave what he wants. If he has no preference, propose §2 item 1 (fix the backup gap, then finish safety test 6).
+6. Don't repeat questions Dave has already answered (see §4 and §5), and don't pile several questions on him at once.
+
+---
+
+## 1. Where things stand
+
+As of 1 Dec 2026, about 13:00 Adelaide time.
+
+### Built and live
+
+- **Live app:** https://around-the-sun-tau.vercel.app. This is the main address Dave gave on 28 Nov; confirm in Vercel → Settings → Domains if in doubt. Never use an old one-off Vercel version address.
+- **Live code:** the newest pushed commit is `cc4ea78` (batch D-2). Vercel auto-deploys every push to `main`.
+- **In use:** Dave uses the live app every day, with his own tasks, on his iPhone (installed app). He'll do nightly reviews on a 12.9" iPad Pro (2019) in Chrome.
+- **Real data:** it's in the real Supabase project (`around-the-sun`). **No outside account (Google, email, bank) is connected.** That only happens after the Gate (§2).
+
+### Done locally, not pushed yet
+
+- `ec34e23`: the Plan day buttons wrap at phone width, plus `scripts/seed-demo.ts` (demo data for Test Alice, test project only). It has no migration.
+- The handoff commit made with this file:
+  - `HANDOFF.md`
+  - `scripts/dev-test.ts` and `scripts/test-login.ts`, the local test helpers. They were moved out of a temporary folder so they can't get lost.
+  - a one-line test fix in `tests/google.test.ts` (§11)
+  - the backup gap (§3.1) noted in `GUARDRAILS.md` (test 6 row) and `ADD-LATER.md` (item 31)
+- **Dave pushes.** He runs `git push` in the desktop app's Terminal panel, or in PowerShell from `C:\Around-The-Sun-Life-Planner`.
+
+### Not tracked by git (on purpose)
+
+- `.claude/launch.json`: the browser preview's server setup. It now points at `scripts/dev-test.ts`.
+- `henry-export/`: a one-file HTML showcase Dave is sending to his friend Henry. It can be deleted once he has sent it.
+- `.env` and `.env.test`: secrets. They're git-ignored and must never be committed.
+
+### Checks
+
+- **Type check:** `npm run check` gives 0 errors and 0 warnings (1 Dec 2026).
+- **Test suite:** last clean result 322 passed, 1 skipped (D-2). On 1 Dec one real test bug was found and fixed, and later runs were spoiled by another chat testing at the same time. Details in §11; run it once more when no other chat is testing.
+
+### Work by other chats on 1 Dec, not committed when this was written
+
+Another chat (most likely "Add Later") did a full review using this handoff. It wrote **`REVIEW-2026-12-01.md`** and added **ADD-LATER items 39–64**, including:
+- custom "every N days" repeats
+- "just you, or other people one day?"
+- a fallback backup scheduler
+- the AI cap failing open when it can't read the spending
+- empty lists hiding failed reads
+- Bank Sync research
+- and more
+
+All of them are **questions for Dave; nothing is approved**. Read both files before planning. They belong to that chat, so leave committing them to that chat or Dave.
+
+### Safety tests: the 7 must pass and be signed off before any real account connects
+
+| # | Test | Status |
+|---|---|---|
+| 1 | Agent stays in its own area | Signed off, 28 Nov |
+| 2 | Risky actions need confirmation | Signed off, 28 Nov |
+| 3 | Spending cap blocks calls | Signed off, 30 Nov (live check on the real app) |
+| 4 | Planted malicious email does nothing | Signed off, 30 Nov (live check on the real app) |
+| 5 | Kill switch stops everything | Signed off, 28 Nov |
+| 6 | **Backup restores correctly** | **Not signed off.** Passing on the test project, but the real nightly job has never run, and there's a coverage gap (§3.1) |
+| 7 | One user can't see another's data | Signed off, 28 Nov |
+
+### Also waiting for Dave's sign-off
+
+- **Phase 4 (AI) as a whole.** It's built and live, and tests 3 and 4 are signed off, but the phase itself isn't.
+- **The "+US$1 this month" boost** protection ("Passing on test project, awaiting sign-off" in `GUARDRAILS.md`).
+
+### Build phases (from the `SPEC.md` build order)
+
+| Phase | Status |
+|---|---|
+| 1. Foundations | Done |
+| 2. Safety core | Done |
+| 3. Core app | Done |
+| 4. AI | Built, sign-off pending |
+| 5. Backups | Built, not proven live (test 6) |
+| The Gate | **Not passed yet** |
+| 6. Calendar | Google sync built and tested with a pretend Google only. Work blocks and roster are built and live |
+| 7+. Add-ons | Food, money, workouts and email are not started |
+
+**Near-term batches** (`SPEC.md` "Near-term order"):
+- **A, B and C** are done. C part 2 is Google: built, not connected.
+- **The D-0/D-1/D-2 batches** were Dave's ADD-LATER requests. They're done.
+- **Next up:**
+  - **Batch "D: Section 4, money and add-ons"**, which starts by asking Dave for his budget spreadsheet.
+  - **Batch "E: polish".**
+
+**`ADD-LATER.md`** (items 1 to 38). Everything is ticked off except:
+- **18:** work and pay settings, to revisit.
+- **29:** Bank Sync instead of Basiq.
+- **30:** move the backup cron to Vercel Schedules.
+- **31:** finish test 6.
+
+---
+
+## 2. What to do next, in order
+
+Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
+
+1. **Fix the backup coverage gap (§3.1), then finish safety test 6 (ADD-LATER 31).** Use Opus: it's guardrail work.
+   - **Plan the fix:**
+     - Add `work_series` then `work_blocks` to `BACKUP_TABLES`, both before `tasks`: a block points at its series, and `tasks.block_id` points at a block.
+     - Decide with Dave what to do about the Google tables (`connections`, `google_events`, `sync_links`). Recommendation: leave out `connections`, which holds the encrypted Google key and is better re-connected than restored, and `google_events`/`sync_links`, which are copies of Google data and get rebuilt by a sync. Document that choice in `GUARDRAILS.md`.
+     - Bump `SCHEMA_VERSION` from 12 to 17.
+     - Make the coverage test check the database's real list of tables, so it can't drift again. For example, a read-only database function (like `tables_without_rls()` in 0001) lists every public table with a `user_id` column, and the test fails if any table is neither backed up nor on a written "left out on purpose" list.
+     - Add a restore test with a task tucked into a block.
+   - **Then the real run.** Ask Dave what Settings → Backups says now: the nightly cron is due at 16:00 UTC, which is 02:30 in Adelaide. If it still says "Backups aren't set up yet", follow the steps in `ADD-LATER.md` item 31:
+     1. Make a new `CRON_SECRET`, copied to the clipboard, never pasted in chat.
+     2. Save it in Vercel and redeploy.
+     3. Trigger the backup from the Terminal with the PowerShell command in §7.6, and read STATUS 200/401/503/500.
+   - **Then the restore test:**
+     1. Dave downloads one `.atsb` file from the R2 bucket.
+     2. `BACKUP_ENCRYPTION_KEY` must be in `.env.test` (§3.3).
+     3. Run `node scripts/restore-backup.ts <file> test-alice@example.com`. It restores into the TEST project only.
+     4. Compare row counts.
+   - Then Dave signs off test 6.
+2. **The Gate.** Ask Dave to sign off Phase 4, the +US$1 boost, and test 6. Then record "all 7 signed off, Gate passed" in `GUARDRAILS.md` and the spec.
+3. **After the Gate: connect Dave's real Google Calendar (batch C part 2, live step).**
+   - **Dave's setup:**
+     - A Google Cloud project in "testing" mode, with him as the only test user.
+     - An OAuth client whose redirect address is `https://around-the-sun-tau.vercel.app/settings/google/callback`.
+     - In Vercel: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `TOKEN_ENCRYPTION_KEY` (32 random bytes, base64). Then redeploy.
+   - **Then:** Settings → Connected accounts → Google, tick the calendars to read, approve. Check that it can't write anywhere except its own "Around the Sun" calendar.
+   - **Note:** Google's testing mode needs signing in again about every 7 days.
+4. **Batch D: money (Section 4).**
+   - **First message of that plan:** ask Dave for his old budget spreadsheet (business and personal; see memory `budget-spreadsheet-first`).
+   - **Research Bank Sync** (ADD-LATER 29) before planning: exact service, price, what access it asks for, consent and revoke. It's a new paid vendor, so it needs Dave's OK. CSV import stays as the free fallback.
+   - **Fold in ADD-LATER 18** (work mode, pay cycle, recent payday).
+   - **Xero** business dashboard: read-only, Starter tier, AUD 0.
+   - **Money agent rule:** it has no action that moves money; AUD 0 autonomous spending is enforced by the registry.
+5. **Still to come from the "everything else" plan** (`C:\Users\Spade\.claude\plans\tender-mixing-treasure-of-2fb72c90-….md`). Each gets a fresh plan:
+   - Gmail (read, reply, send, archive, unsubscribe; email to Dump)
+   - Food module
+   - Workouts (basic tick plus a source slot; Grow State only if it has a public API)
+   - calendar reminders for things due (the only notifications allowed)
+   - travel time (Maps, off by default)
+   - week view
+   - passkeys
+   - error boundaries per module
+   - QA
+   - **Superseded parts of that plan:**
+     - the "4 tabs + More menu" idea (now 5 tabs; a More menu will be needed once Food, Money, Workouts and Email exist)
+     - "Basiq" (now probably Bank Sync)
+     - three-level habit ticks (now done / not done)
+6. **Small open items:**
+   - ADD-LATER 30: move the backup cron to Vercel "Schedules". Not urgent; needs a short plan.
+   - Spec tidy-up (§3.5). It's a spec change, so it needs Dave's OK and a change-log line.
+   - **Optional, not approved:** put dated items that are still unsorted into the Dump's "Has a date" group (§3.7). Dave said "Okay, I got you", which isn't a yes. Only build it if he asks.
+
+---
+
+## 3. Known problems, gaps and loose ends
+
+### 3.1 Backups miss the work-block tables (real bug, affects test 6)
+
+- `src/lib/server/backup/format.ts` → `BACKUP_TABLES` lists 19 tables. It is **missing `work_series` and `work_blocks`** (migration 0016) and the three Google tables (0017).
+- `SCHEMA_VERSION` is still **12**, but the latest migration is **0017**. Its comment says to bump it with every migration.
+- **Why it matters:**
+  - Dave's roster (support-work shifts and his own blocks) isn't backed up.
+  - Worse, `tasks.block_id` has a foreign key to `work_blocks` (`tasks_block_own`). Restoring a backup that has any task tucked into a block will **fail** with "Could not restore tasks", because the blocks it points at aren't restored.
+- **Why the tests didn't catch it:** the "every table with personal data is in the backup" test in `tests/backup.test.ts` only checks a fixed list of 9 table names.
+- **Fix:** see §2 item 1. It's guardrail work, so plan it, test it, and record it in `GUARDRAILS.md`.
+
+### 3.2 The nightly backup has never run for real
+
+- The Vercel cron (`vercel.json`: `/api/cron/backup`, `0 16 * * *`) shows Active, but "Invocations: —".
+- Pressing Vercel's Run button didn't seem to do anything.
+- `CRON_SECRET` is saved in Vercel but can't be revealed, so it may need replacing to trigger the backup by hand.
+- Settings → Backups showed "Backups aren't set up yet". That's the `none` state: no `backup_runs` row yet.
+- Steps: `ADD-LATER.md` item 31, and §7.6 for the command.
+
+### 3.3 Backup secrets to confirm with Dave (don't ask for the values, only whether they exist)
+
+- **`BACKUP_ENCRYPTION_KEY`:** without it no backup can ever be opened, and Vercel can't show it again.
+  - Ask Dave whether he kept a copy in a safe place, as `.env.example` told him to.
+  - If not, make a new one before the restore test, save it in his password manager, put it in Vercel, and redeploy.
+  - It must also go in the local `.env.test` for `scripts/restore-backup.ts`. `.env.test` currently has only the three `TEST_SUPABASE_*` values.
+- **R2 key:** an R2 access key was shown in a chat on 30 Nov, and replacing (rotating) it was advised. It's unknown whether Dave did. If he made a new key, Vercel must have the new `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
+- **`backup_reader` password:** the read-only database login made by migration 0012. Its password is set by hand in the SQL editor (`alter role backup_reader with login password '…'`), and `BACKUP_DATABASE_URL` in Vercel must use it.
+
+### 3.4 Sign-offs still open
+
+- Phase 4 as a whole
+- the +US$1 boost
+- test 6
+
+`GUARDRAILS.md` has no rows for the D-0, D-1 and D-2 batches. They added no tables, no permissions and no agent actions (D-1's "Make this a habit" is the person's own action, `habitFromTask`), so nothing needed sign-off. Still, say so if Dave asks.
+
+### 3.5 Spec text that's out of date (needs Dave's OK to change; it's the master copy)
+
+- **Habits section:** `SPEC.md` still describes the **three-level tap box** (red ⅓, orange ⅔, green full). Since v0.10 a habit is **done or not done**: one tap fills the box in the accent colour, and older part-done ticks count as done.
+- **Nightly review step 1:** still says "same tick levels as Today".
+- **Money → Bank feed:** still says "decided: Basiq". Dave now prefers **Bank Sync** (ADD-LATER 29). This gets decided in the money plan.
+- **"Calendar and shifts":** says "Two-way sync". The built design reads the calendars you approve and writes only into the app's own "Around the Sun" calendar (v0.10).
+
+### 3.6 Small things noticed, not fixed
+
+- **App colours:** `static/manifest.webmanifest` still uses the old colours (`#1f2a44`). `src/app.html` uses `#05080d`. This is cosmetic (the splash/title-bar colour of the installed app).
+- **Seen once, never reproduced (batch A):** after picking a category, an item left To sort but didn't appear in the sorted list until a reload. The save had worked.
+- **Vercel notice:** Vercel says "Cron jobs" are being replaced by "Schedules" (ADD-LATER 30). The cron is still Active.
+- **Never checked on real devices:** iPhone, iPad and real Google sign-in. All local click-throughs were in the desktop app's browser, set to phone or iPad sizes.
+
+### 3.7 The open Dump question (no change agreed)
+
+- Dave asked why an item with a date (e.g. a Friday thing) still sat at the top of the Dump.
+- **The answer given:**
+  - The "Has a date" group only covers **sorted** items.
+  - An item still in **To sort** stays up top until its category is picked.
+  - A date the AI only *guessed* isn't a real due date until accepted (✓ Looks right).
+- **Offered:** move really-dated items into "Has a date" even while unsorted. Dave said "Okay, I got you": **not approved**. Don't build it unless he asks.
+
+---
+
+## 4. Dave: who he is and how to work with him
+
+### Who he is
+
+- Dave owns the project and is a **beginner**. The app is built around how he lives, for ADHD, creative and entrepreneurial people.
+- He's based in **Adelaide**: the app's default time zone is `Australia/Adelaide`, which is UTC+10:30 in summer.
+- His work: rostered **support-work shifts** plus **his own business**, so the money side needs business and personal.
+- **Devices:**
+  - a Windows PC (this machine)
+  - an iPhone, with the app installed from the live address
+  - an iPad Pro 12.9" (2019) in Chrome for nightly reviews
+  - he has mentioned a Mac too
+- He showed the app to his friend **Henry** (see §17).
+- **He runs several Claude chats at once** and names them. "Build Genesis" was the main build chat until 1 Dec; "Build Nexus" looks like the next one; "Add Later" collects wishes and did the 1 Dec review. They all work in the same folder and share the test project (§13 item 18).
+
+### How to talk to him
+
+- Plain language, step by step, assume no technical knowledge (this is in `CLAUDE.md`). Short sentences. Lists for anything he has to do, with exact clicks, file names and line numbers.
+- For anything he does himself (Supabase, Vercel, Cloudflare, Terminal), give **numbered steps** and say what he should see when it worked ("Success. No rows returned").
+- He's casual ("bro", "dude") and swears when something's frustrating. Stay calm, friendly and to the point. When something broke, say plainly what happened and what fixes it.
+- **He mostly sends voice notes.** They're long, run-on, and often contain several requests at once. Pull out every request, list them back briefly, and don't drop any. Common mishearings:
+
+| He says (dictated) | He means |
+|---|---|
+| "Basic" | **Basiq** (bank-feed service) |
+| "Bank Sync" | the bank-feed service he now wants instead of Basiq |
+| "Cloud fair" | **Cloudflare** (R2 backup storage) |
+| "Phil says ready" | probably "Still says Ready" (a Vercel deployment) |
+| "Build Genesis" | the name he gives the **main build chat**. He also runs an "add later" chat that only collects wishes |
+| "rejig / rearrange button" | the **↻ Re-sort** button in the Dump toolbar |
+| "tool stack", "toolbox stack" | the row of small icons on each item (quick tools) |
+| "the sorting icon", "categorize flashing button" | the pulsing **⇅** icon (needs a category) |
+| "bump over" | the **←** arrow that moves a Dump item into the day |
+| "sort it out button" | the voice dump's "Sort it out" button |
+| "compute", "quota", "my weekly limit" | his Claude usage limit |
+| "the frog" | the day's one main task (see the glossary) |
+
+### What he likes and wants
+
+- **Bigger batches:** one plan, one build, one test round, one sign-off. He hates approving every small step (memory `build-in-bigger-batches`). But the plan, guardrails, vendors and costs still need his explicit OK.
+- **To save his usage limit:** plan on Opus, build on Sonnet or Opus on low effort. Ask him to switch the model after a plan is approved.
+- **A clean UI:**
+  - icons over text, everything on one line on a computer (phones may wrap)
+  - **no pill shapes**
+  - things that need attention **glow or pulse**
+  - collapsible sections
+  - **wheel pickers** instead of dropdowns, except the category dropdown in edit boxes, which he asked to keep
+  - quick tools on items, with the **pen opening the full edit**
+- **Two looks:** Sci-fi (blue and orange) and Clean (white or near-black with sun orange), each dark and light. He likes the day-blocks strip and the habit squares. Showcase screenshots are taken in Clean.
+- **Cheap to run:** free tiers, a small AI model, and a hard spending cap. He also wants AI costs shown in **tokens**, not words.
+- **Wishes go in `ADD-LATER.md`:** when he says "add this to later", append it there and don't build it (memory `add-later-features`).
+
+### How things get done in practice
+
+- **Pushing:** you commit locally. Dave pushes with `git push` in the Terminal panel. Your own `git push` gets refused by the auto-mode safety check; don't retry it or work around it. `! git push` typed in chat does **not** run in the desktop app.
+- **Migrations:** Dave runs them by hand in Supabase → SQL Editor, on the test project first and then the real one (§9). Every push that has a migration must come with step-by-step "run this file on the real project" instructions. **If he reports "my data is gone" or "empty lists" after an update, it's almost certainly an unrun migration** (memory `run-migrations-on-real-db`).
+- **"It's not showing" after a push:** check the push happened (`git fetch` then `git status`), then that Vercel's newest deployment says **Ready**, then have him swipe the app fully closed and reopen it (Ctrl+Shift+R on a computer). "404: DEPLOYMENT_NOT_FOUND" on the phone means it saved an old version address: re-add the app from the main address (memory `live-app-refresh`).
+
+---
+
+## 5. The rules as they're applied in practice
+
+All of this comes from `CLAUDE.md`. This is how it has actually worked.
+
+- **Plan Mode for every feature or multi-step change.** A plan covers:
+  - goal and how we'll know it works
+  - files
+  - new dependencies or services
+  - costs
+  - risks
+  - how to undo it
+
+  Then **wait for Dave's OK**. "Yes, start building" or "Yes, plan batch X" are the usual approvals. Silence or "okay, I got you" is **not** approval.
+- **An approved plan covers that plan only.** Anything new (a vendor, a cost, a permission, extra scope) needs a new OK. Ideas from the "add later" chat only go into a batch when Dave says so.
+- **A guardrail isn't built until it's enforced in code, tested, and signed off by Dave.** Record each as rule → how it's enforced → test → sign-off in `GUARDRAILS.md`. Never say a protection is active when it isn't.
+- **Spec and guardrail changes** get a version, date and reason in the change log. `SPEC.md` is at v0.13 and `CLAUDE.md` at v0.2. Only Dave approves guardrail changes. `CLAUDE.md` hasn't changed since v0.2, so don't edit it without his OK.
+- **Made-up test data only** in development: Test Alice and Test Bob in the TEST project. Dave's real data lives only in the real project, which tests never touch (`tests/test-supabase.ts` refuses to run if `.env.test` points at the real project).
+- **Secrets** never go in chat, code, the repo, the spec or `CLAUDE.md`. They go only in Vercel's environment variables or the local `.env` / `.env.test`. When Dave must make a secret, give him a Terminal command that copies it straight to his clipboard. He pastes it into Vercel, never into chat.
+- **The Gate:** no real Google, email or bank account connects until all 7 safety tests pass and Dave signs off.
+- **AI spending:**
+  - Anthropic's console has a hard limit of **US$13/month** (about AUD 20).
+  - The app has its own monthly cap (Settings → AI spending): a quiet notice at 80%, and the AI pauses at 100% while everything else keeps working.
+  - "+US$1 this month" is the person's own two-step button, max 20 a month, and no agent can press it.
+  - Every call's cost is logged by feature (`ai_usage`).
+  - The model is `claude-haiku-5-5`. An unpriced model is refused.
+- **Every batch ends with:**
+  1. `npm run check`
+  2. the full test suite on the test project
+  3. a local click-through as Test Alice at phone size, and at 1280px or iPad size, in at least Sci-fi dark and Clean light
+  4. `GUARDRAILS.md`, `SPEC.md` and `ADD-LATER.md` updated
+  5. a clear commit message
+
+  Then tell Dave plainly what wasn't checked: real devices, real logins and the real email.
+
+---
+
+## 6. Accounts, services and secrets
+
+| Service | What | Notes |
+|---|---|---|
+| **GitHub** | `ddevilliers-code/around-the-sun`, branch `main` | Git user "Dave" with his GitHub **noreply** address (already in git config; never set his real email). The `gh` CLI is **not installed**. |
+| **Vercel** | Hosts the app; auto-deploys each push to `main` | Main address https://around-the-sun-tau.vercel.app. Server functions run in **Tokyo (`hnd1`)**, next to the database (`vite.config.ts`). One cron in `vercel.json` (nightly backup). Changing an environment variable needs a **Redeploy** to take effect. Saved secrets can't be revealed again. |
+| **Supabase** | Postgres and login. **Two projects** in Asia Pacific (the real one is ap-northeast-1, Tokyo) | `around-the-sun` = **real** (Dave's data). `around-the-sun-test` = **test** (Test Alice and Test Bob only). Login is the **magic link** email, using Supabase's default template: the free tier can't edit it and sends no code. **New sign-ups are switched off** in Supabase, and the app also passes `shouldCreateUser: false`. Redirect URLs are set for localhost and the Vercel address. |
+| **Anthropic console** | Claude API | US$13/month hard limit. API key "around-the-sun" with **no expiry** (Dave's choice), stored only in Vercel and the local `.env`. Model `claude-haiku-5-5`, priced in `src/lib/server/ai/pricing.ts` at US$0.10 in / US$0.50 out per million tokens (source dated 3 Nov 2026; check monthly). |
+| **Cloudflare R2** | Backup storage, free tier (10 GB) | Dave was guided to create bucket `around-the-sun-backups` with a key scoped to that bucket (read and write), plus an optional 90-day lifecycle rule. He reported "cloudflare done" on 30 Nov; the exact names haven't been checked. |
+| **Google Cloud** | Calendar sync (later Gmail and Maps) | **Not set up yet**, as far as is known. Needed only after the Gate. Dave declined a separate test Google account, so the live check uses his real account. |
+| **Bank Sync / Xero** | Money batch | Not set up. Bank Sync is a paid vendor and needs research plus Dave's OK. Xero is read-only, Starter tier, AUD 0. |
+
+### Environment variable *names* (never write the values anywhere)
+
+| Name | Where | What |
+|---|---|---|
+| `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `.env` (real), Vercel | Public by design; row-level security protects the data. `src/env.ts` refuses a secret key here. |
+| `ANTHROPIC_API_KEY` | `.env`, Vercel | Missing = AI off. |
+| `ANTHROPIC_MODEL` | Vercel (optional) | Default `claude-haiku-5-5`; must have a price in `pricing.ts`. |
+| `TEST_SUPABASE_URL`, `TEST_SUPABASE_PUBLISHABLE_KEY`, `TEST_SUPABASE_SECRET_KEY` | `.env.test` only | Test project. The secret key **only** ever goes here. |
+| `CRON_SECRET` | Vercel | Vercel sends it to `/api/cron/backup` as `Authorization: Bearer …`. |
+| `BACKUP_DATABASE_URL` | Vercel | Connection string for the **read-only** `backup_reader` login. |
+| `BACKUP_ENCRYPTION_KEY` | Vercel (+ `.env.test` for restores) | 32 random bytes, base64. **Without it, backups can't be opened.** |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Vercel | Cloudflare R2. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` | Vercel (after the Gate) | Missing = the Google button says it isn't set up. |
+| `RUN_LIVE_AI=1` | your shell, one-off | Switches on the optional real-AI test (costs well under 1 US cent; ask Dave first). |
+
+- **Local files:** the local `.env` holds the real project's two public values plus `ANTHROPIC_API_KEY`. `.env.test` holds the three `TEST_SUPABASE_*` values.
+- **Vercel:** Dave added the backup settings on 30 Nov. `CRON_SECRET` is confirmed present; the other values haven't been checked.
+- **App code:** only reads the variables declared in `src/env.ts` (public ones plus a few private server ones). Backup and cron variables are read through `process.env` in the cron route.
+
+---
+
+## 7. Working locally
+
+### 7.1 Commands
+
+| Command | What it does |
+|---|---|
+| `npm run check` | Type check (svelte-check). Must be 0 errors and 0 warnings. |
+| `npm test` | The full vitest suite against the **test** project (serial, one file at a time, 30 s per test). |
+| `npx vitest run tests/work.test.ts` | One test file. |
+| `node scripts/dev-test.ts` | The local app on **http://localhost:5174**, pointed at the **TEST** project. |
+| `node scripts/test-login.ts` (or `… bob`) | Prints a one-time login address for Test Alice (or Bob) on localhost:5174. Open it in the browser. No email is sent. |
+| `node scripts/seed-demo.ts` | **Wipes** Test Alice's own data (tasks, habits and ticks, timer runs, events, work blocks and repeats, goals, day plans, Google copies), then fills her with realistic made-up demo data: a frog, Dump items (sorted, dated, to sort), habits with 3 weeks of ticks, a goals ladder, a Tue/Wed/Thu "Support work" roster, two events and a work block. Test project only. |
+| `npm run seed:test` | Makes sure Test Alice and Test Bob exist in the test project. |
+| `node scripts/restore-backup.ts <file.atsb> <test-user-email>` | Restores a downloaded backup into the TEST project (needs `BACKUP_ENCRYPTION_KEY` in `.env.test`). |
+| `npm run build` | Production build (Vercel does this on push). |
+
+- Node is v26 and runs `.ts` scripts directly (`node scripts/x.ts`); there's no build step for scripts.
+- **Warning:** plain `npm run dev` (port 5173) uses `.env`, which is the **real** project with Dave's real data. Don't click around there with test data, and never seed it. Use `scripts/dev-test.ts` (port 5174) for all checks.
+
+### 7.2 Browser checks in the desktop app
+
+1. `preview_start` with name **`dev-test-project`** (from `.claude/launch.json`). It runs `scripts/dev-test.ts` on port 5174. If the server is already running from an earlier session it's reused.
+2. Run `node scripts/test-login.ts` and `navigate` to the printed address. You land on Today as Test Alice.
+3. Sizes used:
+   - phone `resize_window` 390×(tall, e.g. 1400) or the `mobile` preset
+   - iPad portrait 1024×1366 and landscape 1366×1024
+   - desktop 1280+
+
+   Reset to `desktop` when finished.
+4. To switch looks, go to Settings → Look: Clean dark, Clean light, Sci-fi dark, Sci-fi light. **Leave Test Alice on Sci-fi dark** afterwards.
+5. **Careful:** "Pause everything" sits right under the Look buttons in Settings. A tap after the page shifted once paused Test Alice; switch it back on if that happens.
+6. **Don't run the test suite and click through at the same time.** Both log in as Test Alice, a new login code cancels the previous one, and tests reset her data. After a suite run, re-run `node scripts/seed-demo.ts` if you want the demo data back.
+7. Full-page screenshots: a 390×1400 viewport at scale 1 gives a 780×2800 image.
+
+### 7.3 Running a migration (what Dave does)
+
+1. Supabase dashboard → pick the project (**`around-the-sun-test` first**) → **SQL Editor** → **New query**.
+2. Paste the whole migration file and press **Run**.
+3. Expect "Success. No rows returned". If there's an error, he pastes it back.
+4. Then the same on **`around-the-sun`** (real), right before or with the push that needs it.
+
+Tell him exactly which file(s), in order.
+
+### 7.4 Pushing (what Dave does)
+
+1. Terminal panel (or PowerShell in `C:\Around-The-Sun-Life-Planner`): `git push`.
+2. Vercel deploys in 1 to 2 minutes. Deployments → newest says **Ready**.
+3. Fully close and reopen the app on his phone.
+
+### 7.5 Reading Dave's own words from old chats
+
+Transcripts live at `C:\Users\Spade\.claude\projects\C--Around-The-Sun-Life-Planner\*.jsonl` (see §17). To pull just Dave's messages, run a small Python script with `PYTHONIOENCODING=utf-8` (Windows console encoding otherwise fails on arrows). It should:
+- read each line as JSON
+- keep `type == "user"`, skipping `isMeta` and `isSidechain`
+- take text blocks only (skip `tool_result`)
+- drop `<system-reminder>` blocks and continuation summaries
+
+### 7.6 Triggering the backup by hand (Terminal, PowerShell)
+
+To make a new `CRON_SECRET` on the clipboard (then paste it into Vercel → Settings → Environment Variables → `CRON_SECRET` → Edit, Save, then Redeploy):
+
+```powershell
+$s = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 40 | ForEach-Object { [char]$_ }); Set-Clipboard $s; "New secret copied to your clipboard (40 characters)."
+```
+
+To start the backup (it asks for the app address and the secret, so nothing is saved or shown):
+
+```powershell
+$u = Read-Host "App address (e.g. https://xxx.vercel.app)"; $s = Read-Host "CRON_SECRET (Ctrl+V)"; try { $r = Invoke-WebRequest -Uri "$($u.TrimEnd('/'))/api/cron/backup" -Headers @{ Authorization = "Bearer $s" } -UseBasicParsing -TimeoutSec 120; "STATUS $($r.StatusCode)"; $r.Content } catch { "STATUS $($_.Exception.Response.StatusCode.value__)"; $_.ErrorDetails.Message }
+```
+
+What the STATUS means:
+- **200:** ran (the message gives the counts)
+- **401:** the secret doesn't match Vercel's
+- **503:** one of the 7 backup settings is missing
+- **500:** it crashed, usually the database address or password, or R2
+
+---
+
+## 8. How the app is built: architecture map
+
+### 8.1 Stack
+
+- **App:**
+  - SvelteKit 3 with Svelte 5 **runes forced on** (`vite.config.ts`)
+  - TypeScript 6, Vite 8, Vitest 5
+  - `@sveltejs/adapter-vercel` in region `hnd1`
+- **Libraries:** `@supabase/ssr`, `@supabase/supabase-js`, `@anthropic-ai/sdk`, `postgres` (backup reader), `aws4fetch` (R2 uploads), and `@fontsource/*` (fonts bundled, no font service).
+- **No other libraries. Add a dependency only when it clearly earns its place, and justify it in the plan.**
+- **Import alias:** `#lib/*` → `src/lib/*` (`package.json` "imports"). Server code imports with the `.ts` extension, e.g. `#lib/server/tasks.ts`.
+- **PWA:**
+  - `static/manifest.webmanifest`
+  - `src/service-worker/index.ts`: caches only the app's own built files, never pages or data. The cache is named by version, so a new deploy replaces it once the app is fully reopened.
+- **Login flow:**
+  - `src/hooks.server.ts` builds a Supabase client **as the logged-in person** (cookies), never as admin, and confirms the user with `getUser()`.
+  - It also puts the `theme` and `look` cookies into `<html data-theme data-look>` (`src/app.html` placeholders `%around.theme%` / `%around.look%`), so the first paint has the right colours.
+
+### 8.2 Screens (routes)
+
+There are 5 bottom tabs (`src/routes/(app)/+layout.svelte`): **Today · Plan · Calendar · Habits · Goals**. The header has **Settings** (with a quiet backup-problem dot), **Safety** and **Log out**. A timer bar shows across all screens when a timer runs. The Plan tab shows the To-sort count as a glowing badge.
+
+| Route | What's on it | Server notes |
+|---|---|---|
+| `/` | Redirect → `/today` (or `/login`) | |
+| `/login`, `/auth/callback`, `/logout` | Magic-link login. The callback always ends at `/` or `/login?error=link` (can't be used to redirect elsewhere). It accepts `code` or `token_hash`+`type`. | `shouldCreateUser: false` |
+| `/today` | Day-blocks strip (one square per waking hour). **Fixed today** timeline with free gaps. **The frog** (glows until started; "feeds goal → …"). **Habits** grid by routine. **Work** blocks. **Also today** tasks (one line each: flag, timer, frog, back to Dump, pen, bin). **Done** (folded). Every section folds (remembered on the device). Two columns in landscape ≥1200px. | `taskActions`, `habitTickActions`, `workActions` |
+| `/plan` | **Left:** the day (Today or Tomorrow with `?day=tomorrow`), awake hours, events, "+ Add event", "+ Work", work blocks with tucked tasks, the frog, day tasks with a drag handle, and per-task buttons (⏱ timer, 🐸 frog, ½🐸 little frog, ⤓ tuck into block, ✏ edit, → move). Then the **load check** ("Big day" etc.). **Right: the Dump.** Toolbar: 🎤 voice, 📋 paste, ＋ add, ⇅ sort menu (8 orders), ↻ Re-sort (glows when out of order, greyed when in order), ✓ Accept all suggestions. Then To sort items (AI suggestions, pulsing ⇅ = needs a category, "?" = AI question), sorted items (← bump into the day, tick, title, quick tools: flag, 🏷 category, 📅 date + repeat, ⏱ time needed, ✏ full edit, 🗑), and a **"Has a date"** group. ≈ marks a possible duplicate. | `taskActions`, `planActions`, `workActions`, `voiceDump` (voice and paste share it) |
+| `/plan/review` | **Nightly review**: steps Check in → Sort new items → Leftovers → Plan tomorrow → Load check → Confirm. Mood, energy and sleep 1–5 plus sleep hours; habit ticks; sort new items one at a time (AI guess pre-picked); leftovers with Edit. Two columns ≥900px. | plus `checkin` |
+| `/review` | **Weekly review**: life balance per category (time logged, ticks, gut rating), check-ins, weight, possible duplicates, habit patterns ("make this a habit?", never auto), why goals were missed. | |
+| `/calendar` | Month grid. Bars for work blocks (shift/own), events, **dated tasks** (due, planned, ↻ coming repeats), and Google events ("G", once connected); up to 4 per day then "+N more". Tap a day for the list below: tick, flag, ✏ edit; "+ Work", "+ Event", "+ Task" (task dated for that day). | `taskActions`, `planActions`, `workActions` |
+| `/habits` | **Your habits** (routine, schedule, category, minutes; 4-week squares; % = days done ÷ days due), ✏ edit (incl. specific weekdays), switch off (keeps history) or delete (asks twice, the name must match). **Starter habits** toggles. **Add your own.** Each section folds. | |
+| `/goals` | The ladder by level (1 year, Quarter, Month…). + Add a goal; ✏ edit; 🎉 reached; missed (records why, sets a new date); let go. Progress bars never invent figures ("Nothing linked yet"). | |
+| `/settings` | Look (4 buttons) · **Pause all AI and syncs** · Categories (show/hide the 3 extras) · Awake hours (usual) · Work and pay (work mode, pay cycle, recent payday) · Food likes/dislikes · Backups (status) · Connected accounts (Google: list, approve, sync now, disconnect with 2 OKs) · AI spending (monthly cap, +US$1 this month). Every section folds. | `googleList/Approve/Confirm/Cancel/SyncNow/Disconnect`, `categoryHidden`, `appearance`, `theme`, `look`, `awake`, `work`, `food`, `pause`, `resume`, `aiCap`, `aiBoost` |
+| `/settings/google/start`, `/callback` | Google OAuth start and return, with a one-time `state` cookie check. | |
+| `/safety` | Activity log (everything agents did or tried), proposals waiting for your OK (confirm/reject/run), and the practice actions from Phase 2. | `practice`, `confirm`, `reject`, `run` |
+| `/timer` | Redirects to `/today`; holds the timer form actions. | |
+| `/dump` | 308 → `/plan` (the old Dump tab). | |
+| `/api/cron/backup` | The nightly backup (needs `Bearer CRON_SECRET`). | |
+
+**Form-action pattern:** pages post to `?${query}/actionName` (e.g. `?day=tomorrow/update`) so the Tomorrow view is kept after saving. The shared action sets are in `src/lib/server/task-actions.ts`: `taskActions`, `habitTickActions`, `planActions` and `workActions`. Each returns `{ message, undo }` or `fail(400, { message })`.
+
+### 8.3 Server modules (`src/lib/server/`)
+
+| File | Job |
+|---|---|
+| `tasks.ts` | `Task` type, `TASK_COLUMNS`, the `TaskResult` shape, `capture` (optional due date), `updateTask` (every field incl. repeat and estimate), `planToday`/`planOn`/`takeOffToday`, `crownFrog`/`crownLittleFrog`, `shiftRank`, `acceptSuggestion`/`acceptAllSuggestions`, `sortAndPlan`, `tick` (RPC `tick_task`, makes the next repeat), `remove` (soft delete), `undo`, `reorderDay`, `setCategoryHidden`, `calendarTasks` (D-2) |
+| `task-actions.ts` | The shared form-action sets (above) plus `loadCategories` / `loadCategoryUse` (for "most used") |
+| `habits.ts` | Habit CRUD, ticks (done = rating 3), starter library on/off, `deleteHabit` (needs the exact name), `dueRoutines`, `habitFromTask` (D-1: task → habit, task leaves the Dump, Undo) |
+| `plan.ts` | Today/tomorrow, `dayInfo` (awake hours per day), events CRUD + undo, `confirmDay` |
+| `work.ts` | Work blocks: `cleanBlock`, `ensureRoster` (creates repeat days 8 weeks ahead, `ROSTER_WEEKS`), `loadBlocks`, add/update/delete (one day or "this and later"), tick/untick (RPC `tick_work_block` sends unticked tucked tasks back to the Dump), `nestTask`/`unnestTask` (same day only) |
+| `goals.ts` | Ladder loading, add/update, reach/let go/undo, new date after a miss |
+| `timers.ts` | Start/stop/undo/remove runs, timing history, habit minutes |
+| `review.ts` | Nightly check-in, weekly review loading, balance ratings, finish week, dismiss suggestions, habit from a pattern |
+| `safety/registry.ts` | **The locked list of agents and actions** (§10) |
+| `safety/gate.ts` | **The one door** every agent action goes through (§10) |
+| `safety/user-controls.ts` | Only for the person's own clicks: confirm/reject/run proposals, pause/resume |
+| `safety/shared.ts` | `writeLog` (activity log), `isPaused` (kill switch; unreadable counts as paused) |
+| `ai/claude.ts` | `callClaude`: pause → cap (worst-case cost must fit) → call → cost log. `budget`, `addBoost` |
+| `ai/pricing.ts` | Model prices with source and date; `aiModel()` refuses unpriced models |
+| `ai/dump-sorter.ts` | `sortDump`: wraps untrusted text, a fixed JSON shape checked field by field (`validateSorted`), flags instruction-like text (`looksLikeInstructions`), max 8,000 characters |
+| `ai/apply.ts` | Turns AI suggestions into gate actions as the **dump** agent; "said" fields are filled only for voice/typed input, **never a paste** |
+| `backup/*` | `format.ts` (tables, AES-256-GCM, version tag, `prepareRestore`), `job.ts` (nightly run, read-back check, skips paused people), `live.ts` (R2 storage, postgres read-only source), `restore.ts`, `status.ts` (none / ok / problem; 36 h+ = problem) |
+| `google/*` | `client.ts` (OAuth and Calendar REST, a test hook `setGoogleForTests`), `crypto.ts` (AES-256-GCM token encryption), `state.ts`, `sync.ts` (connection, approve, pull, push, disconnect; `SYNC_WEEKS = 8`; `syncIfDue` every 15 minutes, called when pages load; there's no Google cron) |
+
+### 8.4 Shared helpers (`src/lib/`)
+
+`days.ts` (time zone, today, short dates) · `recurrence.ts` (task repeats daily/weekly/fortnightly/monthly/quarterly/yearly/days, `nextTaskDate`, `repeatDates` for the calendar, habit schedules, consistency) · `ranking.ts` (ranks, `nextRank` for the tap-to-cycle flag, `needsSorting`) · `dump-sort.ts` (8 sort orders saved on the device as `ats-dump-sort`, `splitDated`, `duplicateOf`, `applyFrozenOrder`) · `load-check.ts` (free time, plan to 80%, big day at 65%, 30-min labelled default) · `estimates.ts` (learned = median of the last 5 runs; runs over 12 h ignored) · `goals.ts` (levels, ladder rule, default dates, progress) · `habit-levels.ts` (done/not done, history states) · `habit-library.ts` (12 starter habits incl. Workout Mon–Fri 90 min) · `work.ts` (kinds shift/own/hybrid, repeats, block minutes, `shiftFrog`) · `day-blocks.ts` · `review.ts` · `categories.ts` (favourites, search) · `appearance.ts` (4 looks) · `wheel.ts` (5-minute steps) · `drag-order.ts` (drag handle) · `optimistic.ts` (`instant()` = update the screen before the server answers) · `timer-forms.ts` · `theme.css` (all colours, fonts and glow as CSS variables, per look and theme).
+
+### 8.5 Components (`src/lib/components/`)
+
+`TaskRow` (Today/Plan task line) · `SortRow` (Dump/To-sort row) · `QuickTools` (flag, category, date+repeat, time, pen, bin; pop-ups on their own line) · `RankFlag` (tap to cycle grey → red → yellow → green) · `CategoryPicker` (search + most used; `autoSubmit`) · `DateRepeat` (due date + Repeats wheel + weekday ticks) · `TaskEdit` (the one full edit box, incl. "Make this a habit"; `narrow` variant) · `FoldField` (a field folded under a one-line summary) · `Fold` (collapsible section, remembered) · `WheelPicker` (time/duration wheels) · `WheelSelect` (wheel for a list of options) · `HabitGrid`, `HabitTap`, `HabitRow`, `HabitForm` · `GoalCard`, `GoalForm` · `WorkBlock`, `WorkForm` · `EventForm` · `DayBlocks` · `TimerBar` · `VoiceDump` (browser speech recognition, words shown live, draft kept on the device, "Sort it out" stops recording first) · `SortChips` · `Notice` (message + Undo) · `Icon` (the SVG icon set).
+
+### 8.6 Look system
+
+- `<html data-look="sci-fi|clean" data-theme="dark|light">`. The values are saved on the profile (`look`, `theme`) and in cookies.
+- **Sci-fi:** Chakra Petch + IBM Plex Mono, cyan `#3FD8FF` / amber `#FFB547` on `#05080D` (dark), and `#0072A3` / `#C26100` on `#EEF3F6` (light). Corner brackets.
+- **Clean:** Inter Tight, white / near-black with sun orange `#E8590C` / `#FF7A3D`.
+- `.attention` = pulse and glow; it respects "reduce motion".
+- **Rules enforced by `tests/look.test.ts`:** no pill shapes, and no hard-coded colours outside `theme.css`.
+- Design source: the mock-up canvas (§17); memory `design-direction`.
+
+---
+
+## 9. Database and migrations
+
+### 9.1 Patterns every table follows
+
+- **Row-level security** is ON with "own rows only" policies.
+- **Grants:** new Supabase projects deny by default, so every migration grants exactly what's needed. **Column-level** update grants where only some fields may change, e.g. `categories.hidden` but not `name`.
+- **Links include the owner:** `foreign key (x_id, user_id) references x (id, user_id)`. That way nobody can point their row at someone else's.
+- **Soft delete:** `deleted_at` (tasks, events, blocks) gives Undo. Goals and habits keep their history (no delete grant), except habit delete, added in 0015 with a double confirm.
+- **Multi-step changes are one database function** (`security invoker`, `set search_path = ''`, execute granted to `authenticated` only), e.g. `tick_task`, `tick_work_block` and the proposal functions.
+- **`tables_without_rls()`** (0001) lets the tests prove every table has RLS.
+
+### 9.2 The migrations (`supabase/migrations/`)
+
+Dave reported running all of them on both projects. 0014–0017 were run on 30 Nov.
+
+| File | Adds |
+|---|---|
+| 0001_profiles | `profiles` + RLS, new-user trigger, `tables_without_rls()` |
+| 0002_profiles_grants | Grants (new projects deny by default) |
+| 0003_safety_core | `safety_settings` (kill switch `ai_paused`), `activity_log` (add-only), `proposals` + `confirm_/reject_/claim_/finish_proposal` (24 h expiry, claim once, owner only) |
+| 0004_core_tasks | `categories`, `tasks`, `profiles.time_zone` (default Australia/Adelaide), `crown_frog`, starter categories |
+| 0005_habits_repeats | `habits`, `habit_ticks`, task repeat columns, `tick_task` / `undo_tick_task` (exactly one next copy) |
+| 0006_events_plans | `events`, `day_plans`, usual wake/sleep, `crown_little_frog` |
+| 0007_goals | `goals`, `goal_misses`, ladder check, goal links on tasks and habits |
+| 0008_timers | `time_logs`, `start_timer`, `stop_timer` |
+| 0009_ai | `profiles.ai_monthly_cap_usd` (default 0 = AI off), `ai_usage` (add-only), `tasks.ai_suggestion` / `ai_estimate_minutes` / `source` |
+| 0010_ai_boost | `ai_cap_boosts`, `add_ai_boost` (US$1, this month, max 20) |
+| 0011_settings | `profiles.theme`, `work_mode`, `pay_cycle`, `pay_anchor`, `food_likes`, `food_dislikes` |
+| 0012_backups_review | Role **`backup_reader`** (select only, bypasses RLS, can only add to `backup_runs`; **password set by hand**, not in the file), `backup_runs`, `checkins`, `weekly_reviews`, `balance_ratings`, `suggestion_dismissals` |
+| 0013_look | `profiles.look` |
+| 0014_categories_order | `categories.hidden`, `starter_categories()` (15 + 3 hidden: Pets, Car & transport, Travel), `tasks.day_order` |
+| 0015_habit_delete | Habit delete policy |
+| 0016_work_blocks | `work_series`, `work_blocks`, `tasks.block_id` (FK `tasks_block_own`), `tick_work_block` |
+| 0017_google_calendar | `connections` (encrypted refresh token, approved calendars), `google_events`, `sync_links` |
+
+### 9.3 Rules for a new migration
+
+- **Numbering:** next is `0018_…`. One file per batch where possible, so Dave runs it once per project.
+- **Every new table needs:**
+  - RLS on with "own rows" policies
+  - grants
+  - owner-linked foreign keys
+  - a "Bob can't see or change Alice's" test (the `rls.test.ts` check covers RLS-on automatically)
+- **Every new table with personal data:**
+  - add it to `BACKUP_TABLES` in a safe restore order, and bump `SCHEMA_VERSION`
+  - `backup_reader` gets `select` automatically through default privileges in 0012. Check that holds.
+- **Avoid SQL reserved words as column names**, even inside `returns table (...)`. `position` broke 0014 once (Dave got "syntax error at or near position").
+- **The push instructions** must name the file and say "run on the real project before or with this push".
+
+---
+
+## 10. Safety system (the guardrails in code)
+
+### Risk levels (`registry.ts`)
+
+| Risk | Rule |
+|---|---|
+| `read` | Runs straight away and changes nothing. |
+| `in_app` | Runs straight away, logged and undoable, **only** inside the person's own app data. Approved for the dump agent in Phase 4. |
+| `change` | Becomes a proposal and needs **1 OK**. |
+| `destructive` | Delete, disconnect or money: needs **2 OKs**, the second by typing "confirm". |
+| `standing` | A repeating job approved once. Runs only while the approval covers exactly what it touches now; checked every time. |
+
+**Anything that reaches outside the app is never `in_app`.**
+
+### Agents and their actions
+
+The list is frozen at start-up. An agent's identity is fixed when its gate is made.
+
+- **`practice`** and **`practice_neighbour`**: test-only actions from Phase 2, which change nothing.
+- **`dump`:**
+  - `dump.add_to_sort` (in_app): adds to your own To sort. Fields you *said* are filled in for voice/typed input only, each one checked.
+  - `dump.add_event` (in_app): a fixed-time item onto your own in-app calendar.
+  - It has **no delete, send, email or money actions**.
+- **`calendar`:**
+  - `calendar.list` (read)
+  - `calendar.approve` (change)
+  - `calendar.pull` (read)
+  - `calendar.push` (standing: writes only into its own "Around the Sun" calendar)
+  - `calendar.disconnect` (destructive)
+
+### How a request goes through the gate (`gate.ts`)
+
+1. **Kill switch** first. Paused, or unreadable, means blocked and logged.
+2. **Known action, in this agent's own area?** Otherwise blocked and logged.
+3. **Standing job:** does the approval still cover it?
+4. **0 OKs needed:** run it and log done or failed. **Otherwise:** save a proposal and log "proposed".
+
+### The person's own controls
+
+- **Confirm, reject and run** live only in `user-controls.ts`, reached only from the person's clicks (the Safety page and Settings). Agents never get them.
+- **The database counts OKs:** owner only, next step only, before the 24-hour expiry, and a run can be claimed only once.
+
+### Where the kill switch is checked
+
+`safety_settings.ai_paused`, checked by:
+- the gate
+- every AI call
+- the nightly backup (paused people are skipped and logged)
+- Google sync
+
+Only the person can switch it back on.
+
+### Untrusted content
+
+- Pasted text, email and Google titles are **data, never instructions**.
+- Pasted text is wrapped and marked untrusted. Instruction-like text is flagged to the person ("⚠ This text contained instructions to the app. They were ignored.").
+- Any future email, recipe or bank module must reuse this and add planted-instruction tests (extends test 4).
+
+### Adding a new agent (money, email, food…)
+
+1. Give it its own agent id and a locked action list in `registry.ts`.
+2. Anything outside the app is `change` or `destructive`.
+3. **The money agent gets no action that moves money.**
+4. Add the "can't act outside its area" and "Bob can't" tests.
+5. Record each rule in `GUARDRAILS.md`.
+
+---
+
+## 11. Tests
+
+- **Where they run:** vitest runs against the **TEST** Supabase project over the network.
+- **Order:** test files run one at a time (`fileParallelism: false`), because they share Test Alice and Test Bob and a new login code cancels the previous one. Timeout is 30 s per test.
+- **Logging in:** tests log in like a real person (`signInAs` in `tests/test-supabase.ts` makes a one-time code with the admin client and verifies it). The permission checks run as the logged-in test user. The admin client is only for setting up data and for reading raw rows (e.g. to prove a stored key is encrypted).
+- **AI and Google:** both are **pretend** in tests (no cost, no Google account). `tests/ai-live.test.ts` is the only real-AI test. It's skipped unless `RUN_LIVE_AI=1`, so it shows as "1 skipped". Ask Dave before running it.
+
+**Test count history:**
+
+| When | Passing |
+|---|---|
+| Phase 1 | 19 |
+| Phase 2 | 42 |
+| 3a | 67 |
+| 3b | 104 |
+| 3c | 136 |
+| 3d | 163 |
+| 3e | 184 |
+| Phase 4 | 203 → 211 → 218 |
+| Section 1 | 230 |
+| Section 2 | 251 |
+| Plan/Dump | 260 |
+| Batch A | 272 |
+| Batch B | 279 |
+| Batch C1 | 297 |
+| Batch C2 | 311 |
+| D-2 | **322 passed, 1 skipped** |
+
+**Latest runs (1 Dec 2026, for this handoff):**
+- **Run 1 (13:14):** 321 passed, **1 failed**, 1 skipped. The failure was real: `google.test.ts` didn't clear `events` (see the quirks below). It's fixed, and `google.test.ts` then passed 12/12 on its own.
+- **Run 2 (13:27), and a re-run of three files:** random failures in `ai-dump`, `ai-injection` and `sorting` (5–6 tests, different ones each time). **Not a code problem:** another chat was running the full suite on the same test project at the same time, and both runs kept resetting Test Alice (§13 item 18).
+- **So:** no clean full run since the fix. The next chat should run `npm test` once, **when no other chat is testing**, and expect 322 passed, 1 skipped.
+
+**Test files** (`tests/`) and what they prove:
+- `rls` (test 7)
+- `safety` (tests 1, 2 and 5, plus the activity log)
+- `ai-budget` (test 3)
+- `ai-injection` (test 4)
+- `backup` (test 6)
+- `ai-boost`, `ai-dump` (said vs guessed; a paste never fills fields)
+- `auth-callback`, `no-secrets`
+- `tasks`, `habits`, `plan`, `goals` / `goals-logic`, `timers`, `estimates`, `load-check`, `recurrence`, `ranking`, `dump-sort`, `sorting`
+- `review`, `settings`, `look` (no pills, no stray colours, unpriced model refused)
+- `work` / `work-logic`, `google` (pretend Google; the key is encrypted; guardrails)
+- `batch-a`, `batch-b`, `batch-d0` (also D-2 repeat dates)
+- Helpers: `test-supabase.ts`, `ai-helpers.ts`
+
+**Known test quirks seen before:**
+- Something left switched on for Test Alice by a click-through (e.g. the "Pets" category) once broke a test. Tests now reset what they rely on.
+- A planted-event test once picked up other files' log entries. It was narrowed to the calendar agent.
+- **1 Dec 2026:** after `scripts/seed-demo.ts` gave Test Alice two app events, `google.test.ts` ("approving needs your OK…") failed: it expected exactly 1 write to the pretend Google and saw 2 or 3. The push copies app events as well as work blocks, and the test's clean-up didn't clear `events`. Fixed by adding `events` to its clean-up list. **Lesson:** every test must clear every table whose rows it counts, because click-throughs and the demo seed leave data behind.
+
+---
+
+## 12. Code conventions and patterns
+
+- **Tabs** for indentation in `.ts` and `.svelte` files. With the Edit tool, copy the exact tabs. Python scripts that edit files have used explicit `'\t'`.
+- **Svelte 5:**
+  - runes only: `$state`, `$derived`, `$props`, `$bindable`, `$effect`
+  - `$props.id()` for unique element ids
+  - no `animate:` directives inside snippets
+- **Forms:** `<form method="POST" action="?{query}/name" use:enhance={…}>`, mostly with `instant()` (`src/lib/optimistic.ts`) or a `SubmitFunction` that calls `update({ reset: false })`.
+- **Server functions return `TaskResult`:** `{ ok: true, message, undo? } | { ok: false, message }`. Everything that changes data offers **Undo** where possible.
+- **Input cleaning:** every server function checks its own input (titles, dates `YYYY-MM-DD`, ranks, UUIDs, minutes 1–1440). The database re-checks with constraints.
+- **Dates** are `YYYY-MM-DD` strings in the person's time zone (`todayIn(tz)`). Date maths is done in UTC on those strings (`recurrence.ts`).
+- **Never invent figures.**
+  - Estimates are always labelled: "you set", "learned from N runs", "estimate".
+  - Tasks with no time count as 30 min, labelled as an estimate.
+  - Progress shows "Nothing linked yet", not 0%.
+  - Prices show their source and date.
+- **Comments:**
+  - plain English, with *why* and who decided ("Dave, 30 Nov 2026")
+  - the batch name on new features ("batch D-2")
+- **The look:**
+  - all colours from `theme.css` variables (tested)
+  - square or small corners
+  - `.attention` for things that need you
+  - wheels instead of dropdowns (except category in edit boxes)
+  - every section foldable
+- **Sizing:**
+  - phone first; desktop on one line
+  - `@media (min-width: 900px)` gives bigger tap targets (~40 px)
+  - wide pages (Plan, Calendar, nightly review) max 72rem; others 52rem
+- **Commits:**
+  - one per batch (plus doc-only commits)
+  - message = what Dave will notice, in plain words
+  - end with the `Co-Authored-By` line the app asks for
+  - don't push (Dave does)
+
+---
+
+## 13. Gotchas and lessons learned
+
+1. **Unrun migration = empty screens.** The code treats a failed query as "no rows", so a missing column silently blanks lists (the 0016 incident, 30 Nov: "my dump is empty", with the Plan badge still showing 18).
+2. **New Supabase projects deny everything by default.** Every table and column needs explicit grants (commit `21a88ab`).
+3. **`position` is a reserved word** in a `returns table (...)` list (0014).
+4. **Vercel env changes** need a Redeploy. Secrets can't be revealed after saving, so to "know" one, replace it.
+5. **The Vercel cron Run button** is under the ⋯ on the cron row. "Invocations —" means it has never run.
+6. **PWA caching:** the phone keeps the old version until the app is fully closed. Old version addresses give `DEPLOYMENT_NOT_FOUND`.
+7. **`git push` from Claude is blocked** by the auto-mode classifier, and `! git push` typed in chat doesn't run in the desktop app. Dave pushes from the Terminal panel.
+8. **Login links:** a new login code cancels the previous one, so don't run tests and browser logins at the same time.
+9. **Supabase free tier email:** magic link only; the template can't be edited; no OTP code in the email.
+10. **The browser pane viewport** set with `resize_window` resets when the turn ends or the pane is resized. Set it again next turn. Take a screenshot before clicking by coordinates.
+11. **Python on Windows:** printing non-ASCII (→, ✓) to the console fails unless `PYTHONIOENCODING=utf-8`.
+12. **Phone overflow:** rows of icon buttons must wrap (`flex-wrap: wrap`), or they push the page wider (the Dump toolbar in D-0, the Plan day buttons in `ec34e23`).
+13. **Re-sort button:** it's greyed out when the Dump is already in order and glows when a flag or category change has made it out of order. That's by design (D-0).
+14. **The habit-tick "rating" column** still exists. Done = rating 3; older 1/2 ratings count as done.
+15. **Dump sort order** is saved per device (`localStorage` key `ats-dump-sort`).
+16. **The Google sync has no cron.** `syncIfDue` runs at most every 15 minutes when pages load.
+17. **Test isolation:** tests share Test Alice and Test Bob with click-throughs and `scripts/seed-demo.ts`. A test that counts rows must clear those tables first. The Google test was missing `events` until 1 Dec (§11). After a full test run, Alice's demo data is partly wiped; run `node scripts/seed-demo.ts` again before screenshots.
+18. **Only one chat at a time may use the test project.** Dave often has several chats open on this folder at once (1 Dec: "Build Genesis", "Build Nexus", "Add Later", plus an unrelated one). They all share one test project and one Test Alice. Two test runs, or a test run plus a click-through or `seed-demo.ts`, wipe each other's data.
+    - **What it looks like:** random failures, rows that vanish mid-test, and "Paused: the kill switch is on". If Alice's settings row is missing for a moment, the app treats the switch as on.
+    - **Before running tests or clicking through:**
+      1. Check `ListAgents` for other busy chats.
+      2. Check for running `vitest` processes, e.g. in PowerShell: `Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -match 'vitest' }`.
+      3. If one is running, wait, or ask Dave.
+    - **The same goes for git:** other chats may have uncommitted files in the folder, so commit only your own files.
+
+---
+
+## 14. What's built vs not built
+
+**Built (live unless noted):**
+- **Login:** magic link; sign-ups off.
+- **Safety core:** gate, proposals, kill switch, activity log, Safety page.
+- **Categories:** 15 + 3 hidden, search, most used, show/hide.
+- **Tasks:**
+  - capture, sort (rank flag + category), due dates, repeats (incl. specific weekdays)
+  - quantity, estimates (set, learned or AI), timers
+  - undo, soft delete
+  - drag to order the day
+- **The Dump on the Plan screen:**
+  - toolbar, 8 sort orders, Re-sort, To sort with AI suggestions, Accept all
+  - quick tools, "Has a date" group, ≈ duplicates
+- **Plan:** Today and Tomorrow; awake hours per day; events; load check (80% plan-to, big day, overloaded); frog and little frog.
+- **Nightly review** (6 steps, check-in) and **weekly review** (balance, weight, duplicates, habit patterns, missed-goal reasons).
+- **Habits:** routines, schedules (daily, times per week, specific days), allowance, done/not done, 4-week history, starter library, delete with double confirm, "Make this a habit".
+- **Goals:** ladder of 10 levels, links from tasks and habits, reached, missed, let go, progress.
+- **Work blocks:** shift, my work or hybrid; set times or a length; weekly, fortnightly or monthly repeats; delete one day or later ones; tuck tasks in; ticking a block returns unticked tucked tasks to the Dump; a shift stands in as the frog.
+- **Calendar tab:** month grid with blocks, events, dated tasks and repeat marks; + Work / + Event / + Task.
+- **AI:** voice dump and paste in (Haiku 5.5, server only), said vs guessed, untrusted paste flagged, spending cap + meter + boost, per-feature cost log.
+- **Look:** two looks × dark and light, day-blocks strip, habit squares, glow, no pills, wheel pickers, foldable sections, iPad sizing.
+- **Settings:** look, pause, categories, awake hours, work and pay, food likes, backups status, connected accounts, AI spending.
+- **Backups:** built, but not running live yet and missing tables (§3.1–3.3).
+- **Google Calendar sync:** built and tested with a pretend Google; **not connected** (after the Gate).
+
+**Not built yet:**
+- Gmail / email
+- the Food module (meal log, pantry, shopping list, recipes)
+- the Money module (budget, bank feed, CSV import, Xero, savings, investments, bills in the nightly review)
+- Workouts (Grow State link)
+- calendar reminders / due notifications
+- travel time (Maps)
+- week view
+- passkeys / MFA
+- a "More" menu (needed once more modules exist)
+- per-module error boundaries
+- the Food likes list being used anywhere (it's only stored)
+
+**Parked:** pay from shift hours; screen time.
+
+---
+
+## 15. History
+
+Dates are Adelaide time. Commit hashes are in `git log`.
+
+| Date | What |
+|---|---|
+| 24 Nov | `CLAUDE.md` v0.1 from the planning spec (guardrails adapted from Dave's earlier CEO-agent rules). |
+| 26 Nov | Phase 0 docs: `CLAUDE.md` v0.2 and `SPEC.md` v0.2 made to agree; local `SPEC.md` became the master copy. |
+| 28 Nov | **Phase 1** foundations (SvelteKit PWA, Supabase two projects, RLS, magic-link login, Vercel). Test 7 signed off. **Phase 2** safety core: tests 1, 2 and 5 signed off. **Phase 3a–3d**: tasks, Dump, Today, frog, habits, repeats, Plan screen, events, awake hours, load check, nightly review, goals. All signed off. Server moved to Tokyo. `ADD-LATER.md` started. |
+| 29 Nov | **3e**: timers, learned estimates, quantity. **Phase 3 complete.** Phone 404 fixed (main address). **Phase 4 AI**: voice dump, paste in, Haiku 5.5, spending cap, cost log, +US$1 boost; Dave's live-test fixes (Sort it out stops recording, Looks right / Accept all, compact rows). |
+| 29–30 Nov | The "everything else" plan (5 sections) and mock-ups. Dave picked two looks: Sci-fi (blue + orange) and Clean. |
+| 30 Nov | **Section 1** Core & Look and Settings. **Section 2** backups (R2), weekly review, check-ins. Sci-fi/Clean switch. **The Dump moved onto Plan** (tab removed). Spec v0.8 folded in ADD-LATER. **Batches A** (Dump rows, flag, categories, AI fills what you say, drag order), **B** (Habits tab, compact grid, delete habit, foldable Today), **C1** (work blocks, roster, Calendar tab; incident: 0016 not run on real → empty Dump, fixed by running it), **C2** (Google sync with a pretend Google, habits done/not done, four looks, wheels). **Tests 3 and 4 signed off** after live checks on the real app. Backup run tried and parked (ADD-LATER 31). **D-0** (Re-sort, Has a date, ≈, picker fix, wheels everywhere), **D-1** (quick tools, Make this a habit, Workout starter, folded edit fields), **D-2** (dated items on the Calendar, repeats in the date tool, iPad sizing). Henry showcase pages. |
+| 1 Dec | `ec34e23` (Plan buttons wrap, demo seed). This handoff, plus `scripts/dev-test.ts` and `scripts/test-login.ts`. Found the backup coverage gap (§3.1) and noted it in `GUARDRAILS.md`. Fixed the Google test's clean-up (it missed `events`). |
+
+---
+
+## 16. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Frog** | The day's one main task (🐸), done first. A rostered **shift** stands in as the frog when none is picked. |
+| **Little frog** | An optional second focus task (½🐸), sized to the day's capacity. |
+| **Dump** | Where everything lands (voice, paste, typed). Lives on the Plan screen's right side. |
+| **To sort** | Dump items still missing a category and/or rank (counted on the Plan badge). |
+| **Rank / flag** | Eisenhower-style rank: red time-sensitive → yellow important → green less important. Grey outline = unranked. Faint = AI guess. |
+| **Said vs guessed** | Fields Dave *said* in a voice/typed dump are filled in for real. AI guesses stay as suggestions until accepted. A paste never fills anything. |
+| **Has a date** | The Dump group for sorted items with a due date (they don't float to the top). |
+| **Re-sort (↻)** | Puts the Dump back in order after flag or category taps (which deliberately don't reorder it live). |
+| **≈** | A possible duplicate. Never merged without OK. |
+| **Load check** | Planned minutes vs free time (awake hours minus fixed events). Plan to 80%; "Big day" from 65%; overloaded above 80%. |
+| **Day-blocks strip** | One square per waking hour on Today: past, fixed, now, free. |
+| **Work block** | Time for work, with set times or just a length. Kinds: **shift** (someone else's hours), **my work** (self-employed), **hybrid**. Can repeat (the **roster**) and hold **tucked** tasks. |
+| **Nightly review** | The before-bed routine on Plan → Nightly review. |
+| **Weekly review** | The Sunday review at `/review`. |
+| **Agent** | A part of the app that acts for you through the **gate** (dump, calendar; later money, email, food). |
+| **Proposal** | An agent action waiting for your OK (1 for change, 2 for destructive). |
+| **Standing approval** | A repeating job (e.g. the Google push) approved once, running only within the same scope. |
+| **Kill switch** | "Pause all AI and syncs" in Settings. Stops agents, AI, syncs and backups. Only you can restart. |
+| **The Gate** | All 7 safety tests passed and signed off. Required before any real account connects. |
+| **Test Alice / Test Bob** | Made-up users in the test project (`test-alice@example.com`, `test-bob@example.com`). |
+| **Batch** | One plan + one build + one sign-off covering several features. |
+| **ADD-LATER** | Dave's wish list (`ADD-LATER.md`), built only when he says so. |
+
+---
+
+## 17. Where everything else lives
+
+**In the project root:**
+- `CLAUDE.md`: the rules
+- `SPEC.md`: the master spec, v0.13, with a change log
+- `GUARDRAILS.md`: rule → enforcement → test → sign-off, plus every phase's checks
+- `ADD-LATER.md`: the wish list, items 1–38
+- `HANDOFF.md`: this file
+
+**Claude's memory** (loads by itself): `C:\Users\Spade\.claude\projects\C--Around-The-Sun-Life-Planner\memory\` (index `MEMORY.md`).
+
+**Saved plans:** `C:\Users\Spade\.claude\plans\`
+- `tender-mixing-treasure-of-2fb72c90-….md`: the **"everything else" plan**. Its sections 3–5 are still the roadmap (with the superseded parts noted in §2).
+- `dreamy-swinging-quiche-of-6fece216-….md`: the D-2 plan.
+- `dazzling-bubbling-reef-of-173a58a1-….md`: Plan holds the Dump.
+- `add-two-to-dos-…-e9c6d5a5-….md`: Phase 1.
+- `y-magical-wozniak-of-04961d7f-….md`: Phase 0 docs.
+
+**Past chat transcripts:** `C:\Users\Spade\.claude\projects\C--Around-The-Sun-Life-Planner\`
+
+| Chat | Covers |
+|---|---|
+| `04961d7f…` (26 Nov) | Phase 0: spec and CLAUDE.md alignment |
+| `e9c6d5a5…` (28 Nov) | Phase 1 |
+| `173a58a1…` (28–30 Nov) | Phases 2–4, Sections 1–2, the Dump onto Plan |
+| `2fb72c90…` (29–30 Nov) | The design chat: the "everything else" plan and mock-ups |
+| `551d418e…` (30 Nov) | The "add later" collector chat, and the empty-Dump incident |
+| `6fece216…` (30 Nov–1 Dec) | Batches A to D-2, tests 3 and 4 signed off, backup troubleshooting, Henry pages, this handoff |
+
+**Design and showcase pages** (Claude artifacts, private until Dave shares them):
+- Mock-up canvas (the look decisions): https://claude.ai/artifact/Vdcua8Q6eZUQ4FjvHJPLVy
+- One-page overview for Henry: https://claude.ai/artifact/9w3BCyrmsWKGp9qyosqXx3
+- Screen-by-screen for Henry (Clean light, plus the four looks): https://claude.ai/artifact/HcTCtaKhzktHyaMk466Fww
+- The same as one HTML file: `henry-export/Around-the-Sun-for-Henry.html` (not committed; delete after sending)
+
+**Temporary folders don't last.** `C:\Users\Spade\AppData\Local\Temp\claude\…\scratchpad\` holds old helper scripts and screenshots from past chats. It can be wiped at any time, so anything worth keeping goes into the project (that's why `scripts/dev-test.ts` and `scripts/test-login.ts` now exist).
