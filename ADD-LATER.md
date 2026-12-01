@@ -177,8 +177,10 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **Q:** If tonight's run fails again, OK to plan this?
 42. **The AI spending cap fails safe** (guardrail). If the app can't read this month's AI spending, it currently counts it as $0 and lets the call through, and a cost that fails to save is never counted. Fix: "can't read it" = "cap reached", plus a test. Anthropic's US$13 limit still catches it today.
     - **Q:** OK to fix this together with the backup work (both are guardrails)?
+    - **Dave (1 Dec 2026): "Yes, add them."** Goes into the next build batch, with the backup fix (item 31). It's guardrail work: plan on Opus, record it in `GUARDRAILS.md` (test 3), and get Dave's sign-off.
 43. **"Couldn't load" instead of empty lists, plus a database update check.** A failed read shows a calm "Couldn't load your tasks. Nothing is lost." line, not an empty list. And the app checks whether the database has had every update run. If not, it shows: "Database update 0018 hasn't been run yet." This stops a repeat of the 30 Nov empty-Dump scare.
     - **Q:** Should the "update not run" banner show only in Settings, or across the top of every screen?
+    - **Dave (1 Dec 2026): "Yes, add them."** Goes into the next build batch, with the backup fix. The banner question gets settled in that plan. Suggestion: across the top of every screen, since it only ever shows when something's wrong. The update check itself needs a small database update (0018).
 44. **Security settings on the live site:**
     - don't allow the app inside other websites (stops clickjacking)
     - a content security policy
@@ -187,8 +189,10 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
     It's invisible in use.
     - **Q:** OK to add in the next small batch?
+    - **Dave (1 Dec 2026): "Yes, add them."** Goes into the next build batch, with the backup fix. Test that voice dump (microphone), login, fonts and the Google sign-in still work with the new settings.
 45. **"Update ready: tap to refresh."** One quiet line when a new version is out, so you don't have to fully close the app after a push.
     - **Q:** Top of the screen, or a dot on Settings?
+    - **Dave (1 Dec 2026): "Yes, add them."** Goes into the next build batch, with the backup fix. Where the line sits gets settled in that plan. Suggestion: one quiet line at the top of the screen.
 46. **A friendly error page** in the app's look, with "Try again" and "Go to Today", instead of the plain default page.
     - **Q:** Any wording you'd like?
 47. **Offline:**
