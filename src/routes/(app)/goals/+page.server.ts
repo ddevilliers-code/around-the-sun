@@ -3,11 +3,13 @@ import type { Actions, PageServerLoad } from './$types';
 import { GOAL_LEVELS, defaultTargetDate } from '#lib/goals.ts';
 import * as goals from '#lib/server/goals.ts';
 import { loadCategories } from '#lib/server/task-actions.ts';
+import { loadTracker } from '#lib/server/load.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
-	const [{ today, goals: all }, categories] = await Promise.all([goals.loadLadder(db), loadCategories(db)]);
+	const track = loadTracker();
+	const [{ today, goals: all }, categories] = await Promise.all([goals.loadLadder(db, track), loadCategories(db, track)]);
 
 	const open = all.filter((g) => g.status === 'active' || g.status === 'missed');
 	return {
@@ -23,7 +25,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		achievements: all
 			.filter((g) => g.status === 'reached')
 			.sort((a, b) => (b.achieved_at ?? '').localeCompare(a.achieved_at ?? '')),
-		letGo: all.filter((g) => g.status === 'let-go')
+		letGo: all.filter((g) => g.status === 'let-go'),
+		couldNotLoad: track.list
 	};
 };
 

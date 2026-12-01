@@ -13,6 +13,7 @@ import { linkableGoals } from '#lib/server/goals.ts';
 import { habitMinutesOn, habitRunsSince, timingHistory } from '#lib/server/timers.ts';
 import { DEFAULT_TIME_ZONE } from '#lib/days.ts';
 import { timeline } from '#lib/load-check.ts';
+import { loadTracker } from '#lib/server/load.ts';
 
 function utcWindow(now = Date.now()): [string, string] {
 	const day = (offset: number) => new Date(now + offset * 86_400_000).toISOString().slice(0, 10);
@@ -26,9 +27,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 	// lives, their "today" is within a day of today's date in UTC, so fetch a
 	// window around it and keep only their today (and this week for habits).
 	const [lo, hi] = utcWindow();
-	const [today, categories, nearby, habits, ticks, eventsNear, plansNear, profile, goals, timing, habitRuns] = await Promise.all([
+	const track = loadTracker();
+	const [today, categories, nearbyRead, habitsRead, ticks, eventsRead, plansRead, profile, goals, timing, habitRuns] = await Promise.all([
 		todayFor(db),
-		loadCategories(db),
+		loadCategories(db, track),
 		db
 			.from('tasks')
 			.select(TASK_COLUMNS)
@@ -37,7 +39,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.lte('planned_for', hi)
 			.returns<Task[]>(),
 		db.from('habits').select(HABIT_COLUMNS).eq('active', true).order('created_at').returns<Habit[]>(),
-		loadTicks(db, addDays(lo, -7), hi),
+		loadTicks(db, addDays(lo, -7), hi, track),
 		db.from('events').select(EVENT_COLUMNS).is('deleted_at', null).gte('day', lo).lte('day', hi).returns<EventRow[]>(),
 		db.from('day_plans').select('day, wake, sleep, confirmed_at').gte('day', lo).lte('day', hi),
 		db.from('profiles').select('usual_wake, usual_sleep, time_zone').maybeSingle(),
@@ -45,21 +47,26 @@ export const load: PageServerLoad = async ({ locals }) => {
 		timingHistory(db),
 		habitRunsSince(db, `${addDays(lo, -1)}T00:00:00Z`)
 	]);
-	const [blocks, google] = await Promise.all([loadBlocks(db, today, today, today), googleEventsFor(db, today, today)]);
-	const all = timing.apply((nearby.data ?? []).filter((t) => t.planned_for === today));
+	const [blocks, google] = await Promise.all([loadBlocks(db, today, today, today, track), googleEventsFor(db, today, today)]);
+	// A failed read is noted (shown as "Couldn't load… nothing is lost"), never just empty.
+	const nearby = track.rows(nearbyRead, 'tasks');
+	const habitRows = track.rows(habitsRead, 'habits');
+	const eventsNear = track.rows(eventsRead, 'events');
+	const plansNear = track.rows(plansRead, 'day plan');
+	const all = timing.apply(nearby.filter((t) => t.planned_for === today));
 	// Work blocks with set times sit alongside events (in the strip and the timeline).
 	const events = [
-		...(eventsNear.data ?? []).filter((e) => e.day === today),
+		...eventsNear.filter((e) => e.day === today),
 		...timedBlocks(blocks).map((b) => ({ ...b, title: `${b.title} (work)` })),
 		// Google events (read-only copies) count as fixed time too.
 		...google.filter((e) => e.starts && e.ends).map((e) => ({ ...e, starts: e.starts as string, ends: e.ends as string, title: `${e.title} (Google)` }))
 	];
-	const plan = (plansNear.data ?? []).find((p) => p.day === today);
+	const plan = plansNear.find((p) => p.day === today);
 	const wake = (plan?.wake ?? profile.data?.usual_wake ?? '07:00').slice(0, 5);
 	const sleep = (plan?.sleep ?? profile.data?.usual_sleep ?? '22:00').slice(0, 5);
 
 	// Habits due today, grouped into morning / midday / night.
-	const routines = dueRoutines(habits.data ?? [], ticks, today);
+	const routines = dueRoutines(habitRows, ticks, today);
 
 	const frog = all.find((t) => t.is_frog) ?? null;
 	const habitMinutes = habitMinutesOn(habitRuns, today, profile.data?.time_zone ?? DEFAULT_TIME_ZONE);
@@ -78,7 +85,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		shiftFrog: shiftFrog(blocks, !!frog)?.id ?? null,
 		done: all.filter((t) => !t.is_frog && t.done_at && !t.block_id),
 		routines,
-		hasHabits: (habits.data ?? []).length > 0,
+		hasHabits: habitRows.length > 0,
+		couldNotLoad: track.list,
 		timeline: events.length ? timeline(wake, sleep, events) : [],
 		// For the day-blocks strip.
 		wake,

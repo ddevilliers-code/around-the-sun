@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays } from '../recurrence.ts';
 import { cleanTitle, todayFor, type TaskResult } from './tasks.ts';
 
+import type { Tracker } from './load.ts';
 const ok = (message: string, undo?: { kind: 'event'; id: string }): TaskResult => ({ ok: true, message, undo });
 const no = (message: string): TaskResult => ({ ok: false, message });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -162,13 +163,14 @@ export async function undoRemoveEvent(supabase: SupabaseClient, id: string): Pro
 	return (data ?? []).length === 1 ? ok('Event brought back.') : no('Could not undo.');
 }
 
-export async function eventsOn(supabase: SupabaseClient, day: string): Promise<EventRow[]> {
-	const { data } = await supabase
+export async function eventsOn(supabase: SupabaseClient, day: string, track?: Tracker): Promise<EventRow[]> {
+	const { data, error } = await supabase
 		.from('events')
 		.select(EVENT_COLUMNS)
 		.eq('day', day)
 		.is('deleted_at', null)
 		.order('starts')
 		.returns<EventRow[]>();
+	if (track) return track.rows({ data, error }, 'events');
 	return data ?? [];
 }

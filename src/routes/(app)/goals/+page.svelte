@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
+	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import GoalCard from '#lib/components/GoalCard.svelte';
 	import GoalForm from '#lib/components/GoalForm.svelte';
 	import { shortDate } from '#lib/days.ts';
@@ -27,6 +28,7 @@
 
 <main>
 	<h1>Goals</h1>
+	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
 	{#if celebrating}

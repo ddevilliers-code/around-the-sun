@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_PUBLISHABLE_KEY } from '$app/env/public';
+import { SECURITY_HEADERS } from '#lib/server/security.ts';
 
 // Runs on every request: sets up a Supabase connection that acts as the
 // logged-in person (via their login cookie), never as an all-powerful admin.
@@ -10,7 +11,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 			getAll: () => event.cookies.getAll(),
 			setAll: (cookiesToSet, headers) => {
 				for (const { name, value, options } of cookiesToSet) {
-					event.cookies.set(name, value, { ...options, path: '/' });
+					// Batch E-0 (ADD-LATER 44): the login cookie is locked away from page
+					// scripts (httpOnly). The app has no browser-side Supabase client, so
+					// nothing in the page needs it, and a future bug couldn't leak your login.
+					event.cookies.set(name, value, { ...options, path: '/', httpOnly: true, sameSite: 'lax' });
 				}
 				event.setHeaders(headers);
 			}
@@ -27,8 +31,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const theme = event.cookies.get('theme') === 'light' ? 'light' : 'dark';
 	const look = event.cookies.get('look') === 'clean' ? 'clean' : 'sci-fi';
 
-	return resolve(event, {
+	const response = await resolve(event, {
 		filterSerializedResponseHeaders: (name) => name === 'content-range' || name === 'x-supabase-api-version',
 		transformPageChunk: ({ html }) => html.replace('%around.theme%', theme).replace('%around.look%', look)
 	});
+	for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
+	return response;
 };
+

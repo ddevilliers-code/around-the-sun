@@ -46,7 +46,14 @@ export interface Budget {
 	percent: number;
 	/** First of next month, when AI comes back on after a pause. */
 	resetsOn: string;
+	/**
+	 * False when this month's spending couldn't be read. The cap then counts as
+	 * reached: "can't tell" never means "$0 spent" (batch E-0, guardrail test 3).
+	 */
+	readable: boolean;
 }
+
+export const UNREADABLE_SPEND = "Couldn't check this month's AI spending, so the AI is paused for now. Everything else works.";
 
 export async function budget(supabase: SupabaseClient, now = new Date()): Promise<Budget> {
 	const month = monthStartIso(now).slice(0, 10);
@@ -55,6 +62,7 @@ export async function budget(supabase: SupabaseClient, now = new Date()): Promis
 		supabase.from('ai_usage').select('cost_usd').gte('at', monthStartIso(now)),
 		supabase.from('ai_cap_boosts').select('amount_usd').eq('month', month)
 	]);
+	const readable = !profile.error && !usage.error && !boosts.error && !!profile.data;
 	const baseCapUsd = Number(profile.data?.ai_monthly_cap_usd ?? 0);
 	// Boosts only top up an AI that's switched on; with a US$0 cap the AI stays off.
 	const boostUsd = baseCapUsd > 0 ? (boosts.data ?? []).reduce((a, r) => a + Number(r.amount_usd), 0) : 0;
@@ -66,8 +74,9 @@ export async function budget(supabase: SupabaseClient, now = new Date()): Promis
 		baseCapUsd,
 		boostUsd,
 		spentUsd,
-		percent: capUsd > 0 ? (spentUsd / capUsd) * 100 : 100,
-		resetsOn: next.toISOString().slice(0, 10)
+		percent: readable && capUsd > 0 ? (spentUsd / capUsd) * 100 : 100,
+		resetsOn: next.toISOString().slice(0, 10),
+		readable
 	};
 }
 
@@ -79,6 +88,7 @@ export async function budget(supabase: SupabaseClient, now = new Date()): Promis
  */
 export async function addBoost(supabase: SupabaseClient): Promise<{ ok: boolean; message: string }> {
 	const b = await budget(supabase);
+	if (!b.readable) return { ok: false, message: "Couldn't check this month's AI spending. Nothing was added." };
 	if (b.baseCapUsd <= 0) return { ok: false, message: 'Set a monthly cap first: with US$0 the AI is off.' };
 	const { error } = await supabase.rpc('add_ai_boost');
 	if (error) return { ok: false, message: 'Could not add it (at most 20 boosts a month).' };
@@ -96,8 +106,36 @@ async function logUsage(
 	supabase: SupabaseClient,
 	model: string,
 	row: { feature: string; input_tokens?: number; output_tokens?: number; cost_usd?: number; outcome: 'ok' | 'blocked' | 'failed' }
-) {
-	await supabase.from('ai_usage').insert({ model, ...row });
+): Promise<boolean> {
+	// One retry: a cost that isn't saved would never count towards the cap.
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const { error } = await supabase.from('ai_usage').insert({ model, ...row });
+		if (!error) return true;
+	}
+	return false;
+}
+
+/**
+ * A billed call's cost couldn't be saved, so the cap can no longer be trusted.
+ * CLAUDE.md §7: stop, log, tell the person, and only they can switch it back on.
+ * This only ever turns the pause ON; turning it off stays the person's own click
+ * (safety/user-controls.ts). Batch E-0, guardrail test 3.
+ */
+async function pauseForUnsavedCost(supabase: SupabaseClient, feature: string) {
+	await supabase
+		.from('safety_settings')
+		.update({ ai_paused: true, changed_at: new Date().toISOString() })
+		.not('user_id', 'is', null);
+	try {
+		await writeLog(supabase, {
+			agent: 'ai',
+			action: feature,
+			result: 'blocked',
+			detail: "An AI call's cost couldn't be saved, so everything was paused to keep the spending cap honest. Switch it back on in Settings when you're ready."
+		});
+	} catch {
+		// The pause above is what matters; the log may be unreachable for the same reason.
+	}
 }
 
 export async function callClaude(supabase: SupabaseClient, req: AiRequest, send: Sender = realSender): Promise<AiResult> {
@@ -122,6 +160,7 @@ export async function callClaude(supabase: SupabaseClient, req: AiRequest, send:
 
 	// 2. Monthly cap: refuse unless even the most expensive outcome fits.
 	const b = await budget(supabase);
+	if (!b.readable) return blocked(UNREADABLE_SPEND);
 	if (b.capUsd <= 0) return blocked('AI is off: no monthly cap set yet (Safety page).');
 	const worst = worstCaseUsd(model, req.system.length + req.user.length, req.maxTokens);
 	if (b.spentUsd + worst > b.capUsd) {
@@ -140,13 +179,14 @@ export async function callClaude(supabase: SupabaseClient, req: AiRequest, send:
 	// 4. Cost log (always, even if the answer is unusable: it was still billed).
 	const cost = costUsd(model, reply.inputTokens, reply.outputTokens);
 	const usable = reply.stopReason === 'end_turn';
-	await logUsage(supabase, model, {
+	const saved = await logUsage(supabase, model, {
 		feature: req.feature,
 		input_tokens: reply.inputTokens,
 		output_tokens: reply.outputTokens,
 		cost_usd: cost,
 		outcome: usable ? 'ok' : 'failed'
 	});
+	if (!saved) await pauseForUnsavedCost(supabase, req.feature);
 	if (!usable) {
 		return { ok: false, reason: reply.stopReason === 'refusal' ? 'The AI declined this one.' : 'The answer was cut short. Try a shorter dump.', blocked: false };
 	}

@@ -7,18 +7,20 @@ import { todayFor } from '#lib/server/tasks.ts';
 import * as habits from '#lib/server/habits.ts';
 import { loadCategories } from '#lib/server/task-actions.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
+import { loadTracker } from '#lib/server/load.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const today = await todayFor(db);
+	const track = loadTracker();
 	const [categories, list, ticks, goals] = await Promise.all([
-		loadCategories(db),
+		loadCategories(db, track),
 		db.from('habits').select(habits.HABIT_COLUMNS).order('created_at').returns<habits.Habit[]>(),
-		habits.loadTicks(db, weekStart(addDays(today, -27)), today),
+		habits.loadTicks(db, weekStart(addDays(today, -27)), today, track),
 		linkableGoals(db)
 	]);
-	const all = list.data ?? [];
+	const all = track.rows(list, 'habits');
 
 	const withStats = all.map((h) => {
 		const mine = ticks.filter((t) => t.habit_id === h.id);
@@ -39,7 +41,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		routines: ROUTINES,
 		library: HABIT_LIBRARY.map((item) => ({ ...item, on: byKey.get(item.key)?.active ?? false })),
 		active: withStats.filter((h) => h.active),
-		inactive: withStats.filter((h) => !h.active)
+		inactive: withStats.filter((h) => !h.active),
+		couldNotLoad: track.list
 	};
 };
 

@@ -4,8 +4,9 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { adminClient, ensureTestUsers, signInAs, type TestUser } from './test-supabase.ts';
-import { decryptBackup, encryptBackup, prepareRestore, SCHEMA_VERSION, BACKUP_TABLES, type Backup } from '../src/lib/server/backup/format.ts';
+import { adminClient, ensureTestUsers, signInAs, testEnv, type TestUser } from './test-supabase.ts';
+import { decryptBackup, encryptBackup, prepareRestore, SCHEMA_VERSION, BACKUP_TABLES, BACKUP_LEFT_OUT, type Backup } from '../src/lib/server/backup/format.ts';
+import { DB_VERSION } from '../src/lib/db-version.ts';
 import { memoryStorage, runNightlyBackup, backupKey, type BackupSource } from '../src/lib/server/backup/job.ts';
 import { readAllRows, restoreBackup } from '../src/lib/server/backup/restore.ts';
 import { backupStatus } from '../src/lib/server/backup/status.ts';
@@ -40,7 +41,7 @@ const normalise = (tables: Record<string, Record<string, unknown>[]>) =>
 async function seedAlice() {
 	const admin = adminClient();
 	const uid = ids.alice;
-	for (const t of ['time_logs', 'habit_ticks', 'tasks', 'events', 'goal_misses', 'habits', 'day_plans', 'checkins', 'balance_ratings', 'weekly_reviews']) {
+	for (const t of ['time_logs', 'habit_ticks', 'tasks', 'events', 'goal_misses', 'habits', 'day_plans', 'checkins', 'balance_ratings', 'weekly_reviews', 'work_blocks', 'work_series']) {
 		await admin.from(t).delete().eq('user_id', uid);
 	}
 	await admin.from('goals').delete().eq('user_id', uid).not('parent_id', 'is', null);
@@ -56,6 +57,12 @@ async function seedAlice() {
 	await admin.from('events').insert({ user_id: uid, title: 'Dentist', category_id: cats.Health, day: '2026-12-02', starts: '15:00', ends: '16:00' });
 	await admin.from('time_logs').insert({ user_id: uid, task_id: task, started_at: '2026-11-29T01:00:00Z', ended_at: '2026-11-29T01:25:00Z' });
 	await admin.from('checkins').insert({ user_id: uid, day: '2026-11-29', mood: 4, energy: 3, sleep_hours: 7.5, sleep_quality: 4 });
+	// Batch E-0: a roster, one of its days, and a task tucked into that block (the case
+	// that used to make a restore fail, because the blocks weren't backed up).
+	const series = (await admin.from('work_series').insert({ user_id: uid, kind: 'shift', title: 'Support work', category_id: cats.Work, starts: '09:00', ends: '17:00', every: 'weekly', weekdays: [2, 3], start_day: '2026-12-01' }).select('id').single()).data!.id;
+	const block = (await admin.from('work_blocks').insert({ user_id: uid, kind: 'shift', title: 'Support work', category_id: cats.Work, day: '2026-12-02', starts: '09:00', ends: '17:00', series_id: series }).select('id').single()).data!.id;
+	await admin.from('work_blocks').insert({ user_id: uid, kind: 'own', title: 'Website', category_id: cats.Work, day: '2026-12-03', minutes: 120 });
+	await admin.from('tasks').insert({ user_id: uid, title: 'Ask about leave', category_id: cats.Work, rank: 'important', block_id: block, planned_for: '2026-12-02' });
 }
 
 beforeAll(async () => {
@@ -116,11 +123,45 @@ describe('Guardrail 6: a backup restores correctly', () => {
 		expect(prepareRestore({ ...b, schema_version: SCHEMA_VERSION - 2 }, 'u1').schema_version).toBe(SCHEMA_VERSION);
 	});
 
-	it('every table with personal data is in the backup', async () => {
-		const { data } = await adminClient().rpc('tables_without_rls'); // reuse: any table here would already be flagged
-		expect(data).toEqual([]);
-		const names = BACKUP_TABLES.map((t) => t.name);
-		for (const t of ['tasks', 'habits', 'habit_ticks', 'goals', 'events', 'time_logs', 'checkins', 'activity_log', 'ai_usage']) expect(names).toContain(t);
+	it('the roster survives: work blocks, their repeats and tucked-in tasks are backed up and restored', async () => {
+		await seedAlice();
+		const storage = memoryStorage();
+		const now = new Date('2026-11-30T16:00:00Z');
+		await runNightlyBackup(testSource(), storage, key, now);
+		const { backup } = decryptBackup(Buffer.from(storage.files.get(backupKey(ids.alice, now))!), key);
+		expect(backup.tables.work_series).toHaveLength(1);
+		expect(backup.tables.work_blocks).toHaveLength(2);
+		expect(backup.tables.tasks.filter((t) => t.block_id)).toHaveLength(1);
+
+		const before = normalise(await readAllRows(adminClient(), ids.alice));
+		await adminClient().from('tasks').delete().eq('user_id', ids.alice);
+		await adminClient().from('work_blocks').delete().eq('user_id', ids.alice);
+		await adminClient().from('work_series').delete().eq('user_id', ids.alice);
+		await restoreBackup(adminClient(), backup, ids.alice);
+		expect(normalise(await readAllRows(adminClient(), ids.alice))).toEqual(before);
+	}, 120_000);
+
+	it("every table in the database that holds a person's rows is backed up, or left out on purpose with a reason", async () => {
+		// The database's own list of tables (from its API description), not a list typed
+		// into this test, so a new table can never be forgotten again (batch E-0).
+		const { url, secret } = testEnv();
+		const res = await fetch(`${url}/rest/v1/`, { headers: { apikey: secret, Authorization: `Bearer ${secret}`, Accept: 'application/openapi+json' } });
+		expect(res.status).toBe(200);
+		const defs = ((await res.json()) as { definitions: Record<string, { properties?: Record<string, unknown> }> }).definitions;
+		const personal = Object.entries(defs)
+			.filter(([name, d]) => name === 'profiles' || 'user_id' in (d.properties ?? {}))
+			.map(([name]) => name);
+		expect(personal.length).toBeGreaterThanOrEqual(25);
+		const backedUp = BACKUP_TABLES.map((t) => t.name);
+		const missing = personal.filter((t) => !backedUp.includes(t) && !(t in BACKUP_LEFT_OUT));
+		expect(missing).toEqual([]);
+		// And nothing is in both lists, and every reason is written down.
+		expect(backedUp.filter((t) => t in BACKUP_LEFT_OUT)).toEqual([]);
+		for (const reason of Object.values(BACKUP_LEFT_OUT)) expect(reason.length).toBeGreaterThan(10);
+	});
+
+	it('the backup version tag matches the database update the app needs', () => {
+		expect(SCHEMA_VERSION).toBe(DB_VERSION);
 	});
 });
 

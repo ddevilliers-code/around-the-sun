@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
+	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import WorkBlock from '#lib/components/WorkBlock.svelte';
 	import WorkForm from '#lib/components/WorkForm.svelte';
 	import EventForm from '#lib/components/EventForm.svelte';
@@ -58,6 +59,7 @@
 			<a class="today" href="/calendar">Today</a>
 		</nav>
 	</div>
+	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} base="?{query}" />
 
 	<div class="grid" role="grid" aria-label={monthName}>

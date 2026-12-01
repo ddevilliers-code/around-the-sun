@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { findLibraryHabit, isRoutine, ROUTINES } from '../habit-library.ts';
 import { addDays, habitDueOn, weekStart, type HabitRepeat } from '../recurrence.ts';
 import { todayFor, type TaskResult } from './tasks.ts';
+import type { Tracker } from './load.ts';
 
 export interface Habit {
 	id: string;
@@ -28,12 +29,13 @@ const no = (message: string): TaskResult => ({ ok: false, message });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Ticks from the start of the earliest week we need, up to today. */
-export async function loadTicks(supabase: SupabaseClient, from: string, to: string) {
-	const { data } = await supabase
+export async function loadTicks(supabase: SupabaseClient, from: string, to: string, track?: Tracker) {
+	const { data, error } = await supabase
 		.from('habit_ticks')
 		.select('habit_id, day, rating')
 		.gte('day', from)
 		.lte('day', to);
+	if (track) return track.rows({ data, error }, 'habit ticks');
 	return data ?? [];
 }
 

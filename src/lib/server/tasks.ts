@@ -7,6 +7,7 @@ import { isRank } from '../ranking.ts';
 import { addDays, isTaskRepeat, nextTaskDate, repeatDates, type TaskRepeat } from '../recurrence.ts';
 import { RANKS } from '../ranking.ts';
 import { stopIfTiming } from './timers.ts';
+import type { Tracker } from './load.ts';
 
 export interface Task {
 	id: string;
@@ -374,12 +375,13 @@ export interface CalendarTask {
  * Every dated task for the Calendar tab (batch D-2): due dates and planned days in the
  * window, plus the coming dates of repeating tasks. Only your own tasks (row-level security).
  */
-export async function calendarTasks(supabase: SupabaseClient, from: string, to: string): Promise<CalendarTask[]> {
+export async function calendarTasks(supabase: SupabaseClient, from: string, to: string, track?: Tracker): Promise<CalendarTask[]> {
 	const [due, planned, repeating] = await Promise.all([
 		supabase.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).gte('due_date', from).lte('due_date', to).returns<Task[]>(),
 		supabase.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).gte('planned_for', from).lte('planned_for', to).returns<Task[]>(),
 		supabase.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).not('repeat_kind', 'is', null).not('due_date', 'is', null).lte('due_date', to).returns<Task[]>()
 	]);
+	if (track) for (const r of [due, planned, repeating]) track.rows(r, 'tasks');
 	const out: CalendarTask[] = [];
 	const seen = new Set<string>();
 	const add = (task: Task, day: string, kind: CalendarTask['kind']) => {

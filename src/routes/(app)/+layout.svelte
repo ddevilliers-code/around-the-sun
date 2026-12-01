@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/state';
+	import { page, updated } from '$app/state';
 	import TimerBar from '#lib/components/TimerBar.svelte';
 	import type { LayoutProps } from './$types';
 
@@ -24,6 +24,15 @@
 		<form method="POST" action="/logout"><button class="link">Log out</button></form>
 	</nav>
 </header>
+
+{#if !data.db.ok}
+	<!-- Batch E-0: a missing database update shows as a clear to-do, not empty lists. -->
+	<p class="strip warn-strip" role="alert">{data.db.message}</p>
+{/if}
+{#if updated.current}
+	<!-- Batch E-0: a new version is out. One quiet line, no alert (the app is silent). -->
+	<button type="button" class="strip update-strip" onclick={() => location.reload()}>Update ready: tap to refresh</button>
+{/if}
 
 <TimerBar timer={data.timer} />
 
@@ -67,6 +76,12 @@
 	.small-links a[aria-current='page'] { color: var(--accent-text); }
 	.link { font: inherit; font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; background: none; border: none; padding: 0; cursor: pointer; white-space: nowrap; }
 	.content { padding-bottom: 5.5rem; }
+	.strip {
+		display: block; box-sizing: border-box; width: calc(100% - 2.5rem); max-width: 69.5rem; margin: 0 auto 0.5rem;
+		padding: 0.6rem 0.9rem; border-radius: var(--radius); font: inherit; font-size: 0.9rem; text-align: left;
+	}
+	.warn-strip { background: var(--danger-soft); border: 1px solid var(--danger); color: var(--text); }
+	.update-strip { background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent-text); cursor: pointer; min-height: 2.5rem; }
 	.tabs {
 		position: fixed; left: 0; right: 0; bottom: 0; z-index: 4;
 		display: grid; grid-template-columns: repeat(5, 1fr);

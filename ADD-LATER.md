@@ -101,7 +101,7 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
 28. ✅ *Built in batch D-0 (dated = has a due date).* **Calendar mark on dated items, and they stop rising to the top.** Items already pinned to a day on the calendar get a small calendar-tick icon next to them in the Dump. When Dave plans tomorrow from the Dump, a dated item marked important or time-sensitive shouldn't float to the top, since it already has its day. Instead, dated items sit in their own group, for example "Has a calendar date", apart from the ranked list.
 29. **Bank feed: Bank Sync instead of Basiq** (Dave, 30 Nov 2026). Dave isn't using Basiq any more; the bank feed is likely to come from Bank Sync, a paid service that does what we need. SPEC.md still says Basiq + CSV and isn't changed yet. Before the money batch: confirm the exact service, check its price, what access it asks for and how consent and revoking work, and get Dave's OK. It's a new paid vendor, so it needs its own approval and has to fit the cost rules. CSV import stays as the free fallback.
 30. **Move the nightly backup from Vercel "Cron jobs" to "Schedules"** (30 Nov 2026). Vercel shows a notice that Cron jobs are being replaced by Schedules. The existing cron job is still Active and runs nightly, so this isn't urgent. It changes how the backup is started, so it needs a short plan and Dave's OK; check Vercel's migration guide then.
-31. **Finish guardrail test 6 (backups)** (Dave, 30 Nov 2026: do this tomorrow). Where it stands:
+31. **Finish guardrail test 6 (backups)** *(1 Dec 2026: the missing-tables gap is fixed in batch E-0; the real run, the restore test and the sign-off are still to do)* (Dave, 30 Nov 2026: do this tomorrow). Where it stands:
     - The cron job is Active (4pm UTC), but it has never run ("Invocations: —"), and pressing Vercel's Run did nothing.
     - The app's Settings → Backups still says "Backups aren't set up yet".
     - `CRON_SECRET` is a protected value in Vercel and can't be revealed.
@@ -175,13 +175,13 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
 41. **Backup: a fallback scheduler.** If Vercel's free cron still won't run the nightly backup by itself, start it from Supabase's built-in scheduler (`pg_cron`, free) instead. The same scheduler could later send reminders (item 60). It's a new moving part, so it gets its own plan with the backup fix (item 31).
     - **Q:** If tonight's run fails again, OK to plan this?
-42. **The AI spending cap fails safe** (guardrail). If the app can't read this month's AI spending, it currently counts it as $0 and lets the call through, and a cost that fails to save is never counted. Fix: "can't read it" = "cap reached", plus a test. Anthropic's US$13 limit still catches it today.
+42. ✅ *Built in batch E-0 (1 Dec 2026).* **The AI spending cap fails safe** (guardrail). If the app can't read this month's AI spending, it currently counts it as $0 and lets the call through, and a cost that fails to save is never counted. Fix: "can't read it" = "cap reached", plus a test. Anthropic's US$13 limit still catches it today.
     - **Q:** OK to fix this together with the backup work (both are guardrails)?
     - **Dave (1 Dec 2026): "Yes, add them."** Goes into the next build batch, with the backup fix (item 31). It's guardrail work: plan on Opus, record it in `GUARDRAILS.md` (test 3), and get Dave's sign-off.
-43. **"Couldn't load" instead of empty lists, plus a database update check.** A failed read shows a calm "Couldn't load your tasks. Nothing is lost." line, not an empty list. And the app checks whether the database has had every update run. If not, it shows: "Database update 0018 hasn't been run yet." This stops a repeat of the 30 Nov empty-Dump scare.
+43. ✅ *Built in batch E-0 (1 Dec 2026).* **"Couldn't load" instead of empty lists, plus a database update check.** A failed read shows a calm "Couldn't load your tasks. Nothing is lost." line, not an empty list. And the app checks whether the database has had every update run. If not, it shows: "Database update 0018 hasn't been run yet." This stops a repeat of the 30 Nov empty-Dump scare.
     - **Q:** Should the "update not run" banner show only in Settings, or across the top of every screen?
     - **Dave (1 Dec 2026): "Yes, add them."** Goes into the next build batch, with the backup fix. The banner question gets settled in that plan. Suggestion: across the top of every screen, since it only ever shows when something's wrong. The update check itself needs a small database update (0018).
-44. **Security settings on the live site:**
+44. ✅ *Built in batch E-0 (1 Dec 2026).* **Security settings on the live site:**
     - don't allow the app inside other websites (stops clickjacking)
     - a content security policy
     - lock the login cookie away from page scripts
@@ -190,7 +190,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     It's invisible in use.
     - **Q:** OK to add in the next small batch?
     - **Dave (1 Dec 2026): "Yes, add them."** Goes into the next build batch, with the backup fix. Test that voice dump (microphone), login, fonts and the Google sign-in still work with the new settings.
-45. **"Update ready: tap to refresh."** One quiet line when a new version is out, so you don't have to fully close the app after a push.
+45. ✅ *Built in batch E-0 (1 Dec 2026).* **"Update ready: tap to refresh."** One quiet line when a new version is out, so you don't have to fully close the app after a push.
     - **Q:** Top of the screen, or a dot on Settings?
     - **Dave (1 Dec 2026): "Yes, add them."** Goes into the next build batch, with the backup fix. Where the line sits gets settled in that plan. Suggestion: one quiet line at the top of the screen.
 46. **A friendly error page** in the app's look, with "Try again" and "Go to Today", instead of the plain default page.

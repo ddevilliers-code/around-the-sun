@@ -169,11 +169,18 @@
 	</Fold>
 
 	<Fold key="settings-ai-spending" title="AI spending">
-		<p>
-			This month: <strong>US${data.ai.spentUsd.toFixed(4)}</strong> of US${data.ai.capUsd.toFixed(2)}
-			{#if data.ai.capUsd > 0}({Math.floor(data.ai.percent)}%){/if}
-		</p>
-		{#if data.ai.capUsd <= 0}
+		{#if !data.ai.readable}
+			<!-- Batch E-0: never show a made-up $0 when the spending can't be read. -->
+			<p class="small warn">Couldn't check this month's AI spending, so the AI is paused for now. Everything else works. Reload to try again.</p>
+		{:else}
+			<p>
+				This month: <strong>US${data.ai.spentUsd.toFixed(4)}</strong> of US${data.ai.capUsd.toFixed(2)}
+				{#if data.ai.capUsd > 0}({Math.floor(data.ai.percent)}%){/if}
+			</p>
+		{/if}
+		{#if !data.ai.readable}
+			<!-- message above -->
+		{:else if data.ai.capUsd <= 0}
 			<p class="small">AI is off. Set a monthly cap to switch it on: use the same figure as the hard limit in Anthropic’s console.</p>
 		{:else if data.ai.percent >= 100}
 			<p class="small warn">Cap reached: AI is paused until {data.ai.resetsOn}. Everything else works as normal.</p>

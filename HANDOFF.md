@@ -49,23 +49,20 @@
 
 ## 1. Where things stand
 
-As of 1 Dec 2026, about 13:00 Adelaide time.
+As of 1 Dec 2026, about 16:30 Adelaide time (after batch E-0, built in the "Build Nexus" chat).
 
 ### Built and live
 
 - **Live app:** https://around-the-sun-tau.vercel.app. This is the main address Dave gave on 28 Nov; confirm in Vercel → Settings → Domains if in doubt. Never use an old one-off Vercel version address.
-- **Live code:** the newest pushed commit is `cc4ea78` (batch D-2). Vercel auto-deploys every push to `main`.
+- **Live code:** the newest pushed commit is `cdda89a` (handoff notes; the newest app change that's live is `ec34e23`). Vercel auto-deploys every push to `main`.
 - **In use:** Dave uses the live app every day, with his own tasks, on his iPhone (installed app). He'll do nightly reviews on a 12.9" iPad Pro (2019) in Chrome.
 - **Real data:** it's in the real Supabase project (`around-the-sun`). **No outside account (Google, email, bank) is connected.** That only happens after the Gate (§2).
 
 ### Done locally, not pushed yet
 
-- `ec34e23`: the Plan day buttons wrap at phone width, plus `scripts/seed-demo.ts` (demo data for Test Alice, test project only). It has no migration.
-- The handoff commit made with this file:
-  - `HANDOFF.md`
-  - `scripts/dev-test.ts` and `scripts/test-login.ts`, the local test helpers. They were moved out of a temporary folder so they can't get lost.
-  - a one-line test fix in `tests/google.test.ts` (§11)
-  - the backup gap (§3.1) noted in `GUARDRAILS.md` (test 6 row) and `ADD-LATER.md` (item 31)
+- **Batch E-0** (one commit, 1 Dec 2026): backups fixed, the AI cap fails safe, "Couldn't load… nothing is lost", the database update check, security settings, and "Update ready". §2 item 1 has the details.
+  - **It has a migration: `supabase/migrations/0018_db_version.sql`.** Dave must run it in Supabase → SQL Editor, on `around-the-sun-test` first and then on `around-the-sun`, **before** he pushes.
+  - Until it's run, the app shows a red strip at the top: "Database update 0018 hasn't been run on this project yet. Nothing is lost". That's the new check doing its job.
 - **Dave pushes.** He runs `git push` in the desktop app's Terminal panel, or in PowerShell from `C:\Around-The-Sun-Life-Planner`.
 
 ### Not tracked by git (on purpose)
@@ -77,7 +74,10 @@ As of 1 Dec 2026, about 13:00 Adelaide time.
 ### Checks
 
 - **Type check:** `npm run check` gives 0 errors and 0 warnings (1 Dec 2026).
-- **Test suite:** **322 passed, 1 skipped, 0 failed** (1 Dec 2026, 13:49, a clean run with no other chat testing). Details in §11.
+- **Test suite:** **340 passed, 1 skipped, 1 failed** (1 Dec 2026, about 16:15, after batch E-0).
+  - The one failure is `batch-e0`'s "the TEST project has had every update run".
+  - It fails until Dave runs `0018` on the test project, then it passes.
+  - Details in §11.
 
 ### Work by other chats on 1 Dec (committed locally by that chat)
 
@@ -159,15 +159,38 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
-1. **The next build batch: the backup fix plus four review fixes.** Dave agreed this scope on 1 Dec ("Yes, add them"). It still needs **one plan in Plan Mode, on Opus, and his OK before any code**. Items 1a and 1b are guardrail work, recorded in `GUARDRAILS.md` and signed off by Dave. The batch probably needs **one migration, `0018`** (for 1c, plus a table-list function if 1a's coverage test uses one). Bump `SCHEMA_VERSION` to match the newest migration. Details and code pointers are in `REVIEW-2026-12-01.md` §3.2–3.5 and ADD-LATER 42–45.
-   - **1a. Fix the backup coverage gap (§3.1), then finish safety test 6 (ADD-LATER 31).** Guardrail work.
-     - **Plan the backup fix:**
-       - Add `work_series` then `work_blocks` to `BACKUP_TABLES`, both before `tasks`: a block points at its series, and `tasks.block_id` points at a block.
-       - Decide with Dave what to do about the Google tables (`connections`, `google_events`, `sync_links`). Recommendation: leave out `connections`, which holds the encrypted Google key and is better re-connected than restored, and `google_events`/`sync_links`, which are copies of Google data and get rebuilt by a sync. Document that choice in `GUARDRAILS.md`.
-       - Bump `SCHEMA_VERSION` from 12 to the newest migration number: 17 now, or 18 if this batch adds `0018`.
-       - Make the coverage test check the database's real list of tables, so it can't drift again. For example, a read-only database function (like `tables_without_rls()` in 0001) lists every public table with a `user_id` column, and the test fails if any table is neither backed up nor on a written "left out on purpose" list.
-       - Add a restore test with a task tucked into a block.
-     - **Then the real run.** Ask Dave what Settings → Backups says now: the nightly cron is due at 16:00 UTC, which is 02:30 in Adelaide. If it still says "Backups aren't set up yet", follow the steps in `ADD-LATER.md` item 31:
+1. **Batch E-0: built 1 Dec 2026, waiting for Dave's steps and sign-off.**
+   - **The plan:** Dave approved it. It's saved in `C:\Users\Spade\.claude\plans\concurrent-nibbling-heron-of-da67b50a-a951-456b-b5b4-783c5ea63cc7.md`.
+   - **1a. Backups cover everything** (test 6).
+     - `work_series` and `work_blocks` are now in `BACKUP_TABLES`, both before `tasks`.
+     - **Left out on purpose:** the three Google tables and `backup_runs`. They're listed with reasons in `BACKUP_LEFT_OUT`, and Dave approved this with the plan.
+     - **Version tag:** `SCHEMA_VERSION` now equals `DB_VERSION` (`src/lib/db-version.ts`, now 18).
+     - **The coverage test reads the database's own table list:** the test project's API description, fetched with its secret key. A new table can't be forgotten again.
+     - **Different from the plan:** that table list replaced the planned `user_data_tables()` database function. So `0018` only adds `app_db_version()`.
+   - **1b. The AI cap fails safe** (test 3).
+     - If this month's spending, the boosts or the cap can't be read, the cap counts as reached (`budget().readable`).
+     - If a billed call's cost can't be saved after one retry, the app turns on Pause everything and logs why (`pauseForUnsavedCost` in `ai/claude.ts`).
+     - The Settings meter says "Couldn't check" instead of showing $0.
+     - The tests use `breakTable()` in `tests/ai-helpers.ts`, which fakes an outage on one table.
+   - **1c. "Couldn't load… nothing is lost", with Try again.**
+     - It's on Today, Plan, Calendar, Habits, Goals and the nightly review (`loadTracker()` in `src/lib/server/load.ts`, and `LoadProblem.svelte`).
+     - **Still treated as empty:** a failed background read (weekly-review extras, logs).
+     - **Database update check:** `app_db_version()` (from 0018) is compared with `DB_VERSION`. If the database is behind, a red strip shows across the top of every screen.
+     - **Every future migration must replace `app_db_version()` with its own number and bump `DB_VERSION`** (§9.3).
+   - **1d. Security settings.**
+     - A content security policy (`csp` in `vite.config.ts`): everything from `'self'`, `frame-ancestors 'none'`, inline styles allowed.
+     - Safety headers (`src/lib/server/security.ts`, applied in `hooks.server.ts`).
+     - `httpOnly` login cookies.
+     - **Checked locally:** login, fonts, the voice dump (microphone allowed), every screen in both looks, no console errors.
+   - **1e. "Update ready: tap to refresh":** one quiet line at the top. It uses `updated` from `$app/state`, which checks every 10 minutes and whenever the app comes back to the front. Not seen live yet, because a new version only exists after a push.
+   - **Dave's steps, in order:**
+     1. Run `0018` on the test project, then on the real one (§7.3).
+     2. Run `git push`, wait for Vercel to say Ready, then fully close and reopen the app once.
+     3. Check the real app: no red strip. After the next push, "Update ready" should appear.
+     4. **Real backup run** (below).
+     5. **Restore test** (below).
+     6. **Sign-offs:** test 6, the test 3 fail-safe addition, Phase 4, and the +US$1 boost.
+   - **The real backup run (test 6, ADD-LATER 31).** First ask Dave two yes/no questions (never the values): did he keep `BACKUP_ENCRYPTION_KEY`, and did he replace the R2 key (§3.3)? Ask Dave what Settings → Backups says now: the nightly cron is due at 16:00 UTC, which is 02:30 in Adelaide. If it still says "Backups aren't set up yet", follow the steps in `ADD-LATER.md` item 31:
        1. Make a new `CRON_SECRET`, copied to the clipboard, never pasted in chat.
        2. Save it in Vercel and redeploy.
        3. Trigger the backup from the Terminal with the PowerShell command in §7.6, and read STATUS 200/401/503/500.
@@ -177,20 +200,7 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
        3. Run `node scripts/restore-backup.ts <file> test-alice@example.com`. It restores into the TEST project only.
        4. Compare row counts.
      - Then Dave signs off test 6.
-   - **1b. ADD-LATER 42: the AI spending cap fails safe** (guardrail, test 3 row).
-     - **The problem:** `budget()` in `src/lib/server/ai/claude.ts` treats a failed `ai_usage` read as $0 spent, and `logUsage()` never checks its insert error.
-     - **The fix:** unreadable spending counts as "cap reached", and a cost that couldn't be saved pauses the AI.
-     - Add tests for both.
-   - **1c. ADD-LATER 43: "Couldn't load… nothing is lost" plus Try again, instead of empty lists.**
-     - There are about 57 `.data ?? []` reads.
-     - **Plus a database update check:** the app knows its newest migration, and shows a banner if the database is behind. That would have explained the 30 Nov "my Dump is empty" scare. This is the part that needs `0018`.
-     - Where the banner sits gets settled in the plan; the suggestion is a strip across the top of every screen.
-   - **1d. ADD-LATER 44: security settings on the live site.**
-     - headers: `frame-ancestors 'none'` / X-Frame-Options, a CSP (SvelteKit's `kit.csp`), Referrer-Policy, X-Content-Type-Options, and Permissions-Policy (`microphone=self` for the voice dump)
-     - `httpOnly` on the Supabase login cookies (there's no browser-side Supabase client)
-     - **Re-test:** the voice dump, login, fonts and the Google sign-in flow
-   - **1e. ADD-LATER 45: an "Update ready: tap to refresh" line** (SvelteKit's version check). Where it sits gets settled in the plan; the suggestion is a quiet line at the top.
-2. **The Gate.** Ask Dave to sign off Phase 4, the +US$1 boost, and test 6. Then record "all 7 signed off, Gate passed" in `GUARDRAILS.md` and the spec.
+2. **The Gate.** Ask Dave to sign off Phase 4, the +US$1 boost, test 6, and the test 3 fail-safe addition from E-0. Then record "all 7 signed off, Gate passed" in `GUARDRAILS.md` and the spec.
 3. **After the Gate: connect Dave's real Google Calendar (batch C part 2, live step).**
    - **Dave's setup:**
      - A Google Cloud project in "testing" mode, with him as the only test user.
@@ -231,10 +241,12 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
 
 ## 3. Known problems, gaps and loose ends
 
-### 3.1 Backups miss the work-block tables (real bug, affects test 6)
+### 3.1 Backups missed the work-block tables (FIXED in batch E-0, 1 Dec 2026)
 
-- `src/lib/server/backup/format.ts` → `BACKUP_TABLES` lists 19 tables. It is **missing `work_series` and `work_blocks`** (migration 0016) and the three Google tables (0017).
-- `SCHEMA_VERSION` is still **12**, but the latest migration is **0017**. Its comment says to bump it with every migration.
+Kept for history. The fix is in §2 item 1a. What's left for test 6 is the real run and the restore (§3.2, §3.3).
+
+- `src/lib/server/backup/format.ts` → `BACKUP_TABLES` listed 19 tables. It was **missing `work_series` and `work_blocks`** (migration 0016) and the three Google tables (0017).
+- `SCHEMA_VERSION` was still **12**, but the latest migration was **0017**.
 - **Why it matters:**
   - Dave's roster (support-work shifts and his own blocks) isn't backed up.
   - Worse, `tasks.block_id` has a foreign key to `work_blocks` (`tasks_block_own`). Restoring a backup that has any task tucked into a block will **fail** with "Could not restore tasks", because the blocks it points at aren't restored.
@@ -618,17 +630,22 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 | 0015_habit_delete | Habit delete policy |
 | 0016_work_blocks | `work_series`, `work_blocks`, `tasks.block_id` (FK `tasks_block_own`), `tick_work_block` |
 | 0017_google_calendar | `connections` (encrypted refresh token, approved calendars), `google_events`, `sync_links` |
+| 0018_db_version | `app_db_version()` (returns 18): the app's database update check (batch E-0). **Not run yet on either project** as of 1 Dec 2026, 16:30 |
 
 ### 9.3 Rules for a new migration
 
-- **Numbering:** next is `0018_…`. One file per batch where possible, so Dave runs it once per project.
+- **Numbering:** next is `0019_…`. One file per batch where possible, so Dave runs it once per project.
+- **The database update number (batch E-0).** Every migration from `0019` on must:
+  - end by replacing `public.app_db_version()` with its own number (copy the function from `0018_db_version.sql`)
+  - bump `DB_VERSION` in `src/lib/db-version.ts` to match; the backup version tag follows automatically
+  - `tests/batch-e0.test.ts` checks that the newest migration sets that number. It looks for a file called `<number>_db_version.sql`, so adjust the test if the file is named differently.
 - **Every new table needs:**
   - RLS on with "own rows" policies
   - grants
   - owner-linked foreign keys
   - a "Bob can't see or change Alice's" test (the `rls.test.ts` check covers RLS-on automatically)
 - **Every new table with personal data:**
-  - add it to `BACKUP_TABLES` in a safe restore order, and bump `SCHEMA_VERSION`
+  - add it to `BACKUP_TABLES` in a safe restore order, or to `BACKUP_LEFT_OUT` with a reason (the backup test fails otherwise)
   - `backup_reader` gets `select` automatically through default privileges in 0012. Check that holds.
 - **Avoid SQL reserved words as column names**, even inside `returns table (...)`. `position` broke 0014 once (Dave got "syntax error at or near position").
 - **The push instructions** must name the file and say "run on the real project before or with this push".
@@ -729,7 +746,8 @@ Only the person can switch it back on.
 | Batch B | 279 |
 | Batch C1 | 297 |
 | Batch C2 | 311 |
-| D-2 | **322 passed, 1 skipped** |
+| D-2 | 322 passed, 1 skipped |
+| E-0 | **340 passed, 1 skipped**, plus 1 that fails until `0018` is run on the test project |
 
 **Latest runs (1 Dec 2026, for this handoff):**
 - **Run 1 (13:14):** 321 passed, **1 failed**, 1 skipped. The failure was real: `google.test.ts` didn't clear `events` (see the quirks below). It's fixed, and `google.test.ts` then passed 12/12 on its own.
@@ -879,6 +897,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 29–30 Nov | The "everything else" plan (5 sections) and mock-ups. Dave picked two looks: Sci-fi (blue + orange) and Clean. |
 | 30 Nov | **Section 1** Core & Look and Settings. **Section 2** backups (R2), weekly review, check-ins. Sci-fi/Clean switch. **The Dump moved onto Plan** (tab removed). Spec v0.8 folded in ADD-LATER. **Batches A** (Dump rows, flag, categories, AI fills what you say, drag order), **B** (Habits tab, compact grid, delete habit, foldable Today), **C1** (work blocks, roster, Calendar tab; incident: 0016 not run on real → empty Dump, fixed by running it), **C2** (Google sync with a pretend Google, habits done/not done, four looks, wheels). **Tests 3 and 4 signed off** after live checks on the real app. Backup run tried and parked (ADD-LATER 31). **D-0** (Re-sort, Has a date, ≈, picker fix, wheels everywhere), **D-1** (quick tools, Make this a habit, Workout starter, folded edit fields), **D-2** (dated items on the Calendar, repeats in the date tool, iPad sizing). Henry showcase pages. |
 | 1 Dec | `ec34e23` (Plan buttons wrap, demo seed). This handoff, plus `scripts/dev-test.ts` and `scripts/test-login.ts`. Found the backup coverage gap (§3.1) and noted it in `GUARDRAILS.md`. Fixed the Google test's clean-up (it missed `events`). |
+| 1 Dec (afternoon) | **Batch E-0** ("Build Nexus" chat, plan approved by Dave): backups now cover the roster, with the Google tables left out on purpose and a coverage test against the database's own table list; the AI cap fails safe; "Couldn't load… nothing is lost" on the main screens; the database update check (`0018`, strip across the top); a content security policy, safety headers and `httpOnly` login cookies; "Update ready: tap to refresh". 340 passed, 1 skipped, 1 waiting on `0018`. Not pushed; `0018` not run yet. |
 
 ---
 

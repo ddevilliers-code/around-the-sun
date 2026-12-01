@@ -3,6 +3,7 @@
 	import { instant } from '#lib/optimistic.ts';
 	import { fade } from 'svelte/transition';
 	import Notice from '#lib/components/Notice.svelte';
+	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import { rankLabel } from '#lib/ranking.ts';
 	import SortChips from '#lib/components/SortChips.svelte';
 	import HabitGrid from '#lib/components/HabitGrid.svelte';
@@ -36,6 +37,7 @@
 		<li>Load check</li>
 		<li>Confirm</li>
 	</ol>
+	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
 	<div class="cols">

@@ -16,6 +16,7 @@ import { linkableGoals } from '#lib/server/goals.ts';
 import { budget } from '#lib/server/ai/claude.ts';
 import { sortDump, type DumpSource } from '#lib/server/ai/dump-sorter.ts';
 import { applySuggestions } from '#lib/server/ai/apply.ts';
+import { loadTracker } from '#lib/server/load.ts';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -26,35 +27,40 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const which: 'today' | 'tomorrow' = url.searchParams.get('day') === 'tomorrow' ? 'tomorrow' : 'today';
 	const day = which === 'today' ? today : tomorrow;
 
-	const [categories, info, events, onDay, open, habits, ticks, timing, goals, ai, used, blocks, profile, google] = await Promise.all([
-		loadCategories(db),
+	const track = loadTracker();
+	const [categories, info, events, onDayRead, openRead, habitsRead, ticks, timing, goals, ai, used, blocks, profile, google] = await Promise.all([
+		loadCategories(db, track),
 		dayInfo(db, day),
-		eventsOn(db, day),
+		eventsOn(db, day, track),
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).eq('planned_for', day).returns<Task[]>(),
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).returns<Task[]>(),
 		db.from('habits').select(HABIT_COLUMNS).eq('active', true).returns<Habit[]>(),
-		loadTicks(db, weekStart(day), day),
+		loadTicks(db, weekStart(day), day, track),
 		timingHistory(db),
 		linkableGoals(db),
 		budget(db),
 		loadCategoryUse(db),
-		loadBlocks(db, day, day, today),
+		loadBlocks(db, day, day, today, track),
 		db.from('profiles').select('work_mode').maybeSingle(),
 		googleEventsFor(db, day, day)
 	]);
 
-	const dayTasks = timing.apply(onDay.data ?? []);
+	// A failed read is noted (shown as "Couldn't load… nothing is lost"), never just empty.
+	const onDay = track.rows(onDayRead, 'tasks for the day');
+	const open = track.rows(openRead, 'Dump');
+	const habitRows = track.rows(habitsRead, 'habits');
+	const dayTasks = timing.apply(onDay);
 	// The Dump: same as the Dump screen's ranked list (sorted items not on today or later).
-	const dump = timing.apply(open.data ?? [])
+	const dump = timing.apply(open)
 		.filter((t) => (!t.planned_for || t.planned_for < today) && !needsSorting(t))
 		.sort(compareDump);
 	// Unsorted items (To sort) show in the Dump column too, marked "needs sorting".
-	const unsorted = timing.apply(open.data ?? [])
+	const unsorted = timing.apply(open)
 		.filter((t) => (!t.planned_for || t.planned_for < today) && needsSorting(t))
 		.sort((a, b) => a.created_at.localeCompare(b.created_at));
 
 	// Load check: unfinished tasks on the day + time allowances of habits due that day.
-	const dueHabits = (habits.data ?? []).filter((h) =>
+	const dueHabits = habitRows.filter((h) =>
 		habitDueOn(h, day, ticks.filter((t) => t.habit_id === h.id && t.day >= weekStart(day)).map((t) => t.day))
 	);
 	// Work blocks with set times count like fixed events; length-only blocks are planned time.
@@ -94,7 +100,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		dump,
 		unsorted,
 		habitCount: dueHabits.length,
-		check
+		check,
+		couldNotLoad: track.list
 	};
 };
 

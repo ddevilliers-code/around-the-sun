@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays, weekday } from '../recurrence.ts';
 import { isWorkKind, isWorkRepeat, seriesDays, type Series, type WorkKind } from '../work.ts';
 import type { TaskResult } from './tasks.ts';
+import type { Tracker } from './load.ts';
 
 const ok = (message: string): TaskResult => ({ ok: true, message });
 const no = (message: string): TaskResult => ({ ok: false, message });
@@ -113,10 +114,10 @@ export async function ensureRoster(supabase: SupabaseClient, from: string, to: s
 }
 
 /** Your blocks between two days (repeats filled in first), earliest first. */
-export async function loadBlocks(supabase: SupabaseClient, from: string, to: string, today: string): Promise<Block[]> {
+export async function loadBlocks(supabase: SupabaseClient, from: string, to: string, today: string, track?: Tracker): Promise<Block[]> {
 	const horizon = addDays(today, ROSTER_WEEKS * 7);
 	await ensureRoster(supabase, from, to < horizon ? to : horizon);
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from('work_blocks')
 		.select(BLOCK_COLUMNS)
 		.is('deleted_at', null)
@@ -124,6 +125,7 @@ export async function loadBlocks(supabase: SupabaseClient, from: string, to: str
 		.lte('day', to)
 		.order('day')
 		.order('starts', { nullsFirst: false });
+	if (track) return track.rows({ data, error }, 'work blocks') as Block[];
 	return (data ?? []) as Block[];
 }
 

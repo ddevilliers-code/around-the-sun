@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Fold from '#lib/components/Fold.svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import HabitForm from '#lib/components/HabitForm.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { PageProps } from './$types';
@@ -33,6 +34,7 @@
 
 <main>
 	<h1>Habits</h1>
+	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
 	<Fold key="habits-your-habits" title="Your habits">

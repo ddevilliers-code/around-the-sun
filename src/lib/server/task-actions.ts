@@ -4,6 +4,7 @@ import * as tasks from './tasks.ts';
 import * as habits from './habits.ts';
 import * as plan from './plan.ts';
 import * as work from './work.ts';
+import type { Tracker } from './load.ts';
 
 type Handler = (event: RequestEvent) => Promise<unknown>;
 
@@ -122,7 +123,8 @@ export async function loadCategoryUse(db: RequestEvent['locals']['supabase']) {
 	return (data ?? []) as { category_id: string | null }[];
 }
 
-export async function loadCategories(db: RequestEvent['locals']['supabase']) {
-	const { data } = await db.from('categories').select('id, name, hidden').order('position');
+export async function loadCategories(db: RequestEvent['locals']['supabase'], track?: Tracker) {
+	const { data, error } = await db.from('categories').select('id, name, hidden').order('position');
+	if (track) return track.rows({ data, error }, 'categories');
 	return data ?? [];
 }

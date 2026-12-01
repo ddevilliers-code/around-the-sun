@@ -13,6 +13,29 @@ export function pretendAi(answer: unknown, tokens = { input: 1000, output: 500 }
 	return { send, calls };
 }
 
+/**
+ * The same logged-in client, but one table "fails" for the given operations
+ * (e.g. select, insert), as in a brief database outage. Everything else is real.
+ */
+export function breakTable(client: SupabaseClient, table: string, ops: string[]): SupabaseClient {
+	const failing = { data: null, error: { message: 'Pretend outage (test).' }, count: null, status: 503 };
+	const chain: unknown = new Proxy(() => {}, {
+		get: (_t, prop) => (prop === 'then' ? (ok: (v: unknown) => unknown) => Promise.resolve(failing).then(ok) : () => chain)
+	});
+	return new Proxy(client, {
+		get(target, prop, receiver) {
+			if (prop !== 'from') return Reflect.get(target, prop, receiver);
+			return (name: string) => {
+				const real = target.from(name);
+				if (name !== table) return real;
+				return new Proxy(real, {
+					get: (r, p, rcv) => (typeof p === 'string' && ops.includes(p) ? () => chain : Reflect.get(r, p, rcv))
+				});
+			};
+		}
+	});
+}
+
 export async function resetAi(userId: string, capUsd: number) {
 	const admin = adminClient();
 	await admin.from('ai_usage').delete().eq('user_id', userId);

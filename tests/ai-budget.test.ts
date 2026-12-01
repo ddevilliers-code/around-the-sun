@@ -6,7 +6,7 @@ import { adminClient, ensureTestUsers, signInAs, type TestUser } from './test-su
 import { budget, callClaude } from '../src/lib/server/ai/claude.ts';
 import { costUsd } from '../src/lib/server/ai/pricing.ts';
 import { setPaused } from '../src/lib/server/safety/user-controls.ts';
-import { logRows, pretendAi, resetAi, usageRows } from './ai-helpers.ts';
+import { breakTable, logRows, pretendAi, resetAi, usageRows } from './ai-helpers.ts';
 
 let ids: Record<TestUser, string>;
 let alice: SupabaseClient;
@@ -88,6 +88,50 @@ describe('Guardrail 3: the spending cap blocks calls once reached', () => {
 		expect(await usageRows(bob)).toEqual([]);
 		const forged = await bob.from('ai_usage').insert({ user_id: ids.alice, feature: 'x', model: 'x', cost_usd: 5, outcome: 'ok' });
 		expect(forged.error).not.toBeNull();
+	});
+
+	// Batch E-0 (ADD-LATER 42): the cap fails SAFE.
+	it("if this month's spending can't be read, the cap counts as reached: nothing is called", async () => {
+		const broken = breakTable(alice, 'ai_usage', ['select']);
+		const b = await budget(broken);
+		expect(b.readable).toBe(false);
+		expect(b.percent).toBe(100);
+		const ai = pretendAi({});
+		const r = await callClaude(broken, req(), ai.send);
+		expect(r).toMatchObject({ ok: false, blocked: true });
+		expect(ai.calls).toHaveLength(0);
+		expect((await logRows(alice)).at(-1)).toMatchObject({ agent: 'ai', result: 'blocked' });
+	});
+
+	it("if the boosts or the cap can't be read either, nothing is called", async () => {
+		for (const [table, op] of [['ai_cap_boosts', 'select'], ['profiles', 'select']] as const) {
+			const ai = pretendAi({});
+			expect((await callClaude(breakTable(alice, table, [op]), req(), ai.send)).ok).toBe(false);
+			expect(ai.calls).toHaveLength(0);
+		}
+	});
+
+	it("if a billed call's cost can't be saved, everything is paused, and only the person can switch it back on", async () => {
+		const ai = pretendAi({ ok: true });
+		await callClaude(breakTable(alice, 'ai_usage', ['insert']), req(), ai.send);
+		expect(ai.calls).toHaveLength(1);
+		const { data } = await adminClient().from('safety_settings').select('ai_paused').eq('user_id', ids.alice).single();
+		expect(data!.ai_paused).toBe(true);
+		expect((await logRows(alice)).some((l) => l.agent === 'ai' && /couldn't be saved/.test(l.detail ?? ''))).toBe(true);
+		// The next call is blocked by the pause.
+		const next = pretendAi({});
+		expect((await callClaude(alice, req(), next.send)).ok).toBe(false);
+		expect(next.calls).toHaveLength(0);
+		// Only the person's own switch turns it back on.
+		expect((await setPaused(alice, false)).ok).toBe(true);
+		expect((await callClaude(alice, req(), pretendAi({ ok: true }).send)).ok).toBe(true);
+	});
+
+	it("Bob's outage doesn't pause Alice", async () => {
+		await callClaude(breakTable(bob, 'ai_usage', ['insert']), req(), pretendAi({ ok: true }).send);
+		const { data } = await adminClient().from('safety_settings').select('user_id, ai_paused').in('user_id', [ids.alice, ids.bob]);
+		expect(data!.find((r) => r.user_id === ids.alice)!.ai_paused).toBe(false);
+		expect(data!.find((r) => r.user_id === ids.bob)!.ai_paused).toBe(true);
 	});
 
 	it('a failed or cut-short answer is still logged (it was still billed)', async () => {

@@ -4,6 +4,7 @@
 	import Fold from '#lib/components/Fold.svelte';
 	import WorkBlock from '#lib/components/WorkBlock.svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import DayBlocks from '#lib/components/DayBlocks.svelte';
 	import { shortDate } from '#lib/days.ts';
 	import { duration } from '#lib/load-check.ts';
@@ -20,6 +21,7 @@
 	<DayBlocks wake={data.wake} sleep={data.sleep} events={data.events} timeZone={data.timeZone} />
 	{#if data.plannedLastNight}<p class="planned">PLANNED LAST NIGHT ✓</p>{/if}
 	{#if data.isSunday}<a class="weekly attention" href="/review">It’s Sunday: your weekly review →</a>{/if}
+	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
 	<div class="areas">

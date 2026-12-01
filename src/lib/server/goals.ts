@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { defaultTargetDate, goalProgress, goalStatus, isGoalLevel, type GoalStatus } from '../goals.ts';
 import { addDays, consistency, weekStart, type HabitRepeat } from '../recurrence.ts';
 import { cleanTitle, todayFor, type TaskResult } from './tasks.ts';
+import type { Tracker } from './load.ts';
 
 const ok = (message: string, undo?: { kind: 'reach' | 'letgo'; id: string }): TaskResult => ({ ok: true, message, undo });
 const no = (message: string): TaskResult => ({ ok: false, message });
@@ -128,7 +129,7 @@ export interface GoalView extends GoalRow {
 	misses: number;
 }
 
-export async function loadLadder(supabase: SupabaseClient): Promise<{ today: string; goals: GoalView[] }> {
+export async function loadLadder(supabase: SupabaseClient, track?: Tracker): Promise<{ today: string; goals: GoalView[] }> {
 	const today = await todayFor(supabase);
 	const from = weekStart(addDays(today, -27));
 	const [goals, tasks, habits, ticks, misses] = await Promise.all([
@@ -142,7 +143,7 @@ export async function loadLadder(supabase: SupabaseClient): Promise<{ today: str
 		supabase.from('habit_ticks').select('habit_id, day').gte('day', from).lte('day', today),
 		supabase.from('goal_misses').select('goal_id')
 	]);
-	const all = goals.data ?? [];
+	const all = track ? track.rows(goals, 'goals') : (goals.data ?? []);
 	const byId = new Map(all.map((g) => [g.id, g]));
 
 	const views = all.map((g) => {

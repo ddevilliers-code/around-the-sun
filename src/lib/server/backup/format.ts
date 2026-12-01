@@ -2,9 +2,10 @@
 // One backup = one person's rows from every table, as JSON, encrypted with
 // AES-256-GCM (Node's built-in crypto) using a key kept in Vercel's secrets.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { DB_VERSION } from '../../db-version.ts';
 
-/** The database version (latest migration number). Bump with every new migration. */
-export const SCHEMA_VERSION = 12;
+/** The database version (latest migration number). Comes from db-version.ts (bump it there). */
+export const SCHEMA_VERSION = DB_VERSION;
 
 /** Every table holding a person's data, in the order a restore must insert them. */
 export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; skip?: string[] }[] = Object.freeze([
@@ -15,6 +16,10 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	{ name: 'goal_misses', owner: 'user_id' },
 	{ name: 'habits', owner: 'user_id' },
 	{ name: 'habit_ticks', owner: 'user_id' },
+	// Batch E-0: the roster. A block points at its series, and a task can be tucked
+	// into a block (tasks.block_id), so both come before tasks.
+	{ name: 'work_series', owner: 'user_id' },
+	{ name: 'work_blocks', owner: 'user_id' },
 	{ name: 'tasks', owner: 'user_id' },
 	{ name: 'events', owner: 'user_id' },
 	{ name: 'day_plans', owner: 'user_id' },
@@ -28,6 +33,18 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	{ name: 'balance_ratings', owner: 'user_id' },
 	{ name: 'suggestion_dismissals', owner: 'user_id' }
 ]);
+
+/**
+ * Tables that hold a person's rows but are left out of the backup ON PURPOSE
+ * (Dave approved, batch E-0 plan, 1 Dec 2026). The backup test fails if any table
+ * in the database is in neither list, so a new table can't be forgotten again.
+ */
+export const BACKUP_LEFT_OUT: Readonly<Record<string, string>> = Object.freeze({
+	connections: 'Holds the encrypted Google key: safer to reconnect than to restore.',
+	google_events: "A copy of Google's own data: the next sync rebuilds it.",
+	sync_links: 'Which items were written to Google: cleared on every disconnect, rebuilt after reconnecting.',
+	backup_runs: "The backup job's own log: restoring it would rewrite history."
+});
 
 export interface Backup {
 	format: 'around-the-sun-backup';

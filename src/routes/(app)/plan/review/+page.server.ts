@@ -8,6 +8,7 @@ import { dueRoutines, HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/h
 import { weekStart } from '#lib/recurrence.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { saveCheckin, todaysCheckin } from '#lib/server/review.ts';
+import { loadTracker } from '#lib/server/load.ts';
 import { fail } from '@sveltejs/kit';
 
 // Nightly review, step 1: today's leftovers (unfinished tasks on today).
@@ -15,8 +16,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
+	const track = loadTracker();
 	const [categories, leftovers, open, checkin, used, habits, ticks, goals] = await Promise.all([
-		loadCategories(db),
+		loadCategories(db, track),
 		db
 			.from('tasks')
 			.select(TASK_COLUMNS)
@@ -28,11 +30,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 		todaysCheckin(db),
 		loadCategoryUse(db),
 		db.from('habits').select(HABIT_COLUMNS).eq('active', true).order('created_at').returns<Habit[]>(),
-		loadTicks(db, weekStart(today), today),
+		loadTicks(db, weekStart(today), today, track),
 		linkableGoals(db)
 	]);
 	// Step 1: anything still unsorted (no category or rank), oldest first.
-	const unsorted = (open.data ?? []).filter(needsSorting).sort((a, b) => a.created_at.localeCompare(b.created_at));
+	const unsorted = track.rows(open, 'Dump').filter(needsSorting).sort((a, b) => a.created_at.localeCompare(b.created_at));
 	return {
 		today,
 		checkin,
@@ -40,9 +42,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		used,
 		goals,
 		// Tick off today's habits before bed (same tap boxes as Today).
-		habits: dueRoutines(habits.data ?? [], ticks, today),
+		habits: dueRoutines(track.rows(habits, 'habits'), ticks, today),
 		unsorted,
-		leftovers: (leftovers.data ?? []).filter((t) => !needsSorting(t)).sort(compareDump)
+		leftovers: track.rows(leftovers, 'leftovers').filter((t) => !needsSorting(t)).sort(compareDump),
+		couldNotLoad: track.list
 	};
 };
 

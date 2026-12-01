@@ -5,6 +5,7 @@
 	import { flip } from 'svelte/animate';
 	import { onMount, tick } from 'svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import SortRow from '#lib/components/SortRow.svelte';
 	import QuickTools from '#lib/components/QuickTools.svelte';
 	import WorkBlock from '#lib/components/WorkBlock.svelte';
@@ -253,6 +254,7 @@
 		<h1>Plan</h1>
 		<span class="links"><a class="review" href="/plan/review">Nightly review</a><a class="review" href="/review">Weekly review</a></span>
 	</div>
+	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} base={data.which === 'tomorrow' ? '?day=tomorrow&' : '?'} />
 
 	<nav class="switch" aria-label="Which day">

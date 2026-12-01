@@ -9,6 +9,7 @@ import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
 import { loadBlocks } from '#lib/server/work.ts';
 import { googleEventsFor } from '#lib/server/google/sync.ts';
 import { loadCategories, loadCategoryUse, planActions, taskActions, workActions } from '#lib/server/task-actions.ts';
+import { loadTracker } from '#lib/server/load.ts';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -27,14 +28,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const d = url.searchParams.get('d') ?? '';
 	const picked = DATE.test(d) ? d : today.slice(0, 7) === month ? today : first;
 
+	const track = loadTracker();
 	const [blocks, events, categories, profile, google, tasks, goals, used] = await Promise.all([
-		loadBlocks(db, gridFrom, gridTo, today),
+		loadBlocks(db, gridFrom, gridTo, today, track),
 		db.from('events').select(EVENT_COLUMNS).is('deleted_at', null).gte('day', gridFrom).lte('day', gridTo).order('starts').returns<EventRow[]>(),
-		loadCategories(db),
+		loadCategories(db, track),
 		db.from('profiles').select('work_mode').maybeSingle(),
 		googleEventsFor(db, gridFrom, gridTo),
 		// Every dated task: due dates, planned days and coming repeats (batch D-2).
-		calendarTasks(db, gridFrom, gridTo),
+		calendarTasks(db, gridFrom, gridTo, track),
 		linkableGoals(db),
 		loadCategoryUse(db)
 	]);
@@ -47,13 +49,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		gridTo,
 		picked,
 		blocks,
-		events: events.data ?? [],
+		events: track.rows(events, 'events'),
 		google,
 		tasks,
 		goals,
 		used,
 		categories,
-		workKind: profile.data?.work_mode === 'self_employed' ? 'own' : profile.data?.work_mode === 'hybrid' ? 'hybrid' : 'shift'
+		workKind: profile.data?.work_mode === 'self_employed' ? 'own' : profile.data?.work_mode === 'hybrid' ? 'hybrid' : 'shift',
+		couldNotLoad: track.list
 	};
 };
 
