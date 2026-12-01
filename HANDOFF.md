@@ -77,7 +77,7 @@ As of 1 Dec 2026, about 13:00 Adelaide time.
 ### Checks
 
 - **Type check:** `npm run check` gives 0 errors and 0 warnings (1 Dec 2026).
-- **Test suite:** last clean result 322 passed, 1 skipped (D-2). On 1 Dec one real test bug was found and fixed, and later runs were spoiled by another chat testing at the same time. Details in §11; run it once more when no other chat is testing.
+- **Test suite:** **322 passed, 1 skipped, 0 failed** (1 Dec 2026, 13:49, a clean run with no other chat testing). Details in §11.
 
 ### Work by other chats on 1 Dec, not committed when this was written
 
@@ -697,7 +697,7 @@ Only the person can switch it back on.
 **Latest runs (1 Dec 2026, for this handoff):**
 - **Run 1 (13:14):** 321 passed, **1 failed**, 1 skipped. The failure was real: `google.test.ts` didn't clear `events` (see the quirks below). It's fixed, and `google.test.ts` then passed 12/12 on its own.
 - **Run 2 (13:27), and a re-run of three files:** random failures in `ai-dump`, `ai-injection` and `sorting` (5–6 tests, different ones each time). **Not a code problem:** another chat was running the full suite on the same test project at the same time, and both runs kept resetting Test Alice (§13 item 18).
-- **So:** no clean full run since the fix. The next chat should run `npm test` once, **when no other chat is testing**, and expect 322 passed, 1 skipped.
+- **Run 3 (13:49, the "Add Later" chat, alone on the test project):** **322 passed, 1 skipped, 0 failed** (31 files, 533 s). This is the first clean full run since the `google.test.ts` fix. Afterwards `scripts/seed-demo.ts` was run again, so Test Alice has demo data (look: Sci-fi dark).
 
 **Test files** (`tests/`) and what they prove:
 - `rls` (test 7)
