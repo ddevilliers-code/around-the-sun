@@ -81,14 +81,22 @@ As of 1 Dec 2026, about 13:00 Adelaide time.
 
 ### Work by other chats on 1 Dec, not committed when this was written
 
-Another chat (most likely "Add Later") did a full review using this handoff. It wrote **`REVIEW-2026-12-01.md`** and added **ADD-LATER items 39–64**, including:
-- custom "every N days" repeats
-- "just you, or other people one day?"
-- a fallback backup scheduler
-- the AI cap failing open when it can't read the spending
-- empty lists hiding failed reads
-- Bank Sync research
-- and more
+The "Add Later" chat did a full review using this handoff. It wrote **`REVIEW-2026-12-01.md`** and added **ADD-LATER items 39–71**:
+- **39:** custom "every N days" repeats
+- **40–64** (from the review), including:
+  - "just you, or other people one day?"
+  - a fallback backup scheduler
+  - the AI cap failing open when it can't read the spending
+  - empty lists hiding failed reads
+  - Bank Sync research
+- **65–71** (from its screen check):
+  - 65: Plan on a phone with a Day | Dump switch
+  - 66: Calendar month dots on a phone
+  - 67: weekly review tidy (a bug where hidden categories are still listed; rate only categories you used)
+  - 68: Settings tidy (Pause moved away from the Look buttons, quiet switches, folded by default)
+  - 69: bigger tick boxes, event × and fold headers
+  - 70: fold away the Safety page's practice actions
+  - 71: starter habits don't notice same-name habits you made yourself
 
 All of them are **questions for Dave; nothing is approved**. Read both files before planning. They belong to that chat, so leave committing them to that chat or Dave.
 
