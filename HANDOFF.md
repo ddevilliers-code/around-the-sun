@@ -42,7 +42,7 @@
    git fetch -q origin; git log origin/main..HEAD --oneline   # what Dave hasn't pushed yet
    ```
 4. **Planning is done on Opus.** Building is on Sonnet, or Opus on low effort. A chat can't switch its own model, so ask Dave to change it in the model picker under the message box (see memory `model-switching`).
-5. Don't start building anything. Ask Dave what he wants. If he has no preference, propose §2 item 1 (fix the backup gap, then finish safety test 6).
+5. Don't start building anything. Ask Dave what he wants. If he has no preference, propose §2 item 1: the next batch, whose scope he already agreed (the backup fix and test 6, plus ADD-LATER 42–45). Write its plan in Plan Mode and wait for his OK.
 6. Don't repeat questions Dave has already answered (see §4 and §5), and don't pile several questions on him at once.
 
 ---
@@ -79,9 +79,9 @@ As of 1 Dec 2026, about 13:00 Adelaide time.
 - **Type check:** `npm run check` gives 0 errors and 0 warnings (1 Dec 2026).
 - **Test suite:** **322 passed, 1 skipped, 0 failed** (1 Dec 2026, 13:49, a clean run with no other chat testing). Details in §11.
 
-### Work by other chats on 1 Dec, not committed when this was written
+### Work by other chats on 1 Dec (committed locally by that chat)
 
-The "Add Later" chat did a full review using this handoff. It wrote **`REVIEW-2026-12-01.md`** and added **ADD-LATER items 39–71**:
+The "Add Later" chat did a full review using this handoff. It wrote **`REVIEW-2026-12-01.md`** and added **ADD-LATER items 39–71** (commits `ab29989`, `172ff4c`, `e0c4ba9`, `ca8db8a`):
 - **39:** custom "every N days" repeats
 - **40–64** (from the review), including:
   - "just you, or other people one day?"
@@ -98,7 +98,14 @@ The "Add Later" chat did a full review using this handoff. It wrote **`REVIEW-20
   - 70: fold away the Safety page's practice actions
   - 71: starter habits don't notice same-name habits you made yourself
 
-All of them are **questions for Dave; nothing is approved**. Read both files before planning. They belong to that chat, so leave committing them to that chat or Dave.
+Read both files before planning.
+
+**Dave's answers so far (1 Dec 2026, given in the Add Later chat and written into ADD-LATER):**
+- **42–45: "Yes, add them."** They go into the next build batch with the backup fix (§2 item 1). That's a yes to the **scope only**: the batch still needs its own plan and Dave's OK before any code.
+- **56: "BankSync now."** BankSync is the bank feed for the money section, with CSV import as the free backup. Sign up only after the Gate, and build against a pretend BankSync.
+- **40: "Others too, maybe."** Other people might use the app one day. Nothing is decided and nothing gets paid for yet, but avoid single-user dead ends (memory `others-maybe`; checklist in ADD-LATER 40).
+
+Every other item from 39–71 is still an open question for Dave. Nothing there is approved.
 
 ### Safety tests: the 7 must pass and be signed off before any real account connects
 
@@ -134,14 +141,17 @@ All of them are **questions for Dave; nothing is approved**. Read both files bef
 - **A, B and C** are done. C part 2 is Google: built, not connected.
 - **The D-0/D-1/D-2 batches** were Dave's ADD-LATER requests. They're done.
 - **Next up:**
+  - **The backup and review-fixes batch** (§2 item 1).
   - **Batch "D: Section 4, money and add-ons"**, which starts by asking Dave for his budget spreadsheet.
   - **Batch "E: polish".**
 
-**`ADD-LATER.md`** (items 1 to 38). Everything is ticked off except:
-- **18:** work and pay settings, to revisit.
-- **29:** Bank Sync instead of Basiq.
-- **30:** move the backup cron to Vercel Schedules.
-- **31:** finish test 6.
+**`ADD-LATER.md`** (items 1 to 71).
+- Items 1–38 are ticked off, except:
+  - **18:** work and pay settings, to revisit
+  - **29:** the bank feed, now settled by 56 (BankSync)
+  - **30:** move the backup cron to Vercel Schedules
+  - **31:** finish test 6
+- Items 39–71 come from the 1 Dec review (above).
 
 ---
 
@@ -149,23 +159,37 @@ All of them are **questions for Dave; nothing is approved**. Read both files bef
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
-1. **Fix the backup coverage gap (§3.1), then finish safety test 6 (ADD-LATER 31).** Use Opus: it's guardrail work.
-   - **Plan the fix:**
-     - Add `work_series` then `work_blocks` to `BACKUP_TABLES`, both before `tasks`: a block points at its series, and `tasks.block_id` points at a block.
-     - Decide with Dave what to do about the Google tables (`connections`, `google_events`, `sync_links`). Recommendation: leave out `connections`, which holds the encrypted Google key and is better re-connected than restored, and `google_events`/`sync_links`, which are copies of Google data and get rebuilt by a sync. Document that choice in `GUARDRAILS.md`.
-     - Bump `SCHEMA_VERSION` from 12 to 17.
-     - Make the coverage test check the database's real list of tables, so it can't drift again. For example, a read-only database function (like `tables_without_rls()` in 0001) lists every public table with a `user_id` column, and the test fails if any table is neither backed up nor on a written "left out on purpose" list.
-     - Add a restore test with a task tucked into a block.
-   - **Then the real run.** Ask Dave what Settings → Backups says now: the nightly cron is due at 16:00 UTC, which is 02:30 in Adelaide. If it still says "Backups aren't set up yet", follow the steps in `ADD-LATER.md` item 31:
-     1. Make a new `CRON_SECRET`, copied to the clipboard, never pasted in chat.
-     2. Save it in Vercel and redeploy.
-     3. Trigger the backup from the Terminal with the PowerShell command in §7.6, and read STATUS 200/401/503/500.
-   - **Then the restore test:**
-     1. Dave downloads one `.atsb` file from the R2 bucket.
-     2. `BACKUP_ENCRYPTION_KEY` must be in `.env.test` (§3.3).
-     3. Run `node scripts/restore-backup.ts <file> test-alice@example.com`. It restores into the TEST project only.
-     4. Compare row counts.
-   - Then Dave signs off test 6.
+1. **The next build batch: the backup fix plus four review fixes.** Dave agreed this scope on 1 Dec ("Yes, add them"). It still needs **one plan in Plan Mode, on Opus, and his OK before any code**. Items 1a and 1b are guardrail work, recorded in `GUARDRAILS.md` and signed off by Dave. The batch probably needs **one migration, `0018`** (for 1c, plus a table-list function if 1a's coverage test uses one). Bump `SCHEMA_VERSION` to match the newest migration. Details and code pointers are in `REVIEW-2026-12-01.md` §3.2–3.5 and ADD-LATER 42–45.
+   - **1a. Fix the backup coverage gap (§3.1), then finish safety test 6 (ADD-LATER 31).** Guardrail work.
+     - **Plan the backup fix:**
+       - Add `work_series` then `work_blocks` to `BACKUP_TABLES`, both before `tasks`: a block points at its series, and `tasks.block_id` points at a block.
+       - Decide with Dave what to do about the Google tables (`connections`, `google_events`, `sync_links`). Recommendation: leave out `connections`, which holds the encrypted Google key and is better re-connected than restored, and `google_events`/`sync_links`, which are copies of Google data and get rebuilt by a sync. Document that choice in `GUARDRAILS.md`.
+       - Bump `SCHEMA_VERSION` from 12 to the newest migration number: 17 now, or 18 if this batch adds `0018`.
+       - Make the coverage test check the database's real list of tables, so it can't drift again. For example, a read-only database function (like `tables_without_rls()` in 0001) lists every public table with a `user_id` column, and the test fails if any table is neither backed up nor on a written "left out on purpose" list.
+       - Add a restore test with a task tucked into a block.
+     - **Then the real run.** Ask Dave what Settings → Backups says now: the nightly cron is due at 16:00 UTC, which is 02:30 in Adelaide. If it still says "Backups aren't set up yet", follow the steps in `ADD-LATER.md` item 31:
+       1. Make a new `CRON_SECRET`, copied to the clipboard, never pasted in chat.
+       2. Save it in Vercel and redeploy.
+       3. Trigger the backup from the Terminal with the PowerShell command in §7.6, and read STATUS 200/401/503/500.
+     - **Then the restore test:**
+       1. Dave downloads one `.atsb` file from the R2 bucket.
+       2. `BACKUP_ENCRYPTION_KEY` must be in `.env.test` (§3.3).
+       3. Run `node scripts/restore-backup.ts <file> test-alice@example.com`. It restores into the TEST project only.
+       4. Compare row counts.
+     - Then Dave signs off test 6.
+   - **1b. ADD-LATER 42: the AI spending cap fails safe** (guardrail, test 3 row).
+     - **The problem:** `budget()` in `src/lib/server/ai/claude.ts` treats a failed `ai_usage` read as $0 spent, and `logUsage()` never checks its insert error.
+     - **The fix:** unreadable spending counts as "cap reached", and a cost that couldn't be saved pauses the AI.
+     - Add tests for both.
+   - **1c. ADD-LATER 43: "Couldn't load… nothing is lost" plus Try again, instead of empty lists.**
+     - There are about 57 `.data ?? []` reads.
+     - **Plus a database update check:** the app knows its newest migration, and shows a banner if the database is behind. That would have explained the 30 Nov "my Dump is empty" scare. This is the part that needs `0018`.
+     - Where the banner sits gets settled in the plan; the suggestion is a strip across the top of every screen.
+   - **1d. ADD-LATER 44: security settings on the live site.**
+     - headers: `frame-ancestors 'none'` / X-Frame-Options, a CSP (SvelteKit's `kit.csp`), Referrer-Policy, X-Content-Type-Options, and Permissions-Policy (`microphone=self` for the voice dump)
+     - `httpOnly` on the Supabase login cookies (there's no browser-side Supabase client)
+     - **Re-test:** the voice dump, login, fonts and the Google sign-in flow
+   - **1e. ADD-LATER 45: an "Update ready: tap to refresh" line** (SvelteKit's version check). Where it sits gets settled in the plan; the suggestion is a quiet line at the top.
 2. **The Gate.** Ask Dave to sign off Phase 4, the +US$1 boost, and test 6. Then record "all 7 signed off, Gate passed" in `GUARDRAILS.md` and the spec.
 3. **After the Gate: connect Dave's real Google Calendar (batch C part 2, live step).**
    - **Dave's setup:**
@@ -176,7 +200,11 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
    - **Note:** Google's testing mode needs signing in again about every 7 days.
 4. **Batch D: money (Section 4).**
    - **First message of that plan:** ask Dave for his old budget spreadsheet (business and personal; see memory `budget-spreadsheet-first`).
-   - **Research Bank Sync** (ADD-LATER 29) before planning: exact service, price, what access it asks for, consent and revoke. It's a new paid vendor, so it needs Dave's OK. CSV import stays as the free fallback.
+   - **Bank feed: BankSync** (Dave, 1 Dec: "BankSync now"; ADD-LATER 56 has the details from BankSync's own pages).
+     - CSV import stays as the free backup.
+     - **Sign up only after the Gate.** Build and test against a **pretend BankSync**.
+     - Read-only key, built as a **swappable source** (so an accredited provider can replace it if other people join; ADD-LATER 40).
+     - The price still goes in the plan for Dave's OK.
    - **Fold in ADD-LATER 18** (work mode, pay cycle, recent payday).
    - **Xero** business dashboard: read-only, Starter tier, AUD 0.
    - **Money agent rule:** it has no action that moves money; AUD 0 autonomous spending is enforced by the registry.
@@ -242,7 +270,7 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
 
 - **Habits section:** `SPEC.md` still describes the **three-level tap box** (red ⅓, orange ⅔, green full). Since v0.10 a habit is **done or not done**: one tap fills the box in the accent colour, and older part-done ticks count as done.
 - **Nightly review step 1:** still says "same tick levels as Today".
-- **Money → Bank feed:** still says "decided: Basiq". Dave now prefers **Bank Sync** (ADD-LATER 29). This gets decided in the money plan.
+- **Money → Bank feed:** still says "decided: Basiq". Dave chose **BankSync** on 1 Dec (ADD-LATER 56), so the spec needs updating (a spec change: Dave's OK plus a change-log line).
 - **"Calendar and shifts":** says "Two-way sync". The built design reads the calendars you approve and writes only into the app's own "Around the Sun" calendar (v0.10).
 
 ### 3.6 Small things noticed, not fixed
@@ -314,6 +342,7 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
 - **Two looks:** Sci-fi (blue and orange) and Clean (white or near-black with sun orange), each dark and light. He likes the day-blocks strip and the habit squares. Showcase screenshots are taken in Clean.
 - **Cheap to run:** free tiers, a small AI model, and a hard spending cap. He also wants AI costs shown in **tokens**, not words.
 - **Wishes go in `ADD-LATER.md`:** when he says "add this to later", append it there and don't build it (memory `add-later-features`).
+- **"Others too, maybe"** (1 Dec, ADD-LATER 40). Other people might use the app one day. Don't spend anything on that yet, but avoid choices that only work for one person. ADD-LATER 40 has a checklist of what must be done before anyone else gets an account.
 
 ### How things get done in practice
 
@@ -369,7 +398,7 @@ All of this comes from `CLAUDE.md`. This is how it has actually worked.
 | **Anthropic console** | Claude API | US$13/month hard limit. API key "around-the-sun" with **no expiry** (Dave's choice), stored only in Vercel and the local `.env`. Model `claude-haiku-5-5`, priced in `src/lib/server/ai/pricing.ts` at US$0.10 in / US$0.50 out per million tokens (source dated 3 Nov 2026; check monthly). |
 | **Cloudflare R2** | Backup storage, free tier (10 GB) | Dave was guided to create bucket `around-the-sun-backups` with a key scoped to that bucket (read and write), plus an optional 90-day lifecycle rule. He reported "cloudflare done" on 30 Nov; the exact names haven't been checked. |
 | **Google Cloud** | Calendar sync (later Gmail and Maps) | **Not set up yet**, as far as is known. Needed only after the Gate. Dave declined a separate test Google account, so the live check uses his real account. |
-| **Bank Sync / Xero** | Money batch | Not set up. Bank Sync is a paid vendor and needs research plus Dave's OK. Xero is read-only, Starter tier, AUD 0. |
+| **BankSync / Xero** | Money batch | Not set up. **BankSync chosen 1 Dec** (ADD-LATER 56): a paid vendor, signed up only after the Gate, with a pretend BankSync for building; the price goes in the money plan for Dave's OK. Xero is read-only, Starter tier, AUD 0. |
 
 ### Environment variable *names* (never write the values anywhere)
 
