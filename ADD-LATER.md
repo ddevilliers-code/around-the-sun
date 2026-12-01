@@ -137,3 +137,154 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
     - bigger tap targets from 900px wide
     - taller calendar cells
     - centred tabs
+
+## Voice note, 1 Dec 2026 (custom repeats)
+
+39. **Custom repeats: "every N days / weeks / months", counted from when I tick it.** Example: Dave's script (prescription) has to be picked up every 47 days *after the last pick-up*. Today's repeats are fixed steps on a fixed schedule (daily, weekly, fortnightly, monthly, quarterly, yearly, specific weekdays), and there's no "every 47 days".
+    - **Two kinds of repeat**, the way most task apps do it (Todoist "every" vs "every!", Things "after completion"):
+      - **On a schedule:** every 47 days from the start date, whenever it's ticked.
+      - **After I tick it:** the next one is due 47 days after the day it was actually done. A late pick-up pushes the next one later. This is the one Dave described.
+    - The repeat wheel in the 📅 quick tool gets a **"Custom…"** choice: a number wheel (1 to 365) and a unit wheel (days, weeks, months), plus the "on a schedule / after I tick it" choice.
+    - The Calendar's faint ↻ marks show the expected next dates. For "after I tick it" they're only a guess until it's ticked.
+    - Needs a database change (a new repeat kind plus the number), so it gets its own plan.
+    - **Questions for Dave before planning:**
+      1. Should "after I tick it" be the default for custom repeats, or should you pick each time?
+      2. For things like the script: do you want it to show up a few days *early* (for example 5 days before it's due, so there's time to get it filled), and how many days?
+
+## Found in the full review, 1 Dec 2026 (questions first)
+
+From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **Nothing here is approved.** Each item has questions for Dave; once he's answered, the ones he wants go into a batch with its own plan.
+
+**The big decision**
+
+40. **Just you, or other people one day?** (review §6) This changes the bank service, Gmail, the hosting plan and the privacy work. Sign-ups are off now, and everything is fine for one person.
+    - **Q:** Is Around the Sun only for you, for a few friends for free, or something you might sell one day?
+
+**Safety and reliability (review §3)**
+
+41. **Backup: a fallback scheduler.** If Vercel's free cron still won't run the nightly backup by itself, start it from Supabase's built-in scheduler (`pg_cron`, free) instead. The same scheduler could later send reminders (item 60). It's a new moving part, so it gets its own plan with the backup fix (item 31).
+    - **Q:** If tonight's run fails again, OK to plan this?
+42. **The AI spending cap fails safe** (guardrail). If the app can't read this month's AI spending, it currently counts it as $0 and lets the call through, and a cost that fails to save is never counted. Fix: "can't read it" = "cap reached", plus a test. Anthropic's US$13 limit still catches it today.
+    - **Q:** OK to fix this together with the backup work (both are guardrails)?
+43. **"Couldn't load" instead of empty lists, plus a database update check.** A failed read shows a calm "Couldn't load your tasks. Nothing is lost." line, not an empty list. And the app checks whether the database has had every update run. If not, it shows: "Database update 0018 hasn't been run yet." This stops a repeat of the 30 Nov empty-Dump scare.
+    - **Q:** Should the "update not run" banner show only in Settings, or across the top of every screen?
+44. **Security settings on the live site:**
+    - don't allow the app inside other websites (stops clickjacking)
+    - a content security policy
+    - lock the login cookie away from page scripts
+    - standard safety headers, with the microphone allowed for voice dump
+
+    It's invisible in use.
+    - **Q:** OK to add in the next small batch?
+45. **"Update ready: tap to refresh."** One quiet line when a new version is out, so you don't have to fully close the app after a push.
+    - **Q:** Top of the screen, or a dot on Settings?
+46. **A friendly error page** in the app's look, with "Try again" and "Go to Today", instead of the plain default page.
+    - **Q:** Any wording you'd like?
+47. **Offline:**
+    - **(a)** a calm "You're offline, nothing is lost" page
+    - **(b)** bigger: type or speak into the Dump while offline, and it saves once you're back online
+    - **Q:** Just (a), or (b) as well? How often are you somewhere without signal?
+48. **"My day ends at" setting.** Right now the day flips at midnight. A review after 12 am plans the wrong "tomorrow", and a habit ticked at 12:30 am counts for the new day.
+    - **Q:** Do you do the nightly review after midnight sometimes? What time should your day end: 3 am, or your usual sleep time?
+49. **Bigger header links, and Log out moved into Settings.** Settings, Safety and Log out are tiny (about 11 px) and Log out is one tap. Getting back in on the iPhone is fiddly, because the login email opens in Safari, not the app. Move Log out to the bottom of Settings with one "Log out?" check.
+    - **Q:** OK to move it?
+50. **Easier-to-read text.**
+    - About 47 places use 9.6–11 px text.
+    - In the two light looks, orange *text* is too faint: 3.6:1 in Clean light and 3.8:1 in Sci-fi light, where the standard is 4.5:1. A slightly darker orange for text only (`#C2410C` / `#A85400`) fixes it. Glows and icons stay bright.
+    - **Q:** A minimum of 12 px everywhere, or a Text size setting (Normal / Large)? OK to darken the orange text in the light looks?
+51. **Automatic checks on GitHub.** The type check and tests run on every push, so a broken push gets flagged before Vercel deploys it.
+    - **Q:** Include the database tests? They need the test project's secret key stored in GitHub. Or only the tests that don't need the database?
+52. **"Download my data"** in Settings: your tasks, habits, goals, check-ins and so on, as a file you can open in Excel or Google Sheets. If other people use the app, it also needs "Delete my account".
+    - **Q:** Want it? One file, or one sheet per area?
+53. **"Recently deleted".** Deleted items are kept forever now (for Undo). Like iPhone Photos: empty them for good after 30 days.
+    - **Q:** Want that? How many days?
+54. **Time zone setting.** It's fixed to Adelaide now.
+    - **Q:** Do you travel interstate or overseas enough to need it?
+55. **Monthly maintenance checklist.** `CLAUDE.md` asks for a monthly check of costs, connected accounts, backups and updates. Show a short checklist in the weekly review on the first Sunday of each month.
+    - **Q:** Want it?
+
+**Money, bank and business (review §5.1–5.2)**
+
+56. **Bank feed choice** (follows item 29). BankSync (banksync.io), from its own pages on 1 Dec 2026:
+    - read-only, through the government's Open Banking (CDR), via Fiskil (an accredited provider)
+    - consent on your bank's own screen, up to 12 months, withdraw any time
+    - 2 years of history, daily sync on the Standard plan
+    - **about A$10 a month** for the cheapest plan with API access. The pricing page says US$6–7, so check at checkout. 14-day trial.
+    - **for your own accounts only**
+
+    The app would use a key that can only read bank data. CSV import stays free.
+    - **Q:** Start with BankSync, or with free CSV import and add BankSync later if typing it in gets old?
+57. **Budget features** that good budget apps have:
+    - **(a)** transfers between your own accounts aren't counted as spending
+    - **(b)** split one transaction across categories
+    - **(c)** rules ("Woolworths → Food")
+    - **(d)** spot regular bills and offer to add them (never without your OK)
+    - **(e)** a "safe to spend until payday" number
+    - **(f)** "every dollar gets a job" budgeting, or simple buckets
+
+    Money is always stored as whole cents (a build rule, not a question).
+    - **Q:** Which of (a) to (e) do you want? For (f), your spreadsheet will help decide.
+58. **Business extras** (tracking features, not tax advice):
+    - **(a)** tax and GST set-aside: how much of each business payment to put aside, at a percentage you set. The app never moves money.
+    - **(b)** BAS due dates on the Calendar
+    - **(c)** who owes me (unpaid Xero invoices)
+    - **(d)** receipt photos on transactions (the ATO generally wants records kept 5 years)
+    - **(e)** a car trip logbook
+    - **(f)** a business/personal tag on transactions
+    - **Q:** Which ones? Are you registered for GST? Do you drive for work (support work or the business)?
+
+**Other modules (review §5.3–5.7)**
+
+59. **Gmail.**
+    - **Just you:** reading and changing Gmail works with an "unverified app" warning.
+    - **Other people:** it needs Google verification plus a yearly security assessment.
+    - **Unsubscribe:** only through the email's official one-click unsubscribe, never links inside the email.
+    - **Q:** Which accounts first? Is "read, archive, turn into a Dump item" enough to start, with reply and send later?
+60. **Reminders** (the only notifications allowed). On iPhone, notifications only work in the installed app and only after you allow them. Vercel's free plan can't send on-time reminders (once a day, up to an hour late). Two options:
+    - **(a)** let the Google Calendar app do the alerts for events the app writes into its own "Around the Sun" calendar (no new parts)
+    - **(b)** the app's own notifications, using Supabase's scheduler
+    - **Q:** (a) or (b)?
+61. **Food: trusted sources.**
+    - Nutrition from the Australian Food Composition Database (FSANZ) and Open Food Facts.
+    - Daily intakes (your B1 and B12) from the official Nutrient Reference Values.
+    - Recipe clipping reads the recipe block most websites already include (no AI cost).
+    - **Q:** Do you want barcode scanning for the pantry or shopping list?
+62. **Workouts.** A web app can't read Apple Health. Whether Grow State has a public API is unknown.
+    - **Q:** Is the Workout tick (already built) plus a simple "log weights" box enough for now?
+63. **Login: passkeys or a second step, sooner.** "Log in with Face ID" (passkeys) would also fix the phone login hassle. An authenticator-app second step is free on Supabase.
+    - **Q:** Is logging in on the phone a pain? Move this up the list?
+
+**Ideas from other ADHD and planner apps (review §7)**
+
+64. **ADHD idea pack.** Pick any, or none:
+    - **(a)** "Break it down": AI splits a big task into small steps (small cost, inside the cap)
+    - **(b)** energy tags (low/high) matched to your check-in energy
+    - **(c)** focus mode: one task and its timer, nothing else
+    - **(d)** a "waiting on someone" status
+    - **(e)** a Someday list, plus "still want this?" for Dump items untouched for 60 days
+    - **(f)** a small celebration when the frog is done
+    - **(g)** "Hey Siri, dump…" through an iPhone Shortcut (needs a personal key: a security decision)
+    - **Q:** Which ones, if any?
+
+**From looking at the screens (review §4)**
+
+65. **Plan screen on a phone: one side at a time.** On a phone the two columns are squeezed: titles wrap over two or three lines, and each day task has six small buttons over two rows. Many apps show a **"Day | Dump"** switch on phones and keep both side by side on iPad and computer. The ← bump would still work (the item moves across and the count updates).
+    - **Q:** Do you plan on the phone much, or mostly on the iPad? Want the switch on phones?
+66. **Calendar month on a phone: dots, not cut-off words.** Phone cells show "Suppo…", "Websi…". Show coloured dots or bars in the month on a phone, with the words in the day list below (already there), and keep the words on iPad.
+    - **Q:** Dots or thin coloured bars?
+67. **Weekly review tidy:**
+    - **(bug)** hidden categories (Pets, Car & transport, Travel) still show in the balance list
+    - **(a)** rate only the categories you used that week, with the rest folded (18 ratings every Sunday is a lot of taps)
+    - **(b)** plainer bar labels ("0 min · 1 done" instead of "– · 1")
+    - **Q:** OK to fix the bug? Want (a) and (b)?
+68. **Settings tidy:**
+    - **(a)** move "Pause everything" away from the Look buttons, or add space (a tap after the page moved once paused Test Alice)
+    - **(b)** quiet on/off switches for categories, like the starter habits, instead of 15 bright "Shown" buttons
+    - **(c)** sections folded by default
+    - **Q:** All three?
+69. **Bigger tap targets for the most-used controls:** the tick box (21–22 px), the red × that deletes an event (17 px), and the fold headers (17 px tall). The guideline is at least 24 px; Apple recommends 44.
+    - **Q:** OK to make them bigger, even if rows get a little taller?
+70. **Safety page: fold away the practice actions.** The Phase 2 test buttons (Say hello, Pretend change, Pretend delete) still show. They can fold under "Practice (for testing)".
+    - **Q:** Fold them away, or remove them from the real app altogether?
+71. **Starter habits notice your own habits.** If you've already made a habit called "Workout" yourself, the starter "Workout" still shows as off, and switching it on makes a second one. It should show as already on, or warn first. (The demo data for Test Alice has the same gap.)
+    - **Q:** Show it as on, or just warn?
