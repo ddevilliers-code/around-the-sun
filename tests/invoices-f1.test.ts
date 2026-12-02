@@ -23,12 +23,9 @@ import {
 import * as inv from '../src/lib/server/invoices.ts';
 import { todayFor } from '../src/lib/server/tasks.ts';
 import { adminClient, ensureTestUsers, signInAs } from './test-supabase.ts';
+import { form } from './form-data.ts';
+import { addDays } from '../src/lib/recurrence.ts';
 
-const form = (fields: Record<string, string | string[]>) => {
-	const f = new FormData();
-	for (const [k, v] of Object.entries(fields)) for (const x of [v].flat()) f.append(k, x);
-	return f;
-};
 
 describe('Client names', () => {
 	it('a company shows "Attn: First Last"; a person shows just their name', () => {
@@ -143,7 +140,6 @@ let alice: SupabaseClient;
 let bob: SupabaseClient;
 let today: string;
 
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 async function clearAll() {
 	const admin = adminClient();

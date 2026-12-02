@@ -19,12 +19,8 @@ import {
 } from '../src/lib/invoices.ts';
 import * as inv from '../src/lib/server/invoices.ts';
 import { adminClient, ensureTestUsers, signInAs } from './test-supabase.ts';
+import { form } from './form-data.ts';
 
-const form = (fields: Record<string, string | string[]>) => {
-	const f = new FormData();
-	for (const [k, v] of Object.entries(fields)) for (const x of [v].flat()) f.append(k, x);
-	return f;
-};
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 const ABN = '51 824 753 556'; // the ATO's published example ABN
 

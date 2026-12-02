@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient, ensureTestUsers, signInAs, testEnv, type TestUser } from './test-supabase.ts';
-import { decryptBackup, encryptBackup, prepareRestore, SCHEMA_VERSION, BACKUP_TABLES, BACKUP_LEFT_OUT, type Backup } from '../src/lib/server/backup/format.ts';
+import { decryptBackup, prepareRestore, SCHEMA_VERSION, BACKUP_TABLES, BACKUP_LEFT_OUT, type Backup } from '../src/lib/server/backup/format.ts';
 import { DB_VERSION } from '../src/lib/db-version.ts';
 import { memoryStorage, runNightlyBackup, backupKey, type BackupSource } from '../src/lib/server/backup/job.ts';
 import { readAllRows, restoreBackup } from '../src/lib/server/backup/restore.ts';
