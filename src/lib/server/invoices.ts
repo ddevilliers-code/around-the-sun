@@ -24,11 +24,11 @@ import {
 } from '../invoices.ts';
 import { blockMinutes, hoursOf } from '../work.ts';
 import { todayFor } from './tasks.ts';
+import { formId, formText } from './form-action.ts';
 import type { Tracker } from './load.ts';
 import { UUID, isIsoDate } from '../checks.ts';
 import { no, type Result } from './result.ts';
 
-const text = (f: FormData, key: string, max: number) => String(f.get(key) ?? '').trim().slice(0, max);
 
 export interface InvoiceRow {
 	id: string;
@@ -70,19 +70,19 @@ export async function loadProfile(db: SupabaseClient, track?: Tracker): Promise<
 
 export async function saveProfile(db: SupabaseClient, f: FormData): Promise<Result> {
 	const p = {
-		name: text(f, 'name', 120),
-		abn: text(f, 'abn', 20),
-		address: text(f, 'address', 400),
-		email: text(f, 'email', 200),
-		phone: text(f, 'phone', 40),
-		pay_details: text(f, 'pay_details', 600),
-		accent: text(f, 'accent', 7) || EMPTY_PROFILE.accent,
+		name: formText(f, 'name', 120),
+		abn: formText(f, 'abn', 20),
+		address: formText(f, 'address', 400),
+		email: formText(f, 'email', 200),
+		phone: formText(f, 'phone', 40),
+		pay_details: formText(f, 'pay_details', 600),
+		accent: formText(f, 'accent', 7) || EMPTY_PROFILE.accent,
 		gst_registered: f.get('gst_registered') === 'on',
-		prefix: text(f, 'prefix', 12),
+		prefix: formText(f, 'prefix', 12),
 		next_number: Number(f.get('next_number')),
 		terms_days: Number(f.get('terms_days') ?? 0),
 		terms_rule: String(f.get('terms_rule') ?? 'days'),
-		default_notes: text(f, 'default_notes', 1000)
+		default_notes: formText(f, 'default_notes', 1000)
 	};
 	if (!isTermsRule(p.terms_rule)) return no('Pick when payment is due.');
 	if (!p.name) return no('Add your business or trading name.');
@@ -134,12 +134,12 @@ export async function loadClients(db: SupabaseClient, track?: Tracker): Promise<
 /** First name, last name and an optional company. The database builds "name" from them. */
 function clientFields(f: FormData) {
 	const c = {
-		first_name: text(f, 'first_name', 60),
-		last_name: text(f, 'last_name', 60),
-		company: text(f, 'company', 120),
-		email: text(f, 'email', 200),
-		address: text(f, 'address', 400),
-		abn: text(f, 'abn', 20)
+		first_name: formText(f, 'first_name', 60),
+		last_name: formText(f, 'last_name', 60),
+		company: formText(f, 'company', 120),
+		email: formText(f, 'email', 200),
+		address: formText(f, 'address', 400),
+		abn: formText(f, 'abn', 20)
 	};
 	return { ...c, name: clientLabel(c).slice(0, 120) };
 }
@@ -159,7 +159,7 @@ export async function addClient(db: SupabaseClient, f: FormData): Promise<Result
 }
 
 export async function updateClient(db: SupabaseClient, f: FormData): Promise<Result> {
-	const id = String(f.get('id') ?? '');
+	const id = formId(f);
 	const c = clientFields(f);
 	const problem = clientProblem(c);
 	if (problem) return no(problem);
@@ -169,7 +169,7 @@ export async function updateClient(db: SupabaseClient, f: FormData): Promise<Res
 }
 
 export async function deleteClient(db: SupabaseClient, f: FormData): Promise<Result> {
-	const id = String(f.get('id') ?? '');
+	const id = formId(f);
 	const { data, error } = await db.from('clients').delete().eq('id', id).select('id');
 	if (error?.code === '23503') return no('This client has invoices, so they stay (old invoices need them).');
 	if (error || !data?.length) return no('Could not remove that client. Try again.');
@@ -279,7 +279,7 @@ export function readLines(f: FormData): { lines: LineInput[] } | { problem: stri
 
 /** Saves a draft: client, dates, GST, notes and all its lines. */
 export async function saveDraft(db: SupabaseClient, f: FormData): Promise<Result> {
-	const id = String(f.get('id') ?? '');
+	const id = formId(f);
 	const issue_date = String(f.get('issue_date') ?? '');
 	const due_date = String(f.get('due_date') ?? '');
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(issue_date) || !/^\d{4}-\d{2}-\d{2}$/.test(due_date)) return no('Pick the invoice date and due date.');
@@ -289,7 +289,7 @@ export async function saveDraft(db: SupabaseClient, f: FormData): Promise<Result
 
 	const { data, error } = await db
 		.from('invoices')
-		.update({ client_id: String(f.get('client_id') ?? ''), issue_date, due_date, gst: f.get('gst') === 'on', notes: text(f, 'notes', 1000) })
+		.update({ client_id: String(f.get('client_id') ?? ''), issue_date, due_date, gst: f.get('gst') === 'on', notes: formText(f, 'notes', 1000) })
 		.eq('id', id)
 		.eq('status', 'draft')
 		.select('id');
@@ -316,7 +316,7 @@ const STATUS_MESSAGE: Partial<Record<InvoiceStatus, string>> = {
 };
 
 export async function setStatus(db: SupabaseClient, f: FormData): Promise<Result> {
-	const id = String(f.get('id') ?? '');
+	const id = formId(f);
 	const status = String(f.get('status') ?? '') as InvoiceStatus;
 	if (!['sent', 'paid', 'cancelled'].includes(status)) return no('That status is not allowed.');
 	if (status === 'sent') {
@@ -338,7 +338,7 @@ export async function setStatus(db: SupabaseClient, f: FormData): Promise<Result
 }
 
 export async function deleteDraft(db: SupabaseClient, f: FormData): Promise<Result> {
-	const id = String(f.get('id') ?? '');
+	const id = formId(f);
 	const { data, error } = await db.from('invoices').delete().eq('id', id).eq('status', 'draft').select('id');
 	if (error || !data?.length) return no('Only a draft can be deleted. A sent invoice can be marked cancelled.');
 	return { ok: true, message: 'Draft deleted.' };
@@ -353,9 +353,9 @@ export async function loadServices(db: SupabaseClient, track?: Tracker): Promise
 }
 
 function serviceFields(f: FormData): { values: Omit<Service, 'id'> } | { problem: string } {
-	const name = text(f, 'name', 80);
+	const name = formText(f, 'name', 80);
 	if (!name) return { problem: 'Give the service a name, like "Support work".' };
-	const unit = text(f, 'unit', 12);
+	const unit = formText(f, 'unit', 12);
 	if (!unit || !isUnit(unit)) return { problem: 'Pick a unit (hour, day, each…).' };
 	const unit_cents = parseMoney(f.get('rate'));
 	if (unit_cents === null) return { problem: 'The rate should be an amount like 45 or 45.50.' };
@@ -373,13 +373,13 @@ export async function addService(db: SupabaseClient, f: FormData): Promise<Resul
 export async function updateService(db: SupabaseClient, f: FormData): Promise<Result> {
 	const s = serviceFields(f);
 	if ('problem' in s) return no(s.problem);
-	const { data, error } = await db.from('services').update(s.values).eq('id', String(f.get('id') ?? '')).select('id');
+	const { data, error } = await db.from('services').update(s.values).eq('id', formId(f)).select('id');
 	if (error || !data?.length) return no('Could not save that service. Try again.');
 	return { ok: true, message: `${s.values.name} saved.` };
 }
 
 export async function deleteService(db: SupabaseClient, f: FormData): Promise<Result> {
-	const { data, error } = await db.from('services').delete().eq('id', String(f.get('id') ?? '')).select('id');
+	const { data, error } = await db.from('services').delete().eq('id', formId(f)).select('id');
 	if (error || !data?.length) return no('Could not remove that service. Try again.');
 	return { ok: true, message: 'Service removed. Invoices that used it keep their lines.' };
 }
@@ -423,7 +423,7 @@ export async function billableBlocks(db: SupabaseClient, from: string, to: strin
 
 /** Adds the picked shifts to a draft as lines: date, hours × the saved service's rate. */
 export async function billShifts(db: SupabaseClient, f: FormData): Promise<Result> {
-	const id = String(f.get('id') ?? '');
+	const id = formId(f);
 	const picked = [...new Set(f.getAll('block').map(String))];
 	if (!picked.length) return no('Tick at least one shift to bill.');
 	const [one, svc, blocks] = await Promise.all([
@@ -464,7 +464,7 @@ export async function billShifts(db: SupabaseClient, f: FormData): Promise<Resul
 
 /** Copies an invoice into a new draft: same client, lines and notes; next number, today's date. */
 export async function billAgain(db: SupabaseClient, f: FormData): Promise<Result> {
-	const one = await loadInvoice(db, String(f.get('id') ?? ''));
+	const one = await loadInvoice(db, formId(f));
 	if (one.error || !one.invoice) return no('Could not load that invoice. Try again.');
 	const old = one.invoice;
 	const fd = new FormData();

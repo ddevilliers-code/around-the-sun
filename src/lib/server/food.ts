@@ -8,10 +8,9 @@ import { addDays } from '../recurrence.ts';
 import { UUID, isIsoDate } from '../checks.ts';
 import { no, ok, type Result } from './result.ts';
 import { todayFor } from './tasks.ts';
+import { formId, formText } from './form-action.ts';
 import type { Tracker } from './load.ts';
 
-const text = (f: FormData, key: string, max: number) => String(f.get(key) ?? '').trim().slice(0, max);
-const id = (f: FormData) => String(f.get('id') ?? '');
 
 export interface Meal {
 	id: string;
@@ -70,10 +69,10 @@ export async function loadFood(db: SupabaseClient, today: string, track: Tracker
 /** Logs (or changes) one meal: a day, a slot and a 0-100 score, with an optional note. */
 export async function saveMeal(db: SupabaseClient, f: FormData): Promise<Result> {
 	const today = await todayFor(db);
-	const day = text(f, 'day', 10) || today;
-	const slot = text(f, 'slot', 10);
+	const day = formText(f, 'day', 10) || today;
+	const slot = formText(f, 'slot', 10);
 	const score = Number(f.get('score'));
-	const note = text(f, 'note', 200);
+	const note = formText(f, 'note', 200);
 	if (!isIsoDate(day) || day > today) return no('Pick today or an earlier day.');
 	if (!isMealSlot(slot)) return no('Pick breakfast, lunch or dinner.');
 	if (!Number.isInteger(score) || score < 0 || score > 100) return no('Slide the healthy line between 0 and 100.');
@@ -89,18 +88,18 @@ export async function saveMeal(db: SupabaseClient, f: FormData): Promise<Result>
 }
 
 export async function clearMeal(db: SupabaseClient, f: FormData): Promise<Result> {
-	const { error } = await db.from('meals').delete().eq('day', text(f, 'day', 10)).eq('slot', text(f, 'slot', 10));
+	const { error } = await db.from('meals').delete().eq('day', formText(f, 'day', 10)).eq('slot', formText(f, 'slot', 10));
 	return error ? no('Could not clear that meal.') : ok('Meal cleared.');
 }
 
 // ---- shopping list ------------------------------------------------------------------
 
 export async function addShopping(db: SupabaseClient, f: FormData): Promise<Result> {
-	const name = text(f, 'name', 80);
-	const aisle = text(f, 'aisle', 20) || 'other';
+	const name = formText(f, 'name', 80);
+	const aisle = formText(f, 'aisle', 20) || 'other';
 	if (!name) return no('Type what to buy.');
 	if (!isAisle(aisle)) return no('Pick an aisle.');
-	const { error } = await db.from('shopping_items').insert({ name, amount: text(f, 'amount', 40), aisle });
+	const { error } = await db.from('shopping_items').insert({ name, amount: formText(f, 'amount', 40), aisle });
 	if (error?.code === '23505') return no(`${name} is already on the list.`);
 	return error ? no('Could not add that. Try again.') : ok(`${name} added.`);
 }
@@ -111,7 +110,7 @@ export async function setBought(db: SupabaseClient, f: FormData): Promise<Result
 	const { data, error } = await db
 		.from('shopping_items')
 		.update({ bought_at: bought ? new Date().toISOString() : null })
-		.eq('id', id(f))
+		.eq('id', formId(f))
 		.select('pantry_item_id');
 	if (error?.code === '23505') return no('That one is on the list again already.');
 	if (error || !data?.length) return no('Could not tick that.');
@@ -128,7 +127,7 @@ export async function clearBought(db: SupabaseClient): Promise<Result> {
 }
 
 export async function removeShopping(db: SupabaseClient, f: FormData): Promise<Result> {
-	const { error } = await db.from('shopping_items').delete().eq('id', id(f));
+	const { error } = await db.from('shopping_items').delete().eq('id', formId(f));
 	return error ? no('Could not remove that.') : ok('');
 }
 
@@ -141,9 +140,9 @@ async function putOnList(db: SupabaseClient, item: { id: string; name: string; a
 }
 
 export async function addPantry(db: SupabaseClient, f: FormData): Promise<Result> {
-	const name = text(f, 'name', 80);
-	const aisle = text(f, 'aisle', 20) || 'other';
-	const level = text(f, 'level', 10) || 'plenty';
+	const name = formText(f, 'name', 80);
+	const aisle = formText(f, 'aisle', 20) || 'other';
+	const level = formText(f, 'level', 10) || 'plenty';
 	if (!name) return no('Type the pantry item.');
 	if (!isAisle(aisle)) return no('Pick an aisle.');
 	if (!isPantryLevel(level)) return no('Pick plenty, low or out.');
@@ -156,12 +155,12 @@ export async function addPantry(db: SupabaseClient, f: FormData): Promise<Result
 
 /** Plenty / low / out. Low and out go onto the shopping list; back to plenty takes it off. */
 export async function setPantryLevel(db: SupabaseClient, f: FormData): Promise<Result> {
-	const level = text(f, 'level', 10);
+	const level = formText(f, 'level', 10);
 	if (!isPantryLevel(level)) return no('Pick plenty, low or out.');
 	const { data, error } = await db
 		.from('pantry_items')
 		.update({ level, updated_at: new Date().toISOString() })
-		.eq('id', id(f))
+		.eq('id', formId(f))
 		.select('id, name, aisle');
 	if (error || !data?.length) return no('Could not change that.');
 	const item = data[0] as { id: string; name: string; aisle: string };
@@ -174,7 +173,7 @@ export async function setPantryLevel(db: SupabaseClient, f: FormData): Promise<R
 }
 
 export async function removePantry(db: SupabaseClient, f: FormData): Promise<Result> {
-	const { error } = await db.from('pantry_items').delete().eq('id', id(f));
+	const { error } = await db.from('pantry_items').delete().eq('id', formId(f));
 	return error ? no('Could not remove that.') : ok('Removed from the pantry.');
 }
 
@@ -225,7 +224,7 @@ function decimalOrBlank(raw: FormDataEntryValue | null, max: number): number | n
 
 /** Reads a recipe form (title, numbers, steps, tags, source, nutrition and name[]/amount[]/aisle[] rows). */
 export function readRecipeForm(f: FormData): { fields: RecipeFields; ingredients: IngredientInput[] } | { problem: string } {
-	const title = text(f, 'title', 120);
+	const title = formText(f, 'title', 120);
 	if (!title) return { problem: 'Give the recipe a title.' };
 	const serves = wholeOrBlank(f.get('serves'), 1, 50);
 	const minutes = wholeOrBlank(f.get('minutes'), 1, 1440);
@@ -239,8 +238,8 @@ export function readRecipeForm(f: FormData): { fields: RecipeFields; ingredients
 	const fat_g = decimalOrBlank(f.get('fat_g'), 1000);
 	if ([serving_g, kcal, protein_g, carbs_g, fat_g].includes(undefined)) return { problem: 'Nutrition figures should be plain numbers (one decimal at most).' };
 	const anyNutrition = [serving_g, kcal, protein_g, carbs_g, fat_g].some((v) => v !== null);
-	const nutrition_source = text(f, 'nutrition_source', 300);
-	const nutrition_date = text(f, 'nutrition_date', 10);
+	const nutrition_source = formText(f, 'nutrition_source', 300);
+	const nutrition_date = formText(f, 'nutrition_date', 10);
 	// CLAUDE.md §8: figures show where they came from and when.
 	if (anyNutrition && (!nutrition_source || !isIsoDate(nutrition_date))) return { problem: 'Nutrition needs a source (where the figures came from) and a date.' };
 
@@ -262,8 +261,8 @@ export function readRecipeForm(f: FormData): { fields: RecipeFields; ingredients
 			serves,
 			minutes,
 			steps: String(f.get('steps') ?? '').trim().slice(0, 6000),
-			tags: parseTags(text(f, 'tags', 400)),
-			source: text(f, 'source', 300),
+			tags: parseTags(formText(f, 'tags', 400)),
+			source: formText(f, 'source', 300),
 			serving_g: serving_g ?? null,
 			kcal: kcal ?? null,
 			protein_g: protein_g ?? null,
@@ -300,15 +299,15 @@ export async function updateRecipe(db: SupabaseClient, f: FormData): Promise<Res
 	const { data, error } = await db
 		.from('recipes')
 		.update({ ...r.fields, updated_at: new Date().toISOString() })
-		.eq('id', id(f))
+		.eq('id', formId(f))
 		.select('id');
 	if (error || !data?.length) return no('Could not save the recipe. Try again.');
-	if (!(await replaceIngredients(db, id(f), r.ingredients))) return no('Saved, but the ingredients could not be updated. Try again.');
+	if (!(await replaceIngredients(db, formId(f), r.ingredients))) return no('Saved, but the ingredients could not be updated. Try again.');
 	return ok('Recipe saved.');
 }
 
 export async function deleteRecipe(db: SupabaseClient, f: FormData): Promise<Result> {
-	const { data, error } = await db.from('recipes').delete().eq('id', id(f)).select('id');
+	const { data, error } = await db.from('recipes').delete().eq('id', formId(f)).select('id');
 	return error || !data?.length ? no('Could not delete that recipe.') : ok('Recipe deleted.');
 }
 
@@ -336,7 +335,7 @@ export async function loadRecipe(db: SupabaseClient, recipeId: string) {
 
 /** One tap: a recipe's ingredients onto the shopping list. Anything already on it is skipped. */
 export async function recipeToList(db: SupabaseClient, f: FormData): Promise<Result> {
-	const recipeId = id(f);
+	const recipeId = formId(f);
 	const [ings, open] = await Promise.all([
 		db.from('recipe_ingredients').select('name, amount, aisle').eq('recipe_id', recipeId).order('position'),
 		db.from('shopping_items').select('name').is('bought_at', null)

@@ -2,8 +2,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import * as food from '#lib/server/food.ts';
-import { formAction, type Db, type Work } from '#lib/server/form-action.ts';
-import type { Result } from '#lib/server/result.ts';
+import { formAction, withPageId } from '#lib/server/form-action.ts';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	if (!locals.user) redirect(303, '/login');
@@ -16,17 +15,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	return { recipe: one.recipe, dislikes: (profile.data?.food_dislikes as string | undefined) ?? '', couldNotLoad: [] as string[] };
 };
 
-/** The recipe in the address bar is always the one being changed. */
-const thisRecipe =
-	(work: (db: Db, f: FormData) => Promise<Result>): Work =>
-	(db, f, event) => {
-		f.set('id', event.params.id ?? '');
-		return work(db, f);
-	};
-
 export const actions: Actions = {
-	save: formAction(thisRecipe(food.updateRecipe)),
-	toList: formAction(thisRecipe(food.recipeToList)),
+	save: formAction(withPageId(food.updateRecipe)),
+	toList: formAction(withPageId(food.recipeToList)),
 	delete: async (event) => {
 		if (!event.locals.user) redirect(303, '/login');
 		const f = new FormData();

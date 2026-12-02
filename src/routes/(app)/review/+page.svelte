@@ -1,14 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import type { SubmitFunction } from '$app/forms';
 	import { shortDate } from '#lib/days.ts';
 	import { duration } from '#lib/load-check.ts';
 	import { formatMoney } from '#lib/invoices.ts';
 	import type { PageProps } from './$types';
+	import { keepForm } from '#lib/forms.ts';
 
 	let { data, form }: PageProps = $props();
 
-	const keep: SubmitFunction = () => async ({ update }) => update({ reset: false });
 	const maxMinutes = $derived(Math.max(1, ...data.balance.map((b) => b.minutes)));
 	const maxDone = $derived(Math.max(1, ...data.balance.map((b) => b.completed)));
 	const avg = (xs: (number | null)[]) => {
@@ -30,7 +29,7 @@
 	<section>
 		<h2>Balance</h2>
 		<p class="small">Time actually timed and things finished this week, per area of life. Then your gut feel: 1 = neglected, 5 = great.</p>
-		<form method="POST" action="?/balance" use:enhance={keep}>
+		<form method="POST" action="?/balance" use:enhance={keepForm}>
 			<input type="hidden" name="week" value={data.week.start} />
 			<ul class="balance">
 				{#each data.balance as b (b.category_id)}
@@ -73,13 +72,13 @@
 						<div class="dup">
 							<span>{t.title}</span>
 							{#if i > 0}
-								<form method="POST" action="?/removeDuplicate" use:enhance={keep}>
+								<form method="POST" action="?/removeDuplicate" use:enhance={keepForm}>
 									<input type="hidden" name="id" value={t.id} /><button class="plain">Delete this one</button>
 								</form>
 							{/if}
 						</div>
 					{/each}
-					<form method="POST" action="?/dismiss" use:enhance={keep}>
+					<form method="POST" action="?/dismiss" use:enhance={keepForm}>
 						<input type="hidden" name="kind" value="duplicate" /><input type="hidden" name="key" value={d.key} />
 						<button class="plain">They’re different</button>
 					</form>
@@ -95,10 +94,10 @@
 			{#each data.patterns as p (p.key)}
 				<div class="card row">
 					<span class="grow">{p.title} <span class="mono">×{p.times}</span></span>
-					<form method="POST" action="?/makeHabit" use:enhance={keep}>
+					<form method="POST" action="?/makeHabit" use:enhance={keepForm}>
 						<input type="hidden" name="title" value={p.title} /><button>Make it a habit</button>
 					</form>
-					<form method="POST" action="?/dismiss" use:enhance={keep}>
+					<form method="POST" action="?/dismiss" use:enhance={keepForm}>
 						<input type="hidden" name="kind" value="habit_pattern" /><input type="hidden" name="key" value={p.key} />
 						<button class="plain">No thanks</button>
 					</form>
@@ -126,7 +125,7 @@
 
 	<section>
 		<h2>Finish the week</h2>
-		<form method="POST" action="?/finish" use:enhance={keep} class="finish">
+		<form method="POST" action="?/finish" use:enhance={keepForm} class="finish">
 			<input type="hidden" name="week" value={data.week.start} />
 			<label>Weight (kg, optional) <input type="number" name="weight_kg" step="0.1" min="20" max="400" value={data.review?.weight_kg ?? ''} /></label>
 			<label>A note to yourself (optional) <textarea name="note" rows="2" maxlength="1000">{data.review?.note ?? ''}</textarea></label>

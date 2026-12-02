@@ -5,6 +5,7 @@
 	import { APPEARANCES, currentAppearance, parseAppearance } from '#lib/appearance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
+	import { keepForm } from '#lib/forms.ts';
 
 	let { data, form }: PageProps = $props();
 
@@ -23,7 +24,6 @@
 			picked = null;
 		};
 	};
-	const keep: SubmitFunction = () => async ({ update }) => update({ reset: false });
 	const label = (f: string) => f.replace(/_/g, ' ');
 </script>
 
@@ -43,10 +43,10 @@
 		<h2>Pause all AI and syncs</h2>
 		{#if data.paused}
 			<p><strong>Paused.</strong> No agent, sync or scheduled job can do anything until you switch it back on.</p>
-			<form method="POST" action="?/resume" use:enhance={keep}><button>Switch AI and syncs back on</button></form>
+			<form method="POST" action="?/resume" use:enhance={keepForm}><button>Switch AI and syncs back on</button></form>
 		{:else}
 			<p class="small">AI and syncs are on. One press stops every agent, sync and scheduled job.</p>
-			<form method="POST" action="?/pause" use:enhance={keep}><button class="stop">Pause everything</button></form>
+			<form method="POST" action="?/pause" use:enhance={keepForm}><button class="stop">Pause everything</button></form>
 		{/if}
 	</section>
 
@@ -56,7 +56,7 @@
 			{#each data.categories as c (c.id)}
 				<li class:off={c.hidden}>
 					<span>{c.name}</span>
-					<form method="POST" action="?/categoryHidden" use:enhance={keep}>
+					<form method="POST" action="?/categoryHidden" use:enhance={keepForm}>
 						<input type="hidden" name="id" value={c.id} />
 						<input type="hidden" name="hidden" value={c.hidden ? 'off' : 'on'} />
 						<button class="toggle" aria-pressed={!c.hidden} aria-label="{c.hidden ? 'Show' : 'Hide'} {c.name}">{c.hidden ? 'Hidden' : 'Shown'}</button>
@@ -67,7 +67,7 @@
 	</Fold>
 
 	<Fold key="settings-awake-hours-usual" title="Awake hours (usual)">
-		<form method="POST" action="?/awake" use:enhance={keep} class="row">
+		<form method="POST" action="?/awake" use:enhance={keepForm} class="row">
 			<label>Up <input type="time" name="wake" value={data.usualWake} required /></label>
 			<label>Bed <input type="time" name="sleep" value={data.usualSleep} required /></label>
 			<button>Save</button>
@@ -76,7 +76,7 @@
 	</Fold>
 
 	<Fold key="settings-work-and-pay" title="Work and pay">
-		<form method="POST" action="?/work" use:enhance={keep} class="grid">
+		<form method="POST" action="?/work" use:enhance={keepForm} class="grid">
 			<div class="field"><span>Work mode</span><WheelSelect name="work_mode" label="Work mode" value={data.settings.work_mode} options={[{ value: 'employee', label: 'Employee (shifts set by someone else)' }, { value: 'self_employed', label: 'Self-employed (own work blocks)' }, { value: 'hybrid', label: 'Hybrid (a job plus your own business)' }]} /></div>
 			<div class="field"><span>Pay cycle</span><WheelSelect name="pay_cycle" label="Pay cycle" value={data.settings.pay_cycle} options={[{ value: 'weekly', label: 'Weekly' }, { value: 'fortnightly', label: 'Fortnightly' }, { value: 'monthly', label: 'Monthly' }]} /></div>
 			<label>A recent payday <input type="date" name="pay_anchor" value={data.settings.pay_anchor} /></label>
@@ -85,7 +85,7 @@
 	</Fold>
 
 	<Fold key="settings-food-likes-and-dislikes" title="Food likes and dislikes">
-		<form method="POST" action="?/food" use:enhance={keep} class="grid">
+		<form method="POST" action="?/food" use:enhance={keepForm} class="grid">
 			<label>Likes <textarea name="food_likes" rows="2" maxlength="1000" placeholder="e.g. spicy food, salmon, air-fryer chips">{data.settings.food_likes}</textarea></label>
 			<label>Dislikes <textarea name="food_dislikes" rows="2" maxlength="1000" placeholder="e.g. mushrooms, coriander">{data.settings.food_dislikes}</textarea></label>
 			<div><button>Save</button></div>
@@ -114,7 +114,7 @@
 					{@const p = data.google.pendingDisconnect}
 					<div class="ask danger-box" role="group" aria-label="Disconnect Google Calendar">
 						<p>Disconnect Google Calendar? This cancels the app’s access at Google and forgets the key and the copied events. (OK {p.confirmations_given + 1} of 2)</p>
-						<form method="POST" action="?/googleConfirm" use:enhance={keep} class="row">
+						<form method="POST" action="?/googleConfirm" use:enhance={keepForm} class="row">
 							<input type="hidden" name="id" value={p.id} />
 							<input type="hidden" name="step" value={p.confirmations_given + 1} />
 							<button class="danger-fill">{p.confirmations_given === 0 ? 'Yes, disconnect' : 'Really disconnect'}</button>
@@ -125,7 +125,7 @@
 					{@const p = data.google.pendingApprove}
 					<div class="ask" role="group" aria-label="Approve Google sync">
 						<p><strong>Approve this sync?</strong> Read events from: {data.google.calendars.filter((c) => ((p.params as { calendars?: string[] } | null)?.calendars ?? []).includes(c.id)).map((c) => c.name).join(', ') || 'no calendars (writing only)'}. Write your work blocks and app events into “Around the Sun” only. Nothing else. If you change what it reads, it stops and asks again.</p>
-						<form method="POST" action="?/googleConfirm" use:enhance={keep} class="row">
+						<form method="POST" action="?/googleConfirm" use:enhance={keepForm} class="row">
 							<input type="hidden" name="id" value={p.id} />
 							<input type="hidden" name="step" value="1" />
 							<input type="hidden" name="then" value="sync" />
@@ -134,7 +134,7 @@
 						</form>
 					</div>
 				{:else}
-					<form method="POST" action="?/googleApprove" use:enhance={keep} class="cals">
+					<form method="POST" action="?/googleApprove" use:enhance={keepForm} class="cals">
 						<p class="small">{data.google.approvedAt ? 'Reading from (changing this stops syncing until you approve again):' : 'Choose which calendars to read from:'}</p>
 						{#each data.google.calendars as c (c.id)}
 							<label class="cal"><input type="checkbox" name="calendars" value={c.id} checked={data.google.approved.includes(c.id)} /> {c.name}</label>
@@ -153,10 +153,10 @@
 						Syncing. Last synced: {data.google.lastSync ? new Date(data.google.lastSync).toLocaleString() : 'not yet'}.
 						{#if data.google.lastError}<span class="warn">Problem: {data.google.lastError}</span>{/if}
 					</p>
-					<form method="POST" action="?/googleSyncNow" use:enhance={keep}><button class="plain">Sync now</button></form>
+					<form method="POST" action="?/googleSyncNow" use:enhance={keepForm}><button class="plain">Sync now</button></form>
 				{/if}
 				{#if !data.google.pendingDisconnect}
-					<form method="POST" action="?/googleDisconnect" use:enhance={keep}><button class="plain danger">Disconnect…</button></form>
+					<form method="POST" action="?/googleDisconnect" use:enhance={keepForm}><button class="plain danger">Disconnect…</button></form>
 				{/if}
 			{/if}
 		</div>
@@ -193,7 +193,7 @@
 			</p>
 			<details class="boost">
 				<summary>+ US$1 this month</summary>
-				<form method="POST" action="?/aiBoost" class="grid boost-form" use:enhance={keep}>
+				<form method="POST" action="?/aiBoost" class="grid boost-form" use:enhance={keepForm}>
 					<p>
 						Add US$1 to this month’s AI cap? It goes from US${data.ai.capUsd.toFixed(2)} to US${(data.ai.capUsd + 1).toFixed(2)},
 						for this month only. Anthropic’s console limit still applies on top.
@@ -203,7 +203,7 @@
 				</form>
 			</details>
 		{/if}
-		<form method="POST" action="?/aiCap" class="row" use:enhance={keep}>
+		<form method="POST" action="?/aiCap" class="row" use:enhance={keepForm}>
 			<label>Monthly cap (US$) <input type="number" name="cap" min="0" max="1000" step="0.01" value={data.ai.capUsd > 0 ? data.ai.baseCapUsd : 0} /></label>
 			<button>Save</button>
 		</form>

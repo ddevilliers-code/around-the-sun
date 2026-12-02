@@ -29,6 +29,7 @@
 	import { addDays } from '#lib/recurrence.ts';
 	import { hoursOf } from '#lib/work.ts';
 	import type { PageProps } from './$types';
+	import { keepForm } from '#lib/forms.ts';
 
 	let { data, form }: PageProps = $props();
 
@@ -149,7 +150,7 @@
 		{/if}
 
 		{#if draft}
-			<form method="POST" action="?/save" use:enhance={() => async ({ update }) => update({ reset: false })} oninput={() => (dirty = true)} class="edit">
+			<form method="POST" action="?/save" use:enhance={keepForm} oninput={() => (dirty = true)} class="edit">
 				<div class="grid">
 					<label class="wide">
 						<span class="label">Client</span>
@@ -218,7 +219,7 @@
 					{:else if !data.services.length}
 						<p class="small">Add a saved service (like "Support work, $45 per hour") on the <a href="/invoices">Invoices tab</a> first, for the rate.</p>
 					{:else}
-						<form method="POST" action="?/billShifts" use:enhance={() => async ({ update }) => update({ reset: false })}>
+						<form method="POST" action="?/billShifts" use:enhance={keepForm}>
 							<ul class="picks">
 								{#each data.shifts.blocks as b (b.id)}
 									<li>
@@ -329,7 +330,7 @@
 				{/if}
 				<details class="tpl">
 					<summary>Change my usual message</summary>
-					<form method="POST" action="?/template" use:enhance={() => async ({ update }) => update({ reset: false })}>
+					<form method="POST" action="?/template" use:enhance={keepForm}>
 						<p class="small">Use {'{client}'} (their first name), {'{number}'}, {'{total}'}, {'{due}'} and {'{business}'}; they're filled in for each invoice.</p>
 						<textarea name="email_template" rows="7" maxlength="2000">{template}</textarea>
 						<button class="quiet">Save as my usual message</button>

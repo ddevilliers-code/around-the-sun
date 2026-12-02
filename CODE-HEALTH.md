@@ -21,7 +21,9 @@ How the code is kept simple enough for a person to read and change.
 |---|---|
 | "Is this an id?", "is this a date?", trimmed text | `src/lib/checks.ts` |
 | The ok / not-ok answer (with Undo or a new id) | `src/lib/server/result.ts` |
-| The form-action wrapper (signed in? → do the work → message or reason) | `src/lib/server/form-action.ts` |
+| The form-action wrapper (signed in? → do the work → message or reason), plus `formId`, `formText` and `withPageId` (the id in the address bar) | `src/lib/server/form-action.ts` |
+| "Keep what's typed after saving" for screen forms (`keepForm`) | `src/lib/forms.ts` |
+| The app's sections (the section wheel) | `src/lib/sections.ts` |
 | Adding days, days between two dates, start of the week | `src/lib/recurrence.ts` |
 | "Tue, 3 Dec" style dates | `src/lib/days.ts` (`shortDate`) |
 | "3 h 20 min" style lengths | `src/lib/load-check.ts` (`duration`) |
@@ -84,3 +86,21 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 - **The old stall didn't happen this time.** On 2 Dec 2026 the whole suite ran **in one go** (`npm test`): 384 passed, 1 skipped (the live AI test, skipped on purpose), in **12 minutes**. That's faster than file by file (about 14). The earlier "stall" may have been a slow stretch with no output: the backup file alone runs for 2 minutes silently.
 - **Where the time goes:** backup (116 s), Google sync (72 s), safety (54 s), habits (48 s), invoicing F-1 (44 s), AI budget (42 s), goals (41 s), plan (39 s).
 - **Next speed-up, if wanted:** bundle the many small clear-out steps at the start of the slow files into fewer database calls. That's a test-only change, for a later pass.
+
+## Pass 2: 3 Dec 2026 (after batch H-0: Food, Workouts, the section wheel)
+
+### Found
+- **The "keep what's typed after saving" form helper:** written out in full in 7 screen files. Elsewhere it's part of bigger handlers, so it stays there.
+- **Two "reset the form after saving" helpers** that did exactly what plain `use:enhance` already does.
+- **The form text reader** (`text(f, key, max)`): copied in `food.ts` and `invoices.ts`. **The form id reader:** a local copy in `food.ts` and about 10 inline copies in `invoices.ts`.
+- **The "the id in the address bar is the one being changed" wrapper:** two identical copies (`thisInvoice`, `thisRecipe`).
+- **The meal logger:** it would have been duplicated in Food and the nightly review, so it was built once (`MealLog.svelte`) from the start.
+
+### Done (no change in behaviour)
+- **`src/lib/forms.ts`:** `keepForm`, used by the 7 screens. The two reset helpers became plain `use:enhance`. An unused type import is gone.
+- **`form-action.ts`:** gained `formText` and `withPageId`. `food.ts` and `invoices.ts` use them and `formId`. Both one-thing pages use `withPageId`.
+- **Checks:** the type check (no errors, no warnings), the tests these files touch (63), the full suite before this pass (404 passed in one go) and the build.
+
+### Considered, not done
+- **Button and label styles** are written out per screen (`.primary`, `.quiet`, `.small`). Moving them into shared styles is a front-end pass of its own, and could subtly change how screens look, so it needs care and a click-through.
+

@@ -19,3 +19,17 @@ export function formAction(work: Work) {
 
 /** The form's "id" field (the thing being changed). */
 export const formId = (f: FormData) => String(f.get('id') ?? '');
+
+/** A text field from the form, trimmed and cut to `max` characters ("" if missing). */
+export const formText = (f: FormData, key: string, max: number) => String(f.get(key) ?? '').trim().slice(0, max);
+
+/**
+ * For a page about one thing (/invoices/[id], /food/recipes/[id]): the id in the address
+ * bar is always the one being changed, never an id sent in the form.
+ */
+export const withPageId =
+	(work: (db: Db, f: FormData) => Promise<Result>): Work =>
+	(db, f, event) => {
+		f.set('id', event.params.id ?? '');
+		return work(db, f);
+	};
