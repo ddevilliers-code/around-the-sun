@@ -10,6 +10,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { RANKS, isRank, rankLabel } from '../../ranking.ts';
 import { cleanTitle } from '../tasks.ts';
+import { duration } from '../../load-check.ts';
+import { shortDate } from '../../days.ts';
 import { callClaude, type Sender } from './claude.ts';
 import { MAX_DUMP_CHARS, validateSorted, itemSchema, type SuggestedItem } from './dump-sorter.ts';
 import { DATE, cleanText } from '../../checks.ts';
@@ -115,17 +117,9 @@ function schemaFor(categoryNames: string[]) {
 	};
 }
 
-const minutesLabel = (m: number | null | undefined) => {
-	if (!m) return '—';
-	const h = Math.floor(m / 60);
-	const r = m % 60;
-	return h && r ? `${h} h ${r} min` : h ? `${h} h` : `${r} min`;
-};
-const dayLabel = (d: string | null | undefined) => {
-	if (!d) return '—';
-	const [y, m, day] = d.split('-').map(Number);
-	return new Date(Date.UTC(y, m - 1, day)).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-};
+/** "3 h 20 min" and "Tue, 3 Dec" (the app's usual ways), or a dash for nothing. */
+const minutesLabel = (m: number | null | undefined) => (m ? duration(m) : '—');
+const dayLabel = (d: string | null | undefined) => (d ? shortDate(d) : '—');
 
 /**
  * Checks the AI's answer against the tasks it was shown. Unknown labels, bad dates,

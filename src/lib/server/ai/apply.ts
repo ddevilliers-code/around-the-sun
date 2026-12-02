@@ -113,6 +113,16 @@ export async function applySuggestions(
 
 const EDIT_FIELDS = ['title', 'category_id', 'rank', 'due_date', 'estimate_minutes', 'planned_for'] as const;
 
+/** Reads a list the page sent back as text (at most 60 entries). Anything else is an empty list. */
+function jsonList(raw: unknown): unknown[] {
+	try {
+		const list = typeof raw === 'string' ? JSON.parse(raw) : raw;
+		return Array.isArray(list) ? list.slice(0, 60) : [];
+	} catch {
+		return [];
+	}
+}
+
 /** One change you ticked on the review list. */
 export interface TickedEdit {
 	id: string;
@@ -131,15 +141,8 @@ export interface EditUndo {
 
 /** Reads the ticked changes sent from the review list. Anything not in the expected shape is dropped. */
 export function readTickedEdits(raw: unknown): TickedEdit[] {
-	let list: unknown;
-	try {
-		list = typeof raw === 'string' ? JSON.parse(raw) : raw;
-	} catch {
-		return [];
-	}
-	if (!Array.isArray(list)) return [];
 	const out: TickedEdit[] = [];
-	for (const e of list.slice(0, 60)) {
+	for (const e of jsonList(raw)) {
 		if (!e || typeof e !== 'object') continue;
 		const r = e as Record<string, unknown>;
 		if (typeof r.id !== 'string' || !UUID.test(r.id)) continue;
@@ -203,15 +206,7 @@ export async function applyEdits(supabase: SupabaseClient, ticked: TickedEdit[])
 
 /** Reads the Undo all list sent back from the page. */
 export function readEditUndo(raw: unknown): EditUndo[] {
-	let list: unknown;
-	try {
-		list = typeof raw === 'string' ? JSON.parse(raw) : raw;
-	} catch {
-		return [];
-	}
-	if (!Array.isArray(list)) return [];
-	return list
-		.slice(0, 60)
+	return jsonList(raw)
 		.filter((u): u is EditUndo => !!u && typeof u === 'object' && typeof (u as EditUndo).id === 'string' && UUID.test((u as EditUndo).id))
 		.map((u) => {
 			const before: EditUndo['before'] = {};

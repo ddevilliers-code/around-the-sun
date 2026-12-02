@@ -2,6 +2,8 @@
 // the server, kept here so it's easy to test. Money is always whole cents.
 // The GST setting is a template choice ("Tax invoice" + 10% GST), not tax advice.
 
+import { addDays, daysBetween } from './recurrence.ts';
+
 export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'cancelled';
 
 export interface BusinessProfile {
@@ -153,10 +155,6 @@ export function invoiceTotals(lines: { quantity: number | string; unit_cents: nu
 
 // ---- dates and numbers ----------------------------------------------------------
 
-export function addDaysIso(isoDate: string, days: number): string {
-	return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
 export type TermsRule = 'days' | 'month_end' | 'next_month_end';
 export const TERMS_RULES: { value: TermsRule; label: string }[] = [
 	{ value: 'days', label: 'A number of days after the invoice date' },
@@ -167,7 +165,7 @@ export const isTermsRule = (v: unknown): v is TermsRule => TERMS_RULES.some((t) 
 
 /** The due date for an invoice dated `issue`, by your payment terms. */
 export function dueDateFor(issue: string, rule: TermsRule, days: number): string {
-	if (rule === 'days') return addDaysIso(issue, days);
+	if (rule === 'days') return addDays(issue, days);
 	const [y, m] = issue.split('-').map(Number);
 	// Day 0 of the month after = the last day of the month we want.
 	const last = new Date(Date.UTC(y, m - 1 + (rule === 'month_end' ? 1 : 2), 0));
@@ -177,7 +175,7 @@ export function dueDateFor(issue: string, rule: TermsRule, days: number): string
 /** Days past due (0 if not overdue). Only a sent invoice can be overdue. */
 export function overdueDays(i: { status: InvoiceStatus; due_date: string }, today: string): number {
 	if (i.status !== 'sent' || i.due_date >= today) return 0;
-	return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${i.due_date}T00:00:00Z`)) / 86_400_000);
+	return daysBetween(i.due_date, today);
 }
 
 /** Australian financial year a date falls in, by its starting year: 2026-07-01 → 2026, 2026-06-30 → 2025. */

@@ -22,7 +22,7 @@ import {
 	type LineInput,
 	type Service
 } from '../invoices.ts';
-import { blockMinutes } from '../work.ts';
+import { blockMinutes, hoursOf } from '../work.ts';
 import { todayFor } from './tasks.ts';
 import type { Tracker } from './load.ts';
 import { UUID, isIsoDate } from '../checks.ts';
@@ -421,9 +421,6 @@ export async function billableBlocks(db: SupabaseClient, from: string, to: strin
 		.map((b) => ({ id: b.id, kind: b.kind, title: b.title, day: b.day, minutes: blockMinutes(b), done: !!b.done_at }));
 }
 
-/** Hours for a block, to the nearest hundredth (7 h 20 min → 7.33). */
-export const blockHours = (minutes: number) => Math.round((minutes / 60) * 100) / 100;
-
 /** Adds the picked shifts to a draft as lines: date, hours × the saved service's rate. */
 export async function billShifts(db: SupabaseClient, f: FormData): Promise<Result> {
 	const id = String(f.get('id') ?? '');
@@ -449,7 +446,7 @@ export async function billShifts(db: SupabaseClient, f: FormData): Promise<Resul
 			const sameName = b.title.trim().toLowerCase() === service.name.trim().toLowerCase();
 			return {
 				description: (sameName ? service.name : `${service.name} · ${b.title}`).slice(0, 300),
-				quantity: perHour ? blockHours(blockMinutes(b)) : 1,
+				quantity: perHour ? hoursOf(blockMinutes(b)) : 1,
 				unit_cents: Number(service.unit_cents),
 				day: b.day,
 				unit: service.unit,

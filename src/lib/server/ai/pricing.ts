@@ -23,9 +23,6 @@ export function aiModel(): string {
 	return wanted;
 }
 
-/** @deprecated kept for older imports; use aiModel(). */
-export const AI_MODEL = DEFAULT_MODEL;
-
 /** Cost in US dollars of a call, from the tokens it used. */
 export function costUsd(model: string, inputTokens: number, outputTokens: number): number {
 	const p = PRICES[model];

@@ -7,7 +7,6 @@
 		MAIL_WAYS,
 		STATUS_LABEL,
 		UNITS,
-		addDaysIso,
 		clientDisplay,
 		clientLabel,
 		emailSubject,
@@ -27,6 +26,8 @@
 		type MailWay,
 		type Service
 	} from '#lib/invoices.ts';
+	import { addDays } from '#lib/recurrence.ts';
+	import { hoursOf } from '#lib/work.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -74,10 +75,9 @@
 
 	// ---- bill my shifts ----
 	// svelte-ignore state_referenced_locally
-	let shiftFrom = $state(data.shifts?.from ?? addDaysIso(data.today, -13));
+	let shiftFrom = $state(data.shifts?.from ?? addDays(data.today, -13));
 	// svelte-ignore state_referenced_locally
 	let shiftTo = $state(data.shifts?.to ?? data.today);
-	const hoursOf = (m: number) => Math.round((m / 60) * 100) / 100;
 
 	// ---- the email draft ----
 	const client = $derived(data.clients.find((c) => c.id === inv?.client_id));

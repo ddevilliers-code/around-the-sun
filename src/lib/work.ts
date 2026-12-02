@@ -1,6 +1,7 @@
 // Work blocks (batch C part 1, SPEC v0.8). Plain code, no database: which days a repeat
 // falls on, how a block counts towards the day, and when a shift is the frog.
 import { addDays, addMonths, daysBetween, weekday, weekStart } from './recurrence.ts';
+import { duration } from './load-check.ts';
 
 export const WORK_KINDS = [
 	{ value: 'shift', label: 'Shift', hint: 'someone else’s hours' },
@@ -72,6 +73,9 @@ const hm = (t: string) => {
 };
 
 /** How long a block is, in minutes. */
+/** Minutes as hours, to the nearest hundredth (7 h 20 min → 7.33), e.g. to bill a shift. */
+export const hoursOf = (minutes: number) => Math.round((minutes / 60) * 100) / 100;
+
 export const blockMinutes = (b: BlockLike) => (b.starts && b.ends ? hm(b.ends) - hm(b.starts) : (b.minutes ?? 0));
 
 /** Blocks with set times count like fixed events (they take time out of the free hours). */
@@ -85,10 +89,7 @@ export const lengthBlocks = (blocks: BlockLike[]) =>
 /** "Shift · 9:00–17:00" or "Work · 3 h". */
 export function blockLabel(b: BlockLike): string {
 	if (b.starts && b.ends) return `${b.starts.slice(0, 5)}–${b.ends.slice(0, 5)}`;
-	const m = b.minutes ?? 0;
-	const h = Math.floor(m / 60);
-	const r = m % 60;
-	return h && r ? `${h} h ${r} min` : h ? `${h} h` : `${r} min`;
+	return duration(b.minutes ?? 0);
 }
 
 /** With no frog picked, the day's first shift (not done) stands in as the frog. */

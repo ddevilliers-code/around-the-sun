@@ -14,8 +14,6 @@ import { createGate } from '#lib/server/safety/gate.ts';
 import { confirmProposal, rejectProposal } from '#lib/server/safety/user-controls.ts';
 import { DATE } from '#lib/checks.ts';
 
-const THEMES = ['system', 'dark', 'light'] as const;
-const LOOKS = ['sci-fi', 'clean'] as const;
 const WORK_MODES = ['employee', 'self_employed', 'hybrid'] as const;
 const PAY_CYCLES = ['weekly', 'fortnightly', 'monthly'] as const;
 
@@ -168,25 +166,6 @@ export const actions: Actions = {
 		return { message: `${a.label} saved.` };
 	},
 
-	// Dark / light / follow phone. Saved to the profile (all devices) and a cookie (first paint).
-	theme: async ({ locals, request, cookies }) => {
-		if (!locals.user) redirect(303, '/login');
-		const theme = String((await request.formData()).get('theme') ?? '');
-		if (!(THEMES as readonly string[]).includes(theme)) return fail(400, { message: 'Pick dark, light or follow my phone.' });
-		if (!(await saveProfile(locals, { theme }))) return fail(500, { message: 'Could not save that.' });
-		cookies.set('theme', theme, { path: '/', maxAge: 60 * 60 * 24 * 400, httpOnly: false, sameSite: 'lax' });
-		return { message: 'Look saved.' };
-	},
-
-	// Sci-fi or Clean. Saved to the profile (all devices) and a cookie (first paint).
-	look: async ({ locals, request, cookies }) => {
-		if (!locals.user) redirect(303, '/login');
-		const look = String((await request.formData()).get('look') ?? '');
-		if (!(LOOKS as readonly string[]).includes(look)) return fail(400, { message: 'Pick Sci-fi or Clean.' });
-		if (!(await saveProfile(locals, { look }))) return fail(500, { message: 'Could not save that.' });
-		cookies.set('look', look, { path: '/', maxAge: 60 * 60 * 24 * 400, httpOnly: false, sameSite: 'lax' });
-		return { message: 'Look saved.' };
-	},
 
 	// Usual awake hours (each day can still be changed on the Plan screen).
 	awake: async ({ locals, request }) => {

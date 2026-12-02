@@ -2,7 +2,7 @@
 // The person's own manual edits; row-level security limits them to their own habits.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { findLibraryHabit, isRoutine, ROUTINES } from '../habit-library.ts';
-import { addDays, habitDueOn, weekStart, type HabitRepeat } from '../recurrence.ts';
+import { habitDueOn, weekStart, type HabitRepeat } from '../recurrence.ts';
 import { todayFor } from './tasks.ts';
 import type { Tracker } from './load.ts';
 import { UUID } from '../checks.ts';
@@ -39,8 +39,6 @@ export async function loadTicks(supabase: SupabaseClient, from: string, to: stri
 
 /** Window used by Today: this week (Mon–today). */
 export const thisWeek = (today: string) => [weekStart(today), today] as const;
-/** Window used by the Habits screen: 4 weeks plus the week before, for consistency. */
-export const fourWeeks = (today: string) => [weekStart(addDays(today, -27)), today] as const;
 
 // ---- ticking -------------------------------------------------------------------
 // Ticks succeed quietly (no green note): the button itself shows the change.
