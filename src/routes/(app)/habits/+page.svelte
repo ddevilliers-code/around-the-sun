@@ -5,6 +5,7 @@
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import HabitForm from '#lib/components/HabitForm.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import WorkoutsFold from '#lib/components/WorkoutsFold.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -98,6 +99,8 @@
 		</ul>
 		<p class="small">The % is the last 4 weeks: days done ÷ days it was due (for “times a week”, weeks the target was met). The squares are the last 4 weeks: filled = done; faint = not due.</p>
 	</Fold>
+
+	<WorkoutsFold today={data.today} {...data.fitness} />
 
 	<Fold key="habits-starter-habits" title="Starter habits">
 		<p class="small">Switch on any you want. You can change them afterwards.</p>

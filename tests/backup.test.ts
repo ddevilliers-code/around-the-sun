@@ -41,7 +41,7 @@ const normalise = (tables: Record<string, Record<string, unknown>[]>) =>
 async function seedAlice() {
 	const admin = adminClient();
 	const uid = ids.alice;
-	for (const t of ['services', 'invoice_lines', 'invoices', 'clients', 'business_profiles', 'time_logs', 'habit_ticks', 'tasks', 'events', 'goal_misses', 'habits', 'day_plans', 'checkins', 'balance_ratings', 'weekly_reviews', 'work_blocks', 'work_series']) {
+	for (const t of ['workouts', 'workout_targets', 'recipe_ingredients', 'recipes', 'shopping_items', 'pantry_items', 'meals', 'services', 'invoice_lines', 'invoices', 'clients', 'business_profiles', 'time_logs', 'habit_ticks', 'tasks', 'events', 'goal_misses', 'habits', 'day_plans', 'checkins', 'balance_ratings', 'weekly_reviews', 'work_blocks', 'work_series']) {
 		await admin.from(t).delete().eq('user_id', uid);
 	}
 	await admin.from('goals').delete().eq('user_id', uid).not('parent_id', 'is', null);
@@ -73,6 +73,15 @@ async function seedAlice() {
 		{ user_id: uid, invoice_id: invoice, position: 0, description: 'Support work', quantity: 7.5, unit_cents: 4500, day: '2026-12-02', unit: 'hour', block_id: block },
 		{ user_id: uid, invoice_id: invoice, position: 1, description: 'Travel', quantity: 1, unit_cents: 2000 }
 	]);
+	// Batch H-0: food and workouts (a pantry item on the shopping list, a recipe with an
+	// ingredient, a workout target that ticks the habit above).
+	await admin.from('meals').insert({ user_id: uid, day: '2026-12-02', slot: 'dinner', score: 70, note: 'Salmon' });
+	const rice = (await admin.from('pantry_items').insert({ user_id: uid, name: 'Rice', aisle: 'pantry', level: 'low' }).select('id').single()).data!.id;
+	await admin.from('shopping_items').insert({ user_id: uid, name: 'Rice', aisle: 'pantry', pantry_item_id: rice });
+	const recipe = (await admin.from('recipes').insert({ user_id: uid, title: 'Air fryer salmon', serves: 2, minutes: 15, tags: ['air fryer'], kcal: 420, nutrition_source: 'Test label', nutrition_date: '2026-12-02', nutrition_estimate: true }).select('id').single()).data!.id;
+	await admin.from('recipe_ingredients').insert({ user_id: uid, recipe_id: recipe, position: 0, name: 'Salmon fillets', amount: '2', aisle: 'meat_seafood' });
+	await admin.from('workout_targets').insert({ user_id: uid, type: 'strength', per_week: 3, habit_id: habit });
+	await admin.from('workouts').insert({ user_id: uid, day: '2026-12-02', type: 'strength', minutes: 60, note: 'Legs' });
 }
 
 beforeAll(async () => {

@@ -42,7 +42,16 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	{ name: 'invoices', owner: 'user_id' },
 	{ name: 'invoice_lines', owner: 'user_id' },
 	// Batch F-1: saved services and rates.
-	{ name: 'services', owner: 'user_id' }
+	{ name: 'services', owner: 'user_id' },
+	// Batch H-0: food and workouts. A pantry item comes before the list item that points at
+	// it, a recipe before its ingredients; workout targets point at habits (restored earlier).
+	{ name: 'meals', owner: 'user_id' },
+	{ name: 'pantry_items', owner: 'user_id' },
+	{ name: 'shopping_items', owner: 'user_id' },
+	{ name: 'recipes', owner: 'user_id' },
+	{ name: 'recipe_ingredients', owner: 'user_id' },
+	{ name: 'workout_targets', owner: 'user_id', key: ['user_id', 'type'] },
+	{ name: 'workouts', owner: 'user_id' }
 ]);
 
 /**

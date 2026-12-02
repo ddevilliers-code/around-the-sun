@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MealLog from '#lib/components/MealLog.svelte';
 	import { enhance } from '$app/forms';
 	import { instant } from '#lib/optimistic.ts';
 	import { fade } from 'svelte/transition';
@@ -68,6 +69,11 @@
 
 	</div>
 	<div class="col">
+	<section>
+		<h2>Meals today</h2>
+		<MealLog day={data.today} meals={data.meals} />
+	</section>
+
 	<section>
 		<h2>Sort new items</h2>
 		{#if current}

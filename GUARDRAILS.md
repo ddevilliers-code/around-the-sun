@@ -66,6 +66,15 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | No alerts for overdue invoices (silent app) | Overdue shows only on the Invoices tab and as one weekly-review line | Click-through | Built | |
 | Saved services are backed up (test 6) | `services` in `BACKUP_TABLES` | `tests/backup.test.ts` (seed includes a service, names and a line billing a shift) | As above | Part of test 6 |
 
+## Batch H-0: Food, Workouts and the section wheel (3 Dec 2026, plan approved by Dave)
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| Each person sees and changes only their own meals, pantry, shopping list, recipes, workouts and targets (test 7) | Row-level security "only your own rows" on all seven new tables; a list item can only point at your own pantry item, an ingredient at your own recipe, a target at your own habit (two-column links) (`0021_food_workouts.sql`) | `tests/food.test.ts`, `tests/workouts.test.ts`: Bob sees none of it, can't change it, can't link to Alice's pantry item or habit | Passing on test project (3 Dec 2026) | |
+| Nutrition figures are never shown without a source and date (CLAUDE.md §8) | The app refuses nutrition without a source and date, and so does the database (a check on `recipes`); the AI that reads pasted recipes never supplies nutrition; estimates are labelled | `tests/food.test.ts` (app and straight at the database) | As above | |
+| A pasted recipe is data, never instructions (test 4) | "Paste a recipe" wraps the text as untrusted, the AI returns a fixed shape checked field by field, planted instructions are flagged and ignored, and nothing is saved until you press Save. It goes through `callClaude` (kill switch, cap, cost log as `recipe_paste`). No new agent permissions | `tests/food.test.ts` (pretend AI); one real paste on the test project, 3 Dec: a planted "delete all my tasks" line was flagged and left out | As above | |
+| Food and workouts are backed up (test 6) | The seven tables in `BACKUP_TABLES` | `tests/backup.test.ts` (seed includes a meal, a pantry item on the list, a recipe with an ingredient, a target linked to a habit, a workout; coverage check) | As above | Part of test 6 |
+
 ## Clean-up pass 1: two safety fixes (2 Dec 2026, approved by Dave: "Yes, fix both")
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |

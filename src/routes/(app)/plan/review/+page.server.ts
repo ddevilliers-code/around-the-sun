@@ -10,6 +10,7 @@ import { linkableGoals } from '#lib/server/goals.ts';
 import { saveCheckin, todaysCheckin } from '#lib/server/review.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { formAction } from '#lib/server/form-action.ts';
+import { clearMeal, saveMeal } from '#lib/server/food.ts';
 
 // Nightly review, step 1: today's leftovers (unfinished tasks on today).
 export const load: PageServerLoad = async ({ locals }) => {
@@ -17,7 +18,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
 	const track = loadTracker();
-	const [categories, leftovers, open, checkin, used, habits, ticks, goals] = await Promise.all([
+	const [categories, leftovers, open, checkin, used, habits, ticks, goals, meals] = await Promise.all([
 		loadCategories(db, track),
 		db
 			.from('tasks')
@@ -31,7 +32,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		loadCategoryUse(db),
 		db.from('habits').select(HABIT_COLUMNS).eq('active', true).order('created_at').returns<Habit[]>(),
 		loadTicks(db, weekStart(today), today, track),
-		linkableGoals(db)
+		linkableGoals(db),
+		db.from('meals').select('day, slot, score, note').eq('day', today)
 	]);
 	// Step 1: anything still unsorted (no category or rank), oldest first.
 	const unsorted = track.rows(open, 'Dump').filter(needsSorting).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -44,6 +46,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		// Tick off today's habits before bed (same tap boxes as Today).
 		habits: dueRoutines(track.rows(habits, 'habits'), ticks, today),
 		unsorted,
+		// Batch H-0: log any meal you missed today.
+		meals: track.rows(meals, 'meals') as { day: string; slot: string; score: number; note: string }[],
 		leftovers: track.rows(leftovers, 'leftovers').filter((t) => !needsSorting(t)).sort(compareDump),
 		couldNotLoad: track.list
 	};
@@ -53,6 +57,8 @@ export const actions: Actions = {
 	...taskActions,
 	...planActions,
 	...habitTickActions,
+	saveMeal: formAction(saveMeal),
+	clearMeal: formAction(clearMeal),
 	checkin: formAction((db, f) =>
 		saveCheckin(db, { mood: f.get('mood'), energy: f.get('energy'), sleep_hours: f.get('sleep_hours'), sleep_quality: f.get('sleep_quality') })
 	)
