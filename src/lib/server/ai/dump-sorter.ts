@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { RANKS } from '../../ranking.ts';
 import { cleanTitle } from '../tasks.ts';
 import { callClaude, type Sender } from './claude.ts';
+import { DATE, cleanText } from '../../checks.ts';
 
 export type DumpSource = 'voice' | 'paste';
 
@@ -108,9 +109,7 @@ function schemaFor(categoryNames: string[]) {
 	};
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 /** Checks every field of the AI's answer. Anything outside the allowed shape is dropped. */
 export function validateSorted(raw: unknown, categoryNames: string[]): SortedDump {
@@ -120,11 +119,11 @@ export function validateSorted(raw: unknown, categoryNames: string[]): SortedDum
 	for (const it of list) {
 		if (!it || typeof it !== 'object') continue;
 		const r = it as Record<string, unknown>;
-		const title = cleanTitle(str(r.title).slice(0, 200));
+		const title = cleanTitle(cleanText(r.title).slice(0, 200));
 		if (!title) continue;
-		const day = DATE.test(str(r.day)) ? str(r.day) : null;
-		const starts = TIME.test(str(r.starts)) ? str(r.starts) : null;
-		let ends = TIME.test(str(r.ends)) ? str(r.ends) : null;
+		const day = DATE.test(cleanText(r.day)) ? cleanText(r.day) : null;
+		const starts = TIME.test(cleanText(r.starts)) ? cleanText(r.starts) : null;
+		let ends = TIME.test(cleanText(r.ends)) ? cleanText(r.ends) : null;
 		if (starts && (!ends || ends <= starts)) {
 			const [h, m] = starts.split(':').map(Number);
 			ends = h < 23 ? `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}` : '23:59';
@@ -135,15 +134,15 @@ export function validateSorted(raw: unknown, categoryNames: string[]): SortedDum
 		const item: SuggestedItem = {
 			kind: isEvent ? 'event' : 'task',
 			title,
-			category: categoryNames.includes(str(r.category)) ? str(r.category) : null,
+			category: categoryNames.includes(cleanText(r.category)) ? cleanText(r.category) : null,
 			rank: RANKS.some((x) => x.value === r.rank) ? (r.rank as string) : null,
-			due_date: DATE.test(str(r.due_date)) ? str(r.due_date) : null,
+			due_date: DATE.test(cleanText(r.due_date)) ? cleanText(r.due_date) : null,
 			day: isEvent ? day : null,
 			starts: isEvent ? starts : null,
 			ends: isEvent ? ends : null,
 			estimate_minutes: Number.isInteger(est) && est >= 1 && est <= 1440 ? est : null,
 			quantity: Number.isInteger(qty) && qty >= 1 && qty <= 10000 ? qty : null,
-			question: str(r.question).slice(0, 200) || null
+			question: cleanText(r.question).slice(0, 200) || null
 		};
 		// "Said" only counts for a field that has a valid value.
 		const has: Record<SaidField, boolean> = {

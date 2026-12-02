@@ -3,13 +3,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays, weekday } from '../recurrence.ts';
 import { isWorkKind, isWorkRepeat, seriesDays, type Series, type WorkKind } from '../work.ts';
-import type { TaskResult } from './tasks.ts';
 import type { Tracker } from './load.ts';
+import { DATE, UUID } from '../checks.ts';
+import { no, ok, type Result } from './result.ts';
 
-const ok = (message: string): TaskResult => ({ ok: true, message });
-const no = (message: string): TaskResult => ({ ok: false, message });
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** How far ahead repeats are filled in when a day or month is opened. */
@@ -129,7 +126,7 @@ export async function loadBlocks(supabase: SupabaseClient, from: string, to: str
 	return (data ?? []) as Block[];
 }
 
-export async function addBlock(supabase: SupabaseClient, f: BlockFields): Promise<TaskResult> {
+export async function addBlock(supabase: SupabaseClient, f: BlockFields): Promise<Result> {
 	const clean = cleanBlock(f);
 	if ('error' in clean) return no(clean.error);
 	const category_id = await workCategory(supabase);
@@ -147,7 +144,7 @@ export async function addBlock(supabase: SupabaseClient, f: BlockFields): Promis
 }
 
 /** Changes one day's block (a repeat's other days stay as they are). */
-export async function updateBlock(supabase: SupabaseClient, id: string, f: BlockFields): Promise<TaskResult> {
+export async function updateBlock(supabase: SupabaseClient, id: string, f: BlockFields): Promise<Result> {
 	if (!UUID.test(id)) return no('Block not found.');
 	const clean = cleanBlock({ ...f, repeat: '' });
 	if ('error' in clean) return no(clean.error);
@@ -164,7 +161,7 @@ export async function updateBlock(supabase: SupabaseClient, id: string, f: Block
  * (it won't come back), "later" = this day and every later one (the repeat ends here).
  * Tasks tucked in are let out onto the same day.
  */
-export async function deleteBlock(supabase: SupabaseClient, id: string, scope: 'one' | 'later' = 'one'): Promise<TaskResult> {
+export async function deleteBlock(supabase: SupabaseClient, id: string, scope: 'one' | 'later' = 'one'): Promise<Result> {
 	if (!UUID.test(id)) return no('Block not found.');
 	const { data: b } = await supabase.from('work_blocks').select('id, day, series_id').eq('id', id).is('deleted_at', null).maybeSingle();
 	if (!b) return no('Block not found.');
@@ -186,20 +183,20 @@ export async function deleteBlock(supabase: SupabaseClient, id: string, scope: '
 }
 
 /** Ticks a block done; its unticked tucked-in tasks go back to the Dump (one database step). */
-export async function tickBlock(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function tickBlock(supabase: SupabaseClient, id: string): Promise<Result> {
 	if (!UUID.test(id)) return no('Block not found.');
 	const { error } = await supabase.rpc('tick_work_block', { p_block: id });
 	return error ? no('Could not tick that.') : ok('Done. Anything not ticked inside went back to the Dump.');
 }
 
-export async function untickBlock(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function untickBlock(supabase: SupabaseClient, id: string): Promise<Result> {
 	if (!UUID.test(id)) return no('Block not found.');
 	const { data } = await supabase.from('work_blocks').update({ done_at: null }).eq('id', id).is('deleted_at', null).select('id');
 	return (data ?? []).length === 1 ? ok('Not done.') : no('Block not found.');
 }
 
 /** Tucks one of your tasks into one of your blocks (same day only). */
-export async function nestTask(supabase: SupabaseClient, taskId: string, blockId: string): Promise<TaskResult> {
+export async function nestTask(supabase: SupabaseClient, taskId: string, blockId: string): Promise<Result> {
 	if (!UUID.test(taskId) || !UUID.test(blockId)) return no('Could not tuck that in.');
 	const { data: b } = await supabase.from('work_blocks').select('day, title').eq('id', blockId).is('deleted_at', null).maybeSingle();
 	if (!b) return no('Block not found.');
@@ -214,7 +211,7 @@ export async function nestTask(supabase: SupabaseClient, taskId: string, blockId
 	return ok(`Tucked into “${b.title}”.`);
 }
 
-export async function unnestTask(supabase: SupabaseClient, taskId: string): Promise<TaskResult> {
+export async function unnestTask(supabase: SupabaseClient, taskId: string): Promise<Result> {
 	if (!UUID.test(taskId)) return no('Task not found.');
 	const { data } = await supabase.from('tasks').update({ block_id: null }).eq('id', taskId).select('id');
 	return (data ?? []).length === 1 ? ok('Taken out of the block.') : no('Task not found.');

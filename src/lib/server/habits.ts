@@ -3,8 +3,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { findLibraryHabit, isRoutine, ROUTINES } from '../habit-library.ts';
 import { addDays, habitDueOn, weekStart, type HabitRepeat } from '../recurrence.ts';
-import { todayFor, type TaskResult } from './tasks.ts';
+import { todayFor } from './tasks.ts';
 import type { Tracker } from './load.ts';
+import { UUID } from '../checks.ts';
+import { no, ok, type Result } from './result.ts';
 
 export interface Habit {
 	id: string;
@@ -23,10 +25,6 @@ export interface Habit {
 
 export const HABIT_COLUMNS =
 	'id, name, category_id, routine, repeat_kind, repeat_days, times_per_week, allowance_minutes, goal_id, active, library_key, created_at';
-
-const ok = (message: string): TaskResult => ({ ok: true, message });
-const no = (message: string): TaskResult => ({ ok: false, message });
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Ticks from the start of the earliest week we need, up to today. */
 export async function loadTicks(supabase: SupabaseClient, from: string, to: string, track?: Tracker) {
@@ -47,7 +45,7 @@ export const fourWeeks = (today: string) => [weekStart(addDays(today, -27)), tod
 // ---- ticking -------------------------------------------------------------------
 // Ticks succeed quietly (no green note): the button itself shows the change.
 
-export async function tickHabit(supabase: SupabaseClient, habitId: string, rawRating: unknown): Promise<TaskResult> {
+export async function tickHabit(supabase: SupabaseClient, habitId: string, rawRating: unknown): Promise<Result> {
 	const rating = Number(rawRating);
 	if (!UUID.test(habitId) || ![1, 2, 3].includes(rating)) return no('Could not tick that.');
 	const day = await todayFor(supabase);
@@ -66,7 +64,7 @@ export async function tickHabit(supabase: SupabaseClient, habitId: string, rawRa
 	return error ? no('Could not tick that.') : ok('');
 }
 
-export async function untickHabit(supabase: SupabaseClient, habitId: string): Promise<TaskResult> {
+export async function untickHabit(supabase: SupabaseClient, habitId: string): Promise<Result> {
 	if (!UUID.test(habitId)) return no('Could not untick that.');
 	const day = await todayFor(supabase);
 	const { data, error } = await supabase
@@ -134,14 +132,14 @@ export function cleanHabitFields(f: HabitFields): { error: string } | { values: 
 	return { values };
 }
 
-export async function addHabit(supabase: SupabaseClient, f: HabitFields): Promise<TaskResult> {
+export async function addHabit(supabase: SupabaseClient, f: HabitFields): Promise<Result> {
 	const clean = cleanHabitFields(f);
 	if ('error' in clean) return no(clean.error);
 	const { error } = await supabase.from('habits').insert(clean.values);
 	return error ? no('Could not add it. Is that one of your categories?') : ok(`Added “${clean.values.name}”.`);
 }
 
-export async function updateHabit(supabase: SupabaseClient, id: string, f: HabitFields): Promise<TaskResult> {
+export async function updateHabit(supabase: SupabaseClient, id: string, f: HabitFields): Promise<Result> {
 	if (!UUID.test(id)) return no('Habit not found.');
 	const clean = cleanHabitFields(f);
 	if ('error' in clean) return no(clean.error);
@@ -150,7 +148,7 @@ export async function updateHabit(supabase: SupabaseClient, id: string, f: Habit
 	return (data ?? []).length === 1 ? ok('Saved.') : no('Habit not found.');
 }
 
-export async function setHabitActive(supabase: SupabaseClient, id: string, active: boolean): Promise<TaskResult> {
+export async function setHabitActive(supabase: SupabaseClient, id: string, active: boolean): Promise<Result> {
 	if (!UUID.test(id)) return no('Habit not found.');
 	const { data } = await supabase.from('habits').update({ active }).eq('id', id).select('name');
 	if (!data || data.length !== 1) return no('Habit not found.');
@@ -158,7 +156,7 @@ export async function setHabitActive(supabase: SupabaseClient, id: string, activ
 }
 
 /** Switches a starter-library habit on (adding it the first time) or off. */
-export async function setLibraryHabit(supabase: SupabaseClient, key: string, on: boolean): Promise<TaskResult> {
+export async function setLibraryHabit(supabase: SupabaseClient, key: string, on: boolean): Promise<Result> {
 	const item = findLibraryHabit(key);
 	if (!item) return no('Not in the starter list.');
 
@@ -185,7 +183,7 @@ export async function setLibraryHabit(supabase: SupabaseClient, key: string, on:
  * second check, so a stray click on another row can't delete the wrong habit.
  * Row-level security: only your own habits can be deleted.
  */
-export async function deleteHabit(supabase: SupabaseClient, id: string, confirmName: unknown): Promise<TaskResult> {
+export async function deleteHabit(supabase: SupabaseClient, id: string, confirmName: unknown): Promise<Result> {
 	if (!UUID.test(id)) return no('Habit not found.');
 	const { data: h } = await supabase.from('habits').select('name').eq('id', id).maybeSingle();
 	if (!h) return no('Habit not found.');
@@ -221,7 +219,7 @@ export function dueRoutines(list: Habit[], ticks: { habit_id: string; day: strin
  * routine and days you picked, and its time allowance; the task then leaves the Dump
  * with the usual Undo. Row-level security: only your own tasks.
  */
-export async function habitFromTask(supabase: SupabaseClient, taskId: string, f: HabitFields): Promise<TaskResult> {
+export async function habitFromTask(supabase: SupabaseClient, taskId: string, f: HabitFields): Promise<Result> {
 	if (!UUID.test(taskId)) return no('Task not found.');
 	const { data: t } = await supabase.from('tasks').select('id, title, category_id').eq('id', taskId).is('deleted_at', null).maybeSingle();
 	if (!t) return no('Task not found.');

@@ -10,9 +10,9 @@ import { loadBlocks } from '#lib/server/work.ts';
 import { googleEventsFor } from '#lib/server/google/sync.ts';
 import { loadCategories, loadCategoryUse, planActions, taskActions, workActions } from '#lib/server/task-actions.ts';
 import { loadTracker } from '#lib/server/load.ts';
+import { DATE } from '#lib/checks.ts';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user) redirect(303, '/login');

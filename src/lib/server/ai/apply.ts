@@ -8,6 +8,7 @@ import { toMinutes } from '../../load-check.ts';
 import type { SuggestedItem } from './dump-sorter.ts';
 import type { EditSet } from './task-editor.ts';
 import { planFor, undo as undoTask, updateTask } from '../tasks.ts';
+import { UUID } from '../../checks.ts';
 
 export interface AppliedItem {
 	kind: 'task' | 'event';
@@ -110,7 +111,6 @@ export async function applySuggestions(
 
 // ---- "Change my tasks" (batch G-0) ---------------------------------------------------
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EDIT_FIELDS = ['title', 'category_id', 'rank', 'due_date', 'estimate_minutes', 'planned_for'] as const;
 
 /** One change you ticked on the review list. */

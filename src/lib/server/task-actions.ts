@@ -1,37 +1,26 @@
 // Form actions shared by the Dump and Today screens.
-import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import * as tasks from './tasks.ts';
 import * as habits from './habits.ts';
 import * as plan from './plan.ts';
 import * as work from './work.ts';
 import type { Tracker } from './load.ts';
+import { formAction, formId, type Db } from './form-action.ts';
 
-type Handler = (event: RequestEvent) => Promise<unknown>;
-
-function action(run: (db: RequestEvent['locals']['supabase'], form: FormData) => Promise<tasks.TaskResult>): Handler {
-	return async ({ locals, request }) => {
-		if (!locals.user) redirect(303, '/login');
-		const r = await run(locals.supabase, await request.formData());
-		return r.ok ? { message: r.message, undo: r.undo ?? null } : fail(400, { message: r.message, undo: null });
-	};
-}
-
-const id = (f: FormData) => String(f.get('id') ?? '');
 const optional = (f: FormData, name: string) => (f.has(name) ? f.get(name) : undefined);
 
 export const taskActions = {
-	capture: action((db, f) => tasks.capture(db, f.get('title'), f.get('due_date'))),
+	capture: formAction((db, f) => tasks.capture(db, f.get('title'), f.get('due_date'))),
 	// "Make this a habit" from the edit box (only on your press of "Create habit").
-	taskToHabit: action((db, f) =>
-		habits.habitFromTask(db, id(f), {
+	taskToHabit: formAction((db, f) =>
+		habits.habitFromTask(db, formId(f), {
 			routine: f.get('routine'),
 			repeat_kind: f.get('repeat_kind'),
 			repeat_days: f.getAll('repeat_days'),
 			allowance_minutes: f.get('allowance_minutes')
 		})
 	),
-	update: action((db, f) =>
-		tasks.updateTask(db, id(f), {
+	update: formAction((db, f) =>
+		tasks.updateTask(db, formId(f), {
 			title: optional(f, 'title'),
 			category_id: optional(f, 'category_id'),
 			rank: optional(f, 'rank'),
@@ -43,50 +32,50 @@ export const taskActions = {
 			quantity: optional(f, 'quantity')
 		})
 	),
-	today: action((db, f) => tasks.planToday(db, id(f))),
-	acceptSuggestion: action((db, f) => tasks.acceptSuggestion(db, id(f))),
-	acceptAll: action((db) => tasks.acceptAllSuggestions(db)),
-	offToday: action((db, f) => tasks.takeOffToday(db, id(f))),
-	frog: action((db, f) => tasks.crownFrog(db, id(f))),
-	tick: action((db, f) => tasks.tick(db, id(f))),
-	remove: action((db, f) => tasks.remove(db, id(f))),
-	undo: action((db, f) =>
-		f.get('kind') === 'event' ? plan.undoRemoveEvent(db, id(f)) : tasks.undo(db, String(f.get('kind') ?? ''), id(f))
+	today: formAction((db, f) => tasks.planToday(db, formId(f))),
+	acceptSuggestion: formAction((db, f) => tasks.acceptSuggestion(db, formId(f))),
+	acceptAll: formAction((db) => tasks.acceptAllSuggestions(db)),
+	offToday: formAction((db, f) => tasks.takeOffToday(db, formId(f))),
+	frog: formAction((db, f) => tasks.crownFrog(db, formId(f))),
+	tick: formAction((db, f) => tasks.tick(db, formId(f))),
+	remove: formAction((db, f) => tasks.remove(db, formId(f))),
+	undo: formAction((db, f) =>
+		f.get('kind') === 'event' ? plan.undoRemoveEvent(db, formId(f)) : tasks.undo(db, String(f.get('kind') ?? ''), formId(f))
 	)
 };
 
 /** Ticking habits from Today. */
 export const habitTickActions = {
-	habitTick: action((db, f) => habits.tickHabit(db, id(f), f.get('rating'))),
-	habitUntick: action((db, f) => habits.untickHabit(db, id(f)))
+	habitTick: formAction((db, f) => habits.tickHabit(db, formId(f), f.get('rating'))),
+	habitUntick: formAction((db, f) => habits.untickHabit(db, formId(f)))
 };
 
 /** The Plan screen and nightly review. */
 export const planActions = {
-	planOn: action((db, f) => tasks.planOn(db, id(f), f.get('day'))),
-	sortAndPlan: action((db, f) =>
-		tasks.sortAndPlan(db, id(f), { category_id: f.get('category_id'), rank: f.get('rank') }, f.get('day'))
+	planOn: formAction((db, f) => tasks.planOn(db, formId(f), f.get('day'))),
+	sortAndPlan: formAction((db, f) =>
+		tasks.sortAndPlan(db, formId(f), { category_id: f.get('category_id'), rank: f.get('rank') }, f.get('day'))
 	),
-	littleFrog: action((db, f) => tasks.crownLittleFrog(db, id(f))),
-	shiftRank: action((db, f) => tasks.shiftRank(db, id(f), f.get('direction'))),
-	addEvent: action((db, f) => plan.addEvent(db, eventFields(f))),
-	updateEvent: action((db, f) => plan.updateEvent(db, id(f), eventFields(f))),
-	removeEvent: action((db, f) => plan.removeEvent(db, id(f))),
-	awake: action((db, f) => plan.setAwake(db, String(f.get('day') ?? ''), f.get('wake'), f.get('sleep'), f.get('usual') === 'on')),
-	awakeReset: action((db, f) => plan.resetAwake(db, String(f.get('day') ?? ''))),
-	confirmDay: action((db, f) => plan.confirmDay(db, String(f.get('day') ?? ''))),
-	reorderDay: action((db, f) => tasks.reorderDay(db, f.get('day'), f.getAll('ids')))
+	littleFrog: formAction((db, f) => tasks.crownLittleFrog(db, formId(f))),
+	shiftRank: formAction((db, f) => tasks.shiftRank(db, formId(f), f.get('direction'))),
+	addEvent: formAction((db, f) => plan.addEvent(db, eventFields(f))),
+	updateEvent: formAction((db, f) => plan.updateEvent(db, formId(f), eventFields(f))),
+	removeEvent: formAction((db, f) => plan.removeEvent(db, formId(f))),
+	awake: formAction((db, f) => plan.setAwake(db, String(f.get('day') ?? ''), f.get('wake'), f.get('sleep'), f.get('usual') === 'on')),
+	awakeReset: formAction((db, f) => plan.resetAwake(db, String(f.get('day') ?? ''))),
+	confirmDay: formAction((db, f) => plan.confirmDay(db, String(f.get('day') ?? ''))),
+	reorderDay: formAction((db, f) => tasks.reorderDay(db, f.get('day'), f.getAll('ids')))
 };
 
 /** Work blocks (batch C): Plan, Today and the Calendar tab. */
 export const workActions = {
-	addBlock: action((db, f) => work.addBlock(db, blockFields(f))),
-	updateBlock: action((db, f) => work.updateBlock(db, id(f), blockFields(f))),
-	deleteBlock: action((db, f) => work.deleteBlock(db, id(f), f.get('scope') === 'later' ? 'later' : 'one')),
-	tickBlock: action((db, f) => work.tickBlock(db, id(f))),
-	untickBlock: action((db, f) => work.untickBlock(db, id(f))),
-	nestTask: action((db, f) => work.nestTask(db, id(f), String(f.get('block') ?? ''))),
-	unnestTask: action((db, f) => work.unnestTask(db, id(f)))
+	addBlock: formAction((db, f) => work.addBlock(db, blockFields(f))),
+	updateBlock: formAction((db, f) => work.updateBlock(db, formId(f), blockFields(f))),
+	deleteBlock: formAction((db, f) => work.deleteBlock(db, formId(f), f.get('scope') === 'later' ? 'later' : 'one')),
+	tickBlock: formAction((db, f) => work.tickBlock(db, formId(f))),
+	untickBlock: formAction((db, f) => work.untickBlock(db, formId(f))),
+	nestTask: formAction((db, f) => work.nestTask(db, formId(f), String(f.get('block') ?? ''))),
+	unnestTask: formAction((db, f) => work.unnestTask(db, formId(f)))
 };
 
 const blockFields = (f: FormData): work.BlockFields => ({
@@ -112,7 +101,7 @@ const eventFields = (f: FormData) => ({
 });
 
 /** Your tasks' categories (latest 500), for the most-used quick buttons in the category picker. */
-export async function loadCategoryUse(db: RequestEvent['locals']['supabase']) {
+export async function loadCategoryUse(db: Db) {
 	const { data } = await db
 		.from('tasks')
 		.select('category_id')
@@ -123,7 +112,7 @@ export async function loadCategoryUse(db: RequestEvent['locals']['supabase']) {
 	return (data ?? []) as { category_id: string | null }[];
 }
 
-export async function loadCategories(db: RequestEvent['locals']['supabase'], track?: Tracker) {
+export async function loadCategories(db: Db, track?: Tracker) {
 	const { data, error } = await db.from('categories').select('id, name, hidden').order('position');
 	if (track) return track.rows({ data, error }, 'categories');
 	return data ?? [];

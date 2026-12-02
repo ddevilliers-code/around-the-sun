@@ -2,13 +2,11 @@
 // The person's own manual edits; row-level security limits them to their own rows.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays } from '../recurrence.ts';
-import { cleanTitle, todayFor, type TaskResult } from './tasks.ts';
+import { cleanTitle, todayFor } from './tasks.ts';
 
 import type { Tracker } from './load.ts';
-const ok = (message: string, undo?: { kind: 'event'; id: string }): TaskResult => ({ ok: true, message, undo });
-const no = (message: string): TaskResult => ({ ok: false, message });
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+import { DATE, UUID } from '../checks.ts';
+import { no, ok, type Result } from './result.ts';
 const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 
 export interface EventRow {
@@ -73,7 +71,7 @@ export async function setAwake(
 	wake: unknown,
 	sleep: unknown,
 	makeUsual: boolean
-): Promise<TaskResult> {
+): Promise<Result> {
 	const w = String(wake ?? '');
 	const s = String(sleep ?? '');
 	if (!DATE.test(day) || !TIME.test(w) || !TIME.test(s)) return no('Those times don’t look right.');
@@ -90,14 +88,14 @@ export async function setAwake(
 	return error ? no('Could not save that.') : ok(`Awake ${w}–${s} for this day.`);
 }
 
-export async function resetAwake(supabase: SupabaseClient, day: string): Promise<TaskResult> {
+export async function resetAwake(supabase: SupabaseClient, day: string): Promise<Result> {
 	if (!DATE.test(day)) return no('Could not reset that.');
 	const error = await saveDayPlan(supabase, day, { wake: null, sleep: null });
 	return error ? no('Could not reset that.') : ok('Back to your usual hours.');
 }
 
 /** Nightly review, last step: "tomorrow is planned". Only tomorrow (or today) can be confirmed. */
-export async function confirmDay(supabase: SupabaseClient, day: string): Promise<TaskResult> {
+export async function confirmDay(supabase: SupabaseClient, day: string): Promise<Result> {
 	const { today, tomorrow } = await todayAndTomorrow(supabase);
 	if (day !== today && day !== tomorrow) return no('Only today or tomorrow can be confirmed.');
 	const existing = await supabase.from('day_plans').select('confirmed_at').eq('day', day).maybeSingle();
@@ -130,14 +128,14 @@ function cleanEvent(f: EventFields): { error: string } | { values: Record<string
 	return { values: { title, category_id, day, starts, ends } };
 }
 
-export async function addEvent(supabase: SupabaseClient, f: EventFields): Promise<TaskResult> {
+export async function addEvent(supabase: SupabaseClient, f: EventFields): Promise<Result> {
 	const clean = cleanEvent(f);
 	if ('error' in clean) return no(clean.error);
 	const { error } = await supabase.from('events').insert(clean.values);
 	return error ? no('Could not add it. Is that one of your categories?') : ok(`Added “${clean.values.title}”.`);
 }
 
-export async function updateEvent(supabase: SupabaseClient, id: string, f: EventFields): Promise<TaskResult> {
+export async function updateEvent(supabase: SupabaseClient, id: string, f: EventFields): Promise<Result> {
 	if (!UUID.test(id)) return no('Event not found.');
 	const clean = cleanEvent(f);
 	if ('error' in clean) return no(clean.error);
@@ -146,7 +144,7 @@ export async function updateEvent(supabase: SupabaseClient, id: string, f: Event
 	return (data ?? []).length === 1 ? ok('Saved.') : no('Event not found.');
 }
 
-export async function removeEvent(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function removeEvent(supabase: SupabaseClient, id: string): Promise<Result> {
 	if (!UUID.test(id)) return no('Event not found.');
 	const { data } = await supabase
 		.from('events')
@@ -157,7 +155,7 @@ export async function removeEvent(supabase: SupabaseClient, id: string): Promise
 	return (data ?? []).length === 1 ? ok('Event deleted.', { kind: 'event', id }) : no('Event not found.');
 }
 
-export async function undoRemoveEvent(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function undoRemoveEvent(supabase: SupabaseClient, id: string): Promise<Result> {
 	if (!UUID.test(id)) return no('Could not undo.');
 	const { data } = await supabase.from('events').update({ deleted_at: null }).eq('id', id).select('id');
 	return (data ?? []).length === 1 ? ok('Event brought back.') : no('Could not undo.');

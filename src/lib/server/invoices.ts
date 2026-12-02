@@ -25,9 +25,8 @@ import {
 import { blockMinutes } from '../work.ts';
 import { todayFor } from './tasks.ts';
 import type { Tracker } from './load.ts';
-
-export type Result = { ok: true; message: string; id?: string } | { ok: false; message: string };
-const no = (message: string): Result => ({ ok: false, message });
+import { UUID, isIsoDate } from '../checks.ts';
+import { no, type Result } from './result.ts';
 
 const text = (f: FormData, key: string, max: number) => String(f.get(key) ?? '').trim().slice(0, max);
 
@@ -56,7 +55,6 @@ const PROFILE_COLUMNS =
 const CLIENT_COLUMNS = 'id, name, first_name, last_name, company, email, address, abn';
 const INVOICE_COLUMNS = 'id, number, client_id, issue_date, due_date, status, gst, notes, snapshot, sent_at, paid_at, paid_on, created_at';
 const LINE_COLUMNS = 'id, position, description, quantity, unit_cents, day, unit, block_id';
-const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 
 // ---- business details -----------------------------------------------------------
 
@@ -264,10 +262,10 @@ export function readLines(f: FormData): { lines: LineInput[] } | { problem: stri
 		const description = d[i].trim().slice(0, 300);
 		if (!description && !(q[i] ?? '').trim() && !(r[i] ?? '').trim()) continue;
 		const day = (days[i] ?? '').trim();
-		if (day && !isDate(day)) return { problem: `Line ${i + 1}: that date doesn't look right.` };
+		if (day && !isIsoDate(day)) return { problem: `Line ${i + 1}: that date doesn't look right.` };
 		const unit = (units[i] ?? '').trim();
 		if (!isUnit(unit)) return { problem: `Line ${i + 1}: pick a unit from the list.` };
-		const block_id = /^[0-9a-f-]{36}$/i.test(blocks[i] ?? '') ? blocks[i] : null;
+		const block_id = UUID.test(blocks[i] ?? '') ? blocks[i] : null;
 		if (!description) return { problem: `Line ${i + 1} needs a description.` };
 		const quantity = parseQuantity(q[i]);
 		if (quantity === null) return { problem: `Line ${i + 1}: the quantity or hours should be a number like 1 or 7.5.` };
@@ -330,7 +328,7 @@ export async function setStatus(db: SupabaseClient, f: FormData): Promise<Result
 		// The date the money arrived (today if not given). It drives the tax-year totals.
 		const today = await todayFor(db);
 		const paidOn = String(f.get('paid_on') ?? '').trim() || today;
-		if (!isDate(paidOn)) return no('Pick the date the money arrived.');
+		if (!isIsoDate(paidOn)) return no('Pick the date the money arrived.');
 		if (paidOn > today) return no("The paid date can't be in the future.");
 		changes.paid_on = paidOn;
 	}
@@ -402,7 +400,7 @@ export interface BillableBlock {
  * invoice (a cancelled invoice frees its shifts). Row-level security keeps it to your own.
  */
 export async function billableBlocks(db: SupabaseClient, from: string, to: string): Promise<BillableBlock[] | null> {
-	if (!isDate(from) || !isDate(to) || to < from) return [];
+	if (!isIsoDate(from) || !isIsoDate(to) || to < from) return [];
 	const today = await todayFor(db);
 	const until = to > today ? today : to;
 	const [blocks, billed] = await Promise.all([

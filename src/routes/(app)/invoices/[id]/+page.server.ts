@@ -1,9 +1,11 @@
 // One invoice (batch F-0): edit while it's a draft, mark sent/paid, export, draft the email.
-import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import * as inv from '#lib/server/invoices.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { todayFor } from '#lib/server/tasks.ts';
+import { formAction, type Db, type Work } from '#lib/server/form-action.ts';
+import type { Result } from '#lib/server/result.ts';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	if (!locals.user) redirect(303, '/login');
@@ -27,19 +29,19 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	return { invoice: one.invoice, lines: one.lines ?? [], profile, clients, services, today, shifts, couldNotLoad: track.list };
 };
 
-async function run(event: RequestEvent, work: (db: App.Locals['supabase'], f: FormData) => Promise<inv.Result>) {
-	if (!event.locals.user) redirect(303, '/login');
-	const f = await event.request.formData();
-	f.set('id', event.params.id ?? '');
-	const r = await work(event.locals.supabase, f);
-	return r.ok ? { message: r.message } : fail(400, { message: r.message });
-}
+/** The invoice in the address bar is always the one being changed (never an id from the form). */
+const thisInvoice =
+	(work: (db: Db, f: FormData) => Promise<Result>): Work =>
+	(db, f, event) => {
+		f.set('id', event.params.id ?? '');
+		return work(db, f);
+	};
 
 export const actions: Actions = {
-	save: (e) => run(e, inv.saveDraft),
-	status: (e) => run(e, inv.setStatus),
-	template: (e) => run(e, inv.saveEmailTemplate),
-	billShifts: (e) => run(e, inv.billShifts),
+	save: formAction(thisInvoice(inv.saveDraft)),
+	status: formAction(thisInvoice(inv.setStatus)),
+	template: formAction(thisInvoice(inv.saveEmailTemplate)),
+	billShifts: formAction(thisInvoice(inv.billShifts)),
 	billAgain: async (event) => {
 		if (!event.locals.user) redirect(303, '/login');
 		const f = new FormData();

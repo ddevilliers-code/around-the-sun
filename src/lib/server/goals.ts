@@ -3,13 +3,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { defaultTargetDate, goalProgress, goalStatus, isGoalLevel, type GoalStatus } from '../goals.ts';
 import { addDays, consistency, weekStart, type HabitRepeat } from '../recurrence.ts';
-import { cleanTitle, todayFor, type TaskResult } from './tasks.ts';
+import { cleanTitle, todayFor } from './tasks.ts';
 import type { Tracker } from './load.ts';
-
-const ok = (message: string, undo?: { kind: 'reach' | 'letgo'; id: string }): TaskResult => ({ ok: true, message, undo });
-const no = (message: string): TaskResult => ({ ok: false, message });
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+import { DATE, UUID } from '../checks.ts';
+import { no, ok, type Result } from './result.ts';
 
 export interface GoalRow {
 	id: string;
@@ -62,14 +59,14 @@ const friendly = (message: string | undefined) =>
 		? 'A goal can only sit under a bigger goal.'
 		: 'Could not save. Is that one of your categories and goals?';
 
-export async function addGoal(supabase: SupabaseClient, f: GoalFields): Promise<TaskResult> {
+export async function addGoal(supabase: SupabaseClient, f: GoalFields): Promise<Result> {
 	const clean = await cleanGoal(supabase, f);
 	if ('error' in clean) return no(clean.error!);
 	const { error } = await supabase.from('goals').insert(clean.values);
 	return error ? no(friendly(error.message)) : ok(`Added “${clean.values.title}”.`);
 }
 
-export async function updateGoal(supabase: SupabaseClient, id: string, f: GoalFields): Promise<TaskResult> {
+export async function updateGoal(supabase: SupabaseClient, id: string, f: GoalFields): Promise<Result> {
 	if (!UUID.test(id)) return no('Goal not found.');
 	const clean = await cleanGoal(supabase, f);
 	if ('error' in clean) return no(clean.error!);
@@ -86,26 +83,26 @@ async function stamp(supabase: SupabaseClient, id: string, field: 'achieved_at' 
 	return (data ?? []).length === 1;
 }
 
-export async function reachGoal(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function reachGoal(supabase: SupabaseClient, id: string): Promise<Result> {
 	return (await stamp(supabase, id, 'achieved_at', new Date().toISOString()))
 		? ok('Reached! 🎉 Well done.', { kind: 'reach', id })
 		: no('Could not mark that one.');
 }
 
-export async function letGoGoal(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function letGoGoal(supabase: SupabaseClient, id: string): Promise<Result> {
 	return (await stamp(supabase, id, 'dropped_at', new Date().toISOString()))
 		? ok('Let go. It stays in your history.', { kind: 'letgo', id })
 		: no('Could not let that one go.');
 }
 
-export async function undoGoal(supabase: SupabaseClient, kind: string, id: string): Promise<TaskResult> {
+export async function undoGoal(supabase: SupabaseClient, kind: string, id: string): Promise<Result> {
 	const field = kind === 'reach' ? 'achieved_at' : kind === 'letgo' ? 'dropped_at' : null;
 	if (!field) return no('Could not undo.');
 	return (await stamp(supabase, id, field, null)) ? ok('Undone.') : no('Could not undo.');
 }
 
 /** A missed goal gets a new date. The miss is recorded first (it stays on record). */
-export async function newDate(supabase: SupabaseClient, id: string, rawDate: unknown): Promise<TaskResult> {
+export async function newDate(supabase: SupabaseClient, id: string, rawDate: unknown): Promise<Result> {
 	const date = String(rawDate ?? '');
 	if (!UUID.test(id) || !DATE.test(date)) return no('Pick a new date.');
 	const today = await todayFor(supabase);

@@ -8,6 +8,8 @@ import { addDays, isTaskRepeat, nextTaskDate, repeatDates, type TaskRepeat } fro
 import { RANKS } from '../ranking.ts';
 import { stopIfTiming } from './timers.ts';
 import type { Tracker } from './load.ts';
+import { DATE, UUID } from '../checks.ts';
+import { no, ok, type Result } from './result.ts';
 
 export interface Task {
 	id: string;
@@ -48,18 +50,6 @@ export interface AiSuggestion {
 export const TASK_COLUMNS =
 	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source, day_order, block_id';
 
-export type UndoKind = 'delete' | 'tick' | 'event' | 'reach' | 'letgo';
-
-export type TaskResult =
-	| { ok: true; message: string; undo?: { kind: UndoKind; id: string } }
-	| { ok: false; message: string };
-
-const ok = (message: string, undo?: { kind: UndoKind; id: string }): TaskResult => ({ ok: true, message, undo });
-const no = (message: string): TaskResult => ({ ok: false, message });
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 export function cleanTitle(raw: unknown): string | null {
 	const t = String(raw ?? '').trim().replace(/\s+/g, ' ');
 	return t.length >= 1 && t.length <= 200 ? t : null;
@@ -71,7 +61,7 @@ export async function todayFor(supabase: SupabaseClient): Promise<string> {
 	return todayIn(data?.time_zone ?? DEFAULT_TIME_ZONE);
 }
 
-export async function capture(supabase: SupabaseClient, rawTitle: unknown, rawDue?: unknown): Promise<TaskResult> {
+export async function capture(supabase: SupabaseClient, rawTitle: unknown, rawDue?: unknown): Promise<Result> {
 	const title = cleanTitle(rawTitle);
 	if (!title) return no('Type something first (up to 200 characters).');
 	// Optional due date (the Calendar tab's "+ Task" adds an item already dated for that day).
@@ -100,7 +90,7 @@ export async function updateTask(
 		goal_id?: unknown;
 		quantity?: unknown;
 	}
-): Promise<TaskResult> {
+): Promise<Result> {
 	if (!UUID.test(id)) return no('Task not found.');
 	const changes: Record<string, string | number | number[] | null> = {};
 
@@ -195,14 +185,14 @@ async function setFields(
 	return { found: (data ?? []).length === 1, error };
 }
 
-export async function planToday(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function planToday(supabase: SupabaseClient, id: string): Promise<Result> {
 	const today = await todayFor(supabase);
 	const r = await setFields(supabase, id, { planned_for: today, block_id: null }, { notDeleted: true, notDone: true });
 	return r.found ? ok('Added to today.') : no('Task not found.');
 }
 
 /** Puts a task on today or tomorrow (the Plan screen's arrow). */
-export async function planOn(supabase: SupabaseClient, id: string, which: unknown): Promise<TaskResult> {
+export async function planOn(supabase: SupabaseClient, id: string, which: unknown): Promise<Result> {
 	if (which !== 'today' && which !== 'tomorrow') return no('Pick today or tomorrow.');
 	const today = await todayFor(supabase);
 	const day = which === 'today' ? today : addDays(today, 1);
@@ -215,20 +205,20 @@ export async function planOn(supabase: SupabaseClient, id: string, which: unknow
  * Puts a task on a given day, or back in the Dump (null). Batch G-0, for "Change my
  * tasks" and its Undo. Moving it takes off any frog crown from the old day.
  */
-export async function planFor(supabase: SupabaseClient, id: string, day: string | null): Promise<TaskResult> {
+export async function planFor(supabase: SupabaseClient, id: string, day: string | null): Promise<Result> {
 	if (day !== null && !DATE.test(day)) return no('That day doesn’t look right.');
 	const r = await setFields(supabase, id, { planned_for: day, block_id: null, is_frog: false, is_little_frog: false }, { notDeleted: true, notDone: true });
 	return r.found ? ok(day ? 'Planned.' : 'Back in the Dump.') : no('Task not found.');
 }
 
-export async function crownLittleFrog(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function crownLittleFrog(supabase: SupabaseClient, id: string): Promise<Result> {
 	if (!UUID.test(id)) return no('Task not found.');
 	const { error } = await supabase.rpc('crown_little_frog', { p_task: id });
 	return error ? no('Could not crown that one. Is it on a day?') : ok('Crowned as the little frog. 🐸');
 }
 
 /** Nightly review: bump a leftover up (more urgent) or reduce it (less urgent). */
-export async function shiftRank(supabase: SupabaseClient, id: string, direction: unknown): Promise<TaskResult> {
+export async function shiftRank(supabase: SupabaseClient, id: string, direction: unknown): Promise<Result> {
 	if (direction !== 'up' && direction !== 'down') return no('Pick up or down.');
 	if (!UUID.test(id)) return no('Task not found.');
 	const { data } = await supabase.from('tasks').select('rank').eq('id', id).maybeSingle();
@@ -243,7 +233,7 @@ export async function shiftRank(supabase: SupabaseClient, id: string, direction:
  * "✓ Looks right": takes the AI's suggested category, rank (and due date, if it
  * gave one) for an item still in To sort. Your own choices are never overwritten.
  */
-export async function acceptSuggestion(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function acceptSuggestion(supabase: SupabaseClient, id: string): Promise<Result> {
 	if (!UUID.test(id)) return no('Task not found.');
 	const { data: t } = await supabase
 		.from('tasks')
@@ -261,7 +251,7 @@ export async function acceptSuggestion(supabase: SupabaseClient, id: string): Pr
 }
 
 /** "Accept all suggestions": every To-sort item where the AI was sure. The rest stay for you. */
-export async function acceptAllSuggestions(supabase: SupabaseClient): Promise<TaskResult> {
+export async function acceptAllSuggestions(supabase: SupabaseClient): Promise<Result> {
 	const { data } = await supabase
 		.from('tasks')
 		.select('id, category_id, rank, ai_suggestion')
@@ -283,26 +273,26 @@ export async function sortAndPlan(
 	id: string,
 	fields: { category_id: unknown; rank: unknown },
 	which: unknown
-): Promise<TaskResult> {
+): Promise<Result> {
 	if (!fields.category_id || !fields.rank) return no('Pick a category and a rank first.');
 	const r = await updateTask(supabase, id, { category_id: fields.category_id, rank: fields.rank });
 	if (!r.ok) return r;
 	return planOn(supabase, id, which);
 }
 
-export async function takeOffToday(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function takeOffToday(supabase: SupabaseClient, id: string): Promise<Result> {
 	const r = await setFields(supabase, id, { planned_for: null, block_id: null, is_frog: false, is_little_frog: false }, { notDeleted: true });
 	return r.found ? ok('Taken off today. It’s back in the Dump.') : no('Task not found.');
 }
 
-export async function crownFrog(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function crownFrog(supabase: SupabaseClient, id: string): Promise<Result> {
 	if (!UUID.test(id)) return no('Task not found.');
 	const { error } = await supabase.rpc('crown_frog', { p_task: id });
 	return error ? no('Could not crown that one. Is it on today?') : ok('Crowned as today’s frog. 🐸');
 }
 
 /** Ticks a task done. If it repeats, the next copy is made in the same step. */
-export async function tick(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function tick(supabase: SupabaseClient, id: string): Promise<Result> {
 	if (!UUID.test(id)) return no('Task not found.');
 	const [today, found] = await Promise.all([
 		todayFor(supabase),
@@ -323,13 +313,13 @@ export async function tick(supabase: SupabaseClient, id: string): Promise<TaskRe
 	return ok(next ? `Done. The next one is due ${shortDate(next)}.` : 'Done. Nice.', { kind: 'tick', id });
 }
 
-export async function remove(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function remove(supabase: SupabaseClient, id: string): Promise<Result> {
 	const r = await setFields(supabase, id, { deleted_at: new Date().toISOString() }, { notDeleted: true });
 	return r.found ? ok('Deleted.', { kind: 'delete', id }) : no('Task not found.');
 }
 
 /** Puts a task back exactly as it was before a delete or a tick. */
-export async function undo(supabase: SupabaseClient, kind: string, id: string): Promise<TaskResult> {
+export async function undo(supabase: SupabaseClient, kind: string, id: string): Promise<Result> {
 	if (kind === 'tick') {
 		// Also removes the next copy a repeating task made (if it isn't done yet).
 		if (!UUID.test(id)) return no('Could not undo.');
@@ -352,7 +342,7 @@ export async function undo(supabase: SupabaseClient, kind: string, id: string): 
  * Saves the order you dragged a day's tasks into (batch A). Only your own tasks on
  * that day are changed (row-level security plus the day check); others are ignored.
  */
-export async function reorderDay(supabase: SupabaseClient, day: unknown, ids: unknown[]): Promise<TaskResult> {
+export async function reorderDay(supabase: SupabaseClient, day: unknown, ids: unknown[]): Promise<Result> {
 	const d = String(day ?? '');
 	if (!DATE.test(d)) return no('Which day?');
 	const list = ids.map(String).filter((x) => UUID.test(x));
@@ -366,7 +356,7 @@ export async function reorderDay(supabase: SupabaseClient, day: unknown, ids: un
 }
 
 /** Shows or hides one of your categories in the pickers (Settings → Categories). Tasks keep it either way. */
-export async function setCategoryHidden(supabase: SupabaseClient, id: unknown, hidden: boolean): Promise<TaskResult> {
+export async function setCategoryHidden(supabase: SupabaseClient, id: unknown, hidden: boolean): Promise<Result> {
 	const c = String(id ?? '');
 	if (!UUID.test(c)) return no('Category not found.');
 	const { data, error } = await supabase.from('categories').update({ hidden }).eq('id', c).select('name');

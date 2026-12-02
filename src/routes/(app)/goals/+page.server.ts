@@ -1,9 +1,10 @@
-import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { GOAL_LEVELS, defaultTargetDate } from '#lib/goals.ts';
 import * as goals from '#lib/server/goals.ts';
 import { loadCategories } from '#lib/server/task-actions.ts';
 import { loadTracker } from '#lib/server/load.ts';
+import { formAction, formId } from '#lib/server/form-action.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
@@ -30,14 +31,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 	};
 };
 
-type Work = (db: App.Locals['supabase'], f: FormData) => Promise<{ ok: boolean; message: string; undo?: { kind: string; id: string } }>;
-async function run(event: RequestEvent, work: Work) {
-	if (!event.locals.user) redirect(303, '/login');
-	const r = await work(event.locals.supabase, await event.request.formData());
-	return r.ok ? { message: r.message, undo: r.undo ?? null } : fail(400, { message: r.message, undo: null });
-}
-
-const id = (f: FormData) => String(f.get('id') ?? '');
 const fields = (f: FormData) => ({
 	title: f.get('title'),
 	level: f.get('level'),
@@ -47,10 +40,10 @@ const fields = (f: FormData) => ({
 });
 
 export const actions: Actions = {
-	add: (e) => run(e, (db, f) => goals.addGoal(db, fields(f))),
-	update: (e) => run(e, (db, f) => goals.updateGoal(db, id(f), fields(f))),
-	reach: (e) => run(e, (db, f) => goals.reachGoal(db, id(f))),
-	letGo: (e) => run(e, (db, f) => goals.letGoGoal(db, id(f))),
-	newDate: (e) => run(e, (db, f) => goals.newDate(db, id(f), f.get('target_date'))),
-	undo: (e) => run(e, (db, f) => goals.undoGoal(db, String(f.get('kind') ?? ''), id(f)))
+	add: formAction((db, f) => goals.addGoal(db, fields(f))),
+	update: formAction((db, f) => goals.updateGoal(db, formId(f), fields(f))),
+	reach: formAction((db, f) => goals.reachGoal(db, formId(f))),
+	letGo: formAction((db, f) => goals.letGoGoal(db, formId(f))),
+	newDate: formAction((db, f) => goals.newDate(db, formId(f), f.get('target_date'))),
+	undo: formAction((db, f) => goals.undoGoal(db, String(f.get('kind') ?? ''), formId(f)))
 };

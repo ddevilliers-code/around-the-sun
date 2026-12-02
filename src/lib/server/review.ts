@@ -4,16 +4,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays } from '../recurrence.ts';
 import { balance, findDuplicates, findHabitPatterns, reviewWeek } from '../review.ts';
 import { goalStatus } from '../goals.ts';
-import { todayFor, type TaskResult } from './tasks.ts';
+import { todayFor } from './tasks.ts';
 import { backupStatus } from './backup/status.ts';
 import { addHabit } from './habits.ts';
 import { listInvoices } from './invoices.ts';
 import { overdueDays } from '../invoices.ts';
-
-const ok = (message: string): TaskResult => ({ ok: true, message });
-const no = (message: string): TaskResult => ({ ok: false, message });
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+import { DATE, UUID } from '../checks.ts';
+import { no, ok, type Result } from './result.ts';
 
 const rating = (v: unknown) => {
 	const n = Number(v);
@@ -21,7 +18,7 @@ const rating = (v: unknown) => {
 };
 
 /** Nightly check-in: mood, energy, sleep. One per day; saving again replaces it. */
-export async function saveCheckin(supabase: SupabaseClient, f: { mood?: unknown; energy?: unknown; sleep_hours?: unknown; sleep_quality?: unknown }): Promise<TaskResult> {
+export async function saveCheckin(supabase: SupabaseClient, f: { mood?: unknown; energy?: unknown; sleep_hours?: unknown; sleep_quality?: unknown }): Promise<Result> {
 	const day = await todayFor(supabase);
 	const hoursRaw = String(f.sleep_hours ?? '').trim();
 	const hours = hoursRaw ? Number(hoursRaw) : null;
@@ -123,7 +120,7 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 	};
 }
 
-export async function saveBalance(supabase: SupabaseClient, weekStartDay: string, ratings: Record<string, unknown>): Promise<TaskResult> {
+export async function saveBalance(supabase: SupabaseClient, weekStartDay: string, ratings: Record<string, unknown>): Promise<Result> {
 	if (!DATE.test(weekStartDay)) return no('Week not found.');
 	for (const [categoryId, value] of Object.entries(ratings)) {
 		const r = rating(value);
@@ -137,7 +134,7 @@ export async function saveBalance(supabase: SupabaseClient, weekStartDay: string
 	return ok('Balance saved.');
 }
 
-export async function finishWeek(supabase: SupabaseClient, weekStartDay: string, f: { weight_kg?: unknown; note?: unknown }): Promise<TaskResult> {
+export async function finishWeek(supabase: SupabaseClient, weekStartDay: string, f: { weight_kg?: unknown; note?: unknown }): Promise<Result> {
 	if (!DATE.test(weekStartDay)) return no('Week not found.');
 	const w = String(f.weight_kg ?? '').trim();
 	const weight = w ? Number(w) : null;
@@ -152,7 +149,7 @@ export async function finishWeek(supabase: SupabaseClient, weekStartDay: string,
 }
 
 /** "No thanks" to a suggestion: it won't be suggested again. */
-export async function dismissSuggestion(supabase: SupabaseClient, kind: unknown, key: unknown): Promise<TaskResult> {
+export async function dismissSuggestion(supabase: SupabaseClient, kind: unknown, key: unknown): Promise<Result> {
 	if (kind !== 'habit_pattern' && kind !== 'duplicate') return no('Unknown suggestion.');
 	const k = String(key ?? '').slice(0, 300);
 	if (!k) return no('Unknown suggestion.');
@@ -161,7 +158,7 @@ export async function dismissSuggestion(supabase: SupabaseClient, kind: unknown,
 }
 
 /** "Yes, make it a habit": your OK creates it (never automatic). Daily, morning, its usual category. */
-export async function habitFromPattern(supabase: SupabaseClient, title: unknown): Promise<TaskResult> {
+export async function habitFromPattern(supabase: SupabaseClient, title: unknown): Promise<Result> {
 	const name = String(title ?? '').trim().slice(0, 60);
 	if (!name) return no('Nothing to turn into a habit.');
 	const { data } = await supabase.from('tasks').select('category_id').ilike('title', name).not('category_id', 'is', null).limit(1);

@@ -3,11 +3,8 @@
 // them to their own runs.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { MAX_SANE_RUN_MINUTES, estimateFor, learn, type Estimate, type FinishedSample } from '../estimates.ts';
-import type { TaskResult } from './tasks.ts';
-
-const ok = (message: string): TaskResult => ({ ok: true, message });
-const no = (message: string): TaskResult => ({ ok: false, message });
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { UUID } from '../checks.ts';
+import { no, ok, type Result } from './result.ts';
 
 export interface RunningTimer {
 	id: string;
@@ -36,7 +33,7 @@ export async function runningTimer(supabase: SupabaseClient): Promise<RunningTim
 	};
 }
 
-export async function startTimer(supabase: SupabaseClient, what: { task?: unknown; habit?: unknown }): Promise<TaskResult> {
+export async function startTimer(supabase: SupabaseClient, what: { task?: unknown; habit?: unknown }): Promise<Result> {
 	const task = String(what.task ?? '');
 	const habit = String(what.habit ?? '');
 	if (!!task === !!habit || (task && !UUID.test(task)) || (habit && !UUID.test(habit))) return no('Could not start the timer.');
@@ -44,7 +41,7 @@ export async function startTimer(supabase: SupabaseClient, what: { task?: unknow
 	return error ? no('Could not start the timer.') : ok('');
 }
 
-export async function stopTimer(supabase: SupabaseClient): Promise<TaskResult & { stoppedId?: string | null }> {
+export async function stopTimer(supabase: SupabaseClient): Promise<Result & { stoppedId?: string | null }> {
 	const { data, error } = await supabase.rpc('stop_timer');
 	return error ? no('Could not stop the timer.') : { ok: true, message: '', stoppedId: (data as string | null) ?? null };
 }
@@ -55,7 +52,7 @@ export async function stopIfTiming(supabase: SupabaseClient, taskId: string) {
 }
 
 /** Undo a stop: the run carries on (only if nothing else has started since). */
-export async function undoStop(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function undoStop(supabase: SupabaseClient, id: string): Promise<Result> {
 	if (!UUID.test(id)) return no('Could not undo.');
 	const { data, error } = await supabase.from('time_logs').update({ ended_at: null }).eq('id', id).select('id');
 	if (error) return no('Another timer is running now, so this one can’t carry on.');
@@ -63,7 +60,7 @@ export async function undoStop(supabase: SupabaseClient, id: string): Promise<Ta
 }
 
 /** Removes a run started by accident. */
-export async function removeRun(supabase: SupabaseClient, id: string): Promise<TaskResult> {
+export async function removeRun(supabase: SupabaseClient, id: string): Promise<Result> {
 	if (!UUID.test(id)) return no('Run not found.');
 	const { data } = await supabase.from('time_logs').delete().eq('id', id).select('id');
 	return (data ?? []).length === 1 ? ok('Run removed.') : no('Run not found.');

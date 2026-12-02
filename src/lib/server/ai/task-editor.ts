@@ -12,6 +12,7 @@ import { RANKS, isRank, rankLabel } from '../../ranking.ts';
 import { cleanTitle } from '../tasks.ts';
 import { callClaude, type Sender } from './claude.ts';
 import { MAX_DUMP_CHARS, validateSorted, itemSchema, type SuggestedItem } from './dump-sorter.ts';
+import { DATE, cleanText } from '../../checks.ts';
 
 /** How many open tasks the AI is shown (newest first). */
 export const MAX_EDIT_TASKS = 150;
@@ -114,9 +115,6 @@ function schemaFor(categoryNames: string[]) {
 	};
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-
 const minutesLabel = (m: number | null | undefined) => {
 	if (!m) return '—';
 	const h = Math.floor(m / 60);
@@ -148,27 +146,27 @@ export function validateEdits(
 	for (const it of (Array.isArray(obj.changes) ? obj.changes : []).slice(0, MAX_CHANGES)) {
 		if (!it || typeof it !== 'object') continue;
 		const r = it as Record<string, unknown>;
-		const t = byLabel.get(s(r.task).toUpperCase());
+		const t = byLabel.get(cleanText(r.task).toUpperCase());
 		if (!t || seen.has(t.id)) continue;
 
 		const set: EditSet = {};
 		const lines: string[] = [];
-		const title = cleanTitle(s(r.title));
+		const title = cleanTitle(cleanText(r.title));
 		if (title && title !== t.title) {
 			set.title = title;
 			lines.push(`Title: → “${title}”`);
 		}
-		const cat = catByName.get(s(r.category));
+		const cat = catByName.get(cleanText(r.category));
 		if (cat && cat !== t.category_id) {
 			set.category_id = cat;
-			lines.push(`Category: ${catName.get(t.category_id ?? '') ?? '—'} → ${s(r.category)}`);
+			lines.push(`Category: ${catName.get(t.category_id ?? '') ?? '—'} → ${cleanText(r.category)}`);
 		}
 		if (isRank(r.rank) && r.rank !== t.rank) {
 			set.rank = r.rank;
 			lines.push(`Rank: ${t.rank ? rankLabel(t.rank) : '—'} → ${rankLabel(r.rank)}`);
 		}
-		if (DATE.test(s(r.due_date)) && s(r.due_date) !== t.due_date) {
-			set.due_date = s(r.due_date);
+		if (DATE.test(cleanText(r.due_date)) && cleanText(r.due_date) !== t.due_date) {
+			set.due_date = cleanText(r.due_date);
 			lines.push(`Due: ${dayLabel(t.due_date)} → ${dayLabel(set.due_date)}`);
 		} else if (r.clear_due === true && t.due_date) {
 			set.due_date = null;
@@ -179,7 +177,7 @@ export function validateEdits(
 			set.estimate_minutes = est;
 			lines.push(`Time needed: ${minutesLabel(t.estimate_minutes)} → ${minutesLabel(est)}`);
 		}
-		const planned = s(r.planned);
+		const planned = cleanText(r.planned);
 		if (DATE.test(planned) && planned !== t.planned_for) {
 			set.planned_for = planned;
 			lines.push(`Planned for: ${dayLabel(t.planned_for)} → ${dayLabel(planned)}`);
@@ -199,7 +197,7 @@ export function validateEdits(
 
 	const sorted = validateSorted({ items: obj.new_items, contained_instructions: false }, categories.map((c) => c.name));
 	const questions = (Array.isArray(obj.questions) ? obj.questions : [])
-		.map((q) => s(q).slice(0, 200))
+		.map((q) => cleanText(q).slice(0, 200))
 		.filter(Boolean)
 		.slice(0, 10);
 	return { edits, newItems: sorted.items, questions, containedInstructions: obj.contained_instructions === true };

@@ -9,7 +9,7 @@ import { weekStart } from '#lib/recurrence.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { saveCheckin, todaysCheckin } from '#lib/server/review.ts';
 import { loadTracker } from '#lib/server/load.ts';
-import { fail } from '@sveltejs/kit';
+import { formAction } from '#lib/server/form-action.ts';
 
 // Nightly review, step 1: today's leftovers (unfinished tasks on today).
 export const load: PageServerLoad = async ({ locals }) => {
@@ -53,10 +53,7 @@ export const actions: Actions = {
 	...taskActions,
 	...planActions,
 	...habitTickActions,
-	checkin: async ({ locals, request }) => {
-		if (!locals.user) redirect(303, '/login');
-		const f = await request.formData();
-		const r = await saveCheckin(locals.supabase, { mood: f.get('mood'), energy: f.get('energy'), sleep_hours: f.get('sleep_hours'), sleep_quality: f.get('sleep_quality') });
-		return r.ok ? { message: r.message } : fail(400, { message: r.message });
-	}
+	checkin: formAction((db, f) =>
+		saveCheckin(db, { mood: f.get('mood'), energy: f.get('energy'), sleep_hours: f.get('sleep_hours'), sleep_quality: f.get('sleep_quality') })
+	)
 };

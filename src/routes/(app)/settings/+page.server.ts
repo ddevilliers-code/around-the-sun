@@ -12,12 +12,12 @@ import { googleConfig } from '#lib/server/google/client.ts';
 import { getConnection, syncIfDue, withdrawApproval } from '#lib/server/google/sync.ts';
 import { createGate } from '#lib/server/safety/gate.ts';
 import { confirmProposal, rejectProposal } from '#lib/server/safety/user-controls.ts';
+import { DATE } from '#lib/checks.ts';
 
 const THEMES = ['system', 'dark', 'light'] as const;
 const LOOKS = ['sci-fi', 'clean'] as const;
 const WORK_MODES = ['employee', 'self_employed', 'hybrid'] as const;
 const PAY_CYCLES = ['weekly', 'fortnightly', 'monthly'] as const;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user) redirect(303, '/login');
