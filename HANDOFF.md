@@ -65,6 +65,8 @@ As of 2 Dec 2026, evening Adelaide time (after batch F-1, built in the "Build Ne
 - **Batch F-0: the Invoices tab** is live (Dave ran `0019` on both projects and pushed). He used it: works well, but wanted first/last client names, and "Open in Mail" did nothing.
 - **Batch F-1: invoicing, properly** (plan approved by Dave 2 Dec, after his answers to `INVOICING-PLAN.md` §6): built and committed locally, **not pushed**. `0020_invoicing_more.sql` is run on the **test** project only; Dave runs it on the real one before pushing. Details in §2 item 0.
 
+- **Clean-up pass 1** (Dave asked, 2 Dec): see `CODE-HEALTH.md`. Four commits, no behaviour change. Two items wait for his OK (the restore script's 1,000-row count, and the permission list's own id check).
+
 ### Done locally, not pushed yet
 
 - **Batch F-1** (invoicing, properly) and **batch G-0** (change your tasks by voice), see §2 items 0 and 0a.
@@ -189,7 +191,7 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
    - **Later:** the tab moves inside "Business finances" with the money batch (ADD-LATER 58, 72).
    - **Dave's steps:** run `0019` on `around-the-sun-test`, then `around-the-sun`; `git push`; tap "Update ready"; fill in business details.
    - **Dave's feedback (2 Dec, after using it live):** works well. He wants first and last names for clients, and **"Open in Mail" didn't work**. He asked for a deep dive to make invoicing "top tier", with competitor research. **See `INVOICING-PLAN.md`:** the likely mail cause (opening Mail after waiting for the database loses the tap permission on iPhone), a competitor snapshot, an ATO rules check, the proposed batch F-1 (no new services), the later items that need his OK or the Gate, and 6 questions for him. **Answered and built as batch F-1** (item 0 above).
-   - **Also open:** the full test suite stalled when run all at once on 2 Dec (it ran about 130 tests, then went silent), but every file passes when run one at a time. Cause unknown; look at it in the next batch.
+   - **Test suite, all at once:** it seemed to stall on 2 Dec, but after clean-up pass 1 it ran in one go (`npm test`) in 12 minutes: 384 passed, 1 skipped (the live AI test). See `CODE-HEALTH.md` for where the time goes.
 
 1. **Batch E-0: built 1 Dec 2026, live 1 Dec; the backup run and sign-offs are still open (see §1 update).**
    - **The plan:** Dave approved it. It's saved in `C:\Users\Spade\.claude\plans\concurrent-nibbling-heron-of-da67b50a-a951-456b-b5b4-783c5ea63cc7.md`.
@@ -389,6 +391,8 @@ Kept for history. The fix is in §2 item 1a. What's left for test 6 is the real 
 - **"Others too, maybe"** (1 Dec, ADD-LATER 40). Other people might use the app one day. Don't spend anything on that yet, but avoid choices that only work for one person. ADD-LATER 40 has a checklist of what must be done before anyone else gets an account.
 
 ### How things get done in practice
+
+- **After every update, a clean-up pass (Dave, 2 Dec 2026).** Give Dave a short report, then apply the tidy-ups that don't change behaviour (duplicates, dead code, simpler code), with tests, one commit per kind of change. Log it in `CODE-HEALTH.md`, which also lists where shared helpers live. Safety code, migrations already run and behaviour changes still need his OK.
 
 - **Pushing:** you commit locally. Dave pushes with `git push` in the Terminal panel. Your own `git push` gets refused by the auto-mode safety check; don't retry it or work around it. `! git push` typed in chat does **not** run in the desktop app.
 - **Migrations:** Dave runs them by hand in Supabase → SQL Editor, on the test project first and then the real one (§9). Every push that has a migration must come with step-by-step "run this file on the real project" instructions. **If he reports "my data is gone" or "empty lists" after an update, it's almost certainly an unrun migration** (memory `run-migrations-on-real-db`).
@@ -590,8 +594,11 @@ There are 5 bottom tabs (`src/routes/(app)/+layout.svelte`): **Today · Plan · 
 
 | File | Job |
 |---|---|
-| `tasks.ts` | `Task` type, `TASK_COLUMNS`, the `TaskResult` shape, `capture` (optional due date), `updateTask` (every field incl. repeat and estimate), `planToday`/`planOn`/`takeOffToday`, `crownFrog`/`crownLittleFrog`, `shiftRank`, `acceptSuggestion`/`acceptAllSuggestions`, `sortAndPlan`, `tick` (RPC `tick_task`, makes the next repeat), `remove` (soft delete), `undo`, `reorderDay`, `setCategoryHidden`, `calendarTasks` (D-2) |
-| `task-actions.ts` | The shared form-action sets (above) plus `loadCategories` / `loadCategoryUse` (for "most used") |
+| `result.ts` | **The one answer shape** for any change (`Result`: ok + message, maybe an Undo or a new id; or not ok + why), with `ok()` / `no()`. Clean-up pass 1 (2 Dec): replaced 15 copies |
+| `form-action.ts` | **The form-action wrapper** `formAction(work)`: signed in? → do the work → `{ message, undo }` or a 400 with the reason; plus `formId(f)`. Every screen's actions use it (except Timer's, which answers differently) |
+| `tasks.ts` | `Task` type, `TASK_COLUMNS`, `capture` (optional due date), `updateTask` (every field incl. repeat and estimate), `planToday`/`planOn`/`takeOffToday`, `crownFrog`/`crownLittleFrog`, `shiftRank`, `acceptSuggestion`/`acceptAllSuggestions`, `sortAndPlan`, `tick` (RPC `tick_task`, makes the next repeat), `remove` (soft delete), `undo`, `reorderDay`, `setCategoryHidden`, `calendarTasks` (D-2) |
+| `task-actions.ts` | The shared form-action sets (above, built with `formAction`) plus `loadCategories` / `loadCategoryUse` (for "most used") |
+| `invoices.ts` | Invoicing (F-0, F-1): business details, clients, invoices and lines, saved services, "Bill my shifts", "Bill again" |
 | `habits.ts` | Habit CRUD, ticks (done = rating 3), starter library on/off, `deleteHabit` (needs the exact name), `dueRoutines`, `habitFromTask` (D-1: task → habit, task leaves the Dump, Undo) |
 | `plan.ts` | Today/tomorrow, `dayInfo` (awake hours per day), events CRUD + undo, `confirmDay` |
 | `work.ts` | Work blocks: `cleanBlock`, `ensureRoster` (creates repeat days 8 weeks ahead, `ROSTER_WEEKS`), `loadBlocks`, add/update/delete (one day or "this and later"), tick/untick (RPC `tick_work_block` sends unticked tucked tasks back to the Dump), `nestTask`/`unnestTask` (same day only) |
@@ -605,13 +612,14 @@ There are 5 bottom tabs (`src/routes/(app)/+layout.svelte`): **Today · Plan · 
 | `ai/claude.ts` | `callClaude`: pause → cap (worst-case cost must fit) → call → cost log. `budget`, `addBoost` |
 | `ai/pricing.ts` | Model prices with source and date; `aiModel()` refuses unpriced models |
 | `ai/dump-sorter.ts` | `sortDump`: wraps untrusted text, a fixed JSON shape checked field by field (`validateSorted`), flags instruction-like text (`looksLikeInstructions`), max 8,000 characters |
-| `ai/apply.ts` | Turns AI suggestions into gate actions as the **dump** agent; "said" fields are filled only for voice/typed input, **never a paste** |
+| `ai/apply.ts` | Turns AI suggestions into gate actions as the **dump** agent; "said" fields are filled only for voice/typed input, **never a paste**. Also applies ticked "Change my tasks" edits and Undo all (G-0) |
+| `ai/task-editor.ts` | "Change my tasks" (G-0): the AI sees open tasks as T1, T2… and suggests changes; `validateEdits` checks every field |
 | `backup/*` | `format.ts` (tables, AES-256-GCM, version tag, `prepareRestore`), `job.ts` (nightly run, read-back check, skips paused people), `live.ts` (R2 storage, postgres read-only source), `restore.ts`, `status.ts` (none / ok / problem; 36 h+ = problem) |
 | `google/*` | `client.ts` (OAuth and Calendar REST, a test hook `setGoogleForTests`), `crypto.ts` (AES-256-GCM token encryption), `state.ts`, `sync.ts` (connection, approve, pull, push, disconnect; `SYNC_WEEKS = 8`; `syncIfDue` every 15 minutes, called when pages load; there's no Google cron) |
 
 ### 8.4 Shared helpers (`src/lib/`)
 
-`days.ts` (time zone, today, short dates) · `recurrence.ts` (task repeats daily/weekly/fortnightly/monthly/quarterly/yearly/days, `nextTaskDate`, `repeatDates` for the calendar, habit schedules, consistency) · `ranking.ts` (ranks, `nextRank` for the tap-to-cycle flag, `needsSorting`) · `dump-sort.ts` (8 sort orders saved on the device as `ats-dump-sort`, `splitDated`, `duplicateOf`, `applyFrozenOrder`) · `load-check.ts` (free time, plan to 80%, big day at 65%, 30-min labelled default) · `estimates.ts` (learned = median of the last 5 runs; runs over 12 h ignored) · `goals.ts` (levels, ladder rule, default dates, progress) · `habit-levels.ts` (done/not done, history states) · `habit-library.ts` (12 starter habits incl. Workout Mon–Fri 90 min) · `work.ts` (kinds shift/own/hybrid, repeats, block minutes, `shiftFrog`) · `day-blocks.ts` · `review.ts` · `categories.ts` (favourites, search) · `appearance.ts` (4 looks) · `wheel.ts` (5-minute steps) · `drag-order.ts` (drag handle) · `optimistic.ts` (`instant()` = update the screen before the server answers) · `timer-forms.ts` · `theme.css` (all colours, fonts and glow as CSS variables, per look and theme).
+`checks.ts` (**the id and date checks and trimmed text**, one copy for the whole app; clean-up pass 1) · `days.ts` (time zone, today, short dates) · `recurrence.ts` (task repeats daily/weekly/fortnightly/monthly/quarterly/yearly/days, `nextTaskDate`, `repeatDates` for the calendar, habit schedules, consistency) · `ranking.ts` (ranks, `nextRank` for the tap-to-cycle flag, `needsSorting`) · `dump-sort.ts` (8 sort orders saved on the device as `ats-dump-sort`, `splitDated`, `duplicateOf`, `applyFrozenOrder`) · `load-check.ts` (free time, plan to 80%, big day at 65%, 30-min labelled default) · `estimates.ts` (learned = median of the last 5 runs; runs over 12 h ignored) · `goals.ts` (levels, ladder rule, default dates, progress) · `habit-levels.ts` (done/not done, history states) · `habit-library.ts` (12 starter habits incl. Workout Mon–Fri 90 min) · `work.ts` (kinds shift/own/hybrid, repeats, block minutes, `hoursOf`, `shiftFrog`) · `invoices.ts` (invoice maths, GST, ABN check, due dates, overdue, tax years, CSV, mail links) · `day-blocks.ts` · `review.ts` · `categories.ts` (favourites, search) · `appearance.ts` (4 looks) · `wheel.ts` (5-minute steps) · `drag-order.ts` (drag handle) · `optimistic.ts` (`instant()` = update the screen before the server answers) · `timer-forms.ts` · `theme.css` (all colours, fonts and glow as CSS variables, per look and theme).
 
 ### 8.5 Components (`src/lib/components/`)
 
@@ -935,6 +943,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 2 Dec | E-0 pushed and `0018` run on both projects. Found `BACKUP_ENCRYPTION_KEY` was never in Vercel; Dave made a new key (password manager, `.env.test`, Vercel). **Batch F-0: the Invoices tab** (plan approved by Dave): business details and branding, clients, invoices with lines and GST, Save as PDF, an email draft for your own mail app. Migration `0019`. Not pushed yet. |
 | 2 Dec | Dave used F-0 live (`0019` run on both, pushed). Research and plan in `INVOICING-PLAN.md`. **Batch F-1** (plan approved by Dave): client first/last/company, Open in Gmail/Outlook + copy buttons (the PC had no `mailto:` handler), saved services, Bill my shifts, Bill again, quiet overdue, paid date, tax-year view + CSV, ABN warning, search, usual notes, due-date choices. Migration `0020` (run on test). Not pushed yet. |
 | 2 Dec | **Batch G-0: change your tasks by voice** (plan and the 3 new dump-agent permissions approved by Dave): "Change my tasks" in the voice panel, review list with ticks (done/delete unticked), Apply, Undo all. No migration. Not pushed yet. |
+| 2 Dec | **Clean-up pass 1** (Dave: clean up after every update from now on): one line-ending style plus `.gitattributes`/`.editorconfig`; shared `checks.ts`, `result.ts`, `form-action.ts` replacing about 40 copies; one date/duration/hours helper each; dead code removed; shared test helpers. No behaviour change. Waiting for OK: restore-script row count (1,000 cap), registry's own id check. `CODE-HEALTH.md` added. |
 
 ---
 
