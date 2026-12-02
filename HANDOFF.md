@@ -171,6 +171,8 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
    - **Backups:** the four tables are in `BACKUP_TABLES` (`business_profiles`, `clients`, `invoices`, `invoice_lines`, in that order).
    - **Later:** the tab moves inside "Business finances" with the money batch (ADD-LATER 58, 72).
    - **Dave's steps:** run `0019` on `around-the-sun-test`, then `around-the-sun`; `git push`; tap "Update ready"; fill in business details.
+   - **Dave's feedback (2 Dec, after using it live):** works well. He wants first and last names for clients, and **"Open in Mail" didn't work**. He asked for a deep dive to make invoicing "top tier", with competitor research. **See `INVOICING-PLAN.md`:** the likely mail cause (opening Mail after waiting for the database loses the tap permission on iPhone), a competitor snapshot, an ATO rules check, the proposed batch F-1 (no new services), the later items that need his OK or the Gate, and 6 questions for him. **Not built:** wait for his answers, then Plan Mode.
+   - **Also open:** the full test suite stalled when run all at once on 2 Dec (it ran about 130 tests, then went silent), but every file passes when run one at a time. Cause unknown; look at it in the next batch.
 
 1. **Batch E-0: built 1 Dec 2026, live 1 Dec; the backup run and sign-offs are still open (see §1 update).**
    - **The plan:** Dave approved it. It's saved in `C:\Users\Spade\.claude\plans\concurrent-nibbling-heron-of-da67b50a-a951-456b-b5b4-783c5ea63cc7.md`.
