@@ -44,6 +44,17 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | A logo can't carry scripts | PNG or JPEG only, up to 300 KB, checked in the app and again by the database (never SVG) | `tests/invoices.test.ts` | As above | |
 | Invoices are backed up (test 6) | The four tables in `BACKUP_TABLES` | `tests/backup.test.ts` (seed includes a sent invoice with lines; coverage check) | As above | Part of test 6 |
 
+## Batch F-1: invoicing, properly (2 Dec 2026, plan approved by Dave)
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| Each person sees and changes only their own saved services (test 7) | Row-level security "only your own rows" on `services` (`0020_invoicing_more.sql`) | `tests/invoices-f1.test.ts`: Bob can't see, change or remove Alice's services | Built; passes on the test project | |
+| Only your own shifts can be billed, and each only once (test 7, honest records) | `invoice_lines (block_id, user_id)` must match one of your own work blocks; trigger `invoice_line_shift()` refuses a block already on another invoice unless that one was cancelled | `tests/invoices-f1.test.ts`: billing twice is refused (app and database); cancelling frees it; Bob can't bill Alice's shift | As above | |
+| The app still never sends an email by itself | "Open in Gmail / Outlook / mail app" only open a draft in your own mail; you press Send. Addresses hiding extra recipients are dropped | `tests/invoices-f1.test.ts` | Built | |
+| The spreadsheet export can't carry formulas | Text cells starting with `= + - @` get a leading `'`; the file is made in the app from your own rows | `tests/invoices-f1.test.ts` | Built | |
+| No alerts for overdue invoices (silent app) | Overdue shows only on the Invoices tab and as one weekly-review line | Click-through | Built | |
+| Saved services are backed up (test 6) | `services` in `BACKUP_TABLES` | `tests/backup.test.ts` (seed includes a service, names and a line billing a shift) | As above | Part of test 6 |
+
 ## "Everything else" batch, Section 1: Core & Look (30 Nov 2026)
 
 - Look: combined sci-fi, blue + orange (Dave's pick), dark and light; theme tokens in `src/lib/theme.css`; fonts bundled (no outside font service); attention glow respects "reduce motion"; day-blocks strip and habit blocks on Today; glowing frog and To-sort badge ✓

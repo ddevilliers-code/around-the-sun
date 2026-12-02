@@ -318,3 +318,8 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - Later: the Invoices tab moves inside "Business finances" with the money batch, and "who owes me" (58c) can use these invoices instead of Xero.
     - Maybe: pull hours from your work blocks onto an invoice; a PDF made by the app itself (needs a small add-on, your OK first); reminders for overdue invoices.
     - **Q:** Which of these first, when the money batch comes?
+
+73. **Invoices: PayID and part-payments** (Dave, 2 Dec 2026, left out of batch F-1).
+    - **PayID:** an optional PayID field printed on invoices with "Reference: INV-0007". Dave will set up a business PayID first, then ask.
+    - **Part-payments:** record several payments against one invoice and show the balance still owing.
+    - The rest of `INVOICING-PLAN.md` §5 (send from the app, sharing the PDF directly, pay-now links, "client opened it", reminders, bank matching, quotes / credit notes / recurring) still needs Dave's OK, a vendor decision, or the Gate.

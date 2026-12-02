@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatAbn, formatMoney, invoiceTitle, invoiceTotals, lineCents, longDate } from '#lib/invoices.ts';
+	import { clientDisplay, formatAbn, formatMoney, invoiceTitle, invoiceTotals, lineCents, longDate, quantityLabel } from '#lib/invoices.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -7,6 +7,8 @@
 	const b = $derived(data.business);
 	const t = $derived(invoiceTotals(data.lines, i.gst));
 	const title = $derived(invoiceTitle(i.gst));
+	const billTo = $derived(clientDisplay(data.client));
+	const dated = $derived(data.lines.some((l) => l.day));
 </script>
 
 <svelte:head><title>{title} {i.number}{b.name ? ` · ${b.name}` : ''}</title></svelte:head>
@@ -42,17 +44,18 @@
 
 	<section class="to">
 		<div class="lbl">Bill to</div>
-		<strong>{data.client.name}</strong>
+		<strong>{billTo.main}</strong>
+		{#if billTo.attn}<div>Attn: {billTo.attn}</div>{/if}
 		{#if data.client.abn}<div>ABN {formatAbn(data.client.abn)}</div>{/if}
 		{#if data.client.address}<div class="pre">{data.client.address}</div>{/if}
 		{#if data.client.email}<div>{data.client.email}</div>{/if}
 	</section>
 
 	<table>
-		<thead><tr><th>Description</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead>
+		<thead><tr>{#if dated}<th>Date</th>{/if}<th>Description</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead>
 		<tbody>
 			{#each data.lines as l (l.id)}
-				<tr><td>{l.description}</td><td class="n">{l.quantity}</td><td class="n">{formatMoney(l.unit_cents)}</td><td class="n">{formatMoney(lineCents(l.quantity, l.unit_cents))}</td></tr>
+				<tr>{#if dated}<td class="d">{l.day ? longDate(l.day) : ''}</td>{/if}<td>{l.description}</td><td class="n">{quantityLabel(l.quantity, l.unit)}</td><td class="n">{formatMoney(l.unit_cents)}</td><td class="n">{formatMoney(lineCents(l.quantity, l.unit_cents))}</td></tr>
 			{/each}
 		</tbody>
 	</table>
@@ -94,6 +97,7 @@
 	table { width: 100%; border-collapse: collapse; }
 	th { text-align: left; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--paper); background: var(--inv); padding: 0.45rem 0.6rem; }
 	td { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--paper-line); vertical-align: top; }
+	.d { white-space: nowrap; }
 	.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 	.totals { display: grid; grid-template-columns: auto auto; gap: 0.25rem 1.5rem; justify-content: end; margin: 1rem 0 0; font-variant-numeric: tabular-nums; }
 	.totals dd { text-align: right; }

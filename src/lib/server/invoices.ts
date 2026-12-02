@@ -6,9 +6,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
 	EMPTY_PROFILE,
 	abnProblem,
-	addDaysIso,
+	clientLabel,
+	dueDateFor,
 	invoiceTotals,
 	isHexColour,
+	isTermsRule,
+	isUnit,
 	logoProblem,
 	looksLikeEmail,
 	parseMoney,
@@ -16,8 +19,10 @@ import {
 	type BusinessProfile,
 	type Client,
 	type InvoiceStatus,
-	type LineInput
+	type LineInput,
+	type Service
 } from '../invoices.ts';
+import { blockMinutes } from '../work.ts';
 import { todayFor } from './tasks.ts';
 import type { Tracker } from './load.ts';
 
@@ -38,6 +43,7 @@ export interface InvoiceRow {
 	snapshot: { business?: Partial<BusinessProfile> | null; client?: Partial<Client> | null } | null;
 	sent_at: string | null;
 	paid_at: string | null;
+	paid_on: string | null;
 	created_at: string;
 }
 export interface LineRow extends LineInput {
@@ -45,9 +51,12 @@ export interface LineRow extends LineInput {
 	position: number;
 }
 
-const PROFILE_COLUMNS = 'name, abn, address, email, phone, pay_details, logo, accent, gst_registered, prefix, next_number, terms_days, email_template';
-const CLIENT_COLUMNS = 'id, name, email, address, abn';
-const INVOICE_COLUMNS = 'id, number, client_id, issue_date, due_date, status, gst, notes, snapshot, sent_at, paid_at, created_at';
+const PROFILE_COLUMNS =
+	'name, abn, address, email, phone, pay_details, logo, accent, gst_registered, prefix, next_number, terms_days, email_template, default_notes, terms_rule';
+const CLIENT_COLUMNS = 'id, name, first_name, last_name, company, email, address, abn';
+const INVOICE_COLUMNS = 'id, number, client_id, issue_date, due_date, status, gst, notes, snapshot, sent_at, paid_at, paid_on, created_at';
+const LINE_COLUMNS = 'id, position, description, quantity, unit_cents, day, unit, block_id';
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 
 // ---- business details -----------------------------------------------------------
 
@@ -73,8 +82,11 @@ export async function saveProfile(db: SupabaseClient, f: FormData): Promise<Resu
 		gst_registered: f.get('gst_registered') === 'on',
 		prefix: text(f, 'prefix', 12),
 		next_number: Number(f.get('next_number')),
-		terms_days: Number(f.get('terms_days'))
+		terms_days: Number(f.get('terms_days') ?? 0),
+		terms_rule: String(f.get('terms_rule') ?? 'days'),
+		default_notes: text(f, 'default_notes', 1000)
 	};
+	if (!isTermsRule(p.terms_rule)) return no('Pick when payment is due.');
 	if (!p.name) return no('Add your business or trading name.');
 	const abn = abnProblem(p.abn);
 	if (abn) return no(abn);
@@ -121,11 +133,20 @@ export async function loadClients(db: SupabaseClient, track?: Tracker): Promise<
 	return (track ? track.rows(r, 'clients') : (r.data ?? [])) as Client[];
 }
 
+/** First name, last name and an optional company. The database builds "name" from them. */
 function clientFields(f: FormData) {
-	return { name: text(f, 'name', 120), email: text(f, 'email', 200), address: text(f, 'address', 400), abn: text(f, 'abn', 20) };
+	const c = {
+		first_name: text(f, 'first_name', 60),
+		last_name: text(f, 'last_name', 60),
+		company: text(f, 'company', 120),
+		email: text(f, 'email', 200),
+		address: text(f, 'address', 400),
+		abn: text(f, 'abn', 20)
+	};
+	return { ...c, name: clientLabel(c).slice(0, 120) };
 }
 function clientProblem(c: ReturnType<typeof clientFields>): string | null {
-	if (!c.name) return "Add the client's name.";
+	if (!c.first_name && !c.company) return 'Add a first name, or a company name.';
 	if (c.email && !looksLikeEmail(c.email)) return "That email address doesn't look right.";
 	return abnProblem(c.abn);
 }
@@ -163,31 +184,42 @@ export interface InvoiceSummary {
 	id: string;
 	number: string;
 	client: string;
+	client_id: string;
 	issue_date: string;
 	due_date: string;
 	status: InvoiceStatus;
+	paid_on: string | null;
+	subtotal: number;
+	gst: number;
 	total: number;
 }
 
 export async function listInvoices(db: SupabaseClient, track?: Tracker): Promise<InvoiceSummary[]> {
 	const r = await db
 		.from('invoices')
-		.select('id, number, issue_date, due_date, status, gst, snapshot, clients(name), invoice_lines(quantity, unit_cents)')
+		.select('id, number, client_id, issue_date, due_date, status, gst, paid_on, snapshot, clients(name, first_name, last_name, company), invoice_lines(quantity, unit_cents)')
 		.order('created_at', { ascending: false });
-	type Row = Pick<InvoiceRow, 'id' | 'number' | 'issue_date' | 'due_date' | 'status' | 'gst' | 'snapshot'> & {
-		clients: { name: string } | null;
+	type Row = Pick<InvoiceRow, 'id' | 'number' | 'client_id' | 'issue_date' | 'due_date' | 'status' | 'gst' | 'paid_on' | 'snapshot'> & {
+		clients: Pick<Client, 'name' | 'first_name' | 'last_name' | 'company'> | null;
 		invoice_lines: { quantity: number; unit_cents: number }[];
 	};
 	const rows = (track ? track.rows(r, 'invoices') : (r.data ?? [])) as unknown as Row[];
-	return rows.map((i) => ({
-		id: i.id,
-		number: i.number,
-		client: i.snapshot?.client?.name ?? i.clients?.name ?? '',
-		issue_date: i.issue_date,
-		due_date: i.due_date,
-		status: i.status,
-		total: invoiceTotals(i.invoice_lines, i.gst).total
-	}));
+	return rows.map((i) => {
+		const t = invoiceTotals(i.invoice_lines, i.gst);
+		return {
+			id: i.id,
+			number: i.number,
+			client: clientLabel(i.snapshot?.client ?? i.clients),
+			client_id: i.client_id,
+			issue_date: i.issue_date,
+			due_date: i.due_date,
+			status: i.status,
+			paid_on: i.paid_on,
+			subtotal: t.subtotal,
+			gst: t.gst,
+			total: t.total
+		};
+	});
 }
 
 /** "Owed to me": sent but not yet paid. */
@@ -199,7 +231,8 @@ export async function createInvoice(db: SupabaseClient, f: FormData): Promise<Re
 	const profile = await loadProfile(db);
 	if (!profile) return no('Fill in your business details first.');
 	const issue = await todayFor(db);
-	const { data, error } = await db.rpc('create_invoice', { p_client: client, p_issue: issue, p_due: addDaysIso(issue, profile.terms_days) });
+	const due = dueDateFor(issue, profile.terms_rule ?? 'days', profile.terms_days);
+	const { data, error } = await db.rpc('create_invoice', { p_client: client, p_issue: issue, p_due: due });
 	if (error) return no(error.code === '23505' ? 'That invoice number has already been used. Change "Next invoice number" in your business details.' : 'Could not start the invoice. Try again.');
 	return { ok: true, message: 'Invoice started.', id: String(data) };
 }
@@ -207,7 +240,7 @@ export async function createInvoice(db: SupabaseClient, f: FormData): Promise<Re
 export async function loadInvoice(db: SupabaseClient, id: string) {
 	const [inv, lines] = await Promise.all([
 		db.from('invoices').select(INVOICE_COLUMNS).eq('id', id).maybeSingle(),
-		db.from('invoice_lines').select('id, position, description, quantity, unit_cents').eq('invoice_id', id).order('position')
+		db.from('invoice_lines').select(LINE_COLUMNS).eq('invoice_id', id).order('position')
 	]);
 	if (inv.error || lines.error) return { error: true as const };
 	if (!inv.data) return { error: false as const, invoice: null };
@@ -223,16 +256,24 @@ export function readLines(f: FormData): { lines: LineInput[] } | { problem: stri
 	const d = f.getAll('description').map(String);
 	const q = f.getAll('quantity').map(String);
 	const r = f.getAll('rate').map(String);
+	const days = f.getAll('day').map(String);
+	const units = f.getAll('unit').map(String);
+	const blocks = f.getAll('block_id').map(String);
 	const lines: LineInput[] = [];
 	for (let i = 0; i < d.length; i++) {
 		const description = d[i].trim().slice(0, 300);
 		if (!description && !(q[i] ?? '').trim() && !(r[i] ?? '').trim()) continue;
+		const day = (days[i] ?? '').trim();
+		if (day && !isDate(day)) return { problem: `Line ${i + 1}: that date doesn't look right.` };
+		const unit = (units[i] ?? '').trim();
+		if (!isUnit(unit)) return { problem: `Line ${i + 1}: pick a unit from the list.` };
+		const block_id = /^[0-9a-f-]{36}$/i.test(blocks[i] ?? '') ? blocks[i] : null;
 		if (!description) return { problem: `Line ${i + 1} needs a description.` };
 		const quantity = parseQuantity(q[i]);
 		if (quantity === null) return { problem: `Line ${i + 1}: the quantity or hours should be a number like 1 or 7.5.` };
 		const unit_cents = parseMoney(r[i]);
 		if (unit_cents === null) return { problem: `Line ${i + 1}: the rate should be an amount like 45 or 45.50.` };
-		lines.push({ description, quantity, unit_cents });
+		lines.push({ description, quantity, unit_cents, day: day || null, unit, block_id });
 	}
 	if (lines.length > 50) return { problem: 'An invoice can have up to 50 lines.' };
 	return { lines };
@@ -255,12 +296,16 @@ export async function saveDraft(db: SupabaseClient, f: FormData): Promise<Result
 		.eq('status', 'draft')
 		.select('id');
 	if (error || !data?.length) return no('Could not save. Only a draft can be changed.');
+	return replaceLines(db, id, read.lines);
+}
 
-	// Replace the lines (a draft's lines are only ever changed together).
-	const del = await db.from('invoice_lines').delete().eq('invoice_id', id);
+/** Replace a draft's lines (they're only ever changed together). */
+async function replaceLines(db: SupabaseClient, invoiceId: string, lines: LineInput[]): Promise<Result> {
+	const del = await db.from('invoice_lines').delete().eq('invoice_id', invoiceId);
 	if (del.error) return no('Could not save the lines. Try again.');
-	if (read.lines.length) {
-		const ins = await db.from('invoice_lines').insert(read.lines.map((l, position) => ({ ...l, invoice_id: id, position })));
+	if (lines.length) {
+		const ins = await db.from('invoice_lines').insert(lines.map((l, position) => ({ ...l, invoice_id: invoiceId, position })));
+		if (ins.error?.code === '23505') return no('One of those shifts is already on another invoice.');
 		if (ins.error) return no('Could not save the lines. Try again.');
 	}
 	return { ok: true, message: 'Saved.' };
@@ -280,7 +325,16 @@ export async function setStatus(db: SupabaseClient, f: FormData): Promise<Result
 		const lines = await db.from('invoice_lines').select('id', { count: 'exact', head: true }).eq('invoice_id', id);
 		if (!lines.count) return no('Add at least one line before sending.');
 	}
-	const { data, error } = await db.from('invoices').update({ status }).eq('id', id).select('id');
+	const changes: Record<string, unknown> = { status };
+	if (status === 'paid') {
+		// The date the money arrived (today if not given). It drives the tax-year totals.
+		const today = await todayFor(db);
+		const paidOn = String(f.get('paid_on') ?? '').trim() || today;
+		if (!isDate(paidOn)) return no('Pick the date the money arrived.');
+		if (paidOn > today) return no("The paid date can't be in the future.");
+		changes.paid_on = paidOn;
+	}
+	const { data, error } = await db.from('invoices').update(changes).eq('id', id).select('id');
 	if (error || !data?.length) return no("Could not change that invoice's status.");
 	return { ok: true, message: STATUS_MESSAGE[status] ?? 'Saved.' };
 }
@@ -290,4 +344,143 @@ export async function deleteDraft(db: SupabaseClient, f: FormData): Promise<Resu
 	const { data, error } = await db.from('invoices').delete().eq('id', id).eq('status', 'draft').select('id');
 	if (error || !data?.length) return no('Only a draft can be deleted. A sent invoice can be marked cancelled.');
 	return { ok: true, message: 'Draft deleted.' };
+}
+
+// ---- saved services and rates (batch F-1) -----------------------------------------
+
+export async function loadServices(db: SupabaseClient, track?: Tracker): Promise<Service[]> {
+	const r = await db.from('services').select('id, name, unit, unit_cents').order('name');
+	const rows = (track ? track.rows(r, 'saved services') : (r.data ?? [])) as Service[];
+	return rows.map((s) => ({ ...s, unit_cents: Number(s.unit_cents) }));
+}
+
+function serviceFields(f: FormData): { values: Omit<Service, 'id'> } | { problem: string } {
+	const name = text(f, 'name', 80);
+	if (!name) return { problem: 'Give the service a name, like "Support work".' };
+	const unit = text(f, 'unit', 12);
+	if (!unit || !isUnit(unit)) return { problem: 'Pick a unit (hour, day, each…).' };
+	const unit_cents = parseMoney(f.get('rate'));
+	if (unit_cents === null) return { problem: 'The rate should be an amount like 45 or 45.50.' };
+	return { values: { name, unit, unit_cents } };
+}
+
+export async function addService(db: SupabaseClient, f: FormData): Promise<Result> {
+	const s = serviceFields(f);
+	if ('problem' in s) return no(s.problem);
+	const { error } = await db.from('services').insert(s.values);
+	if (error) return no('Could not save that service. Try again.');
+	return { ok: true, message: `${s.values.name} saved.` };
+}
+
+export async function updateService(db: SupabaseClient, f: FormData): Promise<Result> {
+	const s = serviceFields(f);
+	if ('problem' in s) return no(s.problem);
+	const { data, error } = await db.from('services').update(s.values).eq('id', String(f.get('id') ?? '')).select('id');
+	if (error || !data?.length) return no('Could not save that service. Try again.');
+	return { ok: true, message: `${s.values.name} saved.` };
+}
+
+export async function deleteService(db: SupabaseClient, f: FormData): Promise<Result> {
+	const { data, error } = await db.from('services').delete().eq('id', String(f.get('id') ?? '')).select('id');
+	if (error || !data?.length) return no('Could not remove that service. Try again.');
+	return { ok: true, message: 'Service removed. Invoices that used it keep their lines.' };
+}
+
+// ---- bill my shifts (batch F-1) -----------------------------------------------------
+
+export interface BillableBlock {
+	id: string;
+	kind: string;
+	title: string;
+	day: string;
+	minutes: number;
+	done: boolean;
+}
+
+/**
+ * Your work blocks from `from` to `to` (never future days) that aren't already on an
+ * invoice (a cancelled invoice frees its shifts). Row-level security keeps it to your own.
+ */
+export async function billableBlocks(db: SupabaseClient, from: string, to: string): Promise<BillableBlock[] | null> {
+	if (!isDate(from) || !isDate(to) || to < from) return [];
+	const today = await todayFor(db);
+	const until = to > today ? today : to;
+	const [blocks, billed] = await Promise.all([
+		db
+			.from('work_blocks')
+			.select('id, kind, title, day, starts, ends, minutes, done_at')
+			.is('deleted_at', null)
+			.gte('day', from)
+			.lte('day', until)
+			.order('day')
+			.order('starts', { nullsFirst: true }),
+		db.from('invoice_lines').select('block_id, invoices!inner(status)').not('block_id', 'is', null).neq('invoices.status', 'cancelled')
+	]);
+	if (blocks.error || billed.error) return null;
+	const taken = new Set((billed.data ?? []).map((l) => l.block_id as string));
+	return (blocks.data ?? [])
+		.filter((b) => !taken.has(b.id))
+		.map((b) => ({ id: b.id, kind: b.kind, title: b.title, day: b.day, minutes: blockMinutes(b), done: !!b.done_at }));
+}
+
+/** Hours for a block, to the nearest hundredth (7 h 20 min → 7.33). */
+export const blockHours = (minutes: number) => Math.round((minutes / 60) * 100) / 100;
+
+/** Adds the picked shifts to a draft as lines: date, hours × the saved service's rate. */
+export async function billShifts(db: SupabaseClient, f: FormData): Promise<Result> {
+	const id = String(f.get('id') ?? '');
+	const picked = [...new Set(f.getAll('block').map(String))];
+	if (!picked.length) return no('Tick at least one shift to bill.');
+	const [one, svc, blocks] = await Promise.all([
+		loadInvoice(db, id),
+		db.from('services').select('id, name, unit, unit_cents').eq('id', String(f.get('service_id') ?? '')).maybeSingle(),
+		db.from('work_blocks').select('id, kind, title, day, starts, ends, minutes').is('deleted_at', null).in('id', picked)
+	]);
+	if (one.error || svc.error || blocks.error) return no('Could not load that. Try again.');
+	if (!one.invoice || one.invoice.status !== 'draft') return no('Shifts can only be added to a draft.');
+	if (!svc.data) return no('Pick a saved service for the rate (add one under "Saved services" first).');
+	if ((blocks.data ?? []).length !== picked.length) return no("One of those shifts couldn't be found.");
+	const lines = one.lines ?? [];
+	if (lines.length + picked.length > 50) return no('An invoice can have up to 50 lines.');
+
+	const service = svc.data as Service;
+	const perHour = service.unit === 'hour';
+	const added: LineInput[] = (blocks.data ?? [])
+		.sort((a, b) => (a.day + (a.starts ?? '')).localeCompare(b.day + (b.starts ?? '')))
+		.map((b) => {
+			const sameName = b.title.trim().toLowerCase() === service.name.trim().toLowerCase();
+			return {
+				description: (sameName ? service.name : `${service.name} · ${b.title}`).slice(0, 300),
+				quantity: perHour ? blockHours(blockMinutes(b)) : 1,
+				unit_cents: Number(service.unit_cents),
+				day: b.day,
+				unit: service.unit,
+				block_id: b.id
+			};
+		})
+		.filter((l) => l.quantity > 0);
+	if (!added.length) return no('Those shifts have no length to bill.');
+	const keep: LineInput[] = lines.map(({ description, quantity, unit_cents, day, unit, block_id }) => ({ description, quantity, unit_cents, day, unit, block_id }));
+	const r = await replaceLines(db, id, [...keep, ...added]);
+	return r.ok ? { ok: true, message: `${added.length} shift${added.length === 1 ? '' : 's'} added. Check them, then save.` } : r;
+}
+
+// ---- bill again (batch F-1) ---------------------------------------------------------
+
+/** Copies an invoice into a new draft: same client, lines and notes; next number, today's date. */
+export async function billAgain(db: SupabaseClient, f: FormData): Promise<Result> {
+	const one = await loadInvoice(db, String(f.get('id') ?? ''));
+	if (one.error || !one.invoice) return no('Could not load that invoice. Try again.');
+	const old = one.invoice;
+	const fd = new FormData();
+	fd.set('client_id', old.client_id);
+	const made = await createInvoice(db, fd);
+	if (!made.ok || !made.id) return made;
+	const upd = await db.from('invoices').update({ notes: old.notes, gst: old.gst }).eq('id', made.id).eq('status', 'draft');
+	if (upd.error) return no('The new draft was started, but its notes could not be copied.');
+	// Dates and shifts aren't copied: they belong to the old invoice.
+	const lines: LineInput[] = (one.lines ?? []).map(({ description, quantity, unit_cents, unit }) => ({ description, quantity, unit_cents, unit, day: null, block_id: null }));
+	const r = await replaceLines(db, made.id, lines);
+	if (!r.ok) return no('The new draft was started, but its lines could not be copied. Add them by hand.');
+	return { ok: true, message: 'Copied into a new draft.', id: made.id };
 }

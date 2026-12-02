@@ -49,7 +49,7 @@
 
 ## 1. Where things stand
 
-As of 1 Dec 2026, about 16:30 Adelaide time (after batch E-0, built in the "Build Nexus" chat).
+As of 2 Dec 2026, evening Adelaide time (after batch F-1, built in the "Build Nexus" chat).
 
 ### Built and live
 
@@ -62,11 +62,12 @@ As of 1 Dec 2026, about 16:30 Adelaide time (after batch E-0, built in the "Buil
 
 - **Batch E-0 is live.** Dave ran `0018` on both projects and pushed `5906f8b` (1 Dec). Checked: the live site sends the new security headers, and the red strip is gone.
 - **Backups:** Settings showed the nightly backup had run. **But `BACKUP_ENCRYPTION_KEY` was never in Vercel** (Dave found no such variable), so that run can't have made a readable file. On 2 Dec Dave made a new key, saved it in his password manager, put it in `.env.test` (checked: 32 bytes), and added it in Vercel (Secret, Production) and redeployed. **Next:** after the next 02:30 run, download the newest `.atsb` from R2 and run `scripts/restore-backup.ts` (§2). Ask Dave what Settings → Backups says first.
-- **Batch F-0: the Invoices tab** (plan approved by Dave 2 Dec): built and committed locally, **not pushed**. Migration `0019_invoices.sql` must be run on test, then real, before the push. Details in §2 item 0.
+- **Batch F-0: the Invoices tab** is live (Dave ran `0019` on both projects and pushed). He used it: works well, but wanted first/last client names, and "Open in Mail" did nothing.
+- **Batch F-1: invoicing, properly** (plan approved by Dave 2 Dec, after his answers to `INVOICING-PLAN.md` §6): built and committed locally, **not pushed**. `0020_invoicing_more.sql` is run on the **test** project only; Dave runs it on the real one before pushing. Details in §2 item 0.
 
 ### Done locally, not pushed yet
 
-- **Batch F-0** (Invoices), see above.
+- **Batch F-1** (invoicing, properly), see above.
 - **Dave pushes.** He runs `git push` in the desktop app's Terminal panel, or in PowerShell from `C:\Around-The-Sun-Life-Planner`.
 
 ### Not tracked by git (on purpose)
@@ -163,7 +164,16 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
-0. **Batch F-0: a simple Invoices tab (2 Dec 2026, Dave's request: he contracts and needs to bill).**
+0. **Batch F-1: invoicing, properly (2 Dec 2026, plan approved by Dave). Built, committed locally, not pushed.**
+   - **Dave's answers (2 Dec):** "Open in Mail" failed in **Chrome on his Windows PC**; he bills both people and companies; **not GST-registered**; shifts not in the app yet (one so far, more coming); **PayID later** (he must set up a business PayID first).
+   - **Why Open in Mail did nothing:** on his PC Windows hands `mailto:` links to Chrome (`UserChoice` = `ChromeHTML`), and Chrome has no email site set up to handle them. Fixed with "Open in Gmail" / "Open in Outlook" (web compose links in a new tab), "Open in mail app" (`mailto:`), and Copy address/subject/message buttons. The last-used way goes first (`localStorage`). "Mark as sent" is now its own step after opening, so nothing waits before opening mail (the iPhone side).
+   - **Built:** clients with first name, last name and optional company ("Company, Attn: First Last"; the email greets the first name); saved services and rates (new `services` table); lines with an optional date and unit; **Bill my shifts** (pick dates and a service; your past work blocks become lines, hours × rate; a block can be on only one non-cancelled invoice); **Bill again**; overdue shown quietly (list, "Owed to you", one weekly-review line, no alerts); paid date (chosen when marking paid, never in the future); a **Tax year** fold (invoiced, received, still owed, GST if any) with a CSV download (`/invoices/export?fy=2026`; cells can't become spreadsheet formulas); a blank-ABN warning; search and filter; usual notes; due-date choices (days, end of month, end of next month).
+   - **Enforced by the database (`0020_invoicing_more.sql`):** `services` has row-level security (own rows); `clients.name` is built from the parts by a trigger (old backups with only `name` keep it); `invoice_lines.block_id` must be one of **your own** work blocks (two-column link) and a trigger refuses a block already on another non-cancelled invoice; `invoice_guard()` now keeps `paid_on` only while paid; `create_invoice()` adds your usual notes. `app_db_version()` → 20, `DB_VERSION` = 20. `services` is in `BACKUP_TABLES`.
+   - **Tests:** `tests/invoices-f1.test.ts` (21), plus the F-0 file and the backup seed updated.
+   - **Dave's steps:** run `0020` on `around-the-sun` (the real one; test is done); `git push`; tap "Update ready"; check each client's first/last name (existing ones were split automatically: two words → first + last, anything else → company).
+   - **Not in F-1:** PayID (Dave, later), part-payments, and everything in `INVOICING-PLAN.md` §5 (send from the app, PDF sharing, pay links, reminders: need his OK or the Gate). Logged as ADD-LATER 73.
+
+0a. **Batch F-0: a simple Invoices tab (2 Dec 2026, Dave's request: he contracts and needs to bill). Live.**
    - **Built:** a sixth tab, `/invoices`. Business details (name, ABN with check-digit check, address, contact, "how to pay me" text, a PNG/JPG logo up to 300 KB stored in the database, never SVG, an accent colour, a GST-registered switch giving "Tax invoice" + 10% GST, number prefix and next number, payment terms). Clients. Invoices with lines (qty/hours × rate, whole cents), Draft → Sent → Paid (or Cancelled).
    - **Export:** `/invoices/[id]/print` (route group `(print)`, outside the menus, always white) and the device's own "Save as PDF". No PDF add-on.
    - **Email:** a draft panel (To, Subject, Message from an editable usual message with `{client} {number} {total} {due} {business}`), "Open in Mail" (a `mailto:` link; Dave attaches the PDF and sends himself) and "Copy". **The app sends nothing itself.** Sending from the app needs an email service and the Gate (ADD-LATER 72).
@@ -171,7 +181,7 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
    - **Backups:** the four tables are in `BACKUP_TABLES` (`business_profiles`, `clients`, `invoices`, `invoice_lines`, in that order).
    - **Later:** the tab moves inside "Business finances" with the money batch (ADD-LATER 58, 72).
    - **Dave's steps:** run `0019` on `around-the-sun-test`, then `around-the-sun`; `git push`; tap "Update ready"; fill in business details.
-   - **Dave's feedback (2 Dec, after using it live):** works well. He wants first and last names for clients, and **"Open in Mail" didn't work**. He asked for a deep dive to make invoicing "top tier", with competitor research. **See `INVOICING-PLAN.md`:** the likely mail cause (opening Mail after waiting for the database loses the tap permission on iPhone), a competitor snapshot, an ATO rules check, the proposed batch F-1 (no new services), the later items that need his OK or the Gate, and 6 questions for him. **Not built:** wait for his answers, then Plan Mode.
+   - **Dave's feedback (2 Dec, after using it live):** works well. He wants first and last names for clients, and **"Open in Mail" didn't work**. He asked for a deep dive to make invoicing "top tier", with competitor research. **See `INVOICING-PLAN.md`:** the likely mail cause (opening Mail after waiting for the database loses the tap permission on iPhone), a competitor snapshot, an ATO rules check, the proposed batch F-1 (no new services), the later items that need his OK or the Gate, and 6 questions for him. **Answered and built as batch F-1** (item 0 above).
    - **Also open:** the full test suite stalled when run all at once on 2 Dec (it ran about 130 tests, then went silent), but every file passes when run one at a time. Cause unknown; look at it in the next batch.
 
 1. **Batch E-0: built 1 Dec 2026, live 1 Dec; the backup run and sign-offs are still open (see §1 update).**
@@ -646,11 +656,12 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 | 0016_work_blocks | `work_series`, `work_blocks`, `tasks.block_id` (FK `tasks_block_own`), `tick_work_block` |
 | 0017_google_calendar | `connections` (encrypted refresh token, approved calendars), `google_events`, `sync_links` |
 | 0018_db_version | `app_db_version()` (returns 18): the app's database update check (batch E-0). Run on both projects 1 Dec 2026 |
-| 0019_invoices | `business_profiles`, `clients`, `invoices`, `invoice_lines`, `invoice_guard()` trigger, `create_invoice()`; `app_db_version()` → 19 (batch F-0). **Not run yet** as of 2 Dec 2026 |
+| 0019_invoices | `business_profiles`, `clients`, `invoices`, `invoice_lines`, `invoice_guard()` trigger, `create_invoice()`; `app_db_version()` → 19 (batch F-0). Run on both projects 2 Dec 2026 |
+| 0020_invoicing_more | Client first/last/company (+ `client_name()` trigger), `services`, line `day`/`unit`/`block_id` (+ `invoice_line_shift()` trigger), `invoices.paid_on`, profile `default_notes`/`terms_rule`; `app_db_version()` → 20 (batch F-1). Run on **test** 2 Dec 2026; real: not yet |
 
 ### 9.3 Rules for a new migration
 
-- **Numbering:** next is `0020_…`. One file per batch where possible, so Dave runs it once per project.
+- **Numbering:** next is `0021_…`. One file per batch where possible, so Dave runs it once per project.
 - **The database update number (batch E-0).** Every migration from `0019` on must:
   - end by replacing `public.app_db_version()` with its own number (copy the function from `0018_db_version.sql`)
   - bump `DB_VERSION` in `src/lib/db-version.ts` to match; the backup version tag follows automatically
@@ -915,6 +926,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 1 Dec | `ec34e23` (Plan buttons wrap, demo seed). This handoff, plus `scripts/dev-test.ts` and `scripts/test-login.ts`. Found the backup coverage gap (§3.1) and noted it in `GUARDRAILS.md`. Fixed the Google test's clean-up (it missed `events`). |
 | 1 Dec (afternoon) | **Batch E-0** ("Build Nexus" chat, plan approved by Dave): backups now cover the roster, with the Google tables left out on purpose and a coverage test against the database's own table list; the AI cap fails safe; "Couldn't load… nothing is lost" on the main screens; the database update check (`0018`, strip across the top); a content security policy, safety headers and `httpOnly` login cookies; "Update ready: tap to refresh". 340 passed, 1 skipped, 1 waiting on `0018`. Not pushed; `0018` not run yet. |
 | 2 Dec | E-0 pushed and `0018` run on both projects. Found `BACKUP_ENCRYPTION_KEY` was never in Vercel; Dave made a new key (password manager, `.env.test`, Vercel). **Batch F-0: the Invoices tab** (plan approved by Dave): business details and branding, clients, invoices with lines and GST, Save as PDF, an email draft for your own mail app. Migration `0019`. Not pushed yet. |
+| 2 Dec | Dave used F-0 live (`0019` run on both, pushed). Research and plan in `INVOICING-PLAN.md`. **Batch F-1** (plan approved by Dave): client first/last/company, Open in Gmail/Outlook + copy buttons (the PC had no `mailto:` handler), saved services, Bill my shifts, Bill again, quiet overdue, paid date, tax-year view + CSV, ABN warning, search, usual notes, due-date choices. Migration `0020` (run on test). Not pushed yet. |
 
 ---
 

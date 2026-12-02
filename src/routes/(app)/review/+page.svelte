@@ -3,6 +3,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { shortDate } from '#lib/days.ts';
 	import { duration } from '#lib/load-check.ts';
+	import { formatMoney } from '#lib/invoices.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -22,6 +23,9 @@
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
 
 	<p class="health"><span class="mono">HEALTH</span> {data.health}</p>
+	{#if data.overdueInvoices.count}
+		<p class="health"><span class="mono">INVOICES</span> <a href="/invoices">{data.overdueInvoices.count} invoice{data.overdueInvoices.count === 1 ? '' : 's'} overdue: {formatMoney(data.overdueInvoices.cents)}</a></p>
+	{/if}
 
 	<section>
 		<h2>Balance</h2>

@@ -103,14 +103,14 @@ let bob: SupabaseClient;
 
 async function clearInvoicing() {
 	const admin = adminClient();
-	for (const t of ['invoice_lines', 'invoices', 'clients', 'business_profiles']) await admin.from(t).delete().in('user_id', [ids.alice, ids.bob]);
+	for (const t of ['services', 'invoice_lines', 'invoices', 'clients', 'business_profiles']) await admin.from(t).delete().in('user_id', [ids.alice, ids.bob]);
 }
 const aliceProfile = (extra: Record<string, string> = {}) =>
 	form({ name: 'Alice Test Consulting', abn: ABN, email: 'alice@example.com', accent: '#1e6fd9', prefix: 'INV-', next_number: '1', terms_days: '14', logo: 'keep', gst_registered: 'on', ...extra });
 
 async function aliceInvoice() {
 	await inv.saveProfile(alice, aliceProfile());
-	const c = await inv.addClient(alice, form({ name: 'Example Pty Ltd', email: 'accounts@example.com' }));
+	const c = await inv.addClient(alice, form({ company: 'Example Pty Ltd', email: 'accounts@example.com' }));
 	const r = await inv.createInvoice(alice, form({ client_id: c.ok ? c.id! : '' }));
 	if (!r.ok) throw new Error(r.message);
 	return { invoice: r.id!, client: c.ok ? c.id! : '' };

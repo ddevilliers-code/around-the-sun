@@ -7,6 +7,8 @@ import { goalStatus } from '../goals.ts';
 import { todayFor, type TaskResult } from './tasks.ts';
 import { backupStatus } from './backup/status.ts';
 import { addHabit } from './habits.ts';
+import { listInvoices } from './invoices.ts';
+import { overdueDays } from '../invoices.ts';
 
 const ok = (message: string): TaskResult => ({ ok: true, message });
 const no = (message: string): TaskResult => ({ ok: false, message });
@@ -88,6 +90,9 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 	);
 
 	const backup = await backupStatus(supabase);
+	// Batch F-1: one quiet line about overdue invoices (no alerts: the silent-app rule).
+	const late = (await listInvoices(supabase)).filter((i) => overdueDays(i, today) > 0);
+	const overdueInvoices = { count: late.length, cents: late.reduce((a, i) => a + i.total, 0) };
 	// One quiet line for Google Calendar, only if it's connected.
 	const { data: gc } = await supabase.from('connections').select('approved_at, last_sync_at, last_error').eq('provider', 'google').maybeSingle();
 	const googleLine = !gc
@@ -111,6 +116,7 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 		review: review.data ?? null,
 		checkins: checkins.data ?? [],
 		health: backup.detail + googleLine,
+		overdueInvoices,
 		duplicates: findDuplicates(open.data ?? [], dis('duplicate')),
 		patterns: findHabitPatterns(doneRecent.data ?? [], (habits.data ?? []).map((h) => h.name), dis('habit_pattern')),
 		missed: missedWhy

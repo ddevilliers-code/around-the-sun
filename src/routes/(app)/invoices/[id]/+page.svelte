@@ -1,21 +1,31 @@
 <script lang="ts">
-	import { enhance, deserialize } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { enhance } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import {
 		DEFAULT_EMAIL_TEMPLATE,
+		MAIL_WAYS,
 		STATUS_LABEL,
+		UNITS,
+		addDaysIso,
+		clientDisplay,
+		clientLabel,
 		emailSubject,
 		fillTemplate,
 		formatMoney,
+		greetingName,
 		invoiceTitle,
 		invoiceTotals,
+		isMailWay,
 		lineCents,
 		longDate,
-		mailtoLink,
+		mailLink,
+		overdueDays,
 		parseMoney,
-		parseQuantity
+		parseQuantity,
+		quantityLabel,
+		type MailWay,
+		type Service
 	} from '#lib/invoices.ts';
 	import type { PageProps } from './$types';
 
@@ -25,11 +35,19 @@
 	const draft = $derived(inv?.status === 'draft');
 
 	// ---- editing a draft ----
-	type Row = { description: string; quantity: string; rate: string };
+	type Row = { description: string; quantity: string; rate: string; day: string; unit: string; block_id: string };
+	const blank = (): Row => ({ description: '', quantity: '1', rate: '', day: '', unit: '', block_id: '' });
 	const toRows = (): Row[] =>
 		data.lines.length
-			? data.lines.map((l) => ({ description: l.description, quantity: String(l.quantity), rate: (l.unit_cents / 100).toFixed(2) }))
-			: [{ description: '', quantity: '1', rate: '' }];
+			? data.lines.map((l) => ({
+					description: l.description,
+					quantity: String(l.quantity),
+					rate: (l.unit_cents / 100).toFixed(2),
+					day: l.day ?? '',
+					unit: l.unit ?? '',
+					block_id: l.block_id ?? ''
+				}))
+			: [blank()];
 	// svelte-ignore state_referenced_locally
 	let rows = $state<Row[]>(toRows());
 	// svelte-ignore state_referenced_locally
@@ -46,9 +64,24 @@
 	const parsed = $derived(rows.map((r) => ({ quantity: parseQuantity(r.quantity) ?? 0, unit_cents: parseMoney(r.rate) ?? 0 })));
 	const totals = $derived(draft ? invoiceTotals(parsed, gst) : invoiceTotals(data.lines, inv?.gst ?? false));
 
+	/** A saved service becomes a new line (replacing an empty first line). */
+	function addService(s: Service) {
+		const row = { ...blank(), description: s.name, rate: (s.unit_cents / 100).toFixed(2), unit: s.unit };
+		if (rows.length === 1 && !rows[0].description.trim() && !rows[0].rate.trim()) rows[0] = row;
+		else rows.push(row);
+		dirty = true;
+	}
+
+	// ---- bill my shifts ----
+	// svelte-ignore state_referenced_locally
+	let shiftFrom = $state(data.shifts?.from ?? addDaysIso(data.today, -13));
+	// svelte-ignore state_referenced_locally
+	let shiftTo = $state(data.shifts?.to ?? data.today);
+	const hoursOf = (m: number) => Math.round((m / 60) * 100) / 100;
+
 	// ---- the email draft ----
 	const client = $derived(data.clients.find((c) => c.id === inv?.client_id));
-	const clientName = $derived(inv?.snapshot?.client?.name ?? client?.name ?? '');
+	const who = $derived(inv?.snapshot?.client ?? client);
 	const business = $derived(inv?.snapshot?.business?.name ?? data.profile?.name ?? '');
 	const template = $derived(data.profile?.email_template ?? DEFAULT_EMAIL_TEMPLATE);
 	let to = $state('');
@@ -59,40 +92,45 @@
 		to = inv.snapshot?.client?.email ?? client?.email ?? '';
 		subject = emailSubject(inv.number, business);
 		body = fillTemplate(template, {
-			client: clientName,
+			client: greetingName(who),
 			number: inv.number,
 			total: formatMoney(totals.total),
 			due: longDate(inv.due_date),
 			business
 		});
 	});
-	let markSent = $state(true);
-	let copied = $state(false);
 
-	async function openMail(e: MouseEvent) {
-		e.preventDefault();
-		const link = mailtoLink(to, subject, body);
-		if (draft && markSent) {
-			const fd = new FormData();
-			fd.set('status', 'sent');
-			const res = await fetch('?/status', { method: 'POST', body: fd, headers: { 'x-sveltekit-action': 'true' } });
-			const result = deserialize(await res.text());
-			if (result.type === 'failure') {
-				alert(String((result.data as { message?: string })?.message ?? 'Could not mark it as sent.'));
-				return;
-			}
-			await invalidateAll();
-		}
-		location.href = link;
+	// Which way you opened mail last time goes first (kept on this device only).
+	let lastWay = $state<MailWay>('gmail');
+	$effect(() => {
+		// Effects only run in the browser, where localStorage exists.
+		const saved = localStorage.getItem('ats-mail-way');
+		if (isMailWay(saved)) lastWay = saved;
+	});
+	const ways = $derived([...MAIL_WAYS].sort((a, b) => (a.value === lastWay ? -1 : b.value === lastWay ? 1 : 0)));
+	let opened = $state(false);
+	// No waiting here: the mail opens straight from the tap (phones block it after a wait).
+	function opening(way: MailWay) {
+		lastWay = way;
+		localStorage.setItem('ats-mail-way', way);
+		opened = true;
 	}
-	async function copy() {
-		await navigator.clipboard.writeText(`${subject}\n\n${body}`);
-		copied = true;
-		setTimeout(() => (copied = false), 2000);
+
+	let copied = $state('');
+	async function copy(what: string, value: string) {
+		try {
+			await navigator.clipboard.writeText(value);
+			copied = what;
+		} catch {
+			copied = 'failed';
+		}
+		setTimeout(() => (copied = ''), 2000);
 	}
 	const confirmIt = (msg: string) => (e: MouseEvent) => {
 		if (!confirm(msg)) e.preventDefault();
 	};
+	const late = $derived(inv ? overdueDays(inv, data.today) : 0);
+	const billTo = $derived(clientDisplay(who));
 </script>
 
 <main>
@@ -101,7 +139,14 @@
 	<Notice {form} />
 
 	{#if inv}
-		<h1>{invoiceTitle(draft ? gst : inv.gst)} {inv.number} <span class="status s-{inv.status}">{STATUS_LABEL[inv.status]}</span></h1>
+		<h1>
+			{invoiceTitle(draft ? gst : inv.gst)} {inv.number}
+			{#if late}<span class="status late">Overdue · {late} day{late === 1 ? '' : 's'}</span>{:else}<span class="status s-{inv.status}">{STATUS_LABEL[inv.status]}</span>{/if}
+		</h1>
+
+		{#if data.profile && !data.profile.abn.trim() && inv.status !== 'cancelled'}
+			<p class="note">Your ABN is blank. A business you bill may have to hold back tax from your payment without it. Add it under <a href="/invoices">Your business details</a>.</p>
+		{/if}
 
 		{#if draft}
 			<form method="POST" action="?/save" use:enhance={() => async ({ update }) => update({ reset: false })} oninput={() => (dirty = true)} class="edit">
@@ -109,25 +154,39 @@
 					<label class="wide">
 						<span class="label">Client</span>
 						<select name="client_id">
-							{#each data.clients as c (c.id)}<option value={c.id} selected={c.id === inv.client_id}>{c.name}</option>{/each}
+							{#each data.clients as c (c.id)}<option value={c.id} selected={c.id === inv.client_id}>{clientLabel(c)}</option>{/each}
 						</select>
 					</label>
 					<label><span class="label">Invoice date</span><input type="date" name="issue_date" value={inv.issue_date} required /></label>
 					<label><span class="label">Due date</span><input type="date" name="due_date" value={inv.due_date} required /></label>
 				</div>
 
+				{#if data.services.length}
+					<div class="services" role="group" aria-label="Add a saved service">
+						<span class="label">Add a saved service</span>
+						{#each data.services as s (s.id)}
+							<button type="button" class="quiet chip" onclick={() => addService(s)}>+ {s.name} <span class="small">{formatMoney(s.unit_cents)}{s.unit ? `/${s.unit}` : ''}</span></button>
+						{/each}
+					</div>
+				{/if}
+
 				<div class="lines" role="group" aria-label="Lines">
-					<div class="line head" aria-hidden="true"><span>Description</span><span>Qty / hours</span><span>Rate ($)</span><span>Amount</span><span></span></div>
+					<div class="line head" aria-hidden="true"><span>Description</span><span>Date</span><span>Qty</span><span>Unit</span><span>Rate ($)</span><span>Amount</span><span></span></div>
 					{#each rows as r, i (i)}
 						<div class="line">
-							<input name="description" bind:value={r.description} maxlength="300" placeholder="e.g. Support work 2 Dec" aria-label="Line {i + 1} description" />
+							<input name="description" bind:value={r.description} maxlength="300" placeholder="e.g. Support work" aria-label="Line {i + 1} description" />
+							<input name="day" type="date" bind:value={r.day} aria-label="Line {i + 1} date (optional)" />
 							<input name="quantity" bind:value={r.quantity} inputmode="decimal" aria-label="Line {i + 1} quantity or hours" />
+							<select name="unit" bind:value={r.unit} aria-label="Line {i + 1} unit">
+								{#each UNITS as u (u)}<option value={u}>{u || '—'}</option>{/each}
+							</select>
 							<input name="rate" bind:value={r.rate} inputmode="decimal" placeholder="0.00" aria-label="Line {i + 1} rate in dollars" />
 							<span class="amt">{formatMoney(lineCents(parsed[i].quantity, parsed[i].unit_cents))}</span>
-							<button type="button" class="x" aria-label="Remove line {i + 1}" onclick={() => { rows.splice(i, 1); if (!rows.length) rows.push({ description: '', quantity: '1', rate: '' }); dirty = true; }}>✕</button>
+							<input type="hidden" name="block_id" value={r.block_id} />
+							<button type="button" class="x" aria-label="Remove line {i + 1}" onclick={() => { rows.splice(i, 1); if (!rows.length) rows.push(blank()); dirty = true; }}>✕</button>
 						</div>
 					{/each}
-					<button type="button" class="quiet add-line" onclick={() => { rows.push({ description: '', quantity: '1', rate: '' }); dirty = true; }}>+ Add a line</button>
+					<button type="button" class="quiet add-line" onclick={() => { rows.push(blank()); dirty = true; }}>+ Add a line</button>
 				</div>
 
 				<label class="check"><input type="checkbox" name="gst" bind:checked={gst} /> Add GST (10%)</label>
@@ -141,11 +200,56 @@
 					<button class="primary">Save{dirty ? ' changes' : ''}</button>
 				</div>
 			</form>
+
+			<details class="do shifts" open={!!data.shifts}>
+				<summary>Bill my shifts</summary>
+				<p class="small">Turns your work blocks into lines: the date, the hours, and the rate of a saved service. A shift can only be on one invoice (a cancelled invoice frees it again).</p>
+				{#if dirty}<p class="warn">Save your changes first.</p>{/if}
+				<form method="GET" class="row">
+					<label><span class="label">From</span><input type="date" name="from" bind:value={shiftFrom} required /></label>
+					<label><span class="label">To</span><input type="date" name="to" bind:value={shiftTo} required /></label>
+					<button class="quiet" disabled={dirty}>Find shifts</button>
+				</form>
+				{#if data.shifts}
+					{#if data.shifts.blocks === null}
+						<p class="warn">Couldn't load your shifts. Nothing is lost: try again in a moment.</p>
+					{:else if !data.shifts.blocks.length}
+						<p class="small">No unbilled work blocks from {longDate(data.shifts.from)} to {longDate(data.shifts.to)} (future days aren't included).</p>
+					{:else if !data.services.length}
+						<p class="small">Add a saved service (like "Support work, $45 per hour") on the <a href="/invoices">Invoices tab</a> first, for the rate.</p>
+					{:else}
+						<form method="POST" action="?/billShifts" use:enhance={() => async ({ update }) => update({ reset: false })}>
+							<ul class="picks">
+								{#each data.shifts.blocks as b (b.id)}
+									<li>
+										<label class="check">
+											<input type="checkbox" name="block" value={b.id} checked={b.done} />
+											<span>{longDate(b.day)} · {b.title} <span class="small">· {hoursOf(b.minutes)} h{b.kind !== 'shift' ? ` · ${b.kind}` : ''}{b.done ? '' : ' · not ticked done'}</span></span>
+										</label>
+									</li>
+								{/each}
+							</ul>
+							<div class="row">
+								<label class="grow">
+									<span class="label">Bill them as</span>
+									<select name="service_id">{#each data.services as s (s.id)}<option value={s.id}>{s.name} ({formatMoney(s.unit_cents)}{s.unit ? `/${s.unit}` : ''})</option>{/each}</select>
+								</label>
+								<button class="primary" disabled={dirty}>Add to this invoice</button>
+							</div>
+						</form>
+					{/if}
+				{/if}
+			</details>
 		{:else}
-			<p class="small">To {clientName} · dated {longDate(inv.issue_date)} · due {longDate(inv.due_date)}</p>
+			<p class="small">
+				To {billTo.main}{billTo.attn ? ` (Attn: ${billTo.attn})` : ''} · dated {longDate(inv.issue_date)} · due {longDate(inv.due_date)}{inv.paid_on ? ` · paid ${longDate(inv.paid_on)}` : ''}
+			</p>
 			<ul class="view">
 				{#each data.lines as l (l.id)}
-					<li><span>{l.description} <span class="small">· {l.quantity} × {formatMoney(l.unit_cents)}</span></span><span class="amt">{formatMoney(lineCents(l.quantity, l.unit_cents))}</span></li>
+					<li>
+						<span>{l.description} <span class="small">· {l.day ? `${longDate(l.day)} · ` : ''}{quantityLabel(l.quantity, l.unit)} × {formatMoney(l.unit_cents)}</span></span>
+						<span class="amt">{formatMoney(lineCents(l.quantity, l.unit_cents))}</span>
+					</li>
 				{/each}
 			</ul>
 			<dl class="totals">
@@ -153,7 +257,7 @@
 				<dt class="big">Total{inv.gst ? ' incl. GST' : ''}</dt><dd class="big">{formatMoney(totals.total)}</dd>
 			</dl>
 			{#if inv.notes}<p class="small">{inv.notes}</p>{/if}
-			<p class="small">Sent invoices can't be changed, so your records stay honest. If something's wrong, mark it cancelled and start a new one.</p>
+			<p class="small">Sent invoices can't be changed, so your records stay honest. If something's wrong, mark it cancelled and start a new one (Bill again copies it).</p>
 		{/if}
 
 		<section class="do">
@@ -161,40 +265,72 @@
 			{#if dirty}<p class="warn">Save your changes first.</p>{/if}
 			<div class="actions wrap">
 				<a class="button quiet" class:disabled={dirty} href="/invoices/{inv.id}/print">Save as PDF / print</a>
-				<form method="POST" action="?/status" use:enhance class="inline">
-					{#if inv.status === 'draft'}
+				{#if inv.status === 'draft'}
+					<form method="POST" action="?/status" use:enhance class="inline">
 						<button class="quiet" name="status" value="sent" disabled={dirty} onclick={confirmIt('Mark as sent? After that it can no longer be changed.')}>Mark as sent</button>
-					{:else if inv.status === 'sent'}
-						<button class="primary" name="status" value="paid">Mark as paid</button>
-						<button class="quiet" name="status" value="cancelled" onclick={confirmIt('Mark this invoice as cancelled? This cannot be undone.')}>Cancel invoice</button>
-					{:else if inv.status === 'paid'}
-						<button class="quiet" name="status" value="sent">Not paid after all</button>
-					{/if}
-				</form>
-				{#if draft}
+					</form>
 					<form method="POST" action="?/delete" class="inline">
 						<button class="quiet danger" onclick={confirmIt(`Delete draft ${inv.number}? This cannot be undone.`)}>Delete draft</button>
 					</form>
+				{:else if inv.status === 'sent'}
+					<form method="POST" action="?/status" use:enhance class="paid">
+						<label><span class="label">Money arrived on</span><input type="date" name="paid_on" value={data.today} max={data.today} required /></label>
+						<button class="primary" name="status" value="paid">Mark as paid</button>
+					</form>
+					<form method="POST" action="?/status" use:enhance class="inline">
+						<button class="quiet" name="status" value="cancelled" onclick={confirmIt('Mark this invoice as cancelled? This cannot be undone.')}>Cancel invoice</button>
+					</form>
+				{:else if inv.status === 'paid'}
+					<form method="POST" action="?/status" use:enhance class="inline">
+						<button class="quiet" name="status" value="sent">Not paid after all</button>
+					</form>
 				{/if}
+				<form method="POST" action="?/billAgain" class="inline">
+					<button class="quiet" disabled={dirty} onclick={confirmIt(`Start a new draft copied from ${inv.number}? It gets the next number and today's date.`)}>Bill again</button>
+				</form>
 			</div>
 		</section>
 
 		{#if inv.status !== 'cancelled'}
 			<section class="do">
 				<h2>Email it</h2>
-				<p class="small">Opens your own mail app with this ready to go. Attach the PDF there and press send. The app never sends anything by itself.</p>
+				<p class="small">Opens a ready-written email in your own Gmail, Outlook or mail app. Attach the PDF there and press Send. The app never sends anything by itself.</p>
 				<label><span class="label">To</span><input type="email" bind:value={to} /></label>
 				<label><span class="label">Subject</span><input bind:value={subject} /></label>
 				<label><span class="label">Message</span><textarea rows="7" bind:value={body}></textarea></label>
-				{#if draft}<label class="check"><input type="checkbox" bind:checked={markSent} /> Also mark it as sent (it then can't be changed)</label>{/if}
+				{#if dirty}<p class="warn">Save your changes first.</p>{/if}
 				<div class="actions wrap">
-					<a class="button primary" class:disabled={dirty} href={mailtoLink(to, subject, body)} onclick={openMail}>Open in Mail</a>
-					<button type="button" class="quiet" onclick={copy}>{copied ? 'Copied ✓' : 'Copy message'}</button>
+					{#each ways as w, n (w.value)}
+						<a
+							class="button {n === 0 ? 'primary' : 'quiet'}"
+							class:disabled={dirty}
+							href={mailLink(w.value, to, subject, body)}
+							target={w.value === 'app' ? undefined : '_blank'}
+							rel="noopener noreferrer"
+							onclick={() => opening(w.value)}>{w.label}</a
+						>
+					{/each}
 				</div>
+				<div class="actions wrap copies">
+					<span class="small">Or copy and paste:</span>
+					<button type="button" class="quiet" onclick={() => copy('address', to)}>{copied === 'address' ? 'Copied ✓' : 'Copy address'}</button>
+					<button type="button" class="quiet" onclick={() => copy('subject', subject)}>{copied === 'subject' ? 'Copied ✓' : 'Copy subject'}</button>
+					<button type="button" class="quiet" onclick={() => copy('message', body)}>{copied === 'message' ? 'Copied ✓' : 'Copy message'}</button>
+					{#if copied === 'failed'}<span class="warn">Couldn't copy here. Select the text and copy it yourself.</span>{/if}
+				</div>
+				{#if opened}
+					<p class="small">Nothing opened? Gmail and Outlook open in a new tab; "mail app" needs a mail program on this device. The copy buttons always work.</p>
+					{#if draft}
+						<form method="POST" action="?/status" use:enhance class="sentq">
+							<span>Sent it? Mark this invoice as sent (it then can't be changed).</span>
+							<button class="primary" name="status" value="sent">Mark as sent</button>
+						</form>
+					{/if}
+				{/if}
 				<details class="tpl">
 					<summary>Change my usual message</summary>
 					<form method="POST" action="?/template" use:enhance={() => async ({ update }) => update({ reset: false })}>
-						<p class="small">Use {'{client}'}, {'{number}'}, {'{total}'}, {'{due}'} and {'{business}'}; they're filled in for each invoice.</p>
+						<p class="small">Use {'{client}'} (their first name), {'{number}'}, {'{total}'}, {'{due}'} and {'{business}'}; they're filled in for each invoice.</p>
 						<textarea name="email_template" rows="7" maxlength="2000">{template}</textarea>
 						<button class="quiet">Save as my usual message</button>
 					</form>
@@ -205,13 +341,15 @@
 </main>
 
 <style>
-	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
+	main { max-width: 56rem; margin: 0 auto; padding: 0 1.5rem; }
 	.back a { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
 	h1 { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 	h2 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.5rem; border-bottom: 2px solid var(--line); padding-bottom: 0.25rem; }
 	.status { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--line); padding: 0.15rem 0.45rem; border-radius: var(--radius); }
 	.s-sent { color: var(--hot-text); }
 	.s-paid { color: var(--rank-lo); }
+	.late { color: var(--danger); }
+	.note { background: var(--panel); border-left: 3px solid var(--hot-text); padding: 0.6rem 0.8rem; border-radius: var(--radius); font-size: 0.9rem; }
 	.small { font-size: 0.85rem; color: var(--muted); }
 	.label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.2rem; }
 	label { display: block; margin-bottom: 0.6rem; }
@@ -221,38 +359,53 @@
 	textarea { resize: vertical; }
 	.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.7rem; }
 	.wide { grid-column: 1 / -1; }
+	.row { display: flex; gap: 0.6rem; align-items: end; flex-wrap: wrap; }
+	.row label { margin-bottom: 0; }
+	.grow { flex: 1 1 12rem; }
+	.services { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.3rem 0 0.6rem; }
+	.services .label { width: 100%; margin: 0; }
+	.chip { min-height: 2.25rem; padding: 0.3rem 0.7rem; }
 	.lines { margin: 0.5rem 0 0.8rem; }
-	.line { display: grid; grid-template-columns: 1fr 5.5rem 6.5rem 6.5rem 2.5rem; gap: 0.4rem; align-items: center; margin-bottom: 0.4rem; }
+	.line { display: grid; grid-template-columns: 1fr 9rem 4.5rem 5.5rem 6rem 6rem 2.5rem; gap: 0.4rem; align-items: center; margin-bottom: 0.4rem; }
 	.line.head { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.2rem; }
 	.amt { text-align: right; font-variant-numeric: tabular-nums; }
 	.x { background: none; border: none; color: var(--muted); cursor: pointer; min-height: 2.5rem; font: inherit; }
-	@media (max-width: 600px) {
-		.line { grid-template-columns: 1fr 1fr 2.5rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
-		.line > input:first-child { grid-column: 1 / -1; }
-		.line .amt { grid-column: 1 / 3; }
-		.line .x { grid-row: 2; grid-column: 3; }
+	@media (max-width: 760px) {
+		.line { grid-template-columns: 1fr 1fr 1fr 2.5rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+		.line > input[name='description'] { grid-column: 1 / -1; }
+		.line > input[name='day'] { grid-column: 1 / 3; }
+		.line .amt { grid-column: 1 / 4; }
+		.line .x { grid-row: 2; grid-column: 4; }
 		.line.head { display: none; }
 	}
 	.check { display: flex; gap: 0.5rem; align-items: center; }
-	.check input { width: 1.2rem; height: 1.2rem; }
+	.check input { width: 1.2rem; height: 1.2rem; flex: none; }
 	.totals { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; max-width: 20rem; margin: 0.8rem 0 0.8rem auto; }
 	.totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 	.totals .big { font-weight: 700; font-size: 1.1rem; }
 	.view { list-style: none; padding: 0; }
 	.view li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
 	.do { margin-top: 1.5rem; }
-	.actions { display: flex; gap: 0.6rem; }
+	.shifts summary { cursor: pointer; font-weight: 600; }
+	.picks { list-style: none; padding: 0; margin: 0.6rem 0; }
+	.picks li { border-bottom: 1px solid var(--line); padding: 0.2rem 0; }
+	.picks label { margin: 0.3rem 0; }
+	.actions { display: flex; gap: 0.6rem; align-items: end; }
 	.wrap { flex-wrap: wrap; }
 	.inline { display: contents; }
+	.paid { display: flex; gap: 0.6rem; align-items: end; }
+	.paid label { margin: 0; }
+	.copies { margin-top: 0.6rem; align-items: center; }
+	.sentq { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; margin-top: 0.6rem; padding: 0.6rem 0.8rem; background: var(--panel); border-radius: var(--radius); }
 	button, .button {
 		font: inherit; cursor: pointer; border-radius: var(--radius); padding: 0.5rem 0.9rem; min-height: 2.5rem; box-sizing: border-box;
-		display: inline-flex; align-items: center; text-decoration: none;
+		display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none;
 	}
 	.primary { border: none; background: var(--accent); color: var(--on-accent); }
 	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
 	.danger { color: var(--danger); }
 	.add-line { margin-top: 0.2rem; }
-	.disabled { opacity: 0.45; pointer-events: none; }
+	.disabled, button:disabled { opacity: 0.45; pointer-events: none; }
 	.warn { color: var(--danger); font-size: 0.85rem; margin: 0 0 0.5rem; }
 	.tpl { margin-top: 1rem; }
 	.tpl summary { cursor: pointer; color: var(--muted); }

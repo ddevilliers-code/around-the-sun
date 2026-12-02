@@ -18,6 +18,8 @@ export interface BusinessProfile {
 	next_number: number;
 	terms_days: number;
 	email_template: string | null;
+	default_notes: string;
+	terms_rule: TermsRule;
 }
 
 export const EMPTY_PROFILE: BusinessProfile = {
@@ -33,12 +35,17 @@ export const EMPTY_PROFILE: BusinessProfile = {
 	prefix: 'INV-',
 	next_number: 1,
 	terms_days: 14,
-	email_template: null
+	email_template: null,
+	default_notes: '',
+	terms_rule: 'days'
 };
 
 export interface Client {
 	id: string;
 	name: string;
+	first_name: string;
+	last_name: string;
+	company: string;
 	email: string;
 	address: string;
 	abn: string;
@@ -48,6 +55,53 @@ export interface LineInput {
 	description: string;
 	quantity: number;
 	unit_cents: number;
+	/** Batch F-1: optional date and unit, and the shift (work block) it bills. */
+	day?: string | null;
+	unit?: string;
+	block_id?: string | null;
+}
+
+export interface Service {
+	id: string;
+	name: string;
+	unit: string;
+	unit_cents: number;
+}
+
+/** Units a line or saved service can use ('' = none shown). */
+export const UNITS = ['', 'hour', 'day', 'each', 'km', 'item', 'session'] as const;
+export const isUnit = (u: string) => (UNITS as readonly string[]).includes(u);
+
+/** "7.5 hours", "1 hour", "12 km", "3" (no unit). */
+export function quantityLabel(quantity: number, unit: string | undefined | null): string {
+	if (!unit) return String(quantity);
+	const plural = quantity !== 1 && ['hour', 'day', 'item', 'session'].includes(unit);
+	return `${quantity} ${unit}${plural ? 's' : ''}`;
+}
+
+// ---- client names (batch F-1) -----------------------------------------------------
+
+type NameParts = Partial<Pick<Client, 'name' | 'first_name' | 'last_name' | 'company'>> | null | undefined;
+
+const person = (c: NameParts) => [c?.first_name, c?.last_name].map((x) => (x ?? '').trim()).filter(Boolean).join(' ');
+
+/** "Bill to": the company with "Attn: First Last", or just the person. Old invoices fall back to their name. */
+export function clientDisplay(c: NameParts): { main: string; attn: string } {
+	const company = (c?.company ?? '').trim();
+	const who = person(c);
+	if (company) return { main: company, attn: who };
+	return { main: who || (c?.name ?? '').trim(), attn: '' };
+}
+
+/** The list label: "Acme Pty Ltd (Jane Citizen)" or "Jane Citizen". */
+export function clientLabel(c: NameParts): string {
+	const d = clientDisplay(c);
+	return d.attn ? `${d.main} (${d.attn})` : d.main;
+}
+
+/** Who "Hi …," is to: the first name, else the person, else the company or old name. */
+export function greetingName(c: NameParts): string {
+	return (c?.first_name ?? '').trim() || person(c) || (c?.company ?? '').trim() || (c?.name ?? '').trim();
 }
 
 export const STATUS_LABEL: Record<InvoiceStatus, string> = {
@@ -102,6 +156,37 @@ export function invoiceTotals(lines: { quantity: number | string; unit_cents: nu
 export function addDaysIso(isoDate: string, days: number): string {
 	return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
+
+export type TermsRule = 'days' | 'month_end' | 'next_month_end';
+export const TERMS_RULES: { value: TermsRule; label: string }[] = [
+	{ value: 'days', label: 'A number of days after the invoice date' },
+	{ value: 'month_end', label: 'End of the month' },
+	{ value: 'next_month_end', label: 'End of next month' }
+];
+export const isTermsRule = (v: unknown): v is TermsRule => TERMS_RULES.some((t) => t.value === v);
+
+/** The due date for an invoice dated `issue`, by your payment terms. */
+export function dueDateFor(issue: string, rule: TermsRule, days: number): string {
+	if (rule === 'days') return addDaysIso(issue, days);
+	const [y, m] = issue.split('-').map(Number);
+	// Day 0 of the month after = the last day of the month we want.
+	const last = new Date(Date.UTC(y, m - 1 + (rule === 'month_end' ? 1 : 2), 0));
+	return last.toISOString().slice(0, 10);
+}
+
+/** Days past due (0 if not overdue). Only a sent invoice can be overdue. */
+export function overdueDays(i: { status: InvoiceStatus; due_date: string }, today: string): number {
+	if (i.status !== 'sent' || i.due_date >= today) return 0;
+	return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${i.due_date}T00:00:00Z`)) / 86_400_000);
+}
+
+/** Australian financial year a date falls in, by its starting year: 2026-07-01 → 2026, 2026-06-30 → 2025. */
+export function financialYear(isoDate: string): number {
+	const [y, m] = isoDate.split('-').map(Number);
+	return m >= 7 ? y : y - 1;
+}
+/** 2026 → "2026–27" */
+export const fyLabel = (start: number) => `${start}–${String((start + 1) % 100).padStart(2, '0')}`;
 
 /** "INV-" + 7 → "INV-0007" (the same rule the database uses). */
 export const invoiceNumber = (prefix: string, n: number) => `${prefix}${String(n).padStart(4, '0')}`;
@@ -174,4 +259,110 @@ export const emailSubject = (number: string, business: string) => `Invoice ${num
 export function mailtoLink(to: string, subject: string, body: string): string {
 	const address = looksLikeEmail(to.trim()) ? encodeURIComponent(to.trim()).replace('%40', '@') : '';
 	return `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\r?\n/g, '\r\n'))}`;
+}
+
+// ---- web mail (batch F-1) ---------------------------------------------------------
+// On a PC with no mail program, mailto: links go nowhere (Dave, 2 Dec 2026: Windows hands
+// them to Chrome, which has no email site set up). These open a ready-written draft in
+// your own Gmail or Outlook.com tab instead. Nothing is sent until you press Send there.
+
+const cleanTo = (to: string) => (looksLikeEmail(to.trim()) ? to.trim() : '');
+
+export function gmailLink(to: string, subject: string, body: string): string {
+	const q = new URLSearchParams({ view: 'cm', fs: '1', to: cleanTo(to), su: subject, body });
+	return `https://mail.google.com/mail/?${q.toString().replaceAll('+', '%20')}`;
+}
+
+export function outlookLink(to: string, subject: string, body: string): string {
+	const q = new URLSearchParams({ to: cleanTo(to), subject, body });
+	return `https://outlook.live.com/mail/0/deeplink/compose?${q.toString().replaceAll('+', '%20')}`;
+}
+
+export type MailWay = 'gmail' | 'outlook' | 'app';
+export const MAIL_WAYS: { value: MailWay; label: string }[] = [
+	{ value: 'gmail', label: 'Open in Gmail' },
+	{ value: 'outlook', label: 'Open in Outlook' },
+	{ value: 'app', label: 'Open in mail app' }
+];
+export const isMailWay = (v: unknown): v is MailWay => MAIL_WAYS.some((w) => w.value === v);
+
+export function mailLink(way: MailWay, to: string, subject: string, body: string): string {
+	return way === 'gmail' ? gmailLink(to, subject, body) : way === 'outlook' ? outlookLink(to, subject, body) : mailtoLink(to, subject, body);
+}
+
+// ---- spreadsheet export (batch F-1) -----------------------------------------------
+
+/**
+ * One CSV cell. Text that starts with = + - @ (or a tab/return) gets a leading ' so a
+ * spreadsheet shows it as text instead of running it as a formula.
+ */
+export function csvCell(v: string | number | null | undefined): string {
+	if (v === null || v === undefined) return '';
+	if (typeof v === 'number') return String(v);
+	const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+	return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+}
+
+export const toCsv = (rows: (string | number | null | undefined)[][]) => rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+
+/** Cents as a plain number for a spreadsheet: 39325 → 393.25 */
+export const centsToNumber = (cents: number) => Math.round(cents) / 100;
+
+// ---- tax time (batch F-1) ---------------------------------------------------------
+
+export interface InvoiceMoney {
+	number: string;
+	client: string;
+	issue_date: string;
+	due_date: string;
+	status: InvoiceStatus;
+	paid_on: string | null;
+	subtotal: number;
+	gst: number;
+	total: number;
+}
+
+/** A financial year's totals. "Invoiced" counts sent and paid invoices dated in the year; "received" counts payments that arrived in it. */
+export function taxYearSummary(list: InvoiceMoney[], fy: number) {
+	const live = list.filter((i) => i.status === 'sent' || i.status === 'paid');
+	const dated = live.filter((i) => financialYear(i.issue_date) === fy);
+	const paid = list.filter((i) => i.status === 'paid' && i.paid_on && financialYear(i.paid_on) === fy);
+	return {
+		fy,
+		count: dated.length,
+		invoiced: dated.reduce((a, i) => a + i.total, 0),
+		gst: dated.reduce((a, i) => a + i.gst, 0),
+		received: paid.reduce((a, i) => a + i.total, 0),
+		owing: dated.filter((i) => i.status === 'sent').reduce((a, i) => a + i.total, 0)
+	};
+}
+
+/** The financial years that have any sent or paid invoice (newest first), always including `current`. */
+export function taxYears(list: InvoiceMoney[], current: number): number[] {
+	const years = new Set<number>([current]);
+	for (const i of list) {
+		if (i.status === 'draft') continue;
+		years.add(financialYear(i.issue_date));
+		if (i.paid_on) years.add(financialYear(i.paid_on));
+	}
+	return [...years].sort((a, b) => b - a);
+}
+
+/** The spreadsheet for one financial year: every non-draft invoice dated or paid in it. */
+export function taxYearCsv(list: InvoiceMoney[], fy: number): string {
+	const rows = list
+		.filter((i) => i.status !== 'draft' && (financialYear(i.issue_date) === fy || (i.paid_on && financialYear(i.paid_on) === fy)))
+		.sort((a, b) => a.issue_date.localeCompare(b.issue_date) || a.number.localeCompare(b.number))
+		.map((i) => [
+			i.number,
+			i.client,
+			i.issue_date,
+			i.due_date,
+			STATUS_LABEL[i.status],
+			i.paid_on ?? '',
+			centsToNumber(i.subtotal),
+			centsToNumber(i.gst),
+			centsToNumber(i.total)
+		]);
+	return toCsv([['Number', 'Client', 'Invoice date', 'Due date', 'Status', 'Paid on', 'Subtotal', 'GST', 'Total'], ...rows]);
 }

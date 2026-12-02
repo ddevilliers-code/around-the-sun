@@ -1,7 +1,8 @@
 # Invoicing: what's next (research and proposed plan)
 
 **Written:** 2 Dec 2026, Build Nexus chat, while Dave was out.
-**Status:** a proposal only. **Nothing here is built.** Dave picks what he wants; then it becomes a normal plan and needs his approval.
+**Status:** Dave answered §6 on 2 Dec (Chrome on his Windows PC; people and companies; not GST-registered; shifts coming; PayID later) and approved **batch F-1**, which built §4 items 1–7 (paid date only, no part-payments), 9 and 10. **Not built:** item 8 (PayID) and part-payments (ADD-LATER 73), and everything in §5.
+**Open in Mail, actual cause on Dave's PC:** Windows sends `mailto:` links to Chrome, which had no email site set up to handle them. F-1 adds Open in Gmail / Outlook and copy buttons.
 
 Dave's words: *"we need some more details in there. I want first and last names for the clients… open in mail didn't work… make it top tier, do some competitor research."*
 

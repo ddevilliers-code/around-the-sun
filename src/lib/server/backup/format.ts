@@ -36,7 +36,9 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	{ name: 'business_profiles', owner: 'user_id' },
 	{ name: 'clients', owner: 'user_id' },
 	{ name: 'invoices', owner: 'user_id' },
-	{ name: 'invoice_lines', owner: 'user_id' }
+	{ name: 'invoice_lines', owner: 'user_id' },
+	// Batch F-1: saved services and rates.
+	{ name: 'services', owner: 'user_id' }
 ]);
 
 /**
