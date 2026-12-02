@@ -66,6 +66,13 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | No alerts for overdue invoices (silent app) | Overdue shows only on the Invoices tab and as one weekly-review line | Click-through | Built | |
 | Saved services are backed up (test 6) | `services` in `BACKUP_TABLES` | `tests/backup.test.ts` (seed includes a service, names and a line billing a shift) | As above | Part of test 6 |
 
+## Clean-up pass 1: two safety fixes (2 Dec 2026, approved by Dave: "Yes, fix both")
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| Checking a restore counts every row, even in a table over 1,000 rows (test 6) | `readAllRows` (`src/lib/server/backup/restore.ts`) reads in pages of 1,000, in each table's key order (`key` in `BACKUP_TABLES`), until every counted row has arrived. `scripts/restore-backup.ts` now compares each table with the backup and prints "✓ Every table matches the backup" or the tables that differ. The nightly backup itself was never affected: it reads the database directly | `tests/backup.test.ts`: 1,205 activity-log rows are read, backed up and restored in full, none repeated or skipped (the same test fails with the old reader: it got 1,000) | Passing on test project (2 Dec 2026) | Approved, 2 Dec 2026 |
+| The permission list uses the app's one id check | `safety/registry.ts` imports `UUID` from `src/lib/checks.ts` (same check, one copy) | `tests/safety.test.ts`, `tests/ai-injection.test.ts`, `tests/voice-edit.test.ts` | Passing (2 Dec 2026) | Approved, 2 Dec 2026 |
+
 ## "Everything else" batch, Section 1: Core & Look (30 Nov 2026)
 
 - Look: combined sci-fi, blue + orange (Dave's pick), dark and light; theme tokens in `src/lib/theme.css`; fonts bundled (no outside font service); attention glow respects "reduce motion"; day-blocks strip and habit blocks on Today; glowing frog and To-sort badge ✓

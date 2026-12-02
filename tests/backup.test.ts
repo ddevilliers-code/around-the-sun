@@ -151,6 +151,31 @@ describe('Guardrail 6: a backup restores correctly', () => {
 		expect(normalise(await readAllRows(adminClient(), ids.alice))).toEqual(before);
 	}, 120_000);
 
+	it('a table with more than 1,000 rows is read, backed up and restored in full (no 1,000-row cut-off)', async () => {
+		// Approved by Dave, 2 Dec 2026: the database hands back at most 1,000 rows per read,
+		// so the reader works in pages. The activity log is the table most likely to get this big.
+		await seedAlice();
+		const admin = adminClient();
+		await admin.from('activity_log').delete().eq('user_id', ids.alice);
+		const many = Array.from({ length: 1205 }, (_, i) => ({ user_id: ids.alice, agent: 'you', action: 'test.bulk', result: 'done', detail: `Row ${i + 1}` }));
+		expect((await admin.from('activity_log').insert(many)).error).toBeNull();
+
+		const read = await readAllRows(admin, ids.alice);
+		expect(read.activity_log).toHaveLength(1205);
+		expect(new Set(read.activity_log.map((r) => r.id)).size).toBe(1205); // none repeated, none skipped
+
+		const storage = memoryStorage();
+		const now = new Date('2026-12-02T16:00:00Z');
+		await runNightlyBackup(testSource(), storage, key, now);
+		const { backup } = decryptBackup(Buffer.from(storage.files.get(backupKey(ids.alice, now))!), key);
+		expect(backup.tables.activity_log).toHaveLength(1205);
+
+		await admin.from('activity_log').delete().eq('user_id', ids.alice);
+		await restoreBackup(admin, backup, ids.alice);
+		expect(normalise(await readAllRows(admin, ids.alice))).toEqual(normalise(read));
+		await admin.from('activity_log').delete().eq('user_id', ids.alice);
+	}, 180_000);
+
 	it("every table in the database that holds a person's rows is backed up, or left out on purpose with a reason", async () => {
 		// The database's own list of tables (from its API description), not a list typed
 		// into this test, so a new table can never be forgotten again (batch E-0).

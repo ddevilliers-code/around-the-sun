@@ -7,10 +7,14 @@ import { DB_VERSION } from '../../db-version.ts';
 /** The database version (latest migration number). Comes from db-version.ts (bump it there). */
 export const SCHEMA_VERSION = DB_VERSION;
 
-/** Every table holding a person's data, in the order a restore must insert them. */
-export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; skip?: string[] }[] = Object.freeze([
+/**
+ * Every table holding a person's data, in the order a restore must insert them.
+ * `key` is the table's unique key when it isn't "id" (used to read big tables in pages
+ * without skipping or repeating a row).
+ */
+export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; skip?: string[]; key?: string[] }[] = Object.freeze([
 	{ name: 'profiles', owner: 'id' },
-	{ name: 'safety_settings', owner: 'user_id' },
+	{ name: 'safety_settings', owner: 'user_id', key: ['user_id'] },
 	{ name: 'categories', owner: 'user_id' },
 	{ name: 'goals', owner: 'user_id' },
 	{ name: 'goal_misses', owner: 'user_id' },
@@ -22,18 +26,18 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	{ name: 'work_blocks', owner: 'user_id' },
 	{ name: 'tasks', owner: 'user_id' },
 	{ name: 'events', owner: 'user_id' },
-	{ name: 'day_plans', owner: 'user_id' },
+	{ name: 'day_plans', owner: 'user_id', key: ['user_id', 'day'] },
 	{ name: 'time_logs', owner: 'user_id', skip: ['minutes'] }, // worked out by the database
 	{ name: 'proposals', owner: 'user_id' },
 	{ name: 'activity_log', owner: 'user_id' },
 	{ name: 'ai_usage', owner: 'user_id' },
 	{ name: 'ai_cap_boosts', owner: 'user_id' },
-	{ name: 'checkins', owner: 'user_id' },
-	{ name: 'weekly_reviews', owner: 'user_id' },
-	{ name: 'balance_ratings', owner: 'user_id' },
-	{ name: 'suggestion_dismissals', owner: 'user_id' },
+	{ name: 'checkins', owner: 'user_id', key: ['user_id', 'day'] },
+	{ name: 'weekly_reviews', owner: 'user_id', key: ['user_id', 'week_start'] },
+	{ name: 'balance_ratings', owner: 'user_id', key: ['user_id', 'week_start', 'category_id'] },
+	{ name: 'suggestion_dismissals', owner: 'user_id', key: ['user_id', 'kind', 'key'] },
 	// Batch F-0: invoicing. A client comes before its invoices, an invoice before its lines.
-	{ name: 'business_profiles', owner: 'user_id' },
+	{ name: 'business_profiles', owner: 'user_id', key: ['user_id'] },
 	{ name: 'clients', owner: 'user_id' },
 	{ name: 'invoices', owner: 'user_id' },
 	{ name: 'invoice_lines', owner: 'user_id' },

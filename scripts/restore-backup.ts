@@ -31,3 +31,18 @@ const r = await restoreBackup(admin, relabelled, user.id);
 const after = await readAllRows(admin, user.id);
 const total = Object.values(after).reduce((a, rows) => a + rows.length, 0);
 console.log(`Restored ${r.rows} rows into ${email}; the test project now holds ${total} rows for them.`);
+
+// Table by table: does the test project now hold exactly what the backup had?
+// (Profiles and safety settings are updated in place, so there it's "at least".)
+const inPlace = ['profiles', 'safety_settings'];
+const tables = Object.entries(relabelled.tables as Record<string, unknown[]>);
+const off = tables
+	.map(([name, rows]) => ({ name, backup: rows.length, now: after[name]?.length ?? 0 }))
+	.filter((t) => (inPlace.includes(t.name) ? t.now < t.backup : t.now !== t.backup));
+if (off.length) {
+	console.log('⚠ These tables differ from the backup:');
+	for (const t of off) console.log(`  ${t.name}: ${t.backup} rows in the backup, ${t.now} now`);
+	process.exitCode = 1;
+} else {
+	console.log(`✓ Every table matches the backup (${tables.length} tables).`);
+}

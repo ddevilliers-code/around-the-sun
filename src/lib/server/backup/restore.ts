@@ -3,13 +3,28 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BACKUP_TABLES, prepareRestore, type Backup } from './format.ts';
 
-/** Reads one person's rows from every backed-up table (used to compare after a restore). */
+/** The most rows the database hands back in one read. */
+const PAGE = 1000;
+
+/**
+ * Reads ALL of one person's rows from every backed-up table (used to check a restore).
+ * The database hands back at most 1,000 rows per read, so big tables (like the activity
+ * log) are read in pages, in key order, until every row it counts has arrived. Approved
+ * by Dave, 2 Dec 2026 (before this, a table over 1,000 rows was quietly cut short here).
+ */
 export async function readAllRows(client: SupabaseClient, userId: string): Promise<Record<string, Record<string, unknown>[]>> {
 	const out: Record<string, Record<string, unknown>[]> = {};
 	for (const t of BACKUP_TABLES) {
-		const { data, error } = await client.from(t.name).select('*').eq(t.owner, userId);
-		if (error) throw new Error(`Could not read ${t.name}: ${error.message}`);
-		out[t.name] = data ?? [];
+		const rows: Record<string, unknown>[] = [];
+		for (;;) {
+			let q = client.from(t.name).select('*', { count: 'exact' }).eq(t.owner, userId);
+			for (const k of t.key ?? ['id']) q = q.order(k);
+			const { data, error, count } = await q.range(rows.length, rows.length + PAGE - 1);
+			if (error) throw new Error(`Could not read ${t.name}: ${error.message}`);
+			rows.push(...(data ?? []));
+			if (!data?.length || rows.length >= (count ?? 0)) break;
+		}
+		out[t.name] = rows;
 	}
 	return out;
 }

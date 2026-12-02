@@ -14,6 +14,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { cleanTitle, planFor, remove, tick, updateTask } from '../tasks.ts';
 import { addEvent } from '../plan.ts';
 import { isRank } from '../../ranking.ts';
+import { UUID } from '../../checks.ts';
 import { googleConfig } from '../google/client.ts';
 import * as gsync from '../google/sync.ts';
 
@@ -22,8 +23,6 @@ async function needGoogle() {
 	if (!c) throw new Error('Google is not set up on the server yet.');
 	return c;
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * read: runs straight away · in_app: undoable, inside the app only · change: waits for one OK ·

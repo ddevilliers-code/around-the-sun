@@ -65,7 +65,7 @@ As of 2 Dec 2026, evening Adelaide time (after batch F-1, built in the "Build Ne
 - **Batch F-0: the Invoices tab** is live (Dave ran `0019` on both projects and pushed). He used it: works well, but wanted first/last client names, and "Open in Mail" did nothing.
 - **Batch F-1: invoicing, properly** (plan approved by Dave 2 Dec, after his answers to `INVOICING-PLAN.md` §6): built and committed locally, **not pushed**. `0020_invoicing_more.sql` is run on the **test** project only; Dave runs it on the real one before pushing. Details in §2 item 0.
 
-- **Clean-up pass 1** (Dave asked, 2 Dec): see `CODE-HEALTH.md`. Four commits, no behaviour change. Two items wait for his OK (the restore script's 1,000-row count, and the permission list's own id check).
+- **Clean-up pass 1** (Dave asked, 2 Dec): see `CODE-HEALTH.md`. Four commits, no behaviour change. Then two safety fixes Dave approved ("Yes, fix both"): the restore check reads every row (it stopped at 1,000 per table), and the permission list uses the shared id check.
 
 ### Done locally, not pushed yet
 
@@ -231,7 +231,7 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
      - **Then the restore test:**
        1. Dave downloads one `.atsb` file from the R2 bucket.
        2. `BACKUP_ENCRYPTION_KEY` must be in `.env.test` (§3.3).
-       3. Run `node scripts/restore-backup.ts <file> test-alice@example.com`. It restores into the TEST project only.
+       3. Run `node scripts/restore-backup.ts <file> test-alice@example.com`. It restores into the TEST project only. It ends with **"✓ Every table matches the backup"**, or lists the tables that differ (fixed 2 Dec: it used to stop counting at 1,000 rows per table).
        4. Compare row counts.
      - Then Dave signs off test 6.
 2. **The Gate.** Ask Dave to sign off Phase 4, the +US$1 boost, test 6, and the test 3 fail-safe addition from E-0. Then record "all 7 signed off, Gate passed" in `GUARDRAILS.md` and the spec.
@@ -944,6 +944,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 2 Dec | Dave used F-0 live (`0019` run on both, pushed). Research and plan in `INVOICING-PLAN.md`. **Batch F-1** (plan approved by Dave): client first/last/company, Open in Gmail/Outlook + copy buttons (the PC had no `mailto:` handler), saved services, Bill my shifts, Bill again, quiet overdue, paid date, tax-year view + CSV, ABN warning, search, usual notes, due-date choices. Migration `0020` (run on test). Not pushed yet. |
 | 2 Dec | **Batch G-0: change your tasks by voice** (plan and the 3 new dump-agent permissions approved by Dave): "Change my tasks" in the voice panel, review list with ticks (done/delete unticked), Apply, Undo all. No migration. Not pushed yet. |
 | 2 Dec | **Clean-up pass 1** (Dave: clean up after every update from now on): one line-ending style plus `.gitattributes`/`.editorconfig`; shared `checks.ts`, `result.ts`, `form-action.ts` replacing about 40 copies; one date/duration/hours helper each; dead code removed; shared test helpers. No behaviour change. Waiting for OK: restore-script row count (1,000 cap), registry's own id check. `CODE-HEALTH.md` added. |
+| 2 Dec | Two safety fixes approved by Dave ("Yes, fix both"): `readAllRows` reads in pages so a restore check sees every row (a table over 1,000 rows was cut short; a new test proves 1,205 rows round-trip), the restore script compares each table with the backup; `safety/registry.ts` uses the shared id check. |
 
 ---
 

@@ -63,15 +63,14 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 
 **Checks:** after each step, the type check (no errors, no warnings) and the quick tests. After step 2, the 12 database test files it touched (189 tests). At the end, the full suite.
 
-### Waiting for Dave's OK
+### Approved by Dave and done ("Yes, fix both")
 
-1. **The restore script's row count only reads up to 1,000 rows per table.**
-   - `readAllRows` in `src/lib/server/backup/restore.ts` goes through the website-style database door, which returns at most 1,000 rows at a time.
-   - **The nightly backup itself is fine:** it reads the database directly, with no limit.
-   - **The restore is also fine:** it puts every row back.
-   - **Only the final "the test project now holds N rows" line** (and the backup test's comparison) could undercount for a table over 1,000 rows. The activity log is the most likely one to get that big.
-   - **Fix:** read in pages of 1,000. This is backup code (guardrail test 6), so it waits for an OK. **Best done before the restore test.**
-2. **The permission list (`safety/registry.ts`) has its own copy of the id check.** It would use the shared one; the check itself is the same. Safety code, so it waits for an OK.
+1. **The restore check now counts every row.**
+   - `readAllRows` reads in pages of 1,000, in key order, until it has every row the database counts.
+   - The restore script compares each table with the backup and prints "✓ Every table matches the backup", or names the tables that differ.
+   - A new test proves it: 1,205 rows are read, backed up and restored in full. The same test fails on the old reader, which got only 1,000.
+   - The nightly backup itself was never affected.
+2. **The permission list uses the shared id check.** Same check, one copy.
 
 ### Considered, not done
 
