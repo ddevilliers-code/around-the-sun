@@ -1,0 +1,15 @@
+# Editor settings, so every editor writes files the same way:
+# LF line endings, UTF-8, a newline at the end, and tabs for code (as the code already uses).
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+[*.{ts,js,svelte,css,html,json}]
+indent_style = tab
+
+[*.sql]
+indent_style = space
+indent_size = 2

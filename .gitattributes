@@ -1,0 +1,8 @@
+# Every text file uses LF line endings in the repo (one style, so a small edit
+# never shows up as a whole-file change). Pictures and fonts are left alone.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
