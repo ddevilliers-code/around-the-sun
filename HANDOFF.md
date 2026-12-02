@@ -58,11 +58,15 @@ As of 1 Dec 2026, about 16:30 Adelaide time (after batch E-0, built in the "Buil
 - **In use:** Dave uses the live app every day, with his own tasks, on his iPhone (installed app). He'll do nightly reviews on a 12.9" iPad Pro (2019) in Chrome.
 - **Real data:** it's in the real Supabase project (`around-the-sun`). **No outside account (Google, email, bank) is connected.** That only happens after the Gate (§2).
 
+### Update, 2 Dec 2026 (Build Nexus chat)
+
+- **Batch E-0 is live.** Dave ran `0018` on both projects and pushed `5906f8b` (1 Dec). Checked: the live site sends the new security headers, and the red strip is gone.
+- **Backups:** Settings showed the nightly backup had run. **But `BACKUP_ENCRYPTION_KEY` was never in Vercel** (Dave found no such variable), so that run can't have made a readable file. On 2 Dec Dave made a new key, saved it in his password manager, put it in `.env.test` (checked: 32 bytes), and added it in Vercel (Secret, Production) and redeployed. **Next:** after the next 02:30 run, download the newest `.atsb` from R2 and run `scripts/restore-backup.ts` (§2). Ask Dave what Settings → Backups says first.
+- **Batch F-0: the Invoices tab** (plan approved by Dave 2 Dec): built and committed locally, **not pushed**. Migration `0019_invoices.sql` must be run on test, then real, before the push. Details in §2 item 0.
+
 ### Done locally, not pushed yet
 
-- **Batch E-0** (one commit, 1 Dec 2026): backups fixed, the AI cap fails safe, "Couldn't load… nothing is lost", the database update check, security settings, and "Update ready". §2 item 1 has the details.
-  - **It has a migration: `supabase/migrations/0018_db_version.sql`.** Dave must run it in Supabase → SQL Editor, on `around-the-sun-test` first and then on `around-the-sun`, **before** he pushes.
-  - Until it's run, the app shows a red strip at the top: "Database update 0018 hasn't been run on this project yet. Nothing is lost". That's the new check doing its job.
+- **Batch F-0** (Invoices), see above.
 - **Dave pushes.** He runs `git push` in the desktop app's Terminal panel, or in PowerShell from `C:\Around-The-Sun-Life-Planner`.
 
 ### Not tracked by git (on purpose)
@@ -159,7 +163,16 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
-1. **Batch E-0: built 1 Dec 2026, waiting for Dave's steps and sign-off.**
+0. **Batch F-0: a simple Invoices tab (2 Dec 2026, Dave's request: he contracts and needs to bill).**
+   - **Built:** a sixth tab, `/invoices`. Business details (name, ABN with check-digit check, address, contact, "how to pay me" text, a PNG/JPG logo up to 300 KB stored in the database, never SVG, an accent colour, a GST-registered switch giving "Tax invoice" + 10% GST, number prefix and next number, payment terms). Clients. Invoices with lines (qty/hours × rate, whole cents), Draft → Sent → Paid (or Cancelled).
+   - **Export:** `/invoices/[id]/print` (route group `(print)`, outside the menus, always white) and the device's own "Save as PDF". No PDF add-on.
+   - **Email:** a draft panel (To, Subject, Message from an editable usual message with `{client} {number} {total} {due} {business}`), "Open in Mail" (a `mailto:` link; Dave attaches the PDF and sends himself) and "Copy". **The app sends nothing itself.** Sending from the app needs an email service and the Gate (ADD-LATER 72).
+   - **Enforced by the database (`0019_invoices.sql`):** row-level security on all four tables; invoice numbers unique per person and taken in one step (`create_invoice()`); only a draft can be edited, have lines changed or be deleted; a sent invoice copies the business and client details onto itself (`snapshot`), so later edits can't rewrite it; status moves only draft→sent, sent→paid/cancelled, paid→sent; a client with invoices can't be deleted. `app_db_version()` is now 19 and `DB_VERSION` is 19.
+   - **Backups:** the four tables are in `BACKUP_TABLES` (`business_profiles`, `clients`, `invoices`, `invoice_lines`, in that order).
+   - **Later:** the tab moves inside "Business finances" with the money batch (ADD-LATER 58, 72).
+   - **Dave's steps:** run `0019` on `around-the-sun-test`, then `around-the-sun`; `git push`; tap "Update ready"; fill in business details.
+
+1. **Batch E-0: built 1 Dec 2026, live 1 Dec; the backup run and sign-offs are still open (see §1 update).**
    - **The plan:** Dave approved it. It's saved in `C:\Users\Spade\.claude\plans\concurrent-nibbling-heron-of-da67b50a-a951-456b-b5b4-783c5ea63cc7.md`.
    - **1a. Backups cover everything** (test 6).
      - `work_series` and `work_blocks` are now in `BACKUP_TABLES`, both before `tasks`.
@@ -630,11 +643,12 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 | 0015_habit_delete | Habit delete policy |
 | 0016_work_blocks | `work_series`, `work_blocks`, `tasks.block_id` (FK `tasks_block_own`), `tick_work_block` |
 | 0017_google_calendar | `connections` (encrypted refresh token, approved calendars), `google_events`, `sync_links` |
-| 0018_db_version | `app_db_version()` (returns 18): the app's database update check (batch E-0). **Not run yet on either project** as of 1 Dec 2026, 16:30 |
+| 0018_db_version | `app_db_version()` (returns 18): the app's database update check (batch E-0). Run on both projects 1 Dec 2026 |
+| 0019_invoices | `business_profiles`, `clients`, `invoices`, `invoice_lines`, `invoice_guard()` trigger, `create_invoice()`; `app_db_version()` → 19 (batch F-0). **Not run yet** as of 2 Dec 2026 |
 
 ### 9.3 Rules for a new migration
 
-- **Numbering:** next is `0019_…`. One file per batch where possible, so Dave runs it once per project.
+- **Numbering:** next is `0020_…`. One file per batch where possible, so Dave runs it once per project.
 - **The database update number (batch E-0).** Every migration from `0019` on must:
   - end by replacing `public.app_db_version()` with its own number (copy the function from `0018_db_version.sql`)
   - bump `DB_VERSION` in `src/lib/db-version.ts` to match; the backup version tag follows automatically
@@ -898,6 +912,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 30 Nov | **Section 1** Core & Look and Settings. **Section 2** backups (R2), weekly review, check-ins. Sci-fi/Clean switch. **The Dump moved onto Plan** (tab removed). Spec v0.8 folded in ADD-LATER. **Batches A** (Dump rows, flag, categories, AI fills what you say, drag order), **B** (Habits tab, compact grid, delete habit, foldable Today), **C1** (work blocks, roster, Calendar tab; incident: 0016 not run on real → empty Dump, fixed by running it), **C2** (Google sync with a pretend Google, habits done/not done, four looks, wheels). **Tests 3 and 4 signed off** after live checks on the real app. Backup run tried and parked (ADD-LATER 31). **D-0** (Re-sort, Has a date, ≈, picker fix, wheels everywhere), **D-1** (quick tools, Make this a habit, Workout starter, folded edit fields), **D-2** (dated items on the Calendar, repeats in the date tool, iPad sizing). Henry showcase pages. |
 | 1 Dec | `ec34e23` (Plan buttons wrap, demo seed). This handoff, plus `scripts/dev-test.ts` and `scripts/test-login.ts`. Found the backup coverage gap (§3.1) and noted it in `GUARDRAILS.md`. Fixed the Google test's clean-up (it missed `events`). |
 | 1 Dec (afternoon) | **Batch E-0** ("Build Nexus" chat, plan approved by Dave): backups now cover the roster, with the Google tables left out on purpose and a coverage test against the database's own table list; the AI cap fails safe; "Couldn't load… nothing is lost" on the main screens; the database update check (`0018`, strip across the top); a content security policy, safety headers and `httpOnly` login cookies; "Update ready: tap to refresh". 340 passed, 1 skipped, 1 waiting on `0018`. Not pushed; `0018` not run yet. |
+| 2 Dec | E-0 pushed and `0018` run on both projects. Found `BACKUP_ENCRYPTION_KEY` was never in Vercel; Dave made a new key (password manager, `.env.test`, Vercel). **Batch F-0: the Invoices tab** (plan approved by Dave): business details and branding, clients, invoices with lines and GST, Save as PDF, an email draft for your own mail app. Migration `0019`. Not pushed yet. |
 
 ---
 

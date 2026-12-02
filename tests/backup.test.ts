@@ -41,7 +41,7 @@ const normalise = (tables: Record<string, Record<string, unknown>[]>) =>
 async function seedAlice() {
 	const admin = adminClient();
 	const uid = ids.alice;
-	for (const t of ['time_logs', 'habit_ticks', 'tasks', 'events', 'goal_misses', 'habits', 'day_plans', 'checkins', 'balance_ratings', 'weekly_reviews', 'work_blocks', 'work_series']) {
+	for (const t of ['invoice_lines', 'invoices', 'clients', 'business_profiles', 'time_logs', 'habit_ticks', 'tasks', 'events', 'goal_misses', 'habits', 'day_plans', 'checkins', 'balance_ratings', 'weekly_reviews', 'work_blocks', 'work_series']) {
 		await admin.from(t).delete().eq('user_id', uid);
 	}
 	await admin.from('goals').delete().eq('user_id', uid).not('parent_id', 'is', null);
@@ -63,6 +63,14 @@ async function seedAlice() {
 	const block = (await admin.from('work_blocks').insert({ user_id: uid, kind: 'shift', title: 'Support work', category_id: cats.Work, day: '2026-12-02', starts: '09:00', ends: '17:00', series_id: series }).select('id').single()).data!.id;
 	await admin.from('work_blocks').insert({ user_id: uid, kind: 'own', title: 'Website', category_id: cats.Work, day: '2026-12-03', minutes: 120 });
 	await admin.from('tasks').insert({ user_id: uid, title: 'Ask about leave', category_id: cats.Work, rank: 'important', block_id: block, planned_for: '2026-12-02' });
+	// Batch F-0: business details, a client, and a sent invoice with lines (made-up data).
+	await admin.from('business_profiles').insert({ user_id: uid, name: 'Alice Test Consulting', abn: '00 000 000 000', gst_registered: true, next_number: 2 });
+	const client = (await admin.from('clients').insert({ user_id: uid, name: 'Example Pty Ltd', email: 'accounts@example.com' }).select('id').single()).data!.id;
+	const invoice = (await admin.from('invoices').insert({ user_id: uid, number: 'INV-0001', client_id: client, issue_date: '2026-12-02', due_date: '2026-12-16', status: 'sent', gst: true, snapshot: { business: { name: 'Alice Test Consulting' } } }).select('id').single()).data!.id;
+	await admin.from('invoice_lines').insert([
+		{ user_id: uid, invoice_id: invoice, position: 0, description: 'Support work', quantity: 7.5, unit_cents: 4500 },
+		{ user_id: uid, invoice_id: invoice, position: 1, description: 'Travel', quantity: 1, unit_cents: 2000 }
+	]);
 }
 
 beforeAll(async () => {

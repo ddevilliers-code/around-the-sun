@@ -34,6 +34,16 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | A missing database update is shown plainly (ADD-LATER 43) | `app_db_version()` (`0018`) compared with `DB_VERSION` (`src/lib/db-version.ts`), shown as a red strip on every screen. A database that's briefly unreachable isn't reported as a missing update | `tests/batch-e0.test.ts` (incl. a live check on the test project, which passes once `0018` is run there) | Built; waiting for `0018` to be run | |
 | The live site can't be framed by other sites, runs only its own scripts, and page scripts can't read the login cookie (ADD-LATER 44) | Content security policy (`csp` in `vite.config.ts`), safety headers (`src/lib/server/security.ts`, applied in `hooks.server.ts`), `httpOnly` login cookies | `tests/batch-e0.test.ts`; checked locally in the browser: headers present, the login cookie hidden from page scripts, the microphone allowed, no console errors | Passing locally (1 Dec 2026); check on the live site after the push | |
 
+## Batch F-0: the Invoices tab (2 Dec 2026, plan approved by Dave)
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| Each person sees and changes only their own business details, clients and invoices (test 7) | Row-level security "only your own rows" on `business_profiles`, `clients`, `invoices`, `invoice_lines`; an invoice can only point at your own client, a line only at your own invoice (two-column links) (`supabase/migrations/0019_invoices.sql`) | `tests/invoices.test.ts`: Bob sees none of Alice's rows, can't change or delete them, can't bill her client or add a line to her invoice | Built; passes once `0019` is run on the test project | |
+| A sent invoice can't be rewritten or deleted (honest records) | Database trigger `invoice_guard()`: content frozen once sent, business and client details copied on; status moves only draft→sent→paid/cancelled (paid→sent allowed); delete policy allows drafts only; line changes allowed only on drafts | `tests/invoices.test.ts` | As above | |
+| The app never sends an email by itself | "Open in Mail" only fills in your own mail app (a `mailto:` link); you attach and press send. Sending from the app is ADD-LATER 72, after the Gate | `tests/invoices.test.ts` (the link is safely encoded; a hidden extra recipient is dropped) | Built | |
+| A logo can't carry scripts | PNG or JPEG only, up to 300 KB, checked in the app and again by the database (never SVG) | `tests/invoices.test.ts` | As above | |
+| Invoices are backed up (test 6) | The four tables in `BACKUP_TABLES` | `tests/backup.test.ts` (seed includes a sent invoice with lines; coverage check) | As above | Part of test 6 |
+
 ## "Everything else" batch, Section 1: Core & Look (30 Nov 2026)
 
 - Look: combined sci-fi, blue + orange (Dave's pick), dark and light; theme tokens in `src/lib/theme.css`; fonts bundled (no outside font service); attention glow respects "reduce motion"; day-blocks strip and habit blocks on Today; glowing frog and To-sort badge ✓

@@ -2,7 +2,7 @@
 // check, the live site's security settings, and the "update ready" line.
 // ADD-LATER 43–45. (The backup fix is in backup.test.ts, the AI cap in ai-budget.test.ts.)
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { checkDbVersion, loadTracker } from '../src/lib/server/load.ts';
 import { DB_VERSION, migrationName } from '../src/lib/db-version.ts';
@@ -48,7 +48,7 @@ describe('Database update check (ADD-LATER 43)', () => {
 	it('a database from before 0018 (no version function yet) names the update to run', async () => {
 		const r = await checkDbVersion(fakeDb({ error: { code: 'PGRST202', message: 'Could not find the function' } }));
 		expect(r).toMatchObject({ ok: false, needed: '0018' });
-		if (!r.ok) expect(r.message).toMatch(/0018 hasn't been run.*Nothing is lost/);
+		if (!r.ok) expect(r.message).toMatch(/0018.*been run.*Nothing is lost/);
 	});
 
 	it('several updates behind: names the range', async () => {
@@ -64,7 +64,9 @@ describe('Database update check (ADD-LATER 43)', () => {
 	});
 
 	it('the newest migration file sets the same number the app needs', () => {
-		const sql = src(`supabase/migrations/${migrationName(DB_VERSION)}_db_version.sql`);
+		const file = readdirSync(new URL('../supabase/migrations/', import.meta.url)).find((f) => f.startsWith(`${migrationName(DB_VERSION)}_`));
+		expect(file, `a migration file numbered ${migrationName(DB_VERSION)}`).toBeTruthy();
+		const sql = src(`supabase/migrations/${file}`);
 		expect(sql).toMatch(new RegExp(`select ${DB_VERSION};`));
 	});
 

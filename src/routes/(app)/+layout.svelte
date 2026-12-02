@@ -10,7 +10,9 @@
 		{ href: '/plan', label: 'Plan', icon: 'plan' },
 		{ href: '/calendar', label: 'Calendar', icon: 'calendar' },
 		{ href: '/habits', label: 'Habits', icon: 'habits' },
-		{ href: '/goals', label: 'Goals', icon: 'goals' }
+		{ href: '/goals', label: 'Goals', icon: 'goals' },
+		// Batch F-0: its own tab for now; later it moves inside "Business finances".
+		{ href: '/invoices', label: 'Invoices', icon: 'invoices' }
 	] as const;
 </script>
 
@@ -52,6 +54,8 @@
 					<rect x="3" y="5" width="16" height="14" /><path d="M3 9 H19 M7 3 V6 M15 3 V6" /><rect x="6" y="12" width="3" height="3" fill="currentColor" />
 				{:else if t.icon === 'habits'}
 					<rect x="3" y="3" width="6" height="6" /><rect x="13" y="3" width="6" height="6" fill="currentColor" /><rect x="3" y="13" width="6" height="6" fill="currentColor" /><rect x="13" y="13" width="6" height="6" />
+				{:else if t.icon === 'invoices'}
+					<path d="M5 2 H14 L18 6 V20 H5 Z M14 2 V6 H18" /><path d="M8 10 H15 M8 13 H15 M8 16 H12" />
 				{:else}
 					<rect x="3" y="3" width="16" height="16" /><rect x="7" y="7" width="8" height="8" /><rect x="10" y="10" width="2" height="2" fill="currentColor" />
 				{/if}
@@ -84,7 +88,7 @@
 	.update-strip { background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent-text); cursor: pointer; min-height: 2.5rem; }
 	.tabs {
 		position: fixed; left: 0; right: 0; bottom: 0; z-index: 4;
-		display: grid; grid-template-columns: repeat(5, 1fr);
+		display: grid; grid-template-columns: repeat(6, 1fr);
 		background: var(--nav-bg); border-top: 1px solid var(--line);
 		padding-bottom: env(safe-area-inset-bottom);
 	}
@@ -96,6 +100,7 @@
 		border-top: 2px solid transparent;
 	}
 	.tabs a[aria-current='page'] { color: var(--accent-text); background: var(--nav-on); border-top-color: var(--accent); }
+	@media (max-width: 420px) { .tabs a { font-size: 0.58rem; letter-spacing: 0.02em; min-width: 0; } }
 	.dot { display: inline-block; width: 7px; height: 7px; background: var(--hot); margin-right: 0.35rem; vertical-align: middle; }
 	.badge {
 		position: absolute; top: 0.4rem; left: 58%; min-width: 1.1rem; height: 1.1rem; padding: 0 0.2rem; box-sizing: border-box;

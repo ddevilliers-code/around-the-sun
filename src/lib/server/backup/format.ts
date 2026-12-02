@@ -31,7 +31,12 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	{ name: 'checkins', owner: 'user_id' },
 	{ name: 'weekly_reviews', owner: 'user_id' },
 	{ name: 'balance_ratings', owner: 'user_id' },
-	{ name: 'suggestion_dismissals', owner: 'user_id' }
+	{ name: 'suggestion_dismissals', owner: 'user_id' },
+	// Batch F-0: invoicing. A client comes before its invoices, an invoice before its lines.
+	{ name: 'business_profiles', owner: 'user_id' },
+	{ name: 'clients', owner: 'user_id' },
+	{ name: 'invoices', owner: 'user_id' },
+	{ name: 'invoice_lines', owner: 'user_id' }
 ]);
 
 /**

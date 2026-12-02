@@ -312,3 +312,9 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **Q:** Fold them away, or remove them from the real app altogether?
 71. **Starter habits notice your own habits.** If you've already made a habit called "Workout" yourself, the starter "Workout" still shows as off, and switching it on makes a second one. It should show as already on, or warn first. (The demo data for Test Alice has the same gap.)
     - **Q:** Show it as on, or just warn?
+72. **Invoices: send from the app, and move into Business finances** (Dave, 2 Dec 2026, from batch F-0).
+    - Batch F-0 built a simple Invoices tab: branding, clients, lines, Save as PDF, and an email *draft* that opens your own mail app.
+    - Later: send the invoice (with the PDF attached) straight from the app. Needs an email service or the Gmail connection, so it comes **after the Gate**, as a proposal you confirm each time (CLAUDE.md §3).
+    - Later: the Invoices tab moves inside "Business finances" with the money batch, and "who owes me" (58c) can use these invoices instead of Xero.
+    - Maybe: pull hours from your work blocks onto an invoice; a PDF made by the app itself (needs a small add-on, your OK first); reminders for overdue invoices.
+    - **Q:** Which of these first, when the money batch comes?
