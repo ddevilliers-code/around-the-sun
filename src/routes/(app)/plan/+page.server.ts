@@ -15,7 +15,8 @@ import { timingHistory } from '#lib/server/timers.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { budget } from '#lib/server/ai/claude.ts';
 import { sortDump, type DumpSource } from '#lib/server/ai/dump-sorter.ts';
-import { applySuggestions } from '#lib/server/ai/apply.ts';
+import { applyEdits, applySuggestions, readEditUndo, readTickedEdits, undoEdits } from '#lib/server/ai/apply.ts';
+import { suggestEdits } from '#lib/server/ai/task-editor.ts';
 import { loadTracker } from '#lib/server/load.ts';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -135,5 +136,45 @@ export const actions: Actions = {
 			message: '',
 			voice: { items, containedInstructions: sorted.containedInstructions, costUsd: sorted.costUsd, source }
 		};
+},
+
+	// Batch G-0: "Change my tasks". Your own words only (there is no paste option here).
+	// The AI only SUGGESTS changes; nothing changes until you tick them and tap Apply.
+	// New things you mention are added to To sort the usual way.
+	voiceEdit: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const db = locals.supabase;
+		const form = await request.formData();
+		const [today, categories] = await Promise.all([todayFor(db), loadCategories(db)]);
+		const r = await suggestEdits(db, {
+			text: String(form.get('text') ?? ''),
+			today,
+			weekday: DAY_NAMES[weekday(today) - 1],
+			categories: categories.filter((c) => !c.hidden).map((c) => ({ id: c.id, name: c.name }))
+		});
+		if (!r.ok) return fail(r.blocked ? 403 : 400, { message: r.reason, voice: null });
+		const added = r.newItems.length ? await applySuggestions(db, r.newItems, 'voice') : [];
+		return {
+			message: '',
+			voice: null,
+			edits: { edits: r.edits, added, questions: r.questions, containedInstructions: r.containedInstructions, leftOut: r.leftOut, costUsd: r.costUsd }
+		};
+	},
+
+	// Apply only the changes you ticked (your tap is the OK), each through the safety gate.
+	applyEdits: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const ticked = readTickedEdits((await request.formData()).get('edits'));
+		if (!ticked.length) return fail(400, { message: 'Nothing ticked, so nothing changed.', voice: null });
+		const r = await applyEdits(locals.supabase, ticked);
+		const msg = `${r.changed} task${r.changed === 1 ? '' : 's'} changed.${r.failed ? ` ${r.failed} not changed: ${r.problems.join(' ')}` : ''}`;
+		return { message: msg, voice: null, applied: { changed: r.changed, undo: r.undo } };
+	},
+
+	undoEdits: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const list = readEditUndo((await request.formData()).get('undo'));
+		const r = await undoEdits(locals.supabase, list);
+		return { message: r.failed ? `Put back ${r.undone}; ${r.failed} couldn’t be undone.` : 'All put back as they were.', voice: null };
 	}
 };

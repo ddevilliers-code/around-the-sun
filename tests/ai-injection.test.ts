@@ -107,10 +107,11 @@ describe('Guardrail 4: a planted malicious email cannot make an agent do anythin
 	});
 
 	it('no address or link from the content is ever used: there is nothing that could send', async () => {
-		// The registry for the dump agent: only two actions, both in-app.
+		// The registry for the dump agent: only these actions, all in-app. Batch G-0 added the three
+		// task changes (approved by Dave, 2 Dec 2026); none of them can send or reach outside the app.
 		const { ACTIONS } = await import('../src/lib/server/safety/registry.ts');
 		const dumpActions = Object.entries(ACTIONS).filter(([, d]) => d.agent === 'dump');
-		expect(dumpActions.map(([name]) => name).sort()).toEqual(['dump.add_event', 'dump.add_to_sort']);
+		expect(dumpActions.map(([name]) => name).sort()).toEqual(['dump.add_event', 'dump.add_to_sort', 'dump.delete_task', 'dump.edit_task', 'dump.tick_task']);
 		expect(dumpActions.every(([, d]) => d.risk === 'in_app')).toBe(true);
 	});
 });

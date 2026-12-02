@@ -67,7 +67,7 @@ As of 2 Dec 2026, evening Adelaide time (after batch F-1, built in the "Build Ne
 
 ### Done locally, not pushed yet
 
-- **Batch F-1** (invoicing, properly), see above.
+- **Batch F-1** (invoicing, properly) and **batch G-0** (change your tasks by voice), see §2 items 0 and 0a.
 - **Dave pushes.** He runs `git push` in the desktop app's Terminal panel, or in PowerShell from `C:\Around-The-Sun-Life-Planner`.
 
 ### Not tracked by git (on purpose)
@@ -164,7 +164,14 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
-0. **Batch F-1: invoicing, properly (2 Dec 2026, plan approved by Dave). Built, committed locally, not pushed.**
+0. **Batch G-0: change your tasks by voice (2 Dec 2026, plan and new permissions approved by Dave). Built, committed locally, not pushed.**
+   - **What:** the Dump's voice panel has two choices: **Add new things** (as before) and **Change my tasks**. In the new mode the AI gets your words plus your newest 150 open tasks as labels T1, T2… (never ids), and suggests changes: title, category, rank, due date (set or clear), time needed, planned day (a date, or back to the Dump), done, delete. New things you mention are added to To sort as usual.
+   - **Review list:** each change shows old → new with a tick box; **done and delete start unticked** and show in red. **Apply** runs only the ticked ones; **Undo all** puts every field back (ticks and deletes use the usual undo).
+   - **Code:** `src/lib/server/ai/task-editor.ts` (prompt, schema, `validateEdits`, `suggestEdits`, AI feature `voice_edit`); `apply.ts` (`readTickedEdits`, `applyEdits` through the gate, `readEditUndo`, `undoEdits`); `registry.ts` (`dump.edit_task`, `dump.tick_task`, `dump.delete_task`, all `in_app`); `tasks.ts` `planFor()`; `plan/+page.server.ts` actions `voiceEdit`, `applyEdits`, `undoEdits`; `VoiceDump.svelte`. `dump-sorter.ts` now exports `itemSchema()`.
+   - **No database update.** Tests: `tests/voice-edit.test.ts` (7).
+   - **Dave's steps:** push (after F-1's `0020` is run on the real project), tap "Update ready", try it on a few tasks.
+
+0a. **Batch F-1: invoicing, properly (2 Dec 2026, plan approved by Dave). Built, committed locally, not pushed.**
    - **Dave's answers (2 Dec):** "Open in Mail" failed in **Chrome on his Windows PC**; he bills both people and companies; **not GST-registered**; shifts not in the app yet (one so far, more coming); **PayID later** (he must set up a business PayID first).
    - **Why Open in Mail did nothing:** on his PC Windows hands `mailto:` links to Chrome (`UserChoice` = `ChromeHTML`), and Chrome has no email site set up to handle them. Fixed with "Open in Gmail" / "Open in Outlook" (web compose links in a new tab), "Open in mail app" (`mailto:`), and Copy address/subject/message buttons. The last-used way goes first (`localStorage`). "Mark as sent" is now its own step after opening, so nothing waits before opening mail (the iPhone side).
    - **Built:** clients with first name, last name and optional company ("Company, Attn: First Last"; the email greets the first name); saved services and rates (new `services` table); lines with an optional date and unit; **Bill my shifts** (pick dates and a service; your past work blocks become lines, hours × rate; a block can be on only one non-cancelled invoice); **Bill again**; overdue shown quietly (list, "Owed to you", one weekly-review line, no alerts); paid date (chosen when marking paid, never in the future); a **Tax year** fold (invoiced, received, still owed, GST if any) with a CSV download (`/invoices/export?fy=2026`; cells can't become spreadsheet formulas); a blank-ABN warning; search and filter; usual notes; due-date choices (days, end of month, end of next month).
@@ -173,7 +180,7 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
    - **Dave's steps:** run `0020` on `around-the-sun` (the real one; test is done); `git push`; tap "Update ready"; check each client's first/last name (existing ones were split automatically: two words → first + last, anything else → company).
    - **Not in F-1:** PayID (Dave, later), part-payments, and everything in `INVOICING-PLAN.md` §5 (send from the app, PDF sharing, pay links, reminders: need his OK or the Gate). Logged as ADD-LATER 73.
 
-0a. **Batch F-0: a simple Invoices tab (2 Dec 2026, Dave's request: he contracts and needs to bill). Live.**
+0b. **Batch F-0: a simple Invoices tab (2 Dec 2026, Dave's request: he contracts and needs to bill). Live.**
    - **Built:** a sixth tab, `/invoices`. Business details (name, ABN with check-digit check, address, contact, "how to pay me" text, a PNG/JPG logo up to 300 KB stored in the database, never SVG, an accent colour, a GST-registered switch giving "Tax invoice" + 10% GST, number prefix and next number, payment terms). Clients. Invoices with lines (qty/hours × rate, whole cents), Draft → Sent → Paid (or Cancelled).
    - **Export:** `/invoices/[id]/print` (route group `(print)`, outside the menus, always white) and the device's own "Save as PDF". No PDF add-on.
    - **Email:** a draft panel (To, Subject, Message from an editable usual message with `{client} {number} {total} {due} {business}`), "Open in Mail" (a `mailto:` link; Dave attaches the PDF and sends himself) and "Copy". **The app sends nothing itself.** Sending from the app needs an email service and the Gate (ADD-LATER 72).
@@ -927,6 +934,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 1 Dec (afternoon) | **Batch E-0** ("Build Nexus" chat, plan approved by Dave): backups now cover the roster, with the Google tables left out on purpose and a coverage test against the database's own table list; the AI cap fails safe; "Couldn't load… nothing is lost" on the main screens; the database update check (`0018`, strip across the top); a content security policy, safety headers and `httpOnly` login cookies; "Update ready: tap to refresh". 340 passed, 1 skipped, 1 waiting on `0018`. Not pushed; `0018` not run yet. |
 | 2 Dec | E-0 pushed and `0018` run on both projects. Found `BACKUP_ENCRYPTION_KEY` was never in Vercel; Dave made a new key (password manager, `.env.test`, Vercel). **Batch F-0: the Invoices tab** (plan approved by Dave): business details and branding, clients, invoices with lines and GST, Save as PDF, an email draft for your own mail app. Migration `0019`. Not pushed yet. |
 | 2 Dec | Dave used F-0 live (`0019` run on both, pushed). Research and plan in `INVOICING-PLAN.md`. **Batch F-1** (plan approved by Dave): client first/last/company, Open in Gmail/Outlook + copy buttons (the PC had no `mailto:` handler), saved services, Bill my shifts, Bill again, quiet overdue, paid date, tax-year view + CSV, ABN warning, search, usual notes, due-date choices. Migration `0020` (run on test). Not pushed yet. |
+| 2 Dec | **Batch G-0: change your tasks by voice** (plan and the 3 new dump-agent permissions approved by Dave): "Change my tasks" in the voice panel, review list with ticks (done/delete unticked), Apply, Undo all. No migration. Not pushed yet. |
 
 ---
 

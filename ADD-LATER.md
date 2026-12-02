@@ -324,7 +324,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **Part-payments:** record several payments against one invoice and show the balance still owing.
     - The rest of `INVOICING-PLAN.md` §5 (send from the app, sharing the PDF directly, pay-now links, "client opened it", reminders, bank matching, quotes / credit notes / recurring) still needs Dave's OK, a vendor decision, or the Gate.
 
-74. **Voice edits to existing tasks** (Dave, 2 Dec 2026). Today the voice/typed dump can only **add** new items; the AI never sees the tasks already in the Dump, so it can't change them.
+74. ✅ *Built in batch G-0 ("Change my tasks").* **Voice edits to existing tasks** (Dave, 2 Dec 2026). Today the voice/typed dump can only **add** new items; the AI never sees the tasks already in the Dump, so it can't change them.
     - Wanted: talk through the Dump ("the gutters one is for home, urgent, by Friday; the dentist one can wait") and have the AI change **existing** tasks: category, rank, due date, estimate, title, maybe done or delete.
     - Proposed shape (needs a plan and Dave's OK): the AI gets the open tasks' titles (and current fields), returns a list of **suggested changes**, shown as a review list (old → new) with ticks; nothing changes until you tap Apply. Deleting stays the undoable kind. Every change goes in the activity log.
     - Cost: each run sends your task list to Claude as well as the voice note, so it costs more per run than a plain dump; it stays inside the AUD 20 monthly cap and the meter.

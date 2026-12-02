@@ -211,6 +211,16 @@ export async function planOn(supabase: SupabaseClient, id: string, which: unknow
 	return r.found ? ok(which === 'today' ? 'Added to today.' : 'Added to tomorrow.') : no('Task not found.');
 }
 
+/**
+ * Puts a task on a given day, or back in the Dump (null). Batch G-0, for "Change my
+ * tasks" and its Undo. Moving it takes off any frog crown from the old day.
+ */
+export async function planFor(supabase: SupabaseClient, id: string, day: string | null): Promise<TaskResult> {
+	if (day !== null && !DATE.test(day)) return no('That day doesn’t look right.');
+	const r = await setFields(supabase, id, { planned_for: day, block_id: null, is_frog: false, is_little_frog: false }, { notDeleted: true, notDone: true });
+	return r.found ? ok(day ? 'Planned.' : 'Back in the Dump.') : no('Task not found.');
+}
+
 export async function crownLittleFrog(supabase: SupabaseClient, id: string): Promise<TaskResult> {
 	if (!UUID.test(id)) return no('Task not found.');
 	const { error } = await supabase.rpc('crown_little_frog', { p_task: id });

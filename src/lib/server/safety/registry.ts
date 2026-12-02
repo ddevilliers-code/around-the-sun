@@ -11,7 +11,7 @@
 //   destructive  deleting, disconnecting or money: needs two separate OKs.
 // Anything that reaches OUTSIDE the app is 'change' or 'destructive', never 'in_app'.
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { cleanTitle } from '../tasks.ts';
+import { cleanTitle, planFor, remove, tick, updateTask } from '../tasks.ts';
 import { addEvent } from '../plan.ts';
 import { isRank } from '../../ranking.ts';
 import { googleConfig } from '../google/client.ts';
@@ -159,6 +159,55 @@ export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze
 				.single();
 			if (error || !data) throw new Error('Could not add it.');
 			return { note: `Added “${title}” to To sort.`, id: data.id };
+		}
+	},
+	// Batch G-0 (approved by Dave, 2 Dec 2026): "Change my tasks" by voice. These run only
+	// for changes YOU ticked on the review list and confirmed with Apply (that tap is the
+	// OK). Your own tasks only (row-level security), all undoable, all logged. Never from
+	// a paste: only the voice/typed "Change my tasks" screen calls them.
+	'dump.edit_task': {
+		agent: 'dump',
+		risk: 'in_app',
+		describe: 'Change one of your tasks as you asked by voice and confirmed (title, category, rank, due date, time needed, planned day)',
+		run: async (params, { supabase }) => {
+			const id = String(params.id ?? '');
+			if (!UUID.test(id)) throw new Error('Task not found.');
+			const set = (params.set && typeof params.set === 'object' ? params.set : {}) as Record<string, unknown>;
+			const fields: Parameters<typeof updateTask>[2] = {};
+			if (set.title !== undefined) fields.title = set.title;
+			if (set.category_id !== undefined) fields.category_id = set.category_id;
+			if (set.rank !== undefined) fields.rank = set.rank;
+			if (set.due_date !== undefined) fields.due_date = set.due_date ?? '';
+			if (set.estimate_minutes !== undefined) fields.estimate_minutes = set.estimate_minutes ?? '';
+			if (Object.keys(fields).length) {
+				const r = await updateTask(supabase, id, fields);
+				if (!r.ok) throw new Error(r.message);
+			}
+			if (set.planned_for !== undefined) {
+				const r = await planFor(supabase, id, typeof set.planned_for === 'string' ? set.planned_for : null);
+				if (!r.ok) throw new Error(r.message);
+			}
+			return { note: `Changed a task (${Object.keys(set).join(', ') || 'nothing'}).`, id };
+		}
+	},
+	'dump.tick_task': {
+		agent: 'dump',
+		risk: 'in_app',
+		describe: 'Mark one of your tasks done, as you said and confirmed (undoable)',
+		run: async (params, { supabase }) => {
+			const r = await tick(supabase, String(params.id ?? ''));
+			if (!r.ok) throw new Error(r.message);
+			return { note: 'Marked a task done.', id: String(params.id) };
+		}
+	},
+	'dump.delete_task': {
+		agent: 'dump',
+		risk: 'in_app',
+		describe: 'Delete one of your tasks, as you said and confirmed (it can be brought back)',
+		run: async (params, { supabase }) => {
+			const r = await remove(supabase, String(params.id ?? ''));
+			if (!r.ok) throw new Error(r.message);
+			return { note: 'Deleted a task (undoable).', id: String(params.id) };
 		}
 	},
 	'dump.add_event': {

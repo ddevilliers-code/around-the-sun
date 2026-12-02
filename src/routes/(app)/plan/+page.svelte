@@ -13,7 +13,7 @@
 	import { dragHandle } from '#lib/drag-order.ts';
 	import TaskEdit from '#lib/components/TaskEdit.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import VoiceDump, { type VoiceResult } from '#lib/components/VoiceDump.svelte';
+	import VoiceDump, { type AppliedResult, type EditsResult, type VoiceResult } from '#lib/components/VoiceDump.svelte';
 	import { applyFrozenOrder, DEFAULT_DUMP_SORT, DUMP_SORTS, DUMP_SORT_KEY, duplicateOf, isDumpSort, moveItem, sortDump, splitDated, type DumpSort } from '#lib/dump-sort.ts';
 	import { page } from '$app/state';
 	import { timerSubmit } from '#lib/timer-forms.ts';
@@ -192,6 +192,8 @@
 	let panel = $state<'' | 'voice' | 'paste' | 'add' | 'sort'>('');
 	const openPanel = (which: typeof panel) => (panel = panel === which ? '' : which);
 	const voiceResult = $derived(form && 'voice' in form ? (form.voice as VoiceResult | null) : null);
+	const editsResult = $derived(form && 'edits' in form ? (form.edits as EditsResult | null) : null);
+	const appliedResult = $derived(form && 'applied' in form ? (form.applied as AppliedResult | null) : null);
 
 	// Quick add: shows straight away, greyed out until saved; the box stays open for the next one.
 	let saving = $state<string[]>([]);
@@ -266,7 +268,7 @@
 		<div class="panel">
 			{#if panel === 'voice' || panel === 'paste'}
 				{#key panel}
-					<VoiceDump ai={data.ai} result={voiceResult} only={panel} {query} />
+					<VoiceDump ai={data.ai} result={voiceResult} edits={editsResult} applied={appliedResult} only={panel} {query} />
 				{/key}
 			{:else if panel === 'add'}
 				<form method="POST" action={act('capture')} class="capture" use:enhance={capture}>

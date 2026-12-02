@@ -44,6 +44,17 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | A logo can't carry scripts | PNG or JPEG only, up to 300 KB, checked in the app and again by the database (never SVG) | `tests/invoices.test.ts` | As above | |
 | Invoices are backed up (test 6) | The four tables in `BACKUP_TABLES` | `tests/backup.test.ts` (seed includes a sent invoice with lines; coverage check) | As above | Part of test 6 |
 
+## Batch G-0: change your tasks by voice (2 Dec 2026, plan and new permissions approved by Dave)
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| The AI only suggests; nothing changes until you tick it and tap Apply | `suggestEdits()` (`src/lib/server/ai/task-editor.ts`) only returns a checked list; changes run only from the `applyEdits` action you trigger | `tests/voice-edit.test.ts`: nothing changes after the AI answers; an unticked change never happens | Built; passes on the test project | Approved the plan, 2 Dec 2026 |
+| New permissions stay in the dump agent's area and inside the app | Three new actions in the locked list (`registry.ts`): `dump.edit_task`, `dump.tick_task`, `dump.delete_task`, all `in_app` (own tasks only, undoable, logged), run through the gate | `tests/voice-edit.test.ts` (activity log shows `dump.*:done`); `tests/safety.test.ts` (kill switch blocks every action in the list, including these) | As above | Approved by Dave, 2 Dec 2026 |
+| Done and delete can't happen by mishearing | They start unticked on the review list; delete is the soft delete; Undo all puts every field back | `tests/voice-edit.test.ts` | As above | |
+| Your own tasks only (test 7) | Row-level security; the AI sees T1, T2… labels, never ids; ids outside the list it was shown are dropped | `tests/voice-edit.test.ts`: Bob changes nothing of Alice's, even with her ids | As above | |
+| Someone else's text can never change your tasks (test 4) | "Change my tasks" takes your own words only (no paste option); a paste stays add-only and planted instructions are flagged | `tests/voice-edit.test.ts` | As above | |
+| Paused or over the cap: no suggestions, no changes (tests 3 and 5) | `callClaude()` checks the kill switch and cap; the gate checks the kill switch | `tests/voice-edit.test.ts` | As above | |
+
 ## Batch F-1: invoicing, properly (2 Dec 2026, plan approved by Dave)
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |

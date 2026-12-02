@@ -5,6 +5,19 @@
 		costUsd: number;
 		source: string;
 	}
+	/** Batch G-0: "Change my tasks" suggestions (nothing has changed yet). */
+	export interface EditsResult {
+		edits: { id: string; title: string; set: Record<string, unknown>; done: boolean; delete: boolean; lines: string[] }[];
+		added: VoiceResult['items'];
+		questions: string[];
+		containedInstructions: boolean;
+		leftOut: number;
+		costUsd: number;
+	}
+	export interface AppliedResult {
+		changed: number;
+		undo: unknown[];
+	}
 </script>
 
 <script lang="ts">
@@ -18,12 +31,30 @@
 	interface Props {
 		ai: { on: boolean; percent: number; resetsOn: string };
 		result: VoiceResult | null | undefined;
+		edits?: EditsResult | null;
+		applied?: AppliedResult | null;
 		/** Opened from the Plan screen's 🎤 or 📋 icon: that mode only, no tabs. */
 		only?: 'voice' | 'paste';
 		/** Keeps the page's query when sending (e.g. "day=tomorrow&"). */
 		query?: string;
 	}
-	let { ai, result, only, query = '' }: Props = $props();
+	let { ai, result, edits = null, applied = null, only, query = '' }: Props = $props();
+
+	// Batch G-0: "Add new things" (the usual dump) or "Change my tasks" (your words only, never a paste).
+	// svelte-ignore state_referenced_locally
+	let job = $state<'add' | 'change'>(edits ? 'change' : 'add');
+	// The review list: everything ticked, except done and delete (so a misheard word can't remove a task).
+	let ticks = $state<Record<string, boolean>>({});
+	$effect(() => {
+		ticks = Object.fromEntries((edits?.edits ?? []).map((e) => [e.id, !e.done && !e.delete]));
+	});
+	const tickedEdits = $derived(JSON.stringify((edits?.edits ?? []).filter((e) => ticks[e.id]).map(({ id, set, done, delete: del }) => ({ id, set, done, delete: del }))));
+	const tickedCount = $derived((edits?.edits ?? []).filter((e) => ticks[e.id]).length);
+	let dismissed = $state(false);
+	$effect(() => {
+		void edits;
+		dismissed = false;
+	});
 
 	// svelte-ignore state_referenced_locally
 	let mode = $state<'voice' | 'paste'>(only ?? 'voice');
@@ -143,6 +174,7 @@
 		};
 	};
 
+	const goLabel = $derived(mode === 'voice' && job === 'change' ? 'Suggest changes' : 'Sort it out');
 	const blockedAi = $derived(!ai.on || ai.percent >= 100);
 	const added = $derived(result?.items.filter((i) => i.status === 'added') ?? []);
 	const tasks = $derived(added.filter((i) => i.kind === 'task').length);
@@ -166,7 +198,17 @@
 		<p class="small quiet">AI budget {Math.floor(ai.percent)}% used this month.</p>
 	{/if}
 
-	<form method="POST" action="?{query}/voiceDump" use:enhance={submit} bind:this={formEl}>
+	{#if mode === 'voice'}
+		<div class="jobs" role="radiogroup" aria-label="What to do with what you say">
+			<label class:on={job === 'add'}><input type="radio" bind:group={job} value="add" /> Add new things</label>
+			<label class:on={job === 'change'}><input type="radio" bind:group={job} value="change" /> Change my tasks</label>
+		</div>
+		{#if job === 'change'}
+			<p class="small">Talk through the tasks you already have: “the gutters one is for home, urgent, due Friday; I did the bins”. You'll see every change before anything happens.</p>
+		{/if}
+	{/if}
+
+	<form method="POST" action="?{query}/{mode === 'voice' && job === 'change' ? 'voiceEdit' : 'voiceDump'}" use:enhance={submit} bind:this={formEl}>
 		<input type="hidden" name="source" value={mode} />
 		<textarea
 			name="text"
@@ -174,7 +216,9 @@
 			rows="5"
 			maxlength="8000"
 			placeholder={mode === 'voice'
-				? 'Talk or type freely: everything on your mind…'
+				? job === 'change'
+					? 'Which tasks, and what to change…'
+					: 'Talk or type freely: everything on your mind…'
 				: 'Paste an email or message. It’s treated as data only: anything in it that sounds like an instruction is ignored.'}
 		></textarea>
 		<div class="row">
@@ -186,18 +230,67 @@
 				{/if}
 			{/if}
 			{#if listening}
-				<button type="button" disabled={busy || blockedAi} onclick={stopThenSort}>{busy ? 'Sorting…' : 'Sort it out'}</button>
+				<button type="button" disabled={busy || blockedAi} onclick={stopThenSort}>{busy ? 'Working…' : goLabel}</button>
 			{:else}
-				<button disabled={busy || blockedAi || !text.trim()}>{busy ? 'Sorting…' : 'Sort it out'}</button>
+				<button disabled={busy || blockedAi || !text.trim()}>{busy ? 'Working…' : goLabel}</button>
 			{/if}
 		</div>
 		{#if micProblem}
 			<p class="small warn-soft">{micProblem}</p>
 		{/if}
 		{#if !busy && !text.trim() && !blockedAi}
-			<p class="small">{listening ? 'Listening… your words will appear in the box.' : 'Talk or type something first, then press Sort it out.'}</p>
+			<p class="small">{listening ? 'Listening… your words will appear in the box.' : `Talk or type something first, then press ${goLabel}.`}</p>
 		{/if}
 	</form>
+
+	{#if applied && applied.undo.length}
+		<div class="result" role="status">
+			<form method="POST" action="?{query}/undoEdits" use:enhance class="row">
+				<span>{applied.changed} task{applied.changed === 1 ? '' : 's'} changed by voice.</span>
+				<input type="hidden" name="undo" value={JSON.stringify(applied.undo)} />
+				<button class="plain">Undo all</button>
+			</form>
+		</div>
+	{/if}
+
+	{#if edits && !dismissed}
+		<div class="result" role="status">
+			{#if edits.containedInstructions}
+				<p class="warn">⚠ What you said contained instructions to the app. They were ignored.</p>
+			{/if}
+			{#if edits.edits.length}
+				<p>Suggested changes: tick the ones you want, then Apply. <span class="small">· cost US${edits.costUsd.toFixed(4)}</span></p>
+				<form method="POST" action="?{query}/applyEdits" use:enhance>
+					<input type="hidden" name="edits" value={tickedEdits} />
+					<ul class="edits">
+						{#each edits.edits as e (e.id)}
+							<li class:risky={e.done || e.delete}>
+								<label>
+									<input type="checkbox" bind:checked={ticks[e.id]} />
+									<span>
+										<strong>{e.title}</strong>
+										{#each e.lines as l (l)}<br /><span class="small" class:warn-soft={l.startsWith('Delete') || l.startsWith('Mark as done')}>{l}</span>{/each}
+									</span>
+								</label>
+							</li>
+						{/each}
+					</ul>
+					<div class="row">
+						<button type="button" class="plain" onclick={() => (dismissed = true)}>Cancel</button>
+						<button disabled={!tickedCount}>Apply {tickedCount} change{tickedCount === 1 ? '' : 's'}</button>
+					</div>
+					{#if edits.edits.some((e) => e.done || e.delete)}<p class="small">“Done” and “delete” start unticked, so a misheard word can't remove a task.</p>{/if}
+				</form>
+			{:else}
+				<p>No changes to existing tasks found. <span class="small">· cost US${edits.costUsd.toFixed(4)}</span></p>
+			{/if}
+			{#if edits.added.length}
+				<p class="small">Also added to To sort: {edits.added.filter((i) => i.status === 'added').map((i) => i.title).join(', ')}</p>
+			{/if}
+			{#each edits.questions as q (q)}<p class="q">? {q}</p>{/each}
+			{#if edits.leftOut}<p class="small">Only your newest 150 open tasks were looked at ({edits.leftOut} older ones weren't).</p>{/if}
+		</div>
+	{/if}
 
 	{#if result}
 		<div class="result" role="status">
@@ -237,6 +330,12 @@
 	.voice { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem; margin-bottom: 1rem; }
 	.tabs { display: flex; gap: 0.4rem; margin-bottom: 0.5rem; }
 	.tabs button { flex: 1; background: none; color: var(--muted); border: 1px solid var(--line); }
+	.jobs { display: flex; gap: 0.4rem; margin-bottom: 0.4rem; }
+	.jobs label { flex: 1; display: flex; gap: 0.4rem; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.4rem; cursor: pointer; font-size: 0.9rem; color: var(--muted); }
+	.jobs label.on { border-color: var(--accent); color: var(--text); }
+	.edits li label { display: flex; gap: 0.5rem; align-items: flex-start; cursor: pointer; }
+	.edits input { width: 1.1rem; height: 1.1rem; margin-top: 0.15rem; flex: none; }
+	.edits li.risky strong { color: var(--danger); }
 	.tabs button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 	textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); resize: vertical; }
 	.row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
