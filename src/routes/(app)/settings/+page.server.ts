@@ -14,6 +14,8 @@ import { createGate } from '#lib/server/safety/gate.ts';
 import { confirmProposal, rejectProposal } from '#lib/server/safety/user-controls.ts';
 import { DATE } from '#lib/checks.ts';
 import { DAY_END_CHOICES, dayEndLabel, DEFAULT_DAY_END } from '#lib/days.ts';
+import { deleteIdea, loadIdeas } from '#lib/server/app-ideas.ts';
+import { formAction, formId } from '#lib/server/form-action.ts';
 
 const WORK_MODES = ['employee', 'self_employed', 'hybrid'] as const;
 const PAY_CYCLES = ['weekly', 'fortnightly', 'monthly'] as const;
@@ -22,7 +24,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
-	const [profile, safety, ai, usage, info, backup, categories, gconf, gconn, gprops] = await Promise.all([
+	const [profile, safety, ai, usage, info, backup, categories, gconf, gconn, gprops, ideas] = await Promise.all([
 		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at').maybeSingle(),
 		db.from('safety_settings').select('ai_paused').maybeSingle(),
 		budget(db),
@@ -32,7 +34,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		loadCategories(db),
 		googleConfig().catch(() => null),
 		getConnection(db),
-		db.from('proposals').select('id, action, params, confirmations_needed, confirmations_given').eq('agent', 'calendar').eq('status', 'pending').order('created_at', { ascending: false })
+		db.from('proposals').select('id, action, params, confirmations_needed, confirmations_given').eq('agent', 'calendar').eq('status', 'pending').order('created_at', { ascending: false }),
+		// Batch J-0: ideas for the app saved from Ask (an unreadable list shows as "couldn't load").
+		loadIdeas(db).catch(() => null)
 	]);
 	const byFeature = new Map<string, { calls: number; tokens: number; cost: number }>();
 	for (const c of usage.data ?? []) {
@@ -44,6 +48,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		email: locals.user.email ?? '',
 		backup,
 		categories,
+		ideas,
 		// Google Calendar (TEST account until the Gate). The key itself is never sent to the page.
 		google: {
 			setUp: !!gconf,
@@ -106,6 +111,9 @@ const gate = (locals: App.Locals) => createGate(locals.supabase, 'calendar');
 const gFail = (message: string) => fail(400, { message });
 
 export const actions: Actions = {
+	// Batch J-0: remove one saved app idea.
+	deleteIdea: formAction((db, f) => deleteIdea(db, formId(f))),
+
 	// ---- Google Calendar (batch C part 2) ----
 	googleList: async ({ locals }) => {
 		if (!locals.user) redirect(303, '/login');

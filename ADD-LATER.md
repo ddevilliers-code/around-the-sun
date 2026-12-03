@@ -339,7 +339,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
 ## Voice note, 3 Dec 2026 (voice anywhere)
 
-76. **Voice anywhere, linked to the AI** (Dave, 3 Dec 2026). A dictate button on every text box in the app (and in Settings), so anything can be voice-noted. Everything said goes to the AI, which decides what to do with it:
+76. *Part 1 built in batch J-0 (3 Dec 2026): the 🎤 on every text box (tidies your words or answers) and Ask on every screen (answers, things to do into the Dump, app ideas). **Part 2 (J-1) to come:** changing things in any section from Ask, as a tick list with Undo all, one section at a time, each with new permissions for Dave to approve.* **Voice anywhere, linked to the AI** (Dave, 3 Dec 2026). A dictate button on every text box in the app (and in Settings), so anything can be voice-noted. Everything said goes to the AI, which decides what to do with it:
     - **Plain words fill the box as said:** in the pantry, "tomatoes" just adds tomatoes.
     - **A question or request gets an answer:** "I wonder what kind of tomato would be ideal for this" fills the box with the AI's answer instead of the words.
     - **Change anything, from anywhere:** Dave wants it to be able to "edit the whole program", meaning change things anywhere in the app, not only the box it was said into.

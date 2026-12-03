@@ -18,8 +18,8 @@ import { sortDump, type DumpSource } from '#lib/server/ai/dump-sorter.ts';
 import { applyEdits, applySuggestions, readEditUndo, readTickedEdits, undoEdits } from '#lib/server/ai/apply.ts';
 import { suggestEdits } from '#lib/server/ai/task-editor.ts';
 import { loadTracker } from '#lib/server/load.ts';
+import { DAY_NAMES } from '#lib/days.ts';
 
-const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user) redirect(303, '/login');

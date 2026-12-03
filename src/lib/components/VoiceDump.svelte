@@ -22,12 +22,13 @@
 
 <script lang="ts">
 	// Voice dump (your own words) and Paste in (untrusted text, e.g. an email).
-	// Speech-to-text uses the phone or browser's own built-in recognition (free).
+	// Speech-to-text uses the phone or browser's own built-in recognition (free, src/lib/speech.ts).
 	// If it isn't available, the keyboard's microphone works in the same box.
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import { onMount } from 'svelte';
 	import { remember, remembered } from '#lib/device.ts';
+	import { makeListener, type Listener } from '#lib/speech.ts';
 
 	interface Props {
 		ai: { on: boolean; percent: number; resetsOn: string };
@@ -64,8 +65,7 @@
 	let listening = $state(false);
 	let canListen = $state(false);
 	let micProblem = $state('');
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	let recognition: any = null;
+	let recognition: Listener | null = null;
 	// What was in the box before this round of talking started.
 	let before = '';
 
@@ -83,39 +83,20 @@
 		const saved = remembered(DRAFT_KEY);
 		if (saved && !text) text = saved;
 		restored = true;
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const w = window as any;
-		const Rec = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-		if (!Rec) return;
-		canListen = true;
-		recognition = new Rec();
-		recognition.continuous = true;
-		// Show words as they're heard (not only once the phone marks them "final"),
-		// so the box fills while you talk and nothing is lost if "final" never comes.
-		recognition.interimResults = true;
-		recognition.lang = 'en-AU';
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		recognition.onresult = (e: any) => {
-			let heard = '';
-			for (let i = 0; i < e.results.length; i++) heard += `${e.results[i][0].transcript} `;
-			heard = heard.replace(/\s+/g, ' ').trim();
-			text = before && heard ? `${before} ${heard}` : before || heard;
-		};
-		recognition.onend = () => {
-			listening = false;
-			// "Sort it out" was pressed while recording: the last words have now arrived.
-			if (sendWhenStopped) sendNow();
-		};
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		recognition.onerror = (e: any) => {
-			listening = false;
-			if (sendWhenStopped) sendNow();
-			if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
-				micProblem = 'The microphone is blocked for this site. Allow it in your browser settings, or tap the microphone on your keyboard instead.';
-			} else if (e?.error === 'no-speech') {
-				micProblem = 'Didn’t hear anything. Try again, or use the microphone on your keyboard.';
+		// Built-in speech recognition, shared with the 🎤 on every box (src/lib/speech.ts).
+		recognition = makeListener({
+			heard: (w) => (text = before && w ? `${before} ${w}` : before || w),
+			ended: () => {
+				listening = false;
+				// "Sort it out" was pressed while recording: the last words have now arrived.
+				if (sendWhenStopped) sendNow();
+			},
+			problem: (m) => {
+				listening = false;
+				micProblem = m;
 			}
-		};
+		});
+		canListen = !!recognition;
 	});
 
 	function toggleListening() {
@@ -124,12 +105,7 @@
 		if (listening) recognition.stop();
 		else {
 			before = text.trim();
-			try {
-				recognition.start();
-				listening = true;
-			} catch {
-				micProblem = 'Couldn’t start listening. Tap the microphone on your keyboard instead.';
-			}
+			listening = recognition.start();
 		}
 	}
 
@@ -174,7 +150,8 @@
 	const questions = $derived(result?.items.filter((i) => i.question) ?? []);
 </script>
 
-<section class="voice">
+<!-- Has its own 🎤 and AI sorting, so the floating 🎤 (batch J-0) stays out of it. -->
+<section class="voice" data-no-voice>
 	{#if !only}
 	<div class="tabs" role="tablist">
 		<button type="button" role="tab" aria-selected={mode === 'voice'} class:on={mode === 'voice'} onclick={() => (mode = 'voice')}>🎤 Voice dump</button>

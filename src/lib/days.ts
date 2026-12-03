@@ -13,6 +13,9 @@ export function isValidTimeZone(tz: string): boolean {
 }
 
 /** The day ends at 3 am unless you change it in Settings (batch I-0, Dave's pick). */
+/** Full weekday names, Monday first (1 = Monday, as in recurrence.ts). */
+export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
 export const DEFAULT_DAY_END = '03:00';
 
 /** The choices in Settings: midnight to 5 am. */

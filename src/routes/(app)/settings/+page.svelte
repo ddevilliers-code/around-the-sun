@@ -27,6 +27,18 @@
 	};
 	const label = (f: string) => f.replace(/_/g, ' ');
 	let askLogOut = $state(false);
+
+	// Batch J-0: copy every app idea at once, to paste into a chat about building them.
+	let ideasCopied = $state(false);
+	async function copyIdeas() {
+		const text = (data.ideas ?? []).map((i) => `- ${i.text}${i.screen ? ` (from ${i.screen})` : ''}`).join('\n');
+		try {
+			await navigator.clipboard.writeText(text);
+			ideasCopied = true;
+		} catch {
+			ideasCopied = false;
+		}
+	}
 </script>
 
 <main>
@@ -97,6 +109,28 @@
 			<label>Dislikes <textarea name="food_dislikes" rows="2" maxlength="1000" placeholder="e.g. mushrooms, coriander">{data.settings.food_dislikes}</textarea></label>
 			<div><button>Save</button></div>
 		</form>
+	</Fold>
+
+	<Fold key="settings-app-ideas" title="App ideas">
+		<p class="small">Ideas for the app you saved from <strong>Ask</strong> (🎤 at the bottom right). The app never changes itself: copy them into a chat to get them built.</p>
+		{#if data.ideas === null}
+			<p class="warn">Couldn’t load your ideas just now. Nothing is lost; try again in a moment.</p>
+		{:else if !data.ideas.length}
+			<p class="small">None yet. Try Ask: “make the save button bigger”.</p>
+		{:else}
+			<ul class="ideas">
+				{#each data.ideas as idea (idea.id)}
+					<li>
+						<span>{idea.text}{#if idea.screen}<span class="small"> · {idea.screen}</span>{/if}</span>
+						<form method="POST" action="?/deleteIdea" use:enhance={keepForm}>
+							<input type="hidden" name="id" value={idea.id} />
+							<button class="plain-x" aria-label="Remove this idea">×</button>
+						</form>
+					</li>
+				{/each}
+			</ul>
+			<button type="button" onclick={copyIdeas}>{ideasCopied ? 'Copied' : 'Copy all'}</button>
+		{/if}
 	</Fold>
 
 	<Fold key="settings-backups" title="Backups">
@@ -257,6 +291,9 @@
 	.cats li.off span { color: var(--muted); }
 	.cats .toggle { font: inherit; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--accent); color: var(--on-accent); cursor: pointer; min-width: 4.5rem; }
 	.cats li.off .toggle { background: none; color: var(--muted); }
+	.ideas { list-style: none; padding: 0; margin: 0 0 0.6rem; }
+	.ideas li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+	.plain-x { background: none; border: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; min-width: 2rem; min-height: 2rem; }
 	.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); }
 	.google { display: grid; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 	.google h3 { margin: 0; font-size: 0.95rem; }

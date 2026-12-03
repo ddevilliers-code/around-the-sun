@@ -27,6 +27,9 @@ How the code is kept simple enough for a person to read and change.
 | A bigger tap area for a small button, without changing its look | `class="hit"` (`src/lib/theme.css`) |
 | The Repeats wheel's choices | `src/lib/recurrence.ts` (`TASK_REPEAT_CHOICES`) |
 | "3 am" / "midnight" for the day-end time | `src/lib/days.ts` (`dayEndLabel`) |
+| Weekday names ("Monday"…) | `src/lib/days.ts` (`DAY_NAMES`) |
+| Listening with the phone's own speech recognition | `src/lib/speech.ts` (`makeListener`) |
+| Keeping the floating 🎤 out of a box or panel | `data-no-voice` on it (`VoiceAnywhere.svelte`) |
 | The app's sections (the section wheel) | `src/lib/sections.ts` |
 | Adding days, days between two dates, start of the week | `src/lib/recurrence.ts` |
 | "Tue, 3 Dec" style dates | `src/lib/days.ts` (`shortDate`) |
@@ -107,6 +110,31 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 
 ### Considered, not done
 - **Button and label styles** are written out per screen (`.primary`, `.quiet`, `.small`). Moving them into shared styles is a front-end pass of its own, and could subtly change how screens look, so it needs care and a click-through.
+
+## Pass 4: 3 Dec 2026 (after batch J-0: voice anywhere, part 1)
+
+### Found
+- **Listening code** (start, stop, words as heard, microphone problems) was about to exist three times: the voice dump, the new 🎤 and Ask.
+- **Weekday names** ("Monday"…) were written in the Plan page's server code, and the new voice code needed them too.
+- **The voice dump's box** would have shown the new floating 🎤 on top of its own Talk button.
+
+### Done (no change in behaviour)
+- **`src/lib/speech.ts`:** one listening helper, used by the voice dump, the 🎤 and Ask. Its messages are the same as before.
+- **`DAY_NAMES`** in `days.ts`, used by Plan and the voice door.
+- **The voice dump is marked `data-no-voice`,** so it keeps only its own Talk button.
+- **Checks:**
+  - the type check (no errors, no warnings) and the build
+  - the voice, look and backup tests (37)
+  - in the browser: the voice dump still listens and fills its box
+  - the full suite before this pass (in one go, about 16 minutes: 450 passed, 1 skipped, and 1 look-rule failure, the round 🎤, fixed and re-run)
+
+### Considered, not done
+- **Bottom sheets:** Ask and the section wheel each style their own sheet and dimmed backdrop. One shared style would be tidier; it's small, and both look right now.
+- **The Settings actions:** still waiting on your OK (pass 3), as most are safety code.
+
+### Noticed, not changed (your call)
+- **The section button on Settings and Safety says "Today",** because those pages aren't sections in the wheel. It has always done that.
+- **The floating 🎤 sits inside the right end of full-width boxes** on a phone, over the last few letters of long text while you're in that box. It moves away when you leave the box.
 
 ## Pass 3: 3 Dec 2026 (after batch I-0: daily-use polish)
 

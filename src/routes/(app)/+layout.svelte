@@ -2,6 +2,8 @@
 	import { page, updated } from '$app/state';
 	import TimerBar from '#lib/components/TimerBar.svelte';
 	import SectionWheel from '#lib/components/SectionWheel.svelte';
+	import VoiceAnywhere from '#lib/components/VoiceAnywhere.svelte';
+	import AskPanel from '#lib/components/AskPanel.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -35,6 +37,9 @@
 </div>
 
 <SectionWheel toSortCount={data.toSortCount} />
+<!-- Batch J-0: voice anywhere. A 🎤 beside any text box, and Ask on every screen. -->
+<AskPanel />
+<VoiceAnywhere />
 
 <style>
 	header {

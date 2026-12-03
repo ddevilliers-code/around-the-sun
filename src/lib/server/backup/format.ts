@@ -51,7 +51,9 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	{ name: 'recipes', owner: 'user_id' },
 	{ name: 'recipe_ingredients', owner: 'user_id' },
 	{ name: 'workout_targets', owner: 'user_id', key: ['user_id', 'type'] },
-	{ name: 'workouts', owner: 'user_id' }
+	{ name: 'workouts', owner: 'user_id' },
+	// Batch J-0: app ideas saved from the Ask panel.
+	{ name: 'app_ideas', owner: 'user_id' }
 ]);
 
 /**

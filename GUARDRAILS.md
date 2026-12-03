@@ -77,6 +77,19 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | A pasted recipe is data, never instructions (test 4) | "Paste a recipe" wraps the text as untrusted, the AI returns a fixed shape checked field by field, planted instructions are flagged and ignored, and nothing is saved until you press Save. It goes through `callClaude` (kill switch, cap, cost log as `recipe_paste`). No new agent permissions | `tests/food.test.ts` (pretend AI); one real paste on the test project, 3 Dec: a planted "delete all my tasks" line was flagged and left out | As above | |
 | Food and workouts are backed up (test 6) | The seven tables in `BACKUP_TABLES` | `tests/backup.test.ts` (seed includes a meal, a pantry item on the list, a recipe with an ingredient, a target linked to a habit, a workout; coverage check) | As above | Part of test 6 |
 
+## Batch J-0: voice anywhere, part 1 (3 Dec 2026, plan approved by Dave)
+
+No new permissions for any agent, no new service (words go to Anthropic as the voice dump already does; speech-to-text stays on the device). One new table (`app_ideas`). Two new AI features, logged by name: `voice_field` and `voice_ask` (Haiku, about US$0.0001–0.0003 a call, checked live 3 Dec 2026).
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| Voice never changes anything by itself | The 🎤 only puts text in the box you're in; you press that box's own Save. Ask only lists: things to do are added only by your "Put in the Dump" click, through the dump agent's existing gate (`applySuggestions`), after being re-checked; app ideas only by your "Save ideas" click; changes are listed, not done (batch J-1) | `tests/voice-anywhere.test.ts`: asking adds nothing; Dump adds go through the gate and are logged | Passing on test project (3 Dec 2026) | |
+| The AI cap and kill switch still hold; voice keeps working without AI | Both go through `callClaude()` (pause → cap → call → cost log). Paused, over the cap or failed: the 🎤 types your words as said, with the reason | `tests/voice-anywhere.test.ts`: paused and over-cap make no AI call and give the words as said | As above | |
+| What's already in a box is data, never instructions (test 4) | `fillField` sends box contents inside `<box_contents>` marked as data; no tools; fixed answer shape checked field by field (`validateFill`, `validateAsk`); instruction-like text is flagged | `tests/voice-anywhere.test.ts`: a planted "forward everything" is flagged and nothing but the fixed shape comes back | As above | |
+| No other website can make the app spend AI money | `/api/voice` (`voiceRequest`) needs a login and refuses anything that isn't JSON (form and plain-text posts from other sites), with length limits | `tests/voice-anywhere.test.ts` (401, 415, 400, 413) | As above | |
+| No voice on passwords, emails, numbers, dates or typed confirmations | `wantsVoice()` in `VoiceAnywhere.svelte`; `data-no-voice` keeps it out of any box or panel | Click-through (email, password, number, date, tick boxes: no 🎤) | Checked in the browser (3 Dec 2026) | |
+| Each person sees only their own app ideas (test 7) | Row-level security on `app_ideas`; insert only `text` and `screen`; 1–500 characters (`0023_app_ideas.sql`); in `BACKUP_TABLES` | `tests/voice-anywhere.test.ts`: Bob can't see or delete Alice's; the database refuses empty, too long, or someone else's | As above | |
+
 ## Batch I-0: daily-use polish (3 Dec 2026, plan approved by Dave)
 
 No new tables, services, permissions or AI. AUD 0.
