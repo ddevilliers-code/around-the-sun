@@ -82,10 +82,9 @@ As of 3 Dec 2026, afternoon Adelaide time (after batch I-0, built in the "Build 
 
 ### Checks
 
-- **Type check:** `npm run check` gives 0 errors and 0 warnings (1 Dec 2026).
-- **Test suite:** **340 passed, 1 skipped, 1 failed** (1 Dec 2026, about 16:15, after batch E-0).
-  - The one failure is `batch-e0`'s "the TEST project has had every update run".
-  - It fails until Dave runs `0018` on the test project, then it passes.
+- **Type check:** `npm run check` gives 0 errors and 0 warnings (3 Dec 2026).
+- **Test suite:** **434 passed, 1 skipped** (the live AI test, on purpose), in one go, about 15 minutes (3 Dec 2026, after batch I-0, with `0022` on the test project).
+  - `batch-e0`'s "the TEST project has had every update run" fails whenever a new migration isn't run on the test project yet.
   - Details in §11.
 
 ### Work by other chats on 1 Dec (committed locally by that chat)
@@ -177,7 +176,7 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
    - **Safety page (70):** practice buttons folded under "Practice (for testing)", closed by default.
    - **Starter habits (71):** `ownHabitFor()` in `habit-library.ts`: a habit you made with the same name (and the same routine for "Brush teeth") shows as "on · yours", and switching the starter switches yours. Nothing new is stored and no permission changed.
    - **Database (`0022_repeats_day_end.sql`):** `tasks.repeat_every` (1–365), `repeat_unit`, `repeat_after_done`, all three set together only on `repeat_kind = 'every'` (`tasks_repeat_every_complete`); the repeat-kind check renamed `tasks_repeat_kind_ok`; `tick_task()` copies the three; `profiles.day_ends_at` (00:00–05:00); `app_db_version()` → 22, `DB_VERSION` = 22. New columns only, so no backup list change.
-   - **Tests:** `tests/polish.test.ts` (30), including a habit ticked at 12:30 am (fake clock) landing on the day before.
+   - **Tests:** `tests/polish.test.ts` (31), including a habit ticked at 12:30 am (fake clock) landing on the day before.
    - **Dave's steps:** 1. Run `0022` on `around-the-sun` (the real project; test is done). 2. `git push`, then tap "Update ready". 3. Set the prescription task to Custom: every 47 days, after I tick it.
 
 0a. **Batch H-0: Food, Workouts and the section wheel (3 Dec 2026, plan approved by Dave). Pushed 3 Dec (`9ffc654`).**
