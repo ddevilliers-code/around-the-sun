@@ -1,7 +1,7 @@
 // Everything the Today and Habits screens can do with habits.
 // The person's own manual edits; row-level security limits them to their own habits.
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { findLibraryHabit, isRoutine, ROUTINES } from '../habit-library.ts';
+import { findLibraryHabit, isRoutine, ownHabitFor, ROUTINES } from '../habit-library.ts';
 import { habitDueOn, weekStart, type HabitRepeat } from '../recurrence.ts';
 import { todayFor } from './tasks.ts';
 import type { Tracker } from './load.ts';
@@ -153,13 +153,20 @@ export async function setHabitActive(supabase: SupabaseClient, id: string, activ
 	return ok(active ? `“${data[0].name}” is back on.` : `“${data[0].name}” is off. Its history is kept.`);
 }
 
-/** Switches a starter-library habit on (adding it the first time) or off. */
+/**
+ * Switches a starter-library habit on (adding it the first time) or off.
+ * If you already made the same habit yourself (e.g. your own "Workout"), that one is
+ * switched on or off instead, so you never end up with two (batch I-0).
+ */
 export async function setLibraryHabit(supabase: SupabaseClient, key: string, on: boolean): Promise<Result> {
 	const item = findLibraryHabit(key);
 	if (!item) return no('Not in the starter list.');
 
 	const existing = await supabase.from('habits').select('id').eq('library_key', key).maybeSingle();
 	if (existing.data) return setHabitActive(supabase, existing.data.id, on);
+	const mine = await supabase.from('habits').select('id, name, routine, library_key, active').is('library_key', null);
+	const own = ownHabitFor(item, mine.data ?? []);
+	if (own) return setHabitActive(supabase, own.id, on);
 	if (!on) return ok('Already off.');
 
 	const cat = await supabase.from('categories').select('id').eq('name', item.category).maybeSingle();

@@ -55,7 +55,7 @@
 	.fold { margin-top: 1.25rem; }
 	.head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
 	h2 { margin: 0 0 0.4rem; }
-	h2 button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: left; text-transform: inherit; letter-spacing: inherit; }
+	h2 button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: left; text-transform: inherit; letter-spacing: inherit; min-height: 2rem; }
 	.arrow { display: inline-block; width: 1.1em; color: var(--muted); }
 	.note { margin-left: 0.4rem; color: var(--muted); font-weight: 400; }
 </style>

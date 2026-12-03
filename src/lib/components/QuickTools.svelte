@@ -13,7 +13,7 @@
 	import DateRepeat from './DateRepeat.svelte';
 
 	interface Props {
-		task: { id: string; title: string; rank: string | null; category_id: string | null; due_date: string | null; estimate_minutes?: number | null; repeat_kind?: string | null; repeat_days?: number[] | null };
+		task: { id: string; title: string; rank: string | null; category_id: string | null; due_date: string | null; estimate_minutes?: number | null; repeat_kind?: string | null; repeat_days?: number[] | null; repeat_every?: number | null; repeat_unit?: string | null; repeat_after_done?: boolean | null };
 		categories: Category[];
 		used?: { category_id: string | null }[];
 		query?: string;
@@ -55,7 +55,7 @@
 		{#if open === 'cat'}
 			<CategoryPicker key="{task.id}-q" {categories} {used} selected={task.category_id} autoSubmit />
 		{:else if open === 'date'}
-			<DateRepeat due={task.due_date} repeatKind={task.repeat_kind} repeatDays={task.repeat_days} />
+			<DateRepeat due={task.due_date} repeatKind={task.repeat_kind} repeatDays={task.repeat_days} custom={task} />
 			<button>Save</button>
 		{:else}
 			<WheelPicker name="estimate_minutes" mode="duration" value={mins} label="Time needed" />
@@ -75,6 +75,7 @@
 	.tools button.bin { color: var(--danger); }
 	.tools button[aria-expanded='true'] { background: var(--line); color: var(--text); }
 	@media (min-width: 900px) { .tools button { min-width: 2.3rem; height: 2.4rem; } }
+	@media (max-width: 600px) { .tools button { min-width: 2rem; height: 2rem; } }
 	.tools small { font-size: 0.68rem; font-variant-numeric: tabular-nums; }
 	.pop { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0 0.2rem; }
 	.pop > button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }

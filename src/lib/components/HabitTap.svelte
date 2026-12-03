@@ -29,7 +29,7 @@
 <style>
 	.tap { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; width: 4.2rem; }
 	.box {
-		position: relative; width: 1.9rem; height: 1.9rem; padding: 0; overflow: hidden; cursor: pointer;
+		position: relative; width: 2rem; height: 2rem; padding: 0; overflow: hidden; cursor: pointer;
 		border: 2px solid var(--muted); border-radius: var(--radius); background: none;
 	}
 	.box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

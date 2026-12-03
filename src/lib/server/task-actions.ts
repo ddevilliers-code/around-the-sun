@@ -27,6 +27,9 @@ export const taskActions = {
 			due_date: optional(f, 'due_date'),
 			repeat_kind: optional(f, 'repeat_kind'),
 			repeat_days: f.getAll('repeat_days'),
+			repeat_every: optional(f, 'repeat_every'),
+			repeat_unit: optional(f, 'repeat_unit'),
+			repeat_from: optional(f, 'repeat_from'),
 			estimate_minutes: optional(f, 'estimate_minutes'),
 			goal_id: optional(f, 'goal_id'),
 			quantity: optional(f, 'quantity')

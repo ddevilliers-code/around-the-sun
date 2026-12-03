@@ -60,5 +60,6 @@
 		border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer; flex: none;
 	}
 	.flag.guess { opacity: 0.55; }
+	@media (max-width: 600px) { .flag { width: 2rem; height: 2rem; } }
 	.flag:focus-visible { outline: 2px solid var(--accent); }
 </style>

@@ -2,9 +2,9 @@
 // These are the person's own manual edits (not an AI helper), so they don't go
 // through the agent gate. Row-level security still limits them to their own tasks.
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { DEFAULT_TIME_ZONE, shortDate, todayIn } from '../days.ts';
+import { DEFAULT_DAY_END, DEFAULT_TIME_ZONE, shortDate, todayIn } from '../days.ts';
 import { isRank } from '../ranking.ts';
-import { addDays, isTaskRepeat, nextTaskDate, repeatDates, type TaskRepeat } from '../recurrence.ts';
+import { addDays, customOf, isRepeatUnit, isTaskRepeat, nextTaskDate, repeatDates, REPEAT_UNITS, type TaskRepeat } from '../recurrence.ts';
 import { RANKS } from '../ranking.ts';
 import { stopIfTiming } from './timers.ts';
 import type { Tracker } from './load.ts';
@@ -25,6 +25,10 @@ export interface Task {
 	repeat_kind: TaskRepeat | null;
 	repeat_days: number[] | null;
 	repeat_anchor: string | null;
+	/** A custom repeat (batch I-0): every N days/weeks/months, after the tick or on a fixed schedule. */
+	repeat_every: number | null;
+	repeat_unit: string | null;
+	repeat_after_done: boolean | null;
 	estimate_minutes: number | null;
 	goal_id: string | null;
 	quantity: number | null;
@@ -48,17 +52,20 @@ export interface AiSuggestion {
 }
 
 export const TASK_COLUMNS =
-	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source, day_order, block_id';
+	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, repeat_every, repeat_unit, repeat_after_done, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source, day_order, block_id';
 
 export function cleanTitle(raw: unknown): string | null {
 	const t = String(raw ?? '').trim().replace(/\s+/g, ' ');
 	return t.length >= 1 && t.length <= 200 ? t : null;
 }
 
-/** The person's "today", using their saved time zone. */
+/**
+ * The person's "today", using their saved time zone and when their day ends (3 am unless
+ * changed: at 12:40 am it's still yesterday). The whole app asks this one function.
+ */
 export async function todayFor(supabase: SupabaseClient): Promise<string> {
-	const { data } = await supabase.from('profiles').select('time_zone').maybeSingle();
-	return todayIn(data?.time_zone ?? DEFAULT_TIME_ZONE);
+	const { data } = await supabase.from('profiles').select('time_zone, day_ends_at').maybeSingle();
+	return todayIn(data?.time_zone ?? DEFAULT_TIME_ZONE, new Date(), data?.day_ends_at ?? DEFAULT_DAY_END);
 }
 
 export async function capture(supabase: SupabaseClient, rawTitle: unknown, rawDue?: unknown): Promise<Result> {
@@ -86,13 +93,17 @@ export async function updateTask(
 		due_date?: unknown;
 		repeat_kind?: unknown;
 		repeat_days?: unknown[];
+		/** Custom repeats only: how many, the unit, and "after" (after I tick it) or "fixed". */
+		repeat_every?: unknown;
+		repeat_unit?: unknown;
+		repeat_from?: unknown;
 		estimate_minutes?: unknown;
 		goal_id?: unknown;
 		quantity?: unknown;
 	}
 ): Promise<Result> {
 	if (!UUID.test(id)) return no('Task not found.');
-	const changes: Record<string, string | number | number[] | null> = {};
+	const changes: Record<string, string | number | number[] | boolean | null> = {};
 
 	if (fields.title !== undefined) {
 		const title = cleanTitle(fields.title);
@@ -141,14 +152,25 @@ export async function updateTask(
 	}
 	if (fields.repeat_kind !== undefined) {
 		const kind = String(fields.repeat_kind);
+		const noCustom = { repeat_every: null, repeat_unit: null, repeat_after_done: null };
 		if (!kind) {
-			Object.assign(changes, { repeat_kind: null, repeat_days: null, repeat_anchor: null });
+			Object.assign(changes, { repeat_kind: null, repeat_days: null, repeat_anchor: null }, noCustom);
 		} else {
 			if (!isTaskRepeat(kind)) return no('Pick how often it repeats.');
 			let days: number[] | null = null;
 			if (kind === 'days') {
 				days = [...new Set((fields.repeat_days ?? []).map(Number))].filter((d) => d >= 1 && d <= 7).sort();
 				if (days.length === 0) return no('Pick at least one day for it to repeat on.');
+			}
+			if (kind === 'every') {
+				const unit = String(fields.repeat_unit ?? '');
+				if (!isRepeatUnit(unit)) return no('Pick days, weeks or months.');
+				const max = REPEAT_UNITS.find((u) => u.value === unit)?.max ?? 365;
+				const every = Number(String(fields.repeat_every ?? '').trim());
+				if (!Number.isInteger(every) || every < 1 || every > max) return no(`How often must be 1 to ${max} ${unit}s.`);
+				Object.assign(changes, { repeat_every: every, repeat_unit: unit, repeat_after_done: fields.repeat_from !== 'fixed' });
+			} else {
+				Object.assign(changes, noCustom);
 			}
 			// A repeat counts from the due date. No due date yet? It starts today.
 			let due = (changes.due_date as string | null | undefined) ?? undefined;
@@ -296,7 +318,7 @@ export async function tick(supabase: SupabaseClient, id: string): Promise<Result
 	if (!UUID.test(id)) return no('Task not found.');
 	const [today, found] = await Promise.all([
 		todayFor(supabase),
-		supabase.from('tasks').select('due_date, repeat_kind, repeat_days, repeat_anchor').eq('id', id).maybeSingle()
+		supabase.from('tasks').select('due_date, repeat_kind, repeat_days, repeat_anchor, repeat_every, repeat_unit, repeat_after_done').eq('id', id).maybeSingle()
 	]);
 	const t = found.data;
 	if (!t) return no('Task not found.');
@@ -304,7 +326,7 @@ export async function tick(supabase: SupabaseClient, id: string): Promise<Result
 	let next: string | null = null;
 	if (t.repeat_kind && isTaskRepeat(t.repeat_kind)) {
 		const anchor = t.repeat_anchor ?? t.due_date ?? today;
-		next = nextTaskDate(t.repeat_kind, anchor, t.due_date ?? today, today, t.repeat_days ?? []);
+		next = nextTaskDate(t.repeat_kind, anchor, t.due_date ?? today, today, t.repeat_days ?? [], customOf(t));
 	}
 	const { error } = await supabase.rpc('tick_task', { p_id: id, p_next_due: next });
 	if (error) return no('Task not found.');
@@ -393,7 +415,8 @@ export async function calendarTasks(supabase: SupabaseClient, from: string, to: 
 	for (const t of due.data ?? []) add(t, t.due_date as string, 'due');
 	for (const t of planned.data ?? []) if (t.planned_for) add(t, t.planned_for, 'planned');
 	for (const t of repeating.data ?? []) {
-		for (const d of repeatDates(t.repeat_kind as TaskRepeat, t.repeat_anchor ?? (t.due_date as string), t.due_date as string, from, to, t.repeat_days ?? [])) add(t, d, 'repeat');
+		const anchor = t.repeat_anchor ?? (t.due_date as string);
+		for (const d of repeatDates(t.repeat_kind as TaskRepeat, anchor, t.due_date as string, from, to, t.repeat_days ?? [], 60, customOf(t))) add(t, d, 'repeat');
 	}
 	return out.sort((a, b) => a.day.localeCompare(b.day) || a.kind.localeCompare(b.kind));
 }

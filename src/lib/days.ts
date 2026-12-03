@@ -1,4 +1,5 @@
 // Working out "today" where the person lives, not where the server is.
+import { addDays } from './recurrence.ts';
 
 export const DEFAULT_TIME_ZONE = 'Australia/Adelaide';
 
@@ -11,17 +12,31 @@ export function isValidTimeZone(tz: string): boolean {
 	}
 }
 
-/** The date (YYYY-MM-DD) it is right now in the given time zone. */
-export function todayIn(timeZone: string, now: Date = new Date()): string {
+/** The day ends at 3 am unless you change it in Settings (batch I-0, Dave's pick). */
+export const DEFAULT_DAY_END = '03:00';
+
+/** The choices in Settings: midnight to 5 am. */
+export const DAY_END_CHOICES = ['00:00', '01:00', '02:00', '03:00', '04:00', '05:00'];
+
+/**
+ * The date (YYYY-MM-DD) it is right now in the given time zone. Before `dayEndsAt`
+ * ("03:00" = 3 am) it's still the day before: at 12:40 am you're still in yesterday,
+ * so a late habit tick or a late review counts for the day you haven't slept on yet.
+ */
+export function todayIn(timeZone: string, now: Date = new Date(), dayEndsAt = '00:00'): string {
 	const tz = isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE;
 	const parts = new Intl.DateTimeFormat('en-AU', {
 		timeZone: tz,
 		year: 'numeric',
 		month: '2-digit',
-		day: '2-digit'
+		day: '2-digit',
+		hour: '2-digit',
+		minute: '2-digit',
+		hourCycle: 'h23'
 	}).formatToParts(now);
 	const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-	return `${get('year')}-${get('month')}-${get('day')}`;
+	const date = `${get('year')}-${get('month')}-${get('day')}`;
+	return `${get('hour')}:${get('minute')}` < dayEndsAt.slice(0, 5) ? addDays(date, -1) : date;
 }
 
 /** Friendly date like "Sat 28 Nov", with the year added when it isn't this year ("Sun 28 Nov 2027"). */

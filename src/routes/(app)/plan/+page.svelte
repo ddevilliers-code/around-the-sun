@@ -112,6 +112,26 @@
 	}
 	const sortLabel = $derived(DUMP_SORTS.find((x) => x.value === sortBy)?.short ?? '');
 
+	// On a phone (under 600px) one side shows at a time: the Day | Dump switch (batch I-0).
+	// Remembered on this device. iPad and computer show both side by side, as before.
+	const SIDE_KEY = 'plan-side';
+	let side = $state<'day' | 'dump'>('day');
+	onMount(() => {
+		try {
+			if (localStorage.getItem(SIDE_KEY) === 'dump') side = 'dump';
+		} catch {
+			// storage unavailable: start on the day
+		}
+	});
+	function showSide(which: 'day' | 'dump') {
+		side = which;
+		try {
+			localStorage.setItem(SIDE_KEY, which);
+		} catch {
+			// storage unavailable: still switched for now
+		}
+	}
+
 	// Ticked or deleted from the Dump: gone straight away while saving.
 	let hidden = $state<Record<string, true>>({});
 	const dumpList = $derived<T[]>(
@@ -235,7 +255,7 @@
 				</form>
 				<form method="POST" action={act('tick')} use:enhance={hide(t.id)} class="tickbox">
 					<input type="hidden" name="id" value={t.id} />
-					<button title="Tick done" aria-label="Tick done: {t.title}"></button>
+					<button class="hit" title="Tick done" aria-label="Tick done: {t.title}"></button>
 				</form>
 				<div class="text">
 					<span class="title">{t.title}</span>
@@ -289,7 +309,14 @@
 		</div>
 	{/if}
 
-	<div class="columns">
+	<div class="sides" role="group" aria-label="Show the day or the Dump">
+		<button type="button" class:on={side === 'day'} aria-pressed={side === 'day'} onclick={() => showSide('day')}>Day · {dayList.length}</button>
+		<button type="button" class:on={side === 'dump'} aria-pressed={side === 'dump'} onclick={() => showSide('dump')}>
+			Dump{#if data.unsorted.length} · <span class="to-sort">{data.unsorted.length} to sort</span>{:else} · {dumpList.length}{/if}
+		</button>
+	</div>
+
+	<div class="columns" data-side={side}>
 		<!-- LEFT: the day -->
 		<section class="day" aria-label="The day">
 			<details class="awake" bind:open={awakeOpen}>
@@ -364,7 +391,7 @@
 					>
 						<div class="day-line">
 							{#if plain}
-								<button type="button" class="handle" use:dragHandle={drag(t.id)} onkeydown={(e) => keyMove(e, t.id)} title="Drag to put in order (or use the arrow keys)" aria-label="Move up or down: {t.title}">⠿</button>
+								<button type="button" class="handle hit" use:dragHandle={drag(t.id)} onkeydown={(e) => keyMove(e, t.id)} title="Drag to put in order (or use the arrow keys)" aria-label="Move up or down: {t.title}">⠿</button>
 							{/if}
 							<div class="title">{isFrog(t) ? '🐸 ' : isLittle(t) ? '🐸 little · ' : ''}{t.title}</div>
 						</div>
@@ -487,6 +514,18 @@
 	.switch a { flex: 1; text-align: center; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); color: inherit; text-decoration: none; font-size: 0.9rem; }
 	.switch a[aria-current='page'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 	.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+	/* The Day | Dump switch: only on a phone. */
+	.sides { display: none; }
+	@media (max-width: 600px) {
+		.sides { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); margin-bottom: 0.75rem; }
+		.sides button { min-height: 40px; background: none; color: var(--muted); border-radius: 0; font-size: 0.9rem; }
+		.sides button + button { border-left: 1px solid var(--line); }
+		.sides button.on { background: var(--accent); color: var(--on-accent); }
+		.sides .to-sort { color: inherit; font-weight: 700; }
+		.columns { grid-template-columns: minmax(0, 1fr); }
+		.columns[data-side='day'] .dump, .columns[data-side='dump'] .day { display: none; }
+		.columns .day { border-right: none; padding-right: 0; }
+	}
 	section { min-width: 0; }
 	.day { border-right: 1px solid var(--line); padding-right: 0.75rem; }
 	h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
@@ -576,4 +615,9 @@
 	.estimate { font-style: italic; color: var(--hot-text); }
 	.confirm { margin-top: 0.75rem; width: 100%; padding: 0.6rem; font-size: 0.95rem; }
 	.confirmed { color: var(--accent-text); font-weight: 600; }
+	/* Easy to hit on a phone (batch I-0): at least 32px. */
+	@media (max-width: 600px) {
+		.btns button, .bump button { min-width: 2rem; min-height: 2rem; }
+		button.x { min-width: 2rem; min-height: 2rem; }
+	}
 </style>

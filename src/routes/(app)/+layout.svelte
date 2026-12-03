@@ -15,7 +15,7 @@
 			{#if data.backup.state === 'problem'}<span class="dot" title={data.backup.detail} aria-label={data.backup.detail}></span>{/if}Settings
 		</a>
 		<a href="/safety" aria-current={page.url.pathname === '/safety' ? 'page' : undefined}>Safety</a>
-		<form method="POST" action="/logout"><button class="link">Log out</button></form>
+		<!-- Log out lives at the bottom of Settings now, with a "Log out?" check (batch I-0). -->
 	</nav>
 </header>
 
@@ -43,10 +43,10 @@
 		padding-top: max(0.75rem, env(safe-area-inset-top));
 	}
 	.name { font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8rem; white-space: nowrap; }
-	.small-links { display: flex; gap: 0.7rem; align-items: center; font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; }
-	.small-links a, .link { color: var(--muted); text-decoration: none; }
+	.small-links { display: flex; gap: 0.25rem; align-items: center; font-family: var(--font-mono); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+	/* Easy to hit with a thumb: at least 36px tall (batch I-0). */
+	.small-links a { color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 0.5rem; }
 	.small-links a[aria-current='page'] { color: var(--accent-text); }
-	.link { font: inherit; font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; background: none; border: none; padding: 0; cursor: pointer; white-space: nowrap; }
 	.content { padding-bottom: 5.5rem; }
 	.strip {
 		display: block; box-sizing: border-box; width: calc(100% - 2.5rem); max-width: 69.5rem; margin: 0 auto 0.5rem;

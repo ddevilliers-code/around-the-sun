@@ -37,7 +37,7 @@
 		<form method="POST" action={act(done ? 'untickBlock' : 'tickBlock')} use:enhance={ticking}>
 			<input type="hidden" name="id" value={block.id} />
 			<button
-				class="tick"
+				class="tick hit"
 				title={done ? 'Not done' : unticked ? `Done (${unticked} not ticked inside go back to the Dump)` : 'Done'}
 				aria-label="{done ? 'Untick' : 'Tick done'}: {block.title}">{done ? '✓' : ''}</button
 			>
@@ -73,7 +73,7 @@
 				<li class:done={!!t.done_at}>
 					<form method="POST" action={act('tick')} use:enhance={quiet}>
 						<input type="hidden" name="id" value={t.id} />
-						<button class="tick small" disabled={!!t.done_at} aria-label="Tick done: {t.title}">{t.done_at ? '✓' : ''}</button>
+						<button class="tick small hit" disabled={!!t.done_at} aria-label="Tick done: {t.title}">{t.done_at ? '✓' : ''}</button>
 					</form>
 					<span class="t">{t.title}</span>
 					{#if !t.done_at}
@@ -100,6 +100,7 @@
 	.icons button { display: grid; place-items: center; width: 1.6rem; height: 1.8rem; padding: 0; border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer; }
 	.icons button.bin { color: var(--danger); }
 	.icons button[aria-expanded='true'] { background: var(--line); color: var(--text); }
+	@media (max-width: 600px) { .icons button { width: 2rem; height: 2rem; } }
 	.tick { width: 1.3rem; height: 1.3rem; padding: 0; border-radius: 0; border: 2px solid var(--muted); background: none; color: var(--accent-text); font-weight: 700; cursor: pointer; }
 	.tick.small { width: 1.1rem; height: 1.1rem; }
 	.inside { list-style: none; padding: 0 0 0 1.2rem; margin: 0.3rem 0 0; display: grid; gap: 0.15rem; }

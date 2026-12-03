@@ -66,7 +66,7 @@
 					<li>
 						<form method="POST" action="?/setBought" use:enhance={keepForm} class="tick">
 							<input type="hidden" name="id" value={i.id} />
-							<button name="bought" value="true" class="box" aria-label="Bought {i.name}"></button>
+							<button name="bought" value="true" class="box hit" aria-label="Bought {i.name}"></button>
 						</form>
 						<span class="name">{i.name}{#if i.amount}<span class="small"> · {i.amount}</span>{/if}</span>
 						<form method="POST" action="?/removeShopping" use:enhance={keepForm}><input type="hidden" name="id" value={i.id} /><button class="x" aria-label="Remove {i.name}">✕</button></form>
@@ -81,7 +81,7 @@
 					<li>
 						<form method="POST" action="?/setBought" use:enhance={keepForm} class="tick">
 							<input type="hidden" name="id" value={i.id} />
-							<button name="bought" value="false" class="box on" aria-label="Not bought: {i.name}">✓</button>
+							<button name="bought" value="false" class="box on hit" aria-label="Not bought: {i.name}">✓</button>
 						</form>
 						<span class="name">{i.name}</span>
 					</li>
@@ -180,7 +180,7 @@
 	button { font: inherit; border-radius: var(--radius); padding: 0.5rem 0.9rem; min-height: 2.5rem; cursor: pointer; }
 	.primary { border: none; background: var(--accent); color: var(--on-accent); }
 	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
-	.x { background: none; border: none; color: var(--muted); padding: 0 0.4rem; }
+	.x { background: none; border: none; color: var(--muted); padding: 0 0.4rem; min-width: 2rem; }
 	.small-btn { min-height: 2.1rem; padding: 0.25rem 0.6rem; font-size: 0.85rem; }
 
 	.strip { display: flex; gap: 0.5rem; margin-top: 0.8rem; }

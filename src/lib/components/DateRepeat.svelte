@@ -1,15 +1,19 @@
 <script lang="ts">
 	// The date quick tool's fields (batch D-2): due date plus "Repeats", side by side.
-	// Used inside a <form> that posts `update` (due_date, repeat_kind, repeat_days).
+	// Used inside a <form> that posts `update` (due_date, repeat_kind, repeat_days, and for
+	// a custom repeat repeat_every, repeat_unit, repeat_from).
 	import { TASK_REPEATS, WEEKDAYS, weekday } from '#lib/recurrence.ts';
 	import WheelSelect from './WheelSelect.svelte';
+	import RepeatCustom from './RepeatCustom.svelte';
 
 	interface Props {
 		due: string | null;
 		repeatKind?: string | null;
 		repeatDays?: number[] | null;
+		/** The custom repeat's parts, when it has one. */
+		custom?: { repeat_every?: number | null; repeat_unit?: string | null; repeat_after_done?: boolean | null };
 	}
-	let { due, repeatKind = null, repeatDays = null }: Props = $props();
+	let { due, repeatKind = null, repeatDays = null, custom = {} }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let date = $state(due ?? '');
@@ -30,6 +34,9 @@
 				<label class="day"><input type="checkbox" name="repeat_days" value={d.value} checked={pickDays.includes(d.value)} /> {d.short}</label>
 			{/each}
 		</fieldset>
+	{/if}
+	{#if kind === 'every'}
+		<RepeatCustom every={custom.repeat_every} unit={custom.repeat_unit} afterDone={custom.repeat_after_done} />
 	{/if}
 	{#if kind && !date}<p class="hint">No date yet: it will start today.</p>{/if}
 </div>

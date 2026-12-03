@@ -4,7 +4,7 @@
 	import { instant } from '#lib/optimistic.ts';
 	import { rankLabel } from '#lib/ranking.ts';
 	import { shortDate } from '#lib/days.ts';
-	import { repeatLabel } from '#lib/recurrence.ts';
+	import { customOf, repeatLabel } from '#lib/recurrence.ts';
 	import { page } from '$app/state';
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import Icon from './Icon.svelte';
@@ -22,6 +22,9 @@
 			done_at: string | null;
 			repeat_kind?: string | null;
 			repeat_days?: number[] | null;
+			repeat_every?: number | null;
+			repeat_unit?: string | null;
+			repeat_after_done?: boolean | null;
 			estimate_minutes?: number | null;
 			goal_id?: string | null;
 			quantity?: number | null;
@@ -49,7 +52,7 @@
 	let frogNow = $state(false);
 	let edited = $state<{ title: string; category_id: string | null } | null>(null);
 	let editOpen = $state(false);
-	const repeats = $derived(repeatLabel(task.repeat_kind ?? null, task.repeat_days ?? []));
+	const repeats = $derived(repeatLabel(task.repeat_kind ?? null, task.repeat_days ?? [], customOf(task)));
 
 	const reset = () => {
 		gone = false;
@@ -104,7 +107,7 @@
 		<div class="line">
 			<form method="POST" action="?/tick" class="tick" use:enhance={markDone}>
 				<input type="hidden" name="id" value={task.id} />
-				<button aria-label="Tick done: {title}" disabled={isDone}>{isDone ? '✓' : ''}</button>
+				<button class="hit" aria-label="Tick done: {title}" disabled={isDone}>{isDone ? '✓' : ''}</button>
 			</form>
 			<div class="text">
 				<span class="title">{isFrog ? '🐸 ' : ''}{title}</span>
@@ -170,6 +173,7 @@
 	.icons button.on { color: var(--on-accent); background: var(--danger); }
 	.icons button.bin { color: var(--danger); }
 	@media (min-width: 900px) { .icons button { width: 2.3rem; height: 2.4rem; } }
+	@media (max-width: 600px) { .icons button { width: 2rem; height: 2rem; } }
 	.icons button.emoji { font-size: 1rem; }
 	.icons button[aria-expanded='true'] { background: var(--line); color: var(--text); }
 </style>

@@ -9,6 +9,7 @@
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import WheelPicker from './WheelPicker.svelte';
 	import WheelSelect from './WheelSelect.svelte';
+	import RepeatCustom from './RepeatCustom.svelte';
 	import FoldField from './FoldField.svelte';
 	import { ROUTINES } from '#lib/habit-library.ts';
 
@@ -21,6 +22,9 @@
 			due_date: string | null;
 			repeat_kind?: string | null;
 			repeat_days?: number[] | null;
+			repeat_every?: number | null;
+			repeat_unit?: string | null;
+			repeat_after_done?: boolean | null;
 			estimate_minutes?: number | null;
 			goal_id?: string | null;
 			quantity?: number | null;
@@ -103,7 +107,9 @@
 					{/each}
 				</fieldset>
 			{/if}
-			{#if repeatKind}
+			{#if repeatKind === 'every'}
+				<RepeatCustom every={task.repeat_every} unit={task.repeat_unit} afterDone={task.repeat_after_done} />
+			{:else if repeatKind}
 				<p class="hint">Counts from the due date (or today if there isn’t one). Ticking it done makes the next one.</p>
 			{/if}
 		</FoldField>

@@ -40,6 +40,9 @@
 	];
 	let editingTask = $state<string | null>(null);
 	const kindLabel = { due: 'due', planned: 'planned for this day', repeat: '↻ repeats' } as const;
+	// A custom "after I tick it" repeat can't know its next date until it's ticked: say it's a guess.
+	const kindText = (x: (typeof data.tasks)[number]) =>
+		x.kind === 'repeat' && x.task.repeat_kind === 'every' && x.task.repeat_after_done ? '↻ expected (if ticked on its due day)' : kindLabel[x.kind];
 
 	let adding = $state<'' | 'work' | 'event' | 'task'>('');
 	const quiet: SubmitFunction = () => async ({ update }) => update({ reset: false });
@@ -76,7 +79,7 @@
 			>
 				<span class="n">{Number(d.slice(8))}</span>
 				{#each barsOn(d).slice(0, 4) as x (x.key)}<span class="bar {x.cls}">{x.text}</span>{/each}
-				{#if barsOn(d).length > 4}<span class="more">+{barsOn(d).length - 4} more</span>{/if}
+				{#if barsOn(d).length > 4}<span class="more">+{barsOn(d).length - 4}<span class="more-word"> more</span></span>{/if}
 			</a>
 		{/each}
 	</div>
@@ -137,10 +140,10 @@
 							{#if x.kind !== 'repeat'}
 								<form method="POST" action={act('tick')} use:enhance={quiet} class="tickf">
 									<input type="hidden" name="id" value={x.task.id} />
-									<button class="tick" disabled={!!x.task.done_at} aria-label="Tick done: {x.task.title}">{x.task.done_at ? '✓' : ''}</button>
+									<button class="tick hit" disabled={!!x.task.done_at} aria-label="Tick done: {x.task.title}">{x.task.done_at ? '✓' : ''}</button>
 								</form>
 							{/if}
-							<span class="t">{x.task.title} <small>{kindLabel[x.kind]}</small></span>
+							<span class="t">{x.task.title} <small>{kindText(x)}</small></span>
 							{#if x.kind !== 'repeat' && !x.task.done_at}<RankFlag id={x.task.id} rank={x.task.rank} title={x.task.title} {query} />{/if}
 							<button type="button" class="pen" aria-expanded={editingTask === x.task.id + x.kind} onclick={() => (editingTask = editingTask === x.task.id + x.kind ? null : x.task.id + x.kind)} aria-label="Edit: {x.task.title}">✏</button>
 						</div>
@@ -216,5 +219,19 @@
 	button.x { background: none; border: none; color: var(--danger); font-size: 1rem; cursor: pointer; }
 	.small { font-size: 0.8rem; color: var(--muted); }
 	@media (min-width: 700px) { .day { min-height: 5.5rem; } .bar { font-size: 0.7rem; } }
+	/* On a phone the month shows dots, not cut-off words (batch I-0). The words are in the day list below.
+	   Filled = work (amber for a shift), grey = event, outlined = task, dashed = Google. */
+	@media (max-width: 600px) {
+		.day { flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 3px; }
+		.n { flex-basis: 100%; }
+		.bar { flex: none; width: 7px; height: 7px; padding: 0; font-size: 0; line-height: 0; border-radius: 0; box-sizing: border-box; }
+		.bar.event { border: none; background: var(--muted); }
+		.bar.task { border: 2px solid var(--accent); background: none; }
+		.bar.task.planned { border-style: solid; }
+		.bar.google { border: 1px dashed var(--muted); background: none; }
+		.more { flex-basis: 100%; line-height: 1; }
+		.more-word { display: none; }
+	}
+	@media (max-width: 600px) { .pen, button.x { min-width: 2rem; min-height: 2rem; } }
 	@media (min-width: 900px) { .day { min-height: 7rem; padding: 0.3rem; } .bar { font-size: 0.74rem; padding: 0.05rem 0.25rem; } }
 </style>

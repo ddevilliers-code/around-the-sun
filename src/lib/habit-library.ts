@@ -21,6 +21,18 @@ export interface LibraryHabit {
 	days?: number[];
 }
 
+/**
+ * A habit you made yourself that a starter habit is the same as (batch I-0): same name,
+ * ignoring capitals and spaces. For a name the list uses twice ("Brush teeth", morning
+ * and night) the routine has to match too. Prefers one that's on.
+ */
+export function ownHabitFor<H extends { name: string; routine: string; library_key: string | null; active: boolean }>(item: LibraryHabit, mine: H[]): H | null {
+	const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+	const twice = HABIT_LIBRARY.filter((x) => same(x.name, item.name)).length > 1;
+	const matches = mine.filter((h) => !h.library_key && same(h.name, item.name) && (!twice || h.routine === item.routine));
+	return matches.find((h) => h.active) ?? matches[0] ?? null;
+}
+
 export const HABIT_LIBRARY: readonly LibraryHabit[] = Object.freeze([
 	{ key: 'water-on-waking', name: 'Glass of water on waking', routine: 'morning', category: 'Health', allowance: 1 },
 	{ key: 'brush-teeth-am', name: 'Brush teeth', routine: 'morning', category: 'Health', allowance: 3 },

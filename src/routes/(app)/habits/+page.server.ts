@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { HABIT_LIBRARY, ROUTINES } from '#lib/habit-library.ts';
+import { HABIT_LIBRARY, ownHabitFor, ROUTINES } from '#lib/habit-library.ts';
 import { addDays, consistency, habitScheduleLabel, weekStart } from '#lib/recurrence.ts';
 import { habitHistory } from '#lib/habit-levels.ts';
 import { todayFor } from '#lib/server/tasks.ts';
@@ -42,7 +42,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 		categories,
 		goals,
 		routines: ROUTINES,
-		library: HABIT_LIBRARY.map((item) => ({ ...item, on: byKey.get(item.key)?.active ?? false })),
+		// A starter habit you already made yourself shows as on ("yours") and switches yours.
+		library: HABIT_LIBRARY.map((item) => {
+			const own = byKey.has(item.key) ? null : ownHabitFor(item, all);
+			return { ...item, routine: own?.routine ?? item.routine, on: (byKey.get(item.key) ?? own)?.active ?? false, yours: !!own };
+		}),
 		active: withStats.filter((h) => h.active),
 		inactive: withStats.filter((h) => !h.active),
 		today,

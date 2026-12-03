@@ -26,6 +26,9 @@
 			estimate_minutes?: number | null;
 			repeat_kind?: string | null;
 			repeat_days?: number[] | null;
+			repeat_every?: number | null;
+			repeat_unit?: string | null;
+			repeat_after_done?: boolean | null;
 			goal_id?: string | null;
 			quantity?: number | null;
 			source?: 'voice' | 'paste' | null;
@@ -110,7 +113,7 @@
 			{/if}
 			<form method="POST" action={act('tick')} use:enhance={tick} class="tick">
 				<input type="hidden" name="id" value={task.id} />
-				<button aria-label="Tick done: {title}">{doneNow ? '✓' : ''}</button>
+				<button class="hit" aria-label="Tick done: {title}">{doneNow ? '✓' : ''}</button>
 			</form>
 			<span class="title" title={notes.join(' · ') || undefined}>{title}{#if notes.length}<span class="note" aria-hidden="true"> ?</span>{/if}
 				{#if due}<span class="date" title="Has a date: {shortDate(due)}"><Icon name="calendar" size={12} />{shortDate(due)}</span>{/if}
@@ -149,7 +152,7 @@
 					{#each notes as n (n)}<p class="q">{n}</p>{/each}
 					<CategoryPicker key="{task.id}-c" {categories} {used} selected={cat} guess={sug?.category_id ?? null} autoSubmit />
 				{:else if open === 'date'}
-					<DateRepeat due={due ?? sug?.due_date ?? null} repeatKind={task.repeat_kind} repeatDays={task.repeat_days} />
+					<DateRepeat due={due ?? sug?.due_date ?? null} repeatKind={task.repeat_kind} repeatDays={task.repeat_days} custom={task} />
 					<button>Save</button>
 				{:else if open === 'time'}
 					<WheelPicker name="estimate_minutes" mode="duration" value={mins} label="Time needed" />
@@ -190,6 +193,7 @@
 	.icons button.bin { color: var(--danger); }
 	@media (min-width: 900px) { .icons button { width: 2.3rem !important; height: 2.4rem; } .bump { width: 2.3rem; height: 2.4rem; } }
 	.icons button.time { width: auto; min-width: 1.32rem; gap: 0.1rem; display: inline-flex; align-items: center; }
+	@media (max-width: 600px) { .icons button { width: 2rem; height: 2rem; } .icons button.time { width: auto; min-width: 2rem; } .bump { width: 2rem; height: 2rem; } }
 	.icons button small { font-size: 0.66rem; font-variant-numeric: tabular-nums; }
 	.icons button[aria-expanded='true'] { background: var(--line); }
 	.icons form { display: contents; }

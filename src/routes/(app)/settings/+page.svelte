@@ -6,6 +6,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 	import { keepForm } from '#lib/forms.ts';
+	import { DAY_END_CHOICES } from '#lib/days.ts';
 
 	let { data, form }: PageProps = $props();
 
@@ -25,6 +26,8 @@
 		};
 	};
 	const label = (f: string) => f.replace(/_/g, ' ');
+	const dayEndLabel = (t: string) => (t === '00:00' ? 'Midnight' : `${Number(t.slice(0, 2))} am`);
+	let askLogOut = $state(false);
 </script>
 
 <main>
@@ -73,6 +76,11 @@
 			<button>Save</button>
 		</form>
 		<p class="small">Any single day can still be changed on the Plan screen.</p>
+		<form method="POST" action="?/dayEnd" use:enhance={keepForm} class="grid day-end">
+			<div class="field"><span>My day ends at</span><WheelSelect name="day_ends_at" label="My day ends at" value={data.settings.day_ends_at} options={DAY_END_CHOICES.map((t) => ({ value: t, label: dayEndLabel(t) }))} /></div>
+			<div><button>Save</button></div>
+		</form>
+		<p class="small">Up late? Until then it still counts as the day before: ticks, the nightly review and “tomorrow” all stay with the day you haven’t slept on yet.</p>
 	</Fold>
 
 	<Fold key="settings-work-and-pay" title="Work and pay">
@@ -225,6 +233,17 @@
 	<Fold key="settings-account" title="Account">
 		<p class="small">Logged in as {data.email}. Passkeys (Face ID / fingerprint) come in a later section; the email link stays as a backup.</p>
 		<p class="small"><a href="/safety">Safety: activity log and actions waiting for your OK →</a></p>
+		{#if askLogOut}
+			<div class="ask-out log-out" role="group" aria-label="Log out">
+				<p>Log out of Around the Sun on this device? You’ll need a new email link to get back in.</p>
+				<div class="row">
+					<form method="POST" action="/logout"><button>Yes, log out</button></form>
+					<button type="button" class="plain" onclick={() => (askLogOut = false)}>Cancel</button>
+				</div>
+			</div>
+		{:else}
+			<div class="log-out"><button type="button" class="plain" onclick={() => (askLogOut = true)}>Log out…</button></div>
+		{/if}
 	</Fold>
 </main>
 
@@ -274,5 +293,9 @@
 	.boost summary { cursor: pointer; font-weight: 600; }
 	.boost-form { margin-top: 0.5rem; padding: 0.6rem; border: 1px solid var(--line); }
 	.boost-form p { margin: 0; font-size: 0.9rem; }
+	.day-end { margin-top: 0.75rem; }
+	.log-out button.plain { background: none; color: var(--text); border: 1px solid var(--line); }
+	.ask-out { border: 1px solid var(--line); padding: 0.6rem 0.75rem; display: grid; gap: 0.4rem; }
+	.ask-out p { margin: 0; font-size: 0.9rem; }
 	.check { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; color: var(--text); }
 </style>

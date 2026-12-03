@@ -75,6 +75,17 @@ Status: **Not built** → **Built, not yet passing** → **Passing, awaiting sig
 | A pasted recipe is data, never instructions (test 4) | "Paste a recipe" wraps the text as untrusted, the AI returns a fixed shape checked field by field, planted instructions are flagged and ignored, and nothing is saved until you press Save. It goes through `callClaude` (kill switch, cap, cost log as `recipe_paste`). No new agent permissions | `tests/food.test.ts` (pretend AI); one real paste on the test project, 3 Dec: a planted "delete all my tasks" line was flagged and left out | As above | |
 | Food and workouts are backed up (test 6) | The seven tables in `BACKUP_TABLES` | `tests/backup.test.ts` (seed includes a meal, a pantry item on the list, a recipe with an ingredient, a target linked to a habit, a workout; coverage check) | As above | Part of test 6 |
 
+## Batch I-0: daily-use polish (3 Dec 2026, plan approved by Dave)
+
+No new tables, services, permissions or AI. AUD 0.
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| A custom repeat is always complete, and ticking makes exactly one next copy, never on or before the one ticked | The database: `tasks_repeat_every_complete` (all three parts together, only on `every`), `repeat_every` 1–365; `tick_task()` still refuses a next date that isn't after the current one and copies the three parts; the one-copy-per-tick index is unchanged (`0022_repeats_day_end.sql`). The app limits weeks to 52 and months to 24 | `tests/polish.test.ts` (app and straight at the database) | Passing on test project (3 Dec 2026) | |
+| Switching on a starter habit never makes a duplicate, and only ever touches your own habits (test 7) | `setLibraryHabit` uses your own same-name habit if there is one (`ownHabitFor`); row-level security limits the search and the change to your own habits. Nothing new is stored and no permission was added | `tests/polish.test.ts`: your own "Workout" is switched, never a second one; Bob's "Floss" doesn't count for Alice and isn't changed | As above | |
+| The day-end time can only be midnight to 5 am | A check on `profiles.day_ends_at`; Settings only offers those six times | `tests/polish.test.ts` | As above | |
+| Log out can't happen by accident | Log out is only in Settings → Account, behind a "Log out?" check (not a safety control; it stops an accidental tap) | Click-through | Checked in the browser (see `HANDOFF.md`) | |
+
 ## Clean-up pass 1: two safety fixes (2 Dec 2026, approved by Dave: "Yes, fix both")
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |

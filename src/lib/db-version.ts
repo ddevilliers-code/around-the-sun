@@ -2,7 +2,7 @@
 // Bump it with every new migration in supabase/migrations/, and make that migration
 // replace public.app_db_version() with the same number. The backup version tag
 // (backup/format.ts SCHEMA_VERSION) uses this too, so the two can't disagree.
-export const DB_VERSION = 21;
+export const DB_VERSION = 22;
 
 /** "0018" style, as the migration files are named. */
 export const migrationName = (n: number) => String(n).padStart(4, '0');

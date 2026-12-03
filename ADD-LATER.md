@@ -140,7 +140,7 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
 
 ## Voice note, 1 Dec 2026 (custom repeats)
 
-39. **Custom repeats: "every N days / weeks / months", counted from when I tick it.** Example: Dave's script (prescription) has to be picked up every 47 days *after the last pick-up*. Today's repeats are fixed steps on a fixed schedule (daily, weekly, fortnightly, monthly, quarterly, yearly, specific weekdays), and there's no "every 47 days".
+39. ✅ *Built in batch I-0 (Custom…: every N days/weeks/months, after I tick it or on a fixed schedule).* **Custom repeats: "every N days / weeks / months", counted from when I tick it.** Example: Dave's script (prescription) has to be picked up every 47 days *after the last pick-up*. Today's repeats are fixed steps on a fixed schedule (daily, weekly, fortnightly, monthly, quarterly, yearly, specific weekdays), and there's no "every 47 days".
     - **Two kinds of repeat**, the way most task apps do it (Todoist "every" vs "every!", Things "after completion"):
       - **On a schedule:** every 47 days from the start date, whenever it's ticked.
       - **After I tick it:** the next one is due 47 days after the day it was actually done. A late pick-up pushes the next one later. This is the one Dave described.
@@ -193,15 +193,15 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 45. ✅ *Built in batch E-0 (1 Dec 2026).* **"Update ready: tap to refresh."** One quiet line when a new version is out, so you don't have to fully close the app after a push.
     - **Q:** Top of the screen, or a dot on Settings?
     - **Dave (1 Dec 2026): "Yes, add them."** Goes into the next build batch, with the backup fix. Where the line sits gets settled in that plan. Suggestion: one quiet line at the top of the screen.
-46. **A friendly error page** in the app's look, with "Try again" and "Go to Today", instead of the plain default page.
+46. ✅ *Built in batch I-0.* **A friendly error page** in the app's look, with "Try again" and "Go to Today", instead of the plain default page.
     - **Q:** Any wording you'd like?
 47. **Offline:**
     - **(a)** a calm "You're offline, nothing is lost" page
     - **(b)** bigger: type or speak into the Dump while offline, and it saves once you're back online
     - **Q:** Just (a), or (b) as well? How often are you somewhere without signal?
-48. **"My day ends at" setting.** Right now the day flips at midnight. A review after 12 am plans the wrong "tomorrow", and a habit ticked at 12:30 am counts for the new day.
+48. ✅ *Built in batch I-0 (default 3 am, Settings → Awake hours).* **"My day ends at" setting.** Right now the day flips at midnight. A review after 12 am plans the wrong "tomorrow", and a habit ticked at 12:30 am counts for the new day.
     - **Q:** Do you do the nightly review after midnight sometimes? What time should your day end: 3 am, or your usual sleep time?
-49. **Bigger header links, and Log out moved into Settings.** Settings, Safety and Log out are tiny (about 11 px) and Log out is one tap. Getting back in on the iPhone is fiddly, because the login email opens in Safari, not the app. Move Log out to the bottom of Settings with one "Log out?" check.
+49. ✅ *Built in batch I-0.* **Bigger header links, and Log out moved into Settings.** Settings, Safety and Log out are tiny (about 11 px) and Log out is one tap. Getting back in on the iPhone is fiddly, because the login email opens in Safari, not the app. Move Log out to the bottom of Settings with one "Log out?" check.
     - **Q:** OK to move it?
 50. **Easier-to-read text.**
     - About 47 places use 9.6–11 px text.
@@ -292,9 +292,9 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
 **From looking at the screens (review §4)**
 
-65. **Plan screen on a phone: one side at a time.** On a phone the two columns are squeezed: titles wrap over two or three lines, and each day task has six small buttons over two rows. Many apps show a **"Day | Dump"** switch on phones and keep both side by side on iPad and computer. The ← bump would still work (the item moves across and the count updates).
+65. ✅ *Built in batch I-0 (under 600px).* **Plan screen on a phone: one side at a time.** On a phone the two columns are squeezed: titles wrap over two or three lines, and each day task has six small buttons over two rows. Many apps show a **"Day | Dump"** switch on phones and keep both side by side on iPad and computer. The ← bump would still work (the item moves across and the count updates).
     - **Q:** Do you plan on the phone much, or mostly on the iPad? Want the switch on phones?
-66. **Calendar month on a phone: dots, not cut-off words.** Phone cells show "Suppo…", "Websi…". Show coloured dots or bars in the month on a phone, with the words in the day list below (already there), and keep the words on iPad.
+66. ✅ *Built in batch I-0 (under 600px).* **Calendar month on a phone: dots, not cut-off words.** Phone cells show "Suppo…", "Websi…". Show coloured dots or bars in the month on a phone, with the words in the day list below (already there), and keep the words on iPad.
     - **Q:** Dots or thin coloured bars?
 67. **Weekly review tidy:**
     - **(bug)** hidden categories (Pets, Car & transport, Travel) still show in the balance list
@@ -306,11 +306,11 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **(b)** quiet on/off switches for categories, like the starter habits, instead of 15 bright "Shown" buttons
     - **(c)** sections folded by default
     - **Q:** All three?
-69. **Bigger tap targets for the most-used controls:** the tick box (21–22 px), the red × that deletes an event (17 px), and the fold headers (17 px tall). The guideline is at least 24 px; Apple recommends 44.
+69. ✅ *Built in batch I-0 (at least 32px on a phone).* **Bigger tap targets for the most-used controls:** the tick box (21–22 px), the red × that deletes an event (17 px), and the fold headers (17 px tall). The guideline is at least 24 px; Apple recommends 44.
     - **Q:** OK to make them bigger, even if rows get a little taller?
-70. **Safety page: fold away the practice actions.** The Phase 2 test buttons (Say hello, Pretend change, Pretend delete) still show. They can fold under "Practice (for testing)".
+70. ✅ *Built in batch I-0.* **Safety page: fold away the practice actions.** The Phase 2 test buttons (Say hello, Pretend change, Pretend delete) still show. They can fold under "Practice (for testing)".
     - **Q:** Fold them away, or remove them from the real app altogether?
-71. **Starter habits notice your own habits.** If you've already made a habit called "Workout" yourself, the starter "Workout" still shows as off, and switching it on makes a second one. It should show as already on, or warn first. (The demo data for Test Alice has the same gap.)
+71. ✅ *Built in batch I-0 (shows "on · yours" and switches yours; never makes a second).* **Starter habits notice your own habits.** If you've already made a habit called "Workout" yourself, the starter "Workout" still shows as off, and switching it on makes a second one. It should show as already on, or warn first. (The demo data for Test Alice has the same gap.)
     - **Q:** Show it as on, or just warn?
 72. **Invoices: send from the app, and move into Business finances** (Dave, 2 Dec 2026, from batch F-0).
     - Batch F-0 built a simple Invoices tab: branding, clients, lines, Save as PDF, and an email *draft* that opens your own mail app.

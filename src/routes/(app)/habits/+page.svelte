@@ -115,7 +115,7 @@
 							<span class="knob"></span>
 						</button>
 					</form>
-					<span>{item.name} <span class="small">· {routineLabel(item.routine)}</span></span>
+					<span>{item.name} <span class="small">· {routineLabel(item.routine)}{item.yours ? ' · yours' : ''}</span></span>
 				</li>
 			{/each}
 		</ul>

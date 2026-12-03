@@ -13,6 +13,7 @@ import { getConnection, syncIfDue, withdrawApproval } from '#lib/server/google/s
 import { createGate } from '#lib/server/safety/gate.ts';
 import { confirmProposal, rejectProposal } from '#lib/server/safety/user-controls.ts';
 import { DATE } from '#lib/checks.ts';
+import { DAY_END_CHOICES, DEFAULT_DAY_END } from '#lib/days.ts';
 
 const WORK_MODES = ['employee', 'self_employed', 'hybrid'] as const;
 const PAY_CYCLES = ['weekly', 'fortnightly', 'monthly'] as const;
@@ -22,7 +23,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
 	const [profile, safety, ai, usage, info, backup, categories, gconf, gconn, gprops] = await Promise.all([
-		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes').maybeSingle(),
+		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at').maybeSingle(),
 		db.from('safety_settings').select('ai_paused').maybeSingle(),
 		budget(db),
 		db.from('ai_usage').select('feature, input_tokens, output_tokens, cost_usd').gte('at', monthStartIso()),
@@ -72,7 +73,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			pay_cycle: profile.data?.pay_cycle ?? 'fortnightly',
 			pay_anchor: profile.data?.pay_anchor ?? '',
 			food_likes: profile.data?.food_likes ?? '',
-			food_dislikes: profile.data?.food_dislikes ?? ''
+			food_dislikes: profile.data?.food_dislikes ?? '',
+			day_ends_at: String(profile.data?.day_ends_at ?? DEFAULT_DAY_END).slice(0, 5)
 		},
 		usualWake: info.usualWake,
 		usualSleep: info.usualSleep,
@@ -174,6 +176,15 @@ export const actions: Actions = {
 		const { today } = await todayAndTomorrow(locals.supabase);
 		const r = await setAwake(locals.supabase, today, f.get('wake'), f.get('sleep'), true);
 		return r.ok ? { message: r.message } : fail(400, { message: r.message });
+	},
+
+	// When your day ends (batch I-0): before this time, "today" is still yesterday.
+	dayEnd: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const end = String((await request.formData()).get('day_ends_at') ?? '');
+		if (!DAY_END_CHOICES.includes(end)) return fail(400, { message: 'Pick a time from midnight to 5 am.' });
+		if (!(await saveProfile(locals, { day_ends_at: end }))) return fail(500, { message: 'Could not save that.' });
+		return { message: end === '00:00' ? 'Your day now ends at midnight.' : `Your day now ends at ${Number(end.slice(0, 2))} am.` };
 	},
 
 	work: async ({ locals, request }) => {

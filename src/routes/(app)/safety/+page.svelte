@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
+	import Fold from '#lib/components/Fold.svelte';
 
 	let { data, form }: PageProps = $props();
 
@@ -60,15 +61,15 @@
 		{/each}
 	</section>
 
-	<section>
-		<h2>Try a practice action</h2>
+	<!-- Folded away until wanted (batch I-0): they're for testing the safety rules, not daily use. -->
+	<Fold key="safety-practice" title="Practice (for testing)" open={false}>
 		<p class="small">The practice agent does nothing real. It's here so you can see the safety rules work.</p>
 		<form method="POST" action="?/practice" class="row">
 			<button name="action" value="practice.say_hello" class="plain">Say hello (runs straight away)</button>
 			<button name="action" value="practice.pretend_change" class="plain">Pretend change (needs 1 OK)</button>
 			<button name="action" value="practice.pretend_delete" class="plain">Pretend delete (needs 2 OKs)</button>
 		</form>
-	</section>
+	</Fold>
 
 	<section>
 		<h2>Activity log</h2>

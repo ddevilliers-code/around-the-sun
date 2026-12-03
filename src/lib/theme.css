@@ -334,6 +334,21 @@ h2 {
 	border-bottom: 2px solid var(--hot);
 }
 
+/* A bigger tap area without changing how it looks (batch I-0): at least 32px to hit,
+   even for a small tick box. Add class="hit" to the button. */
+.hit {
+	position: relative;
+}
+.hit::after {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: max(100%, 32px);
+	height: max(100%, 32px);
+	transform: translate(-50%, -50%);
+}
+
 input,
 select,
 textarea,

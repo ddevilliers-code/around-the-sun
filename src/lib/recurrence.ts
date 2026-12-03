@@ -2,7 +2,7 @@
 // Dates are plain calendar days written YYYY-MM-DD (no times, no time zones).
 // Days of the week use 1 = Monday … 7 = Sunday, and weeks run Monday to Sunday.
 
-export type TaskRepeat = 'daily' | 'weekly' | 'fortnightly' | 'monthly' | 'quarterly' | 'yearly' | 'days';
+export type TaskRepeat = 'daily' | 'weekly' | 'fortnightly' | 'monthly' | 'quarterly' | 'yearly' | 'days' | 'every';
 export type HabitRepeat = 'daily' | 'times_per_week' | 'days';
 
 export const TASK_REPEATS: { value: TaskRepeat; label: string }[] = [
@@ -12,8 +12,33 @@ export const TASK_REPEATS: { value: TaskRepeat; label: string }[] = [
 	{ value: 'monthly', label: 'Monthly' },
 	{ value: 'quarterly', label: 'Quarterly' },
 	{ value: 'yearly', label: 'Yearly' },
-	{ value: 'days', label: 'Specific days' }
+	{ value: 'days', label: 'Specific days' },
+	{ value: 'every', label: 'Custom…' }
 ];
+
+/**
+ * A custom repeat (batch I-0): every N days, weeks or months. `afterDone` = the next one
+ * is due N after the day you tick it (Dave's prescription: every 47 days after I tick it);
+ * otherwise it's a fixed schedule counted from the start date.
+ */
+export type RepeatUnit = 'day' | 'week' | 'month';
+export interface CustomRepeat {
+	every: number;
+	unit: RepeatUnit;
+	afterDone: boolean;
+}
+export const REPEAT_UNITS: { value: RepeatUnit; label: string; max: number }[] = [
+	{ value: 'day', label: 'days', max: 365 },
+	{ value: 'week', label: 'weeks', max: 52 },
+	{ value: 'month', label: 'months', max: 24 }
+];
+export const isRepeatUnit = (v: unknown): v is RepeatUnit => REPEAT_UNITS.some((u) => u.value === v);
+
+/** A task row's custom repeat, or null when it hasn't got one. */
+export function customOf(t: { repeat_every?: number | null; repeat_unit?: string | null; repeat_after_done?: boolean | null }): CustomRepeat | null {
+	if (!t.repeat_every || !isRepeatUnit(t.repeat_unit)) return null;
+	return { every: t.repeat_every, unit: t.repeat_unit, afterDone: t.repeat_after_done ?? true };
+}
 
 export const WEEKDAYS = [
 	{ value: 1, short: 'Mon' },
@@ -60,13 +85,32 @@ const monthsBetween = (from: string, to: string) => {
 	return (ty - fy) * 12 + (tm - fm);
 };
 
+/** `n` days, weeks or months on from `d`. */
+const stepFrom = (d: string, n: number, unit: RepeatUnit) =>
+	unit === 'month' ? addMonths(d, n) : addDays(d, n * (unit === 'week' ? 7 : 1));
+
+/** The first date on a fixed custom schedule (anchor, anchor + N, anchor + 2N…) after `after`. */
+function nextOnSchedule(c: CustomRepeat, anchor: string, after: string): string {
+	const elapsed = c.unit === 'month' ? monthsBetween(anchor, after) : Math.floor(daysBetween(anchor, after) / (c.unit === 'week' ? 7 : 1));
+	let k = Math.max(1, Math.floor(elapsed / c.every));
+	let d = stepFrom(anchor, k * c.every, c.unit);
+	while (d <= after) d = stepFrom(anchor, ++k * c.every, c.unit);
+	return d;
+}
+
 // ---- repeating tasks ---------------------------------------------------------
 
 /** Does a repeating task, counted from `anchor`, fall on `date`? */
-export function taskRepeatsOn(kind: TaskRepeat, anchor: string, date: string, days: number[] = []): boolean {
+export function taskRepeatsOn(kind: TaskRepeat, anchor: string, date: string, days: number[] = [], custom: CustomRepeat | null = null): boolean {
 	if (date < anchor) return false;
 	const gap = daysBetween(anchor, date);
 	switch (kind) {
+		case 'every': {
+			if (!custom) return false;
+			if (custom.unit !== 'month') return gap % (custom.every * (custom.unit === 'week' ? 7 : 1)) === 0;
+			const m = monthsBetween(anchor, date);
+			return m % custom.every === 0 && addMonths(anchor, m) === date;
+		}
 		case 'daily':
 			return true;
 		case 'weekly':
@@ -91,15 +135,23 @@ export function taskRepeatsOn(kind: TaskRepeat, anchor: string, date: string, da
  * early moves on to the next one after the due date.
  * `anchor` is the date the repeat started. Every copy keeps it, so "monthly on
  * the 31st" stays on the 31st (and doesn't slide to the 30th after November).
+ * A custom "after I tick it" repeat is due N after today (the day it's ticked), but never
+ * on or before the copy you just ticked (so ticking very early moves it to the next day).
  */
 export function nextTaskDate(
 	kind: TaskRepeat,
 	anchor: string,
 	due: string,
 	today: string,
-	days: number[] = []
+	days: number[] = [],
+	custom: CustomRepeat | null = null
 ): string | null {
 	if (kind === 'days' && days.length === 0) return null;
+	if (kind === 'every') {
+		if (!custom) return null;
+		if (custom.afterDone) return [stepFrom(today, custom.every, custom.unit), addDays(due, 1)].sort()[1];
+		return nextOnSchedule(custom, anchor, [anchor, due, today].sort()[2]);
+	}
 	const after = [anchor, due, today].sort()[2];
 	let d = addDays(after, 1);
 	for (let i = 0; i < 800; i++, d = addDays(d, 1)) {
@@ -112,6 +164,8 @@ export function nextTaskDate(
  * The coming dates of a repeating task after its current due date, between `from`
  * and `to` (both included), at most `max`. For showing on the calendar only: they
  * aren't stored; ticking the real task makes the next real copy (batch D-2).
+ * For a custom "after I tick it" repeat they're a guess: as if each one is ticked on
+ * the day it's due.
  */
 export function repeatDates(
 	kind: TaskRepeat,
@@ -120,10 +174,19 @@ export function repeatDates(
 	from: string,
 	to: string,
 	days: number[] = [],
-	max = 60
+	max = 60,
+	custom: CustomRepeat | null = null
 ): string[] {
 	if (kind === 'days' && days.length === 0) return [];
 	const out: string[] = [];
+	if (kind === 'every') {
+		if (!custom) return [];
+		const start = custom.afterDone ? due : anchor;
+		for (let k = 1, d = stepFrom(start, custom.every, custom.unit); d <= to && out.length < max; d = stepFrom(start, ++k * custom.every, custom.unit)) {
+			if (d > due && d >= from) out.push(d);
+		}
+		return out;
+	}
 	const start = addDays(due, 1) > from ? addDays(due, 1) : from;
 	for (let d = start; d <= to && out.length < max; d = addDays(d, 1)) {
 		if (taskRepeatsOn(kind, anchor, d, days)) out.push(d);
@@ -131,8 +194,14 @@ export function repeatDates(
 	return out;
 }
 
-export function repeatLabel(kind: string | null, days: number[] | null = []): string | null {
+export function repeatLabel(kind: string | null, days: number[] | null = [], custom: CustomRepeat | null = null): string | null {
 	if (!kind) return null;
+	if (kind === 'every') {
+		if (!custom) return 'custom';
+		const unit = REPEAT_UNITS.find((u) => u.value === custom.unit)?.label ?? 'days';
+		const how = custom.every === 1 ? `every ${unit.slice(0, -1)}` : `every ${custom.every} ${unit}`;
+		return custom.afterDone ? `${how}, after done` : how;
+	}
 	if (kind === 'days') {
 		const names = WEEKDAYS.filter((w) => (days ?? []).includes(w.value)).map((w) => w.short);
 		return names.length ? names.join('/') : 'specific days';

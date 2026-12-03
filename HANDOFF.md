@@ -49,7 +49,7 @@
 
 ## 1. Where things stand
 
-As of 2 Dec 2026, evening Adelaide time (after batch F-1, built in the "Build Nexus" chat).
+As of 3 Dec 2026, afternoon Adelaide time (after batch I-0, built in the "Build Nexus" chat).
 
 ### Built and live
 
@@ -65,12 +65,13 @@ As of 2 Dec 2026, evening Adelaide time (after batch F-1, built in the "Build Ne
 - **Batch F-0: the Invoices tab** is live (Dave ran `0019` on both projects and pushed). He used it: works well, but wanted first/last client names, and "Open in Mail" did nothing.
 - **Batch F-1: invoicing, properly** (plan approved by Dave 2 Dec, after his answers to `INVOICING-PLAN.md` §6): built and committed locally, **not pushed**. `0020_invoicing_more.sql` is run on the **test** project only; Dave runs it on the real one before pushing. Details in §2 item 0.
 
-- **Batch H-0: Food, Workouts and the section wheel** (plan approved by Dave, 3 Dec): built and committed locally, **not pushed**. `0021_food_workouts.sql` is run on the **test** project only. Details in §2 item 0.
+- **Batches F-1, G-0 and H-0 are pushed** (`9ffc654`, 3 Dec). Dave said "Looked right" after pushing. **Confirm with him that `0020` and `0021` were run on the real project** (a red strip across the top means one wasn't).
+- **Batch I-0: daily-use polish** (plan approved by Dave, 3 Dec): built and committed locally, **not pushed**. `0022_repeats_day_end.sql` is run on the **test** project only. Details in §2 item 0.
 - **Clean-up pass 1** (Dave asked, 2 Dec): see `CODE-HEALTH.md`. Four commits, no behaviour change. Then two safety fixes Dave approved ("Yes, fix both"): the restore check reads every row (it stopped at 1,000 per table), and the permission list uses the shared id check.
 
 ### Done locally, not pushed yet
 
-- **Batch F-1** (invoicing, properly) and **batch G-0** (change your tasks by voice), see §2 items 0 and 0a.
+- **Batch I-0** (daily-use polish), see §2 item 0.
 - **Dave pushes.** He runs `git push` in the desktop app's Terminal panel, or in PowerShell from `C:\Around-The-Sun-Life-Planner`.
 
 ### Not tracked by git (on purpose)
@@ -167,7 +168,19 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
-0. **Batch H-0: Food, Workouts and the section wheel (3 Dec 2026, plan approved by Dave). Built, committed locally, not pushed.**
+0. **Batch I-0: daily-use polish (3 Dec 2026, plan approved by Dave). Built, committed locally, not pushed.** ADD-LATER 39, 46, 48, 49, 65, 66, 69, 70, 71.
+   - **Custom repeats (39):** the Repeats wheel has **Custom…**: a number, days/weeks/months, and **after I tick it** (default) or **on a fixed schedule** (`RepeatCustom.svelte`, used by `DateRepeat` and `TaskEdit`). After-tick = the next copy is due N after the tick day, but never on or before the copy just ticked (then the day after it). Fixed = every N from the start date (`repeat_anchor`), month ends like the monthly repeat. Calendar ↻ dates for after-tick are labelled a guess. Code: `recurrence.ts` (`CustomRepeat`, `customOf`, `REPEAT_UNITS` with limits 365 days / 52 weeks / 24 months, the `custom` argument on `nextTaskDate`/`repeatDates`/`taskRepeatsOn`/`repeatLabel`), `tasks.ts` `updateTask` (`repeat_every`, `repeat_unit`, `repeat_from` = after/fixed) and `tick`.
+   - **My day ends at (48):** `profiles.day_ends_at`, default **03:00**, choices midnight to 5 am (Settings → Awake hours). `todayIn(tz, now, dayEndsAt)` in `days.ts`; `todayFor()` passes it, so every "today" in the app follows it (ticks, reviews, "tomorrow", meals, workouts). Google sync's window still uses the plain date (`google/sync.ts` calls `todayIn` directly).
+   - **Phone (65, 66, 69):** Plan's **Day | Dump** switch under 600px (remembered as `plan-side`; the Dump tab shows the "to sort" count); Calendar month cells show **dots** under 600px (filled = work, amber = shift, grey = event, outlined = task, dashed = Google); **tap targets** at least 32px on a phone. The shared **`.hit`** class in `theme.css` gives a small tick box a 32px tap area without changing how it looks.
+   - **Header (49):** Settings and Safety are bigger (36px tall). **Log out** moved to Settings → Account with a "Log out?" check.
+   - **Error page (46):** `src/routes/+error.svelte`: plain words, Try again, Go to Today.
+   - **Safety page (70):** practice buttons folded under "Practice (for testing)", closed by default.
+   - **Starter habits (71):** `ownHabitFor()` in `habit-library.ts`: a habit you made with the same name (and the same routine for "Brush teeth") shows as "on · yours", and switching the starter switches yours. Nothing new is stored and no permission changed.
+   - **Database (`0022_repeats_day_end.sql`):** `tasks.repeat_every` (1–365), `repeat_unit`, `repeat_after_done`, all three set together only on `repeat_kind = 'every'` (`tasks_repeat_every_complete`); the repeat-kind check renamed `tasks_repeat_kind_ok`; `tick_task()` copies the three; `profiles.day_ends_at` (00:00–05:00); `app_db_version()` → 22, `DB_VERSION` = 22. New columns only, so no backup list change.
+   - **Tests:** `tests/polish.test.ts` (30), including a habit ticked at 12:30 am (fake clock) landing on the day before.
+   - **Dave's steps:** 1. Run `0022` on `around-the-sun` (the real project; test is done). 2. `git push`, then tap "Update ready". 3. Set the prescription task to Custom: every 47 days, after I tick it.
+
+0a. **Batch H-0: Food, Workouts and the section wheel (3 Dec 2026, plan approved by Dave). Pushed 3 Dec (`9ffc654`).**
    - **Section wheel (Dave's idea: "one button and a scroll, like the Apple alarm"):** the bottom tab bar is gone. One button shows the section you're in; tap it and a wheel of every section slides up (`src/lib/components/SectionWheel.svelte`, list in `src/lib/sections.ts`, icons in `SectionIcon.svelte`). Tap a section to go, or scroll and press Go; Escape or a tap outside closes. The Plan "to sort" badge shows on the button. **Add a new section to `SECTIONS` and it appears in the wheel.**
    - **Food (`/food`):**
      - **Meals:** breakfast, lunch and dinner. Tap Healthy or Not so healthy, then a 0–100 slider (50 = the line), plus a note. A 7-day strip. The shared `MealLog.svelte` is also in the nightly review ("Meals today").
@@ -190,14 +203,14 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
      2. `git push`, then tap "Update ready".
      3. Set the workout targets (link Strength to "Workout").
 
-0a. **Batch G-0: change your tasks by voice (2 Dec 2026, plan and new permissions approved by Dave). Built, committed locally, not pushed.**
+0b. **Batch G-0: change your tasks by voice (2 Dec 2026, plan and new permissions approved by Dave). Pushed 3 Dec.**
    - **What:** the Dump's voice panel has two choices: **Add new things** (as before) and **Change my tasks**. In the new mode the AI gets your words plus your newest 150 open tasks as labels T1, T2… (never ids), and suggests changes: title, category, rank, due date (set or clear), time needed, planned day (a date, or back to the Dump), done, delete. New things you mention are added to To sort as usual.
    - **Review list:** each change shows old → new with a tick box; **done and delete start unticked** and show in red. **Apply** runs only the ticked ones; **Undo all** puts every field back (ticks and deletes use the usual undo).
    - **Code:** `src/lib/server/ai/task-editor.ts` (prompt, schema, `validateEdits`, `suggestEdits`, AI feature `voice_edit`); `apply.ts` (`readTickedEdits`, `applyEdits` through the gate, `readEditUndo`, `undoEdits`); `registry.ts` (`dump.edit_task`, `dump.tick_task`, `dump.delete_task`, all `in_app`); `tasks.ts` `planFor()`; `plan/+page.server.ts` actions `voiceEdit`, `applyEdits`, `undoEdits`; `VoiceDump.svelte`. `dump-sorter.ts` now exports `itemSchema()`.
    - **No database update.** Tests: `tests/voice-edit.test.ts` (7).
    - **Dave's steps:** push (after F-1's `0020` is run on the real project), tap "Update ready", try it on a few tasks.
 
-0b. **Batch F-1: invoicing, properly (2 Dec 2026, plan approved by Dave). Built, committed locally, not pushed.**
+0c. **Batch F-1: invoicing, properly (2 Dec 2026, plan approved by Dave). Pushed 3 Dec.**
    - **Dave's answers (2 Dec):** "Open in Mail" failed in **Chrome on his Windows PC**; he bills both people and companies; **not GST-registered**; shifts not in the app yet (one so far, more coming); **PayID later** (he must set up a business PayID first).
    - **Why Open in Mail did nothing:** on his PC Windows hands `mailto:` links to Chrome (`UserChoice` = `ChromeHTML`), and Chrome has no email site set up to handle them. Fixed with "Open in Gmail" / "Open in Outlook" (web compose links in a new tab), "Open in mail app" (`mailto:`), and Copy address/subject/message buttons. The last-used way goes first (`localStorage`). "Mark as sent" is now its own step after opening, so nothing waits before opening mail (the iPhone side).
    - **Built:** clients with first name, last name and optional company ("Company, Attn: First Last"; the email greets the first name); saved services and rates (new `services` table); lines with an optional date and unit; **Bill my shifts** (pick dates and a service; your past work blocks become lines, hours × rate; a block can be on only one non-cancelled invoice); **Bill again**; overdue shown quietly (list, "Owed to you", one weekly-review line, no alerts); paid date (chosen when marking paid, never in the future); a **Tax year** fold (invoiced, received, still owed, GST if any) with a CSV download (`/invoices/export?fy=2026`; cells can't become spreadsheet formulas); a blank-ABN warning; search and filter; usual notes; due-date choices (days, end of month, end of next month).
@@ -206,7 +219,7 @@ Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardr
    - **Dave's steps:** run `0020` on `around-the-sun` (the real one; test is done); `git push`; tap "Update ready"; check each client's first/last name (existing ones were split automatically: two words → first + last, anything else → company).
    - **Not in F-1:** PayID (Dave, later), part-payments, and everything in `INVOICING-PLAN.md` §5 (send from the app, PDF sharing, pay links, reminders: need his OK or the Gate). Logged as ADD-LATER 73.
 
-0c. **Batch F-0: a simple Invoices tab (2 Dec 2026, Dave's request: he contracts and needs to bill). Live.**
+0d. **Batch F-0: a simple Invoices tab (2 Dec 2026, Dave's request: he contracts and needs to bill). Live.**
    - **Built:** a sixth tab, `/invoices`. Business details (name, ABN with check-digit check, address, contact, "how to pay me" text, a PNG/JPG logo up to 300 KB stored in the database, never SVG, an accent colour, a GST-registered switch giving "Tax invoice" + 10% GST, number prefix and next number, payment terms). Clients. Invoices with lines (qty/hours × rate, whole cents), Draft → Sent → Paid (or Cancelled).
    - **Export:** `/invoices/[id]/print` (route group `(print)`, outside the menus, always white) and the device's own "Save as PDF". No PDF add-on.
    - **Email:** a draft panel (To, Subject, Message from an editable usual message with `{client} {number} {total} {due} {business}`), "Open in Mail" (a `mailto:` link; Dave attaches the PDF and sends himself) and "Copy". **The app sends nothing itself.** Sending from the app needs an email service and the Gate (ADD-LATER 72).
@@ -646,11 +659,11 @@ There are 5 bottom tabs (`src/routes/(app)/+layout.svelte`): **Today · Plan · 
 
 ### 8.4 Shared helpers (`src/lib/`)
 
-`sections.ts` (**the section wheel's list**) · `forms.ts` (`keepForm`) · `food.ts` (aisles, meal slots, healthy line, pantry levels, dislikes) · `workouts.ts` (types, week counts) · `checks.ts` (**the id and date checks and trimmed text**, one copy for the whole app; clean-up pass 1) · `days.ts` (time zone, today, short dates) · `recurrence.ts` (task repeats daily/weekly/fortnightly/monthly/quarterly/yearly/days, `nextTaskDate`, `repeatDates` for the calendar, habit schedules, consistency) · `ranking.ts` (ranks, `nextRank` for the tap-to-cycle flag, `needsSorting`) · `dump-sort.ts` (8 sort orders saved on the device as `ats-dump-sort`, `splitDated`, `duplicateOf`, `applyFrozenOrder`) · `load-check.ts` (free time, plan to 80%, big day at 65%, 30-min labelled default) · `estimates.ts` (learned = median of the last 5 runs; runs over 12 h ignored) · `goals.ts` (levels, ladder rule, default dates, progress) · `habit-levels.ts` (done/not done, history states) · `habit-library.ts` (12 starter habits incl. Workout Mon–Fri 90 min) · `work.ts` (kinds shift/own/hybrid, repeats, block minutes, `hoursOf`, `shiftFrog`) · `invoices.ts` (invoice maths, GST, ABN check, due dates, overdue, tax years, CSV, mail links) · `day-blocks.ts` · `review.ts` · `categories.ts` (favourites, search) · `appearance.ts` (4 looks) · `wheel.ts` (5-minute steps) · `drag-order.ts` (drag handle) · `optimistic.ts` (`instant()` = update the screen before the server answers) · `timer-forms.ts` · `theme.css` (all colours, fonts and glow as CSS variables, per look and theme).
+`sections.ts` (**the section wheel's list**) · `forms.ts` (`keepForm`) · `food.ts` (aisles, meal slots, healthy line, pantry levels, dislikes) · `workouts.ts` (types, week counts) · `checks.ts` (**the id and date checks and trimmed text**, one copy for the whole app; clean-up pass 1) · `days.ts` (time zone, today with the day-end time, short dates) · `recurrence.ts` (task repeats daily/weekly/fortnightly/monthly/quarterly/yearly/days and custom "every N", `nextTaskDate`, `repeatDates` for the calendar, habit schedules, consistency) · `ranking.ts` (ranks, `nextRank` for the tap-to-cycle flag, `needsSorting`) · `dump-sort.ts` (8 sort orders saved on the device as `ats-dump-sort`, `splitDated`, `duplicateOf`, `applyFrozenOrder`) · `load-check.ts` (free time, plan to 80%, big day at 65%, 30-min labelled default) · `estimates.ts` (learned = median of the last 5 runs; runs over 12 h ignored) · `goals.ts` (levels, ladder rule, default dates, progress) · `habit-levels.ts` (done/not done, history states) · `habit-library.ts` (12 starter habits incl. Workout Mon–Fri 90 min; `ownHabitFor` finds your own same-name habit) · `work.ts` (kinds shift/own/hybrid, repeats, block minutes, `hoursOf`, `shiftFrog`) · `invoices.ts` (invoice maths, GST, ABN check, due dates, overdue, tax years, CSV, mail links) · `day-blocks.ts` · `review.ts` · `categories.ts` (favourites, search) · `appearance.ts` (4 looks) · `wheel.ts` (5-minute steps) · `drag-order.ts` (drag handle) · `optimistic.ts` (`instant()` = update the screen before the server answers) · `timer-forms.ts` · `theme.css` (all colours, fonts and glow as CSS variables, per look and theme).
 
 ### 8.5 Components (`src/lib/components/`)
 
-`TaskRow` (Today/Plan task line) · `SortRow` (Dump/To-sort row) · `QuickTools` (flag, category, date+repeat, time, pen, bin; pop-ups on their own line) · `RankFlag` (tap to cycle grey → red → yellow → green) · `CategoryPicker` (search + most used; `autoSubmit`) · `DateRepeat` (due date + Repeats wheel + weekday ticks) · `TaskEdit` (the one full edit box, incl. "Make this a habit"; `narrow` variant) · `FoldField` (a field folded under a one-line summary) · `Fold` (collapsible section, remembered) · `WheelPicker` (time/duration wheels) · `WheelSelect` (wheel for a list of options) · `HabitGrid`, `HabitTap`, `HabitRow`, `HabitForm` · `GoalCard`, `GoalForm` · `WorkBlock`, `WorkForm` · `EventForm` · `DayBlocks` · `TimerBar` · `VoiceDump` (browser speech recognition, words shown live, draft kept on the device, "Sort it out" stops recording first) · `SortChips` · `Notice` (message + Undo) · `Icon` (the SVG icon set).
+`TaskRow` (Today/Plan task line) · `SortRow` (Dump/To-sort row) · `QuickTools` (flag, category, date+repeat, time, pen, bin; pop-ups on their own line) · `RankFlag` (tap to cycle grey → red → yellow → green) · `CategoryPicker` (search + most used; `autoSubmit`) · `DateRepeat` (due date + Repeats wheel + weekday ticks) · `RepeatCustom` (the "Custom…" repeat's wheels) · `TaskEdit` (the one full edit box, incl. "Make this a habit"; `narrow` variant) · `FoldField` (a field folded under a one-line summary) · `Fold` (collapsible section, remembered) · `WheelPicker` (time/duration wheels) · `WheelSelect` (wheel for a list of options) · `HabitGrid`, `HabitTap`, `HabitRow`, `HabitForm` · `GoalCard`, `GoalForm` · `WorkBlock`, `WorkForm` · `EventForm` · `DayBlocks` · `TimerBar` · `VoiceDump` (browser speech recognition, words shown live, draft kept on the device, "Sort it out" stops recording first) · `SortChips` · `Notice` (message + Undo) · `Icon` (the SVG icon set).
 
 ### 8.6 Look system
 
@@ -699,12 +712,13 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 | 0017_google_calendar | `connections` (encrypted refresh token, approved calendars), `google_events`, `sync_links` |
 | 0018_db_version | `app_db_version()` (returns 18): the app's database update check (batch E-0). Run on both projects 1 Dec 2026 |
 | 0019_invoices | `business_profiles`, `clients`, `invoices`, `invoice_lines`, `invoice_guard()` trigger, `create_invoice()`; `app_db_version()` → 19 (batch F-0). Run on both projects 2 Dec 2026 |
-| 0021_food_workouts | `meals`, `pantry_items`, `shopping_items`, `recipes`, `recipe_ingredients`, `workout_targets`, `workouts`; `app_db_version()` → 21 (batch H-0). Run on **test** 3 Dec 2026; real: not yet |
-| 0020_invoicing_more | Client first/last/company (+ `client_name()` trigger), `services`, line `day`/`unit`/`block_id` (+ `invoice_line_shift()` trigger), `invoices.paid_on`, profile `default_notes`/`terms_rule`; `app_db_version()` → 20 (batch F-1). Run on **test** 2 Dec 2026; real: not yet |
+| 0021_food_workouts | `meals`, `pantry_items`, `shopping_items`, `recipes`, `recipe_ingredients`, `workout_targets`, `workouts`; `app_db_version()` → 21 (batch H-0). Run on **test** 3 Dec 2026; real: before the 3 Dec push (confirm) |
+| 0020_invoicing_more | Client first/last/company (+ `client_name()` trigger), `services`, line `day`/`unit`/`block_id` (+ `invoice_line_shift()` trigger), `invoices.paid_on`, profile `default_notes`/`terms_rule`; `app_db_version()` → 20 (batch F-1). Run on **test** 2 Dec 2026; real: before the 3 Dec push (confirm) |
+| 0022_repeats_day_end | Custom task repeats (`repeat_every`, `repeat_unit`, `repeat_after_done`, kind `every`), `tick_task()` copies them; `profiles.day_ends_at` (default 03:00); `app_db_version()` → 22 (batch I-0). Run on **test** 3 Dec 2026; real: not yet |
 
 ### 9.3 Rules for a new migration
 
-- **Numbering:** next is `0022_…`. One file per batch where possible, so Dave runs it once per project.
+- **Numbering:** next is `0023_…`. One file per batch where possible, so Dave runs it once per project.
 - **The database update number (batch E-0).** Every migration from `0019` on must:
   - end by replacing `public.app_db_version()` with its own number (copy the function from `0018_db_version.sql`)
   - bump `DB_VERSION` in `src/lib/db-version.ts` to match; the backup version tag follows automatically
@@ -973,7 +987,8 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 2 Dec | **Batch G-0: change your tasks by voice** (plan and the 3 new dump-agent permissions approved by Dave): "Change my tasks" in the voice panel, review list with ticks (done/delete unticked), Apply, Undo all. No migration. Not pushed yet. |
 | 2 Dec | **Clean-up pass 1** (Dave: clean up after every update from now on): one line-ending style plus `.gitattributes`/`.editorconfig`; shared `checks.ts`, `result.ts`, `form-action.ts` replacing about 40 copies; one date/duration/hours helper each; dead code removed; shared test helpers. No behaviour change. Waiting for OK: restore-script row count (1,000 cap), registry's own id check. `CODE-HEALTH.md` added. |
 | 2 Dec | Two safety fixes approved by Dave ("Yes, fix both"): `readAllRows` reads in pages so a restore check sees every row (a table over 1,000 rows was cut short; a new test proves 1,205 rows round-trip), the restore script compares each table with the backup; `safety/registry.ts` uses the shared id check. |
-| 3 Dec | **Batch H-0** (plan approved by Dave): the section wheel replaces the tab bar; Food (meals, shopping list, pantry, recipes with paste-in); Workouts on Habits. Migration `0021` (run on test). Clean-up pass 2. Not pushed yet. |
+| 3 Dec | **Batch H-0** (plan approved by Dave): the section wheel replaces the tab bar; Food (meals, shopping list, pantry, recipes with paste-in); Workouts on Habits. Migration `0021` (run on test). Clean-up pass 2. Pushed with F-1 and G-0 (`9ffc654`). |
+| 3 Dec | **Batch I-0: daily-use polish** (plan approved by Dave): custom repeats ("every 47 days after I tick it"), the day ends at 3 am, Plan Day \| Dump switch and calendar dots on a phone, 32px tap targets, Log out moved into Settings with a check, a friendly error page, Safety practice folded, starter habits notice your own. Migration `0022` (run on test). Clean-up pass 3. Not pushed yet. |
 
 ---
 
