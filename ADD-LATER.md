@@ -355,3 +355,43 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 77. **Voice anywhere, part 2 (J-1).** Changing things in any section from Ask ("move the dentist to Friday", "mark rice as low"), shown as a tick list with Undo all, one section at a time, each with new permissions for Dave to approve. Part 1 is live (batch J-0).
 78. **Connect Dave's real Google Calendar.** The Gate is passed (3 Dec 2026) and the code is built (batch C part 2). Needs Dave's Google Cloud setup first (HANDOFF §2 item 3).
 79. **The money section (batch D).** First ask Dave for his old budget spreadsheet (business and personal); bank feed through BankSync, signed up only now the Gate is passed, built against a pretend BankSync first (HANDOFF §2 item 4, ADD-LATER 56).
+
+
+## Save buttons and the food scale, 4 Dec 2026 (Dave)
+
+80. **Save buttons "don't work": find out why and fix it** (Dave, 4 Dec 2026). Dave: "none of the save buttons work … when I change my meals for the day and I press save on what kind of meal it was, healthy or unhealthy, it just doesn't work." He wants every Save, Add and Accept button tested. **Checked on 4 Dec on a separate copy of the live version (J-0), as Test Alice with test data only:**
+    - **The saves themselves work.** Tapping Healthy on a meal, moving the meal slider and pressing Save (75 → 34), and Settings → Food likes → Save all reached the database and were still there after a reload.
+    - **(a) Settings: you can't see that it saved.** The "…saved." note only appears at the very top of the page. On a phone, scrolled down to Food likes, it was about 1,760 px above the screen. The boxes keep what you typed, so nothing on screen changes at all. This is the same for every Save on Settings (awake hours, day ends at, work and pay, food likes, AI cap). The nightly review also shows its note only at the top, so a meal Save there may look the same on a phone (on an iPad the note was in view).
+      - **Fix idea:** show "Saved ✓" at the button you pressed (or a small note at the bottom of the screen) for a few seconds. Errors would show there too.
+    - **(b) The 🎤 covers the meal Save on an iPad.** With the cursor in a meal's note box, the 🎤 sits over the left half of Save (at iPad width it read "🎤ve"), so a tap there starts voice instead of saving. The nightly review has the same problem.
+      - At iPad width the 🎤 also covers the next box or button on Food (shopping Amount and aisle, pantry aisle, recipe fields), on Plan (the shift's "Ends 10:00 ▸") and on Invoices (unit, "Download spreadsheet (CSV)").
+      - On a phone the meal Save sits on its own line, so it isn't covered there.
+      - **Fix idea:** keep the 🎤 inside the right end of the box, never on top of another control.
+    - **(c) To check on the real app: database update `0022`.** Nobody has confirmed it was run on the real database (HANDOFF).
+      - If it wasn't, Settings can't read any of your settings (one missing column stops the whole read), so it shows the defaults again after every save. "Day ends at" can't save at all, and task lists may say "Couldn't load".
+      - The red strip won't warn about this, because `0023` (which was run) sets the version number to 23 anyway.
+      - **Check (only reads, changes nothing):** Supabase → around-the-sun (real) → SQL Editor, run the query below. Any `false` means that update is missing.
+      - `0020`, `0021` and `0022` are all safe to run again. After running a missing one, run `0023` again so the version number is back to 23.
+      - **Fix idea:** make the version check notice a skipped update, not just the last number.
+
+      ```sql
+      select
+        to_regclass('public.services') is not null as "0020 run",
+        to_regclass('public.meals') is not null as "0021 run",
+        exists (select 1 from information_schema.columns
+                where table_schema = 'public' and table_name = 'profiles'
+                  and column_name = 'day_ends_at') as "0022 run";
+      ```
+    - **(d) Not tested yet (needs Dave's iPhone): the slider.** On some phones, tapping along a slider's line doesn't move it; only dragging the round handle does. If so, Save keeps the old score. The fix would be a bigger handle, or tap-to-move.
+    - **(e) An automatic test that presses every Save:** go through each screen as Test Alice, press every Save, Add and Accept, reload, and check that the change stuck and that "Saved" showed where you were looking. That stops this slipping back. Checked by hand so far: the meals and Settings → Food likes. The other Settings saves use the same code as Food likes.
+    - **Q:** Which device did it fail on (phone or iPad), and what did you see after pressing Save: no change at all, a message, or the old value coming back later?
+    - **Q:** For (a): "Saved ✓" on the button, or a note at the bottom of the screen?
+81. **Food: three levels instead of two** (Dave, 4 Dec 2026). The meal slider stays 0–100, with three bands instead of one line at 50:
+    - **under 50: Unhealthy**
+    - **50 to 79: Balanced**
+    - **80 to 100: Healthy**
+    - This means three tap buttons instead of two (Healthy, Balanced, Unhealthy) and three colours on the slider label and the 7-day bars. The nightly review would count three kinds too.
+    - Meals already logged keep their numbers and just get the new name: a 75 that says "Healthy" now would say "Balanced".
+    - **Q:** Is exactly 80 Healthy and exactly 50 Balanced (as above)?
+    - **Q:** Where should each tap button start? Suggestion: Healthy 90, Balanced 65, Unhealthy 30.
+    - **Q:** "Unhealthy", or keep the softer "Not so healthy"?
