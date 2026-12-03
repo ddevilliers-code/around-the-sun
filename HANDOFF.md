@@ -76,7 +76,7 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 
 ### Done locally, not pushed yet
 
-- **Batch J-0: voice anywhere, part 1** (plan approved by Dave 3 Dec): see §2 item 0. `0023_app_ideas.sql` is run on the **test** project only; Dave runs it on the real one before pushing.
+- Nothing (J-0 pushed 3 Dec, `0023` run on both projects).
 - **Dave pushes.** He runs `git push` in the desktop app's Terminal panel, or in PowerShell from `C:\Around-The-Sun-Life-Planner`.
 
 ### Not tracked by git (on purpose)
@@ -171,7 +171,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
-0. **Batch J-0: voice anywhere, part 1 (3 Dec 2026, plan approved by Dave). Built, committed locally, not pushed.** ADD-LATER 76 part 1.
+0. **Batch J-0: voice anywhere, part 1 (3 Dec 2026, plan approved by Dave). Pushed 3 Dec; `0023` run on both projects (Dave).** ADD-LATER 76 part 1.
    - **Dave's answers:** "edit the whole program" = change his own things anywhere (app ideas saved as notes, the app never rewrites itself); changes outside the box = a tick list first; two batches (J-0 now, J-1 later).
    - **The 🎤 on every text box:** `VoiceAnywhere.svelte`, mounted once in `(app)/+layout.svelte`. Shows beside the focused text/search/url box or textarea (`wantsVoice`); never on email, password, number, date, read-only, or anything inside `data-no-voice` (the voice dump and Ask have their own). Tap, talk, tap: the words go to `/api/voice` (`fill`), the AI (`voice_field`) returns `words` (tidied) or `answer`; the text goes in at the cursor and fires an `input` event, so bound boxes update. Nothing is saved until the box's own Save. Answers show "AI answer: check it before saving". Paused / over cap / failure: the words go in as said, with the reason.
    - **Ask on every screen:** `AskPanel.svelte` (bottom right, beside the section button). Speak or type; the AI (`voice_ask`) returns answers, todos (dump item shape), ideas and changes. "Put in the Dump" posts the ticked todos (`dump`): re-checked with `validateSorted`, then `applySuggestions` (dump agent, gate). "Save ideas" posts `ideas`. Changes are only listed (J-1). Answers have Copy (tasks have no notes field, so not "into the Dump as a note" as first planned).
@@ -731,7 +731,7 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 | 0021_food_workouts | `meals`, `pantry_items`, `shopping_items`, `recipes`, `recipe_ingredients`, `workout_targets`, `workouts`; `app_db_version()` → 21 (batch H-0). Run on **test** 3 Dec 2026; real: before the 3 Dec push (confirm) |
 | 0020_invoicing_more | Client first/last/company (+ `client_name()` trigger), `services`, line `day`/`unit`/`block_id` (+ `invoice_line_shift()` trigger), `invoices.paid_on`, profile `default_notes`/`terms_rule`; `app_db_version()` → 20 (batch F-1). Run on **test** 2 Dec 2026; real: before the 3 Dec push (confirm) |
 | 0022_repeats_day_end | Custom task repeats (`repeat_every`, `repeat_unit`, `repeat_after_done`, kind `every`), `tick_task()` copies them; `profiles.day_ends_at` (default 03:00); `app_db_version()` → 22 (batch I-0). Run on **test** 3 Dec 2026; real: check with Dave (code pushed 3 Dec) |
-| 0023_app_ideas | `app_ideas` (row-level security, 1–500 characters, insert text/screen only); `app_db_version()` → 23 (batch J-0). Run on **test** 3 Dec 2026; real: not yet |
+| 0023_app_ideas | `app_ideas` (row-level security, 1–500 characters, insert text/screen only); `app_db_version()` → 23 (batch J-0). Run on **test** and **real** 3 Dec 2026 |
 
 ### 9.3 Rules for a new migration
 
@@ -1005,7 +1005,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 2 Dec | **Clean-up pass 1** (Dave: clean up after every update from now on): one line-ending style plus `.gitattributes`/`.editorconfig`; shared `checks.ts`, `result.ts`, `form-action.ts` replacing about 40 copies; one date/duration/hours helper each; dead code removed; shared test helpers. No behaviour change. Waiting for OK: restore-script row count (1,000 cap), registry's own id check. `CODE-HEALTH.md` added. |
 | 2 Dec | Two safety fixes approved by Dave ("Yes, fix both"): `readAllRows` reads in pages so a restore check sees every row (a table over 1,000 rows was cut short; a new test proves 1,205 rows round-trip), the restore script compares each table with the backup; `safety/registry.ts` uses the shared id check. |
 | 3 Dec | **Batch H-0** (plan approved by Dave): the section wheel replaces the tab bar; Food (meals, shopping list, pantry, recipes with paste-in); Workouts on Habits. Migration `0021` (run on test). Clean-up pass 2. Pushed with F-1 and G-0 (`9ffc654`). |
-| 3 Dec (late) | **Batch J-0: voice anywhere, part 1** (plan approved by Dave): the 🎤 on every text box (tidies words or answers; words as said when the AI is off), Ask on every screen (answers, things to the Dump, app ideas), App ideas in Settings. Migration `0023` (run on test). Clean-up pass 4. Not pushed yet. |
+| 3 Dec (late) | **Batch J-0: voice anywhere, part 1** (plan approved by Dave): the 🎤 on every text box (tidies words or answers; words as said when the AI is off), Ask on every screen (answers, things to the Dump, app ideas), App ideas in Settings. Migration `0023` (run on both). Clean-up pass 4. Pushed 3 Dec. |
 | 3 Dec (evening) | Backups fixed and proven: missing Vercel settings added (CRON_SECRET, R2_*, a proper BACKUP_DATABASE_URL), first real run OK, restored on test with every table matching (test 6 passed). Dave signed off the last four items: **the Gate is passed**. |
 | 3 Dec | **Batch I-0: daily-use polish** (plan approved by Dave): custom repeats ("every 47 days after I tick it"), the day ends at 3 am, Plan Day \| Dump switch and calendar dots on a phone, 32px tap targets, Log out moved into Settings with a check, a friendly error page, Safety practice folded, starter habits notice your own. Migration `0022` (run on test). Clean-up pass 3. Pushed 3 Dec (`72ea1b3`). |
 
