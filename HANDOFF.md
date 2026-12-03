@@ -63,15 +63,15 @@ As of 3 Dec 2026, afternoon Adelaide time (after batch I-0, built in the "Build 
 - **Batch E-0 is live.** Dave ran `0018` on both projects and pushed `5906f8b` (1 Dec). Checked: the live site sends the new security headers, and the red strip is gone.
 - **Backups:** Settings showed the nightly backup had run. **But `BACKUP_ENCRYPTION_KEY` was never in Vercel** (Dave found no such variable), so that run can't have made a readable file. On 2 Dec Dave made a new key, saved it in his password manager, put it in `.env.test` (checked: 32 bytes), and added it in Vercel (Secret, Production) and redeployed. **Next:** after the next 02:30 run, download the newest `.atsb` from R2 and run `scripts/restore-backup.ts` (§2). Ask Dave what Settings → Backups says first.
 - **Batch F-0: the Invoices tab** is live (Dave ran `0019` on both projects and pushed). He used it: works well, but wanted first/last client names, and "Open in Mail" did nothing.
-- **Batch F-1: invoicing, properly** (plan approved by Dave 2 Dec, after his answers to `INVOICING-PLAN.md` §6): built and committed locally, **not pushed**. `0020_invoicing_more.sql` is run on the **test** project only; Dave runs it on the real one before pushing. Details in §2 item 0.
+- **Batch F-1: invoicing, properly** (plan approved by Dave 2 Dec, after his answers to `INVOICING-PLAN.md` §6): pushed 3 Dec (see the next line). Details in §2 item 0c.
 
 - **Batches F-1, G-0 and H-0 are pushed** (`9ffc654`, 3 Dec). Dave said "Looked right" after pushing. **Confirm with him that `0020` and `0021` were run on the real project** (a red strip across the top means one wasn't).
-- **Batch I-0: daily-use polish** (plan approved by Dave, 3 Dec): built and committed locally, **not pushed**. `0022_repeats_day_end.sql` is run on the **test** project only. Details in §2 item 0.
+- **Batch I-0: daily-use polish** (plan approved by Dave, 3 Dec): **pushed 3 Dec (`72ea1b3`)**. `0022_repeats_day_end.sql` is run on the **test** project; **check with Dave that it's run on the real one** (if not, task lists show "Couldn't load" and the red strip shows). Details in §2 item 0.
 - **Clean-up pass 1** (Dave asked, 2 Dec): see `CODE-HEALTH.md`. Four commits, no behaviour change. Then two safety fixes Dave approved ("Yes, fix both"): the restore check reads every row (it stopped at 1,000 per table), and the permission list uses the shared id check.
 
 ### Done locally, not pushed yet
 
-- **Batch I-0** (daily-use polish), see §2 item 0.
+- Nothing (3 Dec, after `72ea1b3`).
 - **Dave pushes.** He runs `git push` in the desktop app's Terminal panel, or in PowerShell from `C:\Around-The-Sun-Life-Planner`.
 
 ### Not tracked by git (on purpose)
@@ -167,7 +167,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
-0. **Batch I-0: daily-use polish (3 Dec 2026, plan approved by Dave). Built, committed locally, not pushed.** ADD-LATER 39, 46, 48, 49, 65, 66, 69, 70, 71.
+0. **Batch I-0: daily-use polish (3 Dec 2026, plan approved by Dave). Pushed 3 Dec (`72ea1b3`).** ADD-LATER 39, 46, 48, 49, 65, 66, 69, 70, 71.
    - **Custom repeats (39):** the Repeats wheel has **Custom…**: a number, days/weeks/months, and **after I tick it** (default) or **on a fixed schedule** (`RepeatCustom.svelte`, used by `DateRepeat` and `TaskEdit`). After-tick = the next copy is due N after the tick day, but never on or before the copy just ticked (then the day after it). Fixed = every N from the start date (`repeat_anchor`), month ends like the monthly repeat. Calendar ↻ dates for after-tick are labelled a guess. Code: `recurrence.ts` (`CustomRepeat`, `customOf`, `REPEAT_UNITS` with limits 365 days / 52 weeks / 24 months, the `custom` argument on `nextTaskDate`/`repeatDates`/`taskRepeatsOn`/`repeatLabel`), `tasks.ts` `updateTask` (`repeat_every`, `repeat_unit`, `repeat_from` = after/fixed) and `tick`.
    - **My day ends at (48):** `profiles.day_ends_at`, default **03:00**, choices midnight to 5 am (Settings → Awake hours). `todayIn(tz, now, dayEndsAt)` in `days.ts`; `todayFor()` passes it, so every "today" in the app follows it (ticks, reviews, "tomorrow", meals, workouts). Google sync's window still uses the plain date (`google/sync.ts` calls `todayIn` directly).
    - **Phone (65, 66, 69):** Plan's **Day | Dump** switch under 600px (remembered as `plan-side`; the Dump tab shows the "to sort" count); Calendar month cells show **dots** under 600px (filled = work, amber = shift, grey = event, outlined = task, dashed = Google); **tap targets** at least 32px on a phone. The shared **`.hit`** class in `theme.css` gives a small tick box a 32px tap area without changing how it looks.
@@ -713,7 +713,7 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 | 0019_invoices | `business_profiles`, `clients`, `invoices`, `invoice_lines`, `invoice_guard()` trigger, `create_invoice()`; `app_db_version()` → 19 (batch F-0). Run on both projects 2 Dec 2026 |
 | 0021_food_workouts | `meals`, `pantry_items`, `shopping_items`, `recipes`, `recipe_ingredients`, `workout_targets`, `workouts`; `app_db_version()` → 21 (batch H-0). Run on **test** 3 Dec 2026; real: before the 3 Dec push (confirm) |
 | 0020_invoicing_more | Client first/last/company (+ `client_name()` trigger), `services`, line `day`/`unit`/`block_id` (+ `invoice_line_shift()` trigger), `invoices.paid_on`, profile `default_notes`/`terms_rule`; `app_db_version()` → 20 (batch F-1). Run on **test** 2 Dec 2026; real: before the 3 Dec push (confirm) |
-| 0022_repeats_day_end | Custom task repeats (`repeat_every`, `repeat_unit`, `repeat_after_done`, kind `every`), `tick_task()` copies them; `profiles.day_ends_at` (default 03:00); `app_db_version()` → 22 (batch I-0). Run on **test** 3 Dec 2026; real: not yet |
+| 0022_repeats_day_end | Custom task repeats (`repeat_every`, `repeat_unit`, `repeat_after_done`, kind `every`), `tick_task()` copies them; `profiles.day_ends_at` (default 03:00); `app_db_version()` → 22 (batch I-0). Run on **test** 3 Dec 2026; real: check with Dave (code pushed 3 Dec) |
 
 ### 9.3 Rules for a new migration
 
@@ -987,7 +987,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 2 Dec | **Clean-up pass 1** (Dave: clean up after every update from now on): one line-ending style plus `.gitattributes`/`.editorconfig`; shared `checks.ts`, `result.ts`, `form-action.ts` replacing about 40 copies; one date/duration/hours helper each; dead code removed; shared test helpers. No behaviour change. Waiting for OK: restore-script row count (1,000 cap), registry's own id check. `CODE-HEALTH.md` added. |
 | 2 Dec | Two safety fixes approved by Dave ("Yes, fix both"): `readAllRows` reads in pages so a restore check sees every row (a table over 1,000 rows was cut short; a new test proves 1,205 rows round-trip), the restore script compares each table with the backup; `safety/registry.ts` uses the shared id check. |
 | 3 Dec | **Batch H-0** (plan approved by Dave): the section wheel replaces the tab bar; Food (meals, shopping list, pantry, recipes with paste-in); Workouts on Habits. Migration `0021` (run on test). Clean-up pass 2. Pushed with F-1 and G-0 (`9ffc654`). |
-| 3 Dec | **Batch I-0: daily-use polish** (plan approved by Dave): custom repeats ("every 47 days after I tick it"), the day ends at 3 am, Plan Day \| Dump switch and calendar dots on a phone, 32px tap targets, Log out moved into Settings with a check, a friendly error page, Safety practice folded, starter habits notice your own. Migration `0022` (run on test). Clean-up pass 3. Not pushed yet. |
+| 3 Dec | **Batch I-0: daily-use polish** (plan approved by Dave): custom repeats ("every 47 days after I tick it"), the day ends at 3 am, Plan Day \| Dump switch and calendar dots on a phone, 32px tap targets, Log out moved into Settings with a check, a friendly error page, Safety practice folded, starter habits notice your own. Migration `0022` (run on test). Clean-up pass 3. Pushed 3 Dec (`72ea1b3`). |
 
 ---
 
