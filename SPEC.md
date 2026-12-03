@@ -346,7 +346,7 @@ Each phase gets its own plan and its own approval from Dave before any code is w
 | 3. Core app (manual, no AI) | Categories, tasks/events/habits/goals, Today, Dump, Plan (nightly review, two columns, load check at 80%), Goals ladder, habit routines, timers and estimates | none new | none |
 | 4. AI | Claude API calls from the server only, cost logged per feature, in-app meter (80% notice, 100% pause), voice dump to items, untrusted content handled as data only | 3, 4 | Anthropic console with hard cap (AUD 20 converted to USD on the day) |
 | 5. Backups | Automatic encrypted backups stored separately, plus a real restore test | 6 | possibly a free storage service, chosen in that phase's plan |
-| **Gate** | **All 7 tests pass and Dave signs off before any real account or data is connected** | | |
+| **Gate** | **All 7 tests pass and Dave signs off before any real account or data is connected** | Passed, 3 Dec 2026 | All 7 signed off by Dave |
 | 6. Calendar | Google Calendar two-way sync, shifts as events and frogs, work mode, travel time | re-run 1–5 | Google Cloud (free) |
 | 7+. Add-ons, one at a time | Food, money (manual first), workouts, email, metrics | re-run relevant tests | per module |
 

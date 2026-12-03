@@ -101,7 +101,7 @@ Captured from Dave's voice note. Not planned or approved yet; questions for Dave
 28. ✅ *Built in batch D-0 (dated = has a due date).* **Calendar mark on dated items, and they stop rising to the top.** Items already pinned to a day on the calendar get a small calendar-tick icon next to them in the Dump. When Dave plans tomorrow from the Dump, a dated item marked important or time-sensitive shouldn't float to the top, since it already has its day. Instead, dated items sit in their own group, for example "Has a calendar date", apart from the ranked list.
 29. **Bank feed: Bank Sync instead of Basiq** (Dave, 30 Nov 2026). Dave isn't using Basiq any more; the bank feed is likely to come from Bank Sync, a paid service that does what we need. SPEC.md still says Basiq + CSV and isn't changed yet. Before the money batch: confirm the exact service, check its price, what access it asks for and how consent and revoking work, and get Dave's OK. It's a new paid vendor, so it needs its own approval and has to fit the cost rules. CSV import stays as the free fallback.
 30. **Move the nightly backup from Vercel "Cron jobs" to "Schedules"** (30 Nov 2026). Vercel shows a notice that Cron jobs are being replaced by Schedules. The existing cron job is still Active and runs nightly, so this isn't urgent. It changes how the backup is started, so it needs a short plan and Dave's OK; check Vercel's migration guide then.
-31. ✅ *Done 3 Dec 2026: real run OK and restore matched (see HANDOFF §1); awaiting Dave's sign-off.* **Finish guardrail test 6 (backups)** *(1 Dec 2026: the missing-tables gap is fixed in batch E-0; the real run, the restore test and the sign-off are still to do)* (Dave, 30 Nov 2026: do this tomorrow). Where it stands:
+31. ✅ *Done 3 Dec 2026: real run OK and restore matched (see HANDOFF §1); signed off by Dave 3 Dec 2026; the Gate is passed.* **Finish guardrail test 6 (backups)** *(1 Dec 2026: the missing-tables gap is fixed in batch E-0; the real run, the restore test and the sign-off are still to do)* (Dave, 30 Nov 2026: do this tomorrow). Where it stands:
     - The cron job is Active (4pm UTC), but it has never run ("Invocations: —"), and pressing Vercel's Run did nothing.
     - The app's Settings → Backups still says "Backups aren't set up yet".
     - `CRON_SECRET` is a protected value in Vercel and can't be revealed.
@@ -336,3 +336,16 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **Grow State** for weights and progress, after the Gate
     - **Section wheel:** if two taps feels slow, add a swipe on the button or 2–3 favourites beside it
 
+
+## Voice note, 3 Dec 2026 (voice anywhere)
+
+76. **Voice anywhere, linked to the AI** (Dave, 3 Dec 2026). A dictate button on every text box in the app (and in Settings), so anything can be voice-noted. Everything said goes to the AI, which decides what to do with it:
+    - **Plain words fill the box as said:** in the pantry, "tomatoes" just adds tomatoes.
+    - **A question or request gets an answer:** "I wonder what kind of tomato would be ideal for this" fills the box with the AI's answer instead of the words.
+    - **Change anything, from anywhere:** Dave wants it to be able to "edit the whole program", meaning change things anywhere in the app, not only the box it was said into.
+    - **Needs its own plan and Dave's OK.** Questions for the plan:
+      - Every change outside the box goes through the usual propose → confirm step, with each area's own agent (CLAUDE.md §2–3). It can't widen any agent's permissions.
+      - AI answers are labelled as estimates with sources where figures are given (§8).
+      - Cost: every dictation becomes an AI call (small model, logged per feature), inside the AUD 20 cap. Is a "just type what I said" choice needed for when the cap is reached or the app is paused?
+      - Speech-to-text: the device's own dictation (free, as the voice dump uses now) or a paid service?
+      - Building on batch G-0 ("Change my tasks") and the voice dump.
