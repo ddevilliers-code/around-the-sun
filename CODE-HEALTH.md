@@ -23,6 +23,10 @@ How the code is kept simple enough for a person to read and change.
 | The ok / not-ok answer (with Undo or a new id) | `src/lib/server/result.ts` |
 | The form-action wrapper (signed in? → do the work → message or reason), plus `formId`, `formText` and `withPageId` (the id in the address bar) | `src/lib/server/form-action.ts` |
 | "Keep what's typed after saving" for screen forms (`keepForm`) | `src/lib/forms.ts` |
+| Remembering a small choice on this device (folds, sort, Day \| Dump side, drafts) | `src/lib/device.ts` (`remembered`, `remember`) |
+| A bigger tap area for a small button, without changing its look | `class="hit"` (`src/lib/theme.css`) |
+| The Repeats wheel's choices | `src/lib/recurrence.ts` (`TASK_REPEAT_CHOICES`) |
+| "3 am" / "midnight" for the day-end time | `src/lib/days.ts` (`dayEndLabel`) |
 | The app's sections (the section wheel) | `src/lib/sections.ts` |
 | Adding days, days between two dates, start of the week | `src/lib/recurrence.ts` |
 | "Tue, 3 Dec" style dates | `src/lib/days.ts` (`shortDate`) |
@@ -103,4 +107,34 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 
 ### Considered, not done
 - **Button and label styles** are written out per screen (`.primary`, `.quiet`, `.small`). Moving them into shared styles is a front-end pass of its own, and could subtly change how screens look, so it needs care and a click-through.
+
+## Pass 3: 3 Dec 2026 (after batch I-0: daily-use polish)
+
+### Found
+- **"Remember this on the device":** the same try/catch storage code was written out in five places: folds, the Dump's sort, the new Day | Dump switch, the voice draft, and the invoice "last way you opened mail". The invoice one had no protection for browsers that refuse storage.
+- **The Repeats wheel's list** ("Doesn't repeat" plus every kind) was built twice, in `DateRepeat` and `TaskEdit`.
+- **The day-end time in words** was worked out twice: once in Settings and once in its saved message.
+- **In this batch's own new code:** "days in a day or week" was written three times in `recurrence.ts`, and the custom repeat's unit word twice.
+- **The new tap-area rule** was made one shared class (`.hit`) from the start, instead of six copies.
+- **The new Day | Dump key** was named `plan-side`, unlike the app's other `ats-…` keys.
+
+### Done (no change in behaviour)
+- **`src/lib/device.ts`:** `remembered` and `remember`, used by all five places. The invoice page is now also safe when storage is refused.
+- **`TASK_REPEAT_CHOICES`** in `recurrence.ts`, used by both Repeats wheels.
+- **`dayEndLabel`** in `days.ts`, used by Settings and its message. Tested.
+- **`daysIn`** and `unitWord`: one copy each.
+- **The key is now `ats-plan-side`.** It wasn't live yet, so nobody loses a saved choice.
+- **Checks:**
+  - the type check (no errors, no warnings)
+  - the 9 test files these touch (94 tests)
+  - a browser check that the Day | Dump side is still remembered after a reload
+  - the full suite before this pass (434 passed, 1 skipped, in one go, about 15 minutes)
+
+### Considered, not done
+- **Tick-box styles:** each list draws its own tick box (`TaskRow`, `SortRow`, Plan, Calendar, `WorkBlock`, food), at 1.1 to 1.6 rem. One shared tick box would be tidier, but it would change sizes slightly, so it's a front-end pass of its own with a click-through. The tap area is already shared (`.hit`).
+- **Settings actions:** 17 are written out by hand. Most are safety code (pause, the AI cap and the +US$1 boost, Google), so moving them onto the shared form-action wrapper needs your OK. Worth doing in one go.
+- **The two weekday tick lists** (in `DateRepeat` and `TaskEdit`) differ slightly in how they pick the starting days. Left as they are.
+
+### Noticed, not changed (behaviour, so it's your call)
+- **Settings messages show at the top of the page.** Saving something far down Settings (e.g. "My day ends at") shows "Saved" up at the top, off screen on a phone. This is how every Settings form has always worked.
 

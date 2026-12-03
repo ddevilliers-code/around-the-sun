@@ -2,7 +2,7 @@
 	// The date quick tool's fields (batch D-2): due date plus "Repeats", side by side.
 	// Used inside a <form> that posts `update` (due_date, repeat_kind, repeat_days, and for
 	// a custom repeat repeat_every, repeat_unit, repeat_from).
-	import { TASK_REPEATS, WEEKDAYS, weekday } from '#lib/recurrence.ts';
+	import { TASK_REPEAT_CHOICES, WEEKDAYS, weekday } from '#lib/recurrence.ts';
 	import WheelSelect from './WheelSelect.svelte';
 	import RepeatCustom from './RepeatCustom.svelte';
 
@@ -26,7 +26,7 @@
 	<label>Due date <input type="date" name="due_date" bind:value={date} /></label>
 	<div class="rep">
 		<span>Repeats</span>
-		<WheelSelect name="repeat_kind" label="Repeats" bind:value={kind} options={[{ value: '', label: 'Doesn’t repeat' }, ...TASK_REPEATS.map((r) => ({ value: r.value, label: r.label }))]} />
+		<WheelSelect name="repeat_kind" label="Repeats" bind:value={kind} options={TASK_REPEAT_CHOICES} />
 	</div>
 	{#if kind === 'days'}
 		<fieldset class="days">

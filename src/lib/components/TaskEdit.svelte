@@ -5,7 +5,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { RANKS } from '#lib/ranking.ts';
 	import { pickable, type Category } from '#lib/categories.ts';
-	import { TASK_REPEATS, WEEKDAYS } from '#lib/recurrence.ts';
+	import { TASK_REPEAT_CHOICES, WEEKDAYS } from '#lib/recurrence.ts';
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import WheelPicker from './WheelPicker.svelte';
 	import WheelSelect from './WheelSelect.svelte';
@@ -96,7 +96,7 @@
 	</label>
 	<div class="wide">
 		<FoldField label="Repeats" summary={repeatText}>
-			<WheelSelect name="repeat_kind" label="Repeats" bind:value={repeatKind} options={[{ value: '', label: 'Doesn’t repeat' }, ...TASK_REPEATS.map((r) => ({ value: r.value, label: r.label }))]} bind:display={repeatText} />
+			<WheelSelect name="repeat_kind" label="Repeats" bind:value={repeatKind} options={TASK_REPEAT_CHOICES} bind:display={repeatText} />
 			{#if repeatKind === 'days'}
 				<fieldset class="days">
 					{#each WEEKDAYS as d (d.value)}

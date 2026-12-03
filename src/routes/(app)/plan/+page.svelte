@@ -16,6 +16,7 @@
 	import VoiceDump, { type AppliedResult, type EditsResult, type VoiceResult } from '#lib/components/VoiceDump.svelte';
 	import { applyFrozenOrder, DEFAULT_DUMP_SORT, DUMP_SORTS, DUMP_SORT_KEY, duplicateOf, isDumpSort, moveItem, sortDump, splitDated, type DumpSort } from '#lib/dump-sort.ts';
 	import { page } from '$app/state';
+	import { remember, remembered } from '#lib/device.ts';
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import EventForm from '#lib/components/EventForm.svelte';
 	import { shortDate } from '#lib/days.ts';
@@ -94,42 +95,26 @@
 	// The Dump's sort menu: remembered on this device.
 	let sortBy = $state<DumpSort>(DEFAULT_DUMP_SORT);
 	onMount(() => {
-		try {
-			const saved = localStorage.getItem(DUMP_SORT_KEY);
-			if (isDumpSort(saved)) sortBy = saved;
-		} catch {
-			// storage unavailable: use the usual order
-		}
+		const saved = remembered(DUMP_SORT_KEY);
+		if (isDumpSort(saved)) sortBy = saved;
 	});
 	function chooseSort(how: DumpSort) {
 		sortBy = how;
 		panel = '';
-		try {
-			localStorage.setItem(DUMP_SORT_KEY, how);
-		} catch {
-			// storage unavailable: still sorted for now
-		}
+		remember(DUMP_SORT_KEY, how);
 	}
 	const sortLabel = $derived(DUMP_SORTS.find((x) => x.value === sortBy)?.short ?? '');
 
 	// On a phone (under 600px) one side shows at a time: the Day | Dump switch (batch I-0).
 	// Remembered on this device. iPad and computer show both side by side, as before.
-	const SIDE_KEY = 'plan-side';
+	const SIDE_KEY = 'ats-plan-side';
 	let side = $state<'day' | 'dump'>('day');
 	onMount(() => {
-		try {
-			if (localStorage.getItem(SIDE_KEY) === 'dump') side = 'dump';
-		} catch {
-			// storage unavailable: start on the day
-		}
+		if (remembered(SIDE_KEY) === 'dump') side = 'dump';
 	});
 	function showSide(which: 'day' | 'dump') {
 		side = which;
-		try {
-			localStorage.setItem(SIDE_KEY, which);
-		} catch {
-			// storage unavailable: still switched for now
-		}
+		remember(SIDE_KEY, which);
 	}
 
 	// Ticked or deleted from the Dump: gone straight away while saving.

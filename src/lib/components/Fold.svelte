@@ -2,6 +2,7 @@
 	// A section that can be folded away (batch B). Tap the heading to fold or unfold it.
 	// Remembered on this device only (not saved anywhere else).
 	import { onMount, type Snippet } from 'svelte';
+	import { remember, remembered } from '#lib/device.ts';
 
 	interface Props {
 		/** Unique name, used to remember the choice. */
@@ -21,21 +22,13 @@
 	let isOpen = $state(open);
 	const storeKey = $derived(`ats-fold-${key}`);
 	onMount(() => {
-		try {
-			const saved = localStorage.getItem(storeKey);
-			if (saved === 'open') isOpen = true;
-			else if (saved === 'closed') isOpen = false;
-		} catch {
-			// storage unavailable: use the default
-		}
+		const saved = remembered(storeKey);
+		if (saved === 'open') isOpen = true;
+		else if (saved === 'closed') isOpen = false;
 	});
 	function toggle() {
 		isOpen = !isOpen;
-		try {
-			localStorage.setItem(storeKey, isOpen ? 'open' : 'closed');
-		} catch {
-			// storage unavailable: still folds for now
-		}
+		remember(storeKey, isOpen ? 'open' : 'closed');
 	}
 </script>
 

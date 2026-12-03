@@ -6,7 +6,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 	import { keepForm } from '#lib/forms.ts';
-	import { DAY_END_CHOICES } from '#lib/days.ts';
+	import { DAY_END_CHOICES, dayEndLabel } from '#lib/days.ts';
 
 	let { data, form }: PageProps = $props();
 
@@ -26,7 +26,6 @@
 		};
 	};
 	const label = (f: string) => f.replace(/_/g, ' ');
-	const dayEndLabel = (t: string) => (t === '00:00' ? 'Midnight' : `${Number(t.slice(0, 2))} am`);
 	let askLogOut = $state(false);
 </script>
 
@@ -77,7 +76,7 @@
 		</form>
 		<p class="small">Any single day can still be changed on the Plan screen.</p>
 		<form method="POST" action="?/dayEnd" use:enhance={keepForm} class="grid day-end">
-			<div class="field"><span>My day ends at</span><WheelSelect name="day_ends_at" label="My day ends at" value={data.settings.day_ends_at} options={DAY_END_CHOICES.map((t) => ({ value: t, label: dayEndLabel(t) }))} /></div>
+			<div class="field"><span>My day ends at</span><WheelSelect name="day_ends_at" label="My day ends at" value={data.settings.day_ends_at} options={DAY_END_CHOICES.map((t) => ({ value: t, label: dayEndLabel(t).replace(/^m/, 'M') }))} /></div>
 			<div><button>Save</button></div>
 		</form>
 		<p class="small">Up late? Until then it still counts as the day before: ticks, the nightly review and “tomorrow” all stay with the day you haven’t slept on yet.</p>

@@ -19,6 +19,7 @@
 	// svelte-ignore state_referenced_locally
 	let from = $state(afterDone === false ? 'fixed' : 'after');
 	const max = $derived(REPEAT_UNITS.find((x) => x.value === u)?.max ?? 365);
+	const unitWord = $derived(Number(n) === 1 ? u : `${u}s`);
 	const numbers = $derived(Array.from({ length: max }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })));
 	// Switching to a unit with fewer choices (e.g. 60 days → months) keeps the number in range
 	// (before the number wheel is redrawn for the new unit).
@@ -38,8 +39,8 @@
 		<label><input type="radio" name="repeat_from" value="fixed" bind:group={from} /> on a fixed schedule</label>
 	</fieldset>
 	<p class="hint">
-		{#if from === 'after'}The next one is due {n} {Number(n) === 1 ? u : `${u}s`} after the day you tick it, early or late.
-		{:else}Every {n} {Number(n) === 1 ? u : `${u}s`} from the due date, whenever you tick it.{/if}
+		{#if from === 'after'}The next one is due {n} {unitWord} after the day you tick it, early or late.
+		{:else}Every {n} {unitWord} from the due date, whenever you tick it.{/if}
 	</p>
 </div>
 

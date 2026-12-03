@@ -52,6 +52,9 @@ export const WEEKDAYS = [
 
 export const isTaskRepeat = (v: unknown): v is TaskRepeat => TASK_REPEATS.some((r) => r.value === v);
 
+/** The Repeats wheel's choices: "Doesn't repeat" first, then every kind. */
+export const TASK_REPEAT_CHOICES: { value: string; label: string }[] = [{ value: '', label: 'Doesn’t repeat' }, ...TASK_REPEATS];
+
 // ---- plain date helpers ------------------------------------------------------
 
 const toUtc = (d: string) => {
@@ -85,13 +88,15 @@ const monthsBetween = (from: string, to: string) => {
 	return (ty - fy) * 12 + (tm - fm);
 };
 
+/** Days in one day or week (months aren't a fixed number of days). */
+const daysIn = (unit: 'day' | 'week') => (unit === 'week' ? 7 : 1);
+
 /** `n` days, weeks or months on from `d`. */
-const stepFrom = (d: string, n: number, unit: RepeatUnit) =>
-	unit === 'month' ? addMonths(d, n) : addDays(d, n * (unit === 'week' ? 7 : 1));
+const stepFrom = (d: string, n: number, unit: RepeatUnit) => (unit === 'month' ? addMonths(d, n) : addDays(d, n * daysIn(unit)));
 
 /** The first date on a fixed custom schedule (anchor, anchor + N, anchor + 2N…) after `after`. */
 function nextOnSchedule(c: CustomRepeat, anchor: string, after: string): string {
-	const elapsed = c.unit === 'month' ? monthsBetween(anchor, after) : Math.floor(daysBetween(anchor, after) / (c.unit === 'week' ? 7 : 1));
+	const elapsed = c.unit === 'month' ? monthsBetween(anchor, after) : Math.floor(daysBetween(anchor, after) / daysIn(c.unit));
 	let k = Math.max(1, Math.floor(elapsed / c.every));
 	let d = stepFrom(anchor, k * c.every, c.unit);
 	while (d <= after) d = stepFrom(anchor, ++k * c.every, c.unit);
@@ -107,7 +112,7 @@ export function taskRepeatsOn(kind: TaskRepeat, anchor: string, date: string, da
 	switch (kind) {
 		case 'every': {
 			if (!custom) return false;
-			if (custom.unit !== 'month') return gap % (custom.every * (custom.unit === 'week' ? 7 : 1)) === 0;
+			if (custom.unit !== 'month') return gap % (custom.every * daysIn(custom.unit)) === 0;
 			const m = monthsBetween(anchor, date);
 			return m % custom.every === 0 && addMonths(anchor, m) === date;
 		}

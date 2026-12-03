@@ -30,6 +30,7 @@
 	import { hoursOf } from '#lib/work.ts';
 	import type { PageProps } from './$types';
 	import { keepForm } from '#lib/forms.ts';
+	import { remember, remembered } from '#lib/device.ts';
 
 	let { data, form }: PageProps = $props();
 
@@ -104,8 +105,7 @@
 	// Which way you opened mail last time goes first (kept on this device only).
 	let lastWay = $state<MailWay>('gmail');
 	$effect(() => {
-		// Effects only run in the browser, where localStorage exists.
-		const saved = localStorage.getItem('ats-mail-way');
+		const saved = remembered('ats-mail-way');
 		if (isMailWay(saved)) lastWay = saved;
 	});
 	const ways = $derived([...MAIL_WAYS].sort((a, b) => (a.value === lastWay ? -1 : b.value === lastWay ? 1 : 0)));
@@ -113,7 +113,7 @@
 	// No waiting here: the mail opens straight from the tap (phones block it after a wait).
 	function opening(way: MailWay) {
 		lastWay = way;
-		localStorage.setItem('ats-mail-way', way);
+		remember('ats-mail-way', way);
 		opened = true;
 	}
 

@@ -18,6 +18,9 @@ export const DEFAULT_DAY_END = '03:00';
 /** The choices in Settings: midnight to 5 am. */
 export const DAY_END_CHOICES = ['00:00', '01:00', '02:00', '03:00', '04:00', '05:00'];
 
+/** "midnight", "3 am": a day-end time in words. */
+export const dayEndLabel = (t: string) => (t.startsWith('00:') ? 'midnight' : `${Number(t.slice(0, 2))} am`);
+
 /**
  * The date (YYYY-MM-DD) it is right now in the given time zone. Before `dayEndsAt`
  * ("03:00" = 3 am) it's still the day before: at 12:40 am you're still in yesterday,

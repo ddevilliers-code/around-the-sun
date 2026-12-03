@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient, ensureTestUsers, signInAs, type TestUser } from './test-supabase.ts';
 import { addDays, customOf, nextTaskDate, repeatDates, repeatLabel, taskRepeatsOn, type CustomRepeat } from '../src/lib/recurrence.ts';
-import { DEFAULT_TIME_ZONE, todayIn } from '../src/lib/days.ts';
+import { dayEndLabel, DEFAULT_TIME_ZONE, todayIn } from '../src/lib/days.ts';
 import { HABIT_LIBRARY, ownHabitFor } from '../src/lib/habit-library.ts';
 import * as tasks from '../src/lib/server/tasks.ts';
 import * as habits from '../src/lib/server/habits.ts';
@@ -98,6 +98,11 @@ describe('My day ends at', () => {
 	it('midnight works as before', () => {
 		expect(todayIn('Australia/Adelaide', new Date('2026-12-03T14:10:00Z'), '00:00')).toBe('2026-12-04');
 		expect(todayIn('Australia/Adelaide', new Date('2026-12-03T14:10:00Z'))).toBe('2026-12-04');
+	});
+	it('says the time in words (Settings and its message)', () => {
+		expect(dayEndLabel('00:00')).toBe('midnight');
+		expect(dayEndLabel('03:00')).toBe('3 am');
+		expect(dayEndLabel('05:00:00')).toBe('5 am');
 	});
 	it('works across a month and year end', () => {
 		expect(todayIn('Australia/Adelaide', new Date('2026-12-31T14:00:00Z'), '03:00')).toBe('2026-12-31');

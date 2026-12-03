@@ -13,7 +13,7 @@ import { getConnection, syncIfDue, withdrawApproval } from '#lib/server/google/s
 import { createGate } from '#lib/server/safety/gate.ts';
 import { confirmProposal, rejectProposal } from '#lib/server/safety/user-controls.ts';
 import { DATE } from '#lib/checks.ts';
-import { DAY_END_CHOICES, DEFAULT_DAY_END } from '#lib/days.ts';
+import { DAY_END_CHOICES, dayEndLabel, DEFAULT_DAY_END } from '#lib/days.ts';
 
 const WORK_MODES = ['employee', 'self_employed', 'hybrid'] as const;
 const PAY_CYCLES = ['weekly', 'fortnightly', 'monthly'] as const;
@@ -184,7 +184,7 @@ export const actions: Actions = {
 		const end = String((await request.formData()).get('day_ends_at') ?? '');
 		if (!DAY_END_CHOICES.includes(end)) return fail(400, { message: 'Pick a time from midnight to 5 am.' });
 		if (!(await saveProfile(locals, { day_ends_at: end }))) return fail(500, { message: 'Could not save that.' });
-		return { message: end === '00:00' ? 'Your day now ends at midnight.' : `Your day now ends at ${Number(end.slice(0, 2))} am.` };
+		return { message: `Your day now ends at ${dayEndLabel(end)}.` };
 	},
 
 	work: async ({ locals, request }) => {

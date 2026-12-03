@@ -27,6 +27,7 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import { onMount } from 'svelte';
+	import { remember, remembered } from '#lib/device.ts';
 
 	interface Props {
 		ai: { on: boolean; percent: number; resetsOn: string };
@@ -75,21 +76,12 @@
 	$effect(() => {
 		const t = text;
 		if (!restored) return;
-		try {
-			if (t.trim()) localStorage.setItem(DRAFT_KEY, t);
-			else localStorage.removeItem(DRAFT_KEY);
-		} catch {
-			// storage unavailable (e.g. private browsing): nothing to do
-		}
+		remember(DRAFT_KEY, t.trim() ? t : null);
 	});
 
 	onMount(() => {
-		try {
-			const saved = localStorage.getItem(DRAFT_KEY);
-			if (saved && !text) text = saved;
-		} catch {
-			// storage unavailable
-		}
+		const saved = remembered(DRAFT_KEY);
+		if (saved && !text) text = saved;
 		restored = true;
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const w = window as any;
