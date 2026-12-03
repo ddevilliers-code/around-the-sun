@@ -349,3 +349,9 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
       - Cost: every dictation becomes an AI call (small model, logged per feature), inside the AUD 20 cap. Is a "just type what I said" choice needed for when the cap is reached or the app is paused?
       - Speech-to-text: the device's own dictation (free, as the voice dump uses now) or a paid service?
       - Building on batch G-0 ("Change my tasks") and the voice dump.
+
+## Parked, 4 Dec 2026 (Dave: "put it in the background for now")
+
+77. **Voice anywhere, part 2 (J-1).** Changing things in any section from Ask ("move the dentist to Friday", "mark rice as low"), shown as a tick list with Undo all, one section at a time, each with new permissions for Dave to approve. Part 1 is live (batch J-0).
+78. **Connect Dave's real Google Calendar.** The Gate is passed (3 Dec 2026) and the code is built (batch C part 2). Needs Dave's Google Cloud setup first (HANDOFF §2 item 3).
+79. **The money section (batch D).** First ask Dave for his old budget spreadsheet (business and personal); bank feed through BankSync, signed up only now the Gate is passed, built against a pretend BankSync first (HANDOFF §2 item 4, ADD-LATER 56).
