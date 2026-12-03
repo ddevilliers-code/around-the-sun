@@ -69,6 +69,11 @@ As of 3 Dec 2026, afternoon Adelaide time (after batch I-0, built in the "Build 
 - **Batch I-0: daily-use polish** (plan approved by Dave, 3 Dec): **pushed 3 Dec (`72ea1b3`)**. `0022_repeats_day_end.sql` is run on the **test** project; **check with Dave that it's run on the real one** (if not, task lists show "Couldn't load" and the red strip shows). Details in §2 item 0.
 - **Clean-up pass 1** (Dave asked, 2 Dec): see `CODE-HEALTH.md`. Four commits, no behaviour change. Then two safety fixes Dave approved ("Yes, fix both"): the restore check reads every row (it stopped at 1,000 per table), and the permission list uses the shared id check.
 
+### Backups working, 3 Dec 2026 (evening)
+
+- First real backup and restore, 3 Dec 2026 (evening): the backup had never run because Vercel was missing `CRON_SECRET` and all four `R2_*` settings, and `BACKUP_DATABASE_URL` still held a placeholder project id (`backup_reader.abcdefgh`). Dave made a new bucket-scoped R2 token (Object Read & Write, `around-the-sun-backups`), set a new `backup_reader` password (SQL editor) and the shared-pooler address (`backup_reader.<ref>@aws-0-ap-northeast-1.pooler.supabase.com:6543`), and a new `CRON_SECRET`; manual run gave STATUS 200 `{"ok":1,"skipped":0,"failed":0}`, Settings showed "Last checked backup 03/12/2026, 23:01". The downloaded file restored into Test Alice on the test project: 170 rows, "✓ Every table matches the backup (33 tables)". The copy was then wiped and Alice's own settings put back. Note: Supabase's Connect panel now writes the placeholder as `[YOUR-DATABASE-PASSWORD]`.
+- **Still to do:** Dave signs off test 6, the test 3 fail-safe, Phase 4 and the +US$1 boost; then the Gate is recorded. Dave to delete the old 30 Nov R2 token and the stray `sb_publishable_…` Vercel variable.
+
 ### Done locally, not pushed yet
 
 - Nothing (3 Dec, after `72ea1b3`).
@@ -124,7 +129,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 | 3 | Spending cap blocks calls | Signed off, 30 Nov (live check on the real app) |
 | 4 | Planted malicious email does nothing | Signed off, 30 Nov (live check on the real app) |
 | 5 | Kill switch stops everything | Signed off, 28 Nov |
-| 6 | **Backup restores correctly** | **Not signed off.** Passing on the test project, but the real nightly job has never run, and there's a coverage gap (§3.1) |
+| 6 | **Backup restores correctly** | **Passed live 3 Dec 2026, awaiting Dave's sign-off.** Real backup run (STATUS 200) and its file restored on the test project, every table matching (33 tables, 170 rows) |
 | 7 | One user can't see another's data | Signed off, 28 Nov |
 
 ### Also waiting for Dave's sign-off
@@ -987,6 +992,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 2 Dec | **Clean-up pass 1** (Dave: clean up after every update from now on): one line-ending style plus `.gitattributes`/`.editorconfig`; shared `checks.ts`, `result.ts`, `form-action.ts` replacing about 40 copies; one date/duration/hours helper each; dead code removed; shared test helpers. No behaviour change. Waiting for OK: restore-script row count (1,000 cap), registry's own id check. `CODE-HEALTH.md` added. |
 | 2 Dec | Two safety fixes approved by Dave ("Yes, fix both"): `readAllRows` reads in pages so a restore check sees every row (a table over 1,000 rows was cut short; a new test proves 1,205 rows round-trip), the restore script compares each table with the backup; `safety/registry.ts` uses the shared id check. |
 | 3 Dec | **Batch H-0** (plan approved by Dave): the section wheel replaces the tab bar; Food (meals, shopping list, pantry, recipes with paste-in); Workouts on Habits. Migration `0021` (run on test). Clean-up pass 2. Pushed with F-1 and G-0 (`9ffc654`). |
+| 3 Dec (evening) | Backups fixed and proven: missing Vercel settings added (CRON_SECRET, R2_*, a proper BACKUP_DATABASE_URL), first real run OK, restored on test with every table matching (test 6 passed, awaiting sign-off). |
 | 3 Dec | **Batch I-0: daily-use polish** (plan approved by Dave): custom repeats ("every 47 days after I tick it"), the day ends at 3 am, Plan Day \| Dump switch and calendar dots on a phone, 32px tap targets, Log out moved into Settings with a check, a friendly error page, Safety practice folded, starter habits notice your own. Migration `0022` (run on test). Clean-up pass 3. Pushed 3 Dec (`72ea1b3`). |
 
 ---
