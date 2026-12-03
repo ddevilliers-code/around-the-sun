@@ -112,8 +112,15 @@
 	</Fold>
 
 	<Fold key="settings-app-ideas" title="App ideas">
+		{#if data.developer}
+			<!-- Batch K-0: for a developer, app ideas live on the Dev board. -->
+			<p class="small">Your app ideas are on the <a href="/dev">Dev board</a>, with how each one is going.</p>
+		{:else}
 		<p class="small">Ideas for the app you saved from <strong>Ask</strong> (🎤 at the bottom right). The app never changes itself: copy them into a chat to get them built.</p>
-		{#if data.ideas === null}
+		{/if}
+		{#if data.developer}
+			<!-- (the list is on the Dev board) -->
+		{:else if data.ideas === null}
 			<p class="warn">Couldn’t load your ideas just now. Nothing is lost; try again in a moment.</p>
 		{:else if !data.ideas.length}
 			<p class="small">None yet. Try Ask: “make the save button bigger”.</p>

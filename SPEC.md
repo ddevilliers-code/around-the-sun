@@ -242,6 +242,7 @@ Nightly review: shows bills and payments due tomorrow.
 
 - One-stop shop: anything that can be done in the app is done in the app. Account connections (permissions) are granted once up front; individual actions still follow the propose-then-act rules below. If something can't be done in-app, the app says it must be done outside.
 - Guardrails: anything destructive or financial (deleting or disconnecting accounts, moving money, payments) needs multiple confirmation steps.
+- **Dev tab (batch K-0, 4 Dec 2026):** a Dev tab, shown only to people on the developer list (set by hand in Supabase), holds requests for the app itself ("Add to do-later" or "Build this") and how each one is going (plan ready, building, ready to try, live), with Claude's short report and a link to its private test version. App ideas saved from Ask land there too. Buttons on the board never approve anything: plans and releases ("ship it") are approved only in the Claude app chat. The release routine is in RELEASES.md.
 
 ## Guardrails and safety
 
@@ -332,7 +333,7 @@ All must pass before connecting real accounts:
 
 ## Build notes
 
-- The guardrails also live in the project's CLAUDE.md (v0.2, 26 Nov 2026), which Claude Code reads every session. Keep both in sync.
+- The guardrails also live in the project's CLAUDE.md (v0.3, 4 Dec 2026), which Claude Code reads every session. Keep both in sync.
 
 ### Build order
 
@@ -441,3 +442,4 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
   - **iPad / large-screen layout:** two-column nightly review and landscape Today, bigger tap targets.
 
   Reason: Dave's dated items weren't showing on the calendar, and he plans on an iPad Pro.
+- **v0.14 — 4 Dec 2026:** Batch K-0: the Dev tab (requests and a progress board, developer only), private test versions on Vercel using the test database, and the release routine: Claude may put a change live only after Dave sends "ship it" in chat, one release at a time (RELEASES.md; CLAUDE.md v0.3). Reason: Dave's request, to improve the app from his phone; approved with the K-0 plan.

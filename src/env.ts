@@ -37,6 +37,12 @@ export const variables = defineEnvVars({
 		description: 'Google OAuth client secret (secret, server only).',
 		schema: (value) => (value ? value : undefined)
 	},
+	// Set by Vercel itself: "production" on the live app, "preview" on a private test
+	// version (batch K-0). Missing when running on a computer.
+	VERCEL_ENV: {
+		description: 'Which Vercel environment this is (set by Vercel). Missing = not on Vercel.',
+		schema: (value) => (value ? value : undefined)
+	},
 	TOKEN_ENCRYPTION_KEY: {
 		description: 'Encrypts stored Google keys: 32 random bytes, base64 (secret, server only).',
 		schema: (value) => (value ? value : undefined)

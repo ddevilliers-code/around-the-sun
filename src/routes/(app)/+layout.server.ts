@@ -3,6 +3,8 @@ import type { LayoutServerLoad } from './$types';
 import { runningTimer } from '#lib/server/timers.ts';
 import { backupStatus } from '#lib/server/backup/status.ts';
 import { checkDbVersion } from '#lib/server/load.ts';
+import { isDeveloper } from '#lib/server/dev-board.ts';
+import { isTestVersion } from '#lib/server/where.ts';
 
 // Every screen inside the menu needs a logged-in person.
 // (Each page's own load and actions also check, so nothing relies on this alone.)
@@ -10,7 +12,8 @@ import { checkDbVersion } from '#lib/server/load.ts';
 // To-sort count that glows on the Dump tab.
 export const load: LayoutServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
-	const [timer, toSort, backup, db] = await Promise.all([
+	const { VERCEL_ENV } = await import('$app/env/private');
+	const [timer, toSort, backup, db, developer] = await Promise.all([
 		runningTimer(locals.supabase),
 		locals.supabase
 			.from('tasks')
@@ -20,7 +23,9 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 			.or('category_id.is.null,rank.is.null'),
 		backupStatus(locals.supabase),
 		// Batch E-0: has the database had every update this app needs?
-		checkDbVersion(locals.supabase)
+		checkDbVersion(locals.supabase),
+		// Batch K-0: the Dev link shows only for people on the developer list.
+		isDeveloper(locals.supabase)
 	]);
-	return { timer, toSortCount: toSort.count ?? 0, backup, db };
+	return { timer, toSortCount: toSort.count ?? 0, backup, db, developer, testVersion: isTestVersion(VERCEL_ENV) };
 };

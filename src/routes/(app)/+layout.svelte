@@ -17,10 +17,15 @@
 			{#if data.backup.state === 'problem'}<span class="dot" title={data.backup.detail} aria-label={data.backup.detail}></span>{/if}Settings
 		</a>
 		<a href="/safety" aria-current={page.url.pathname === '/safety' ? 'page' : undefined}>Safety</a>
+		{#if data.developer}<a href="/dev" aria-current={page.url.pathname === '/dev' ? 'page' : undefined}>Dev</a>{/if}
 		<!-- Log out lives at the bottom of Settings now, with a "Log out?" check (batch I-0). -->
 	</nav>
 </header>
 
+{#if data.testVersion}
+	<!-- Batch K-0: a private test version on Vercel, on the TEST database. -->
+	<p class="strip test-strip" role="note">Test version: test data only. Your real app is unchanged.</p>
+{/if}
 {#if !data.db.ok}
 	<!-- Batch E-0: a missing database update shows as a clear to-do, not empty lists. -->
 	<p class="strip warn-strip" role="alert">{data.db.message}</p>
@@ -58,6 +63,7 @@
 		padding: 0.6rem 0.9rem; border-radius: var(--radius); font: inherit; font-size: 0.9rem; text-align: left;
 	}
 	.warn-strip { background: var(--danger-soft); border: 1px solid var(--danger); color: var(--text); }
+	.test-strip { background: var(--hot-soft); border: 1px dashed var(--hot); color: var(--hot-text); font-family: var(--font-mono); font-size: 0.8rem; }
 	.update-strip { background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent-text); cursor: pointer; min-height: 2.5rem; }
 	.dot { display: inline-block; width: 7px; height: 7px; background: var(--hot); margin-right: 0.35rem; vertical-align: middle; }
 </style>

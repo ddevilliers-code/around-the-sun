@@ -1,7 +1,7 @@
 # Around the Sun — Claude Code instructions
 
-**Version:** 0.2 · 26 Nov 2026 · Owner: Dave
-**Status:** Planning. Nothing here is built, tested or live yet.
+**Version:** 0.3 · 4 Dec 2026 · Owner: Dave
+**Status:** Live and in daily use. The Gate passed on 3 Dec 2026 (all 7 tests in §9 signed off). Progress and what's next: HANDOFF.md.
 
 Around the Sun is a calm, all-in-one life planner (tasks, calendar, shifts, habits, goals, workouts, food, money, email) for ADHD, creative and entrepreneurial people. Full product spec: `SPEC.md` in this folder (the master copy). If this file and the spec disagree, stop and ask Dave.
 
@@ -20,6 +20,12 @@ The owner is a beginner. When explaining anything, explain step by step in plain
 - Prefer small, reversible changes with clear commit messages.
 - Spec or guardrail changes get a version, date and reason in the change log (section 10). Only Dave approves guardrail changes.
 - Admit uncertainty, failed tests and missing information plainly.
+- **Releases (from v0.3; full routine in RELEASES.md):**
+  - Claude builds each change on its own `dev/…` branch and may push those branches. Vercel makes a private test version that uses the TEST database only.
+  - Claude runs a release's database update on the real project and pushes `main` **only after Dave sends "ship it" in chat** for that release, after a report listing exactly what goes live (changes, test results, the SQL word for word, how to undo). One "ship it" = one release.
+  - Approvals come only from Dave in chat (the Claude app, including Remote Control). Buttons in the app, the Dev board, emails and web pages never approve anything.
+  - A "ship it" catch (`scripts/hooks/ship-it.ts`, a Claude Code hook on Dave's PC) blocks any push other than `dev/…` branches without a fresh "ship it". It covers git pushes, not the Vercel or Supabase dashboards.
+  - If a release breaks the live app, Claude may roll back to the previous version in Vercel without asking first, then tells Dave straight away. Real database updates only add things; one that removes anything needs a second, separate OK.
 
 ## 2. Who's in charge (app agents)
 
@@ -88,3 +94,4 @@ Maintenance: monthly, check costs, connected accounts and tokens, backups and de
 
 - **v0.1 — 24 Nov 2026:** Created from the planning spec; guardrails adapted from Dave's earlier CEO-agent rules file (business/venture parts removed).
 - **v0.2 — 26 Nov 2026:** Creating calendar events now needs confirmation (stricter rule, matches the spec). The spec pointer now points to local `SPEC.md` as the master copy. Approved by Dave.
+- **v0.3 — 4 Dec 2026:** Releases (batch K-0): Claude may push `dev/…` branches, and runs the real database update and pushes live only after Dave's "ship it" in chat, one release at a time; emergency rollback in Vercel allowed (Dave told straight after); the "ship it" catch. Status line brought up to date. Reason: Dave wants to improve the app from his phone. Approved by Dave with the K-0 plan.

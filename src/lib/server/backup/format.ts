@@ -52,7 +52,7 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	{ name: 'recipe_ingredients', owner: 'user_id' },
 	{ name: 'workout_targets', owner: 'user_id', key: ['user_id', 'type'] },
 	{ name: 'workouts', owner: 'user_id' },
-	// Batch J-0: app ideas saved from the Ask panel.
+	// Batch J-0: app ideas saved from the Ask panel (the Dev board from batch K-0).
 	{ name: 'app_ideas', owner: 'user_id' }
 ]);
 
@@ -65,7 +65,9 @@ export const BACKUP_LEFT_OUT: Readonly<Record<string, string>> = Object.freeze({
 	connections: 'Holds the encrypted Google key: safer to reconnect than to restore.',
 	google_events: "A copy of Google's own data: the next sync rebuilds it.",
 	sync_links: 'Which items were written to Google: cleared on every disconnect, rebuilt after reconnecting.',
-	backup_runs: "The backup job's own log: restoring it would rewrite history."
+	backup_runs: "The backup job's own log: restoring it would rewrite history.",
+	// Batch K-0 (Dave, 4 Dec 2026).
+	developers: 'Who sees the Dev tab: set by hand in Supabase, never restored from a file.'
 });
 
 export interface Backup {
