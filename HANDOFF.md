@@ -91,7 +91,7 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 
 ### Batch L-0: fix what you use every day (6 Dec 2026)
 
-- **LIVE, 6 Dec 2026.** Dave sent "Ship it"; Claude ran `0026` on the **real** project (editor text matched the file's fingerprint `082043db…`; "Success"), then checked: `app_db_version()` = 26 and `db_updates` lists 18–26 (nothing skipped). Fast-forwarded `main` to `4099347` and pushed it; the live app's version changed about 40 s later and `/login` and `/offline.html` answer 200. Not yet seen behind the login: **ask Dave whether "Saved ✓" shows beside Save in Settings, and to try the offline page in airplane mode, and the meal slider on his iPhone (ADD-LATER 80 d).**
+- **LIVE, 6 Dec 2026.** Dave sent "Ship it"; Claude ran `0026` on the **real** project (editor text matched the file's fingerprint `082043db…`; "Success"), then checked: `app_db_version()` = 26 and `db_updates` lists 18–26 (nothing skipped). Fast-forwarded `main` to `4099347` and pushed it; the live app's version changed about 40 s later and `/login` and `/offline.html` answer 200. Claude asked Dave to check "Saved ✓" beside Save in Settings, the offline page in airplane mode and the meal slider on his iPhone (ADD-LATER 80 d). **Dave, 7 Dec: "that's all fine."**
 - Built and checked first: Dave said "You pick and start building"; plan approved 6 Dec. Branch `dev/everyday-fixes` (test version `around-the-4t3ttql4c-de-villiers-digital.vercel.app`, checked as Test Alice).
 - **What's in it:**
   - "Saved ✓" beside the button (`saveForm`)
