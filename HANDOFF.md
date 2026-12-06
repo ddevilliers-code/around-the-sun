@@ -91,11 +91,12 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 
 ### Batch L-0: fix what you use every day (6 Dec 2026)
 
-- **Built and checked, waiting for Dave's "ship it".** Dave said "You pick and start building"; plan approved 6 Dec. Branch `dev/everyday-fixes` (test version `around-the-4t3ttql4c-de-villiers-digital.vercel.app`, checked as Test Alice).
+- **LIVE, 6 Dec 2026.** Dave sent "Ship it"; Claude ran `0026` on the **real** project (editor text matched the file's fingerprint `082043db…`; "Success"), then checked: `app_db_version()` = 26 and `db_updates` lists 18–26 (nothing skipped). Fast-forwarded `main` to `4099347` and pushed it; the live app's version changed about 40 s later and `/login` and `/offline.html` answer 200. Not yet seen behind the login: **ask Dave whether "Saved ✓" shows beside Save in Settings, and to try the offline page in airplane mode, and the meal slider on his iPhone (ADD-LATER 80 d).**
+- Built and checked first: Dave said "You pick and start building"; plan approved 6 Dec. Branch `dev/everyday-fixes` (test version `around-the-4t3ttql4c-de-villiers-digital.vercel.app`, checked as Test Alice).
 - **What's in it:**
   - "Saved ✓" beside the button (`saveForm`)
   - the 🎤 inside its box
-  - `0026_db_updates.sql`: a list of the updates run, and a strip that names a skipped one (run on **test**)
+  - `0026_db_updates.sql`: a list of the updates run, and a strip that names a skipped one (run on **both** projects)
   - wheels only move on purpose (`wheel-guard.ts`)
   - Settings tidy (Pause at the end, switches, folded)
   - weekly review tidy
@@ -763,6 +764,7 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 | 0020_invoicing_more | Client first/last/company (+ `client_name()` trigger), `services`, line `day`/`unit`/`block_id` (+ `invoice_line_shift()` trigger), `invoices.paid_on`, profile `default_notes`/`terms_rule`; `app_db_version()` → 20 (batch F-1). Run on **test** 2 Dec 2026; real: before the 3 Dec push (confirm) |
 | 0022_repeats_day_end | Custom task repeats (`repeat_every`, `repeat_unit`, `repeat_after_done`, kind `every`), `tick_task()` copies them; `profiles.day_ends_at` (default 03:00); `app_db_version()` → 22 (batch I-0). Run on **test** 3 Dec 2026; real: check with Dave (code pushed 3 Dec) |
 | 0023_app_ideas | `app_ideas` (row-level security, 1–500 characters, insert text/screen only); `app_db_version()` → 23 (batch J-0). Run on **test** and **real** 3 Dec 2026 |
+| 0026_db_updates | `db_updates` (the list of updates run; logged-in users read only), filled for 18–25 by checking what each made; `app_db_version()` → 26 (batch L-0). Run on **test** and **real** 6 Dec 2026 |
 
 ### 9.3 Rules for a new migration
 
@@ -770,6 +772,7 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 - **The database update number (batch E-0).** Every migration from `0019` on must:
   - end by replacing `public.app_db_version()` with its own number (copy the function from `0018_db_version.sql`)
   - bump `DB_VERSION` in `src/lib/db-version.ts` to match; the backup version tag follows automatically
+  - from `0027` on, also end with `insert into public.db_updates (n) values (<number>) on conflict (n) do nothing;` (batch L-0), or the app will say that update was skipped
   - `tests/batch-e0.test.ts` checks that the newest migration sets that number. It looks for a file called `<number>_db_version.sql`, so adjust the test if the file is named differently.
 - **Every new table needs:**
   - RLS on with "own rows" policies
@@ -1041,6 +1044,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 3 Dec | **Batch I-0: daily-use polish** (plan approved by Dave): custom repeats ("every 47 days after I tick it"), the day ends at 3 am, Plan Day \| Dump switch and calendar dots on a phone, 32px tap targets, Log out moved into Settings with a check, a friendly error page, Safety practice folded, starter habits notice your own. Migration `0022` (run on test). Clean-up pass 3. Pushed 3 Dec (`72ea1b3`). |
 | 4–6 Dec | **Batch K-0: the Dev tab and releases** (plan approved by Dave 4 Dec; CLAUDE.md v0.3): Dev tab with requests and a board (developers only), test versions on the TEST database with a strip, backups only on the live app, the ship-it catch, RELEASES.md. Migration `0024` (run on test). Vercel Supabase settings re-added as Config, split live/test (6 Dec, with Dave). Clean-up pass 5. Live 6 Dec after Dave's "ship it" (`f76cfaf`; `0024` and the developer line run on real). |
 | 6 Dec | **Batch K-1: a cleaner Dev board** (plan approved by Dave, with his changes): headings in four sections, Build on each card, tick-and-batch ("Build these together"), "Saved ✓" by the button, cards keep their place, the whole history in Done. Migration `0025`. Clean-up pass 6. Live 6 Dec after Dave's "ship it" (`af7b707`; `0025` and the 27 history cards run on real). |
+| 6 Dec | **Batch L-0: fix what you use every day** (Claude picked, plan approved by Dave): "Saved ✓" beside Save, the 🎤 inside its box, the skipped-update check (`0026`), wheels only move on purpose, Settings and weekly review tidy, 12 px text, error boundaries, an offline page. Clean-up pass 7. Live 6 Dec after Dave's "ship it" (`4099347`; `0026` run on real). |
 
 ---
 
