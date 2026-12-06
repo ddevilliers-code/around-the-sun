@@ -22,8 +22,8 @@ Only Dave can change these rules.
 1. **Request:** on the Dev tab, or in chat.
    - When Dave says **"check the board"** (and at the start of a session, if my browser pane is logged in to the live app): read the board.
    - **Add later** cards: copy into `ADD-LATER.md` (next number, dated, "from the Dev board"), then set the card to *On the do-later list* with the number in its report.
-   - **Build** cards: go to step 2.
-2. **Plan:** a short plan in chat (goal, files, database changes, costs, risks, undo). Card → *Plan ready*. Wait for Dave's approval in chat. Several requests can share one batch.
+   - **Build** cards, and cards Dave queued with the **Build** button (*Queued*, from K-1): go to step 2. Cards queued together share a batch name: plan and ship each batch as one release. The Build buttons only ask; they never approve.
+2. **Plan:** a short plan in chat (goal, files, database changes, costs, risks, undo). Card → *Plan ready* (it shows under Planned with a glow). Wait for Dave's approval in chat. Several requests can share one batch.
 3. **Build** on a branch `dev/<short-name>`, made from `main`. Card → *Building*.
    - A database update: a new `supabase/migrations/00NN_….sql` (adds only; undo SQL in its header; bumps `app_db_version()` and `DB_VERSION`). Run it on the **test** project first (see "Running SQL" below).
 4. **Checks:**

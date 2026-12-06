@@ -6,9 +6,9 @@ import { isHttpError } from '@sveltejs/kit';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient, ensureTestUsers, signInAs, type TestUser } from './test-supabase.ts';
 import { form } from './form-data.ts';
-import { addRequest, deleteRequest, isDeveloper, loadBoard, updateRequest } from '../src/lib/server/dev-board.ts';
+import { addRequest, deleteRequest, isDeveloper, loadBoard, moveCard, queueCards, updateRequest } from '../src/lib/server/dev-board.ts';
 import { saveIdeas } from '../src/lib/server/app-ideas.ts';
-import { STATUSES, TEST_URL } from '../src/lib/dev-board.ts';
+import { GROUP_OF, MAX_BATCH, STATUSES, TEST_URL, subjectOf } from '../src/lib/dev-board.ts';
 import { isTestVersion, liveOrLocal } from '../src/lib/server/where.ts';
 import { actions, load } from '../src/routes/(app)/dev/+page.server.ts';
 import { GET as backupRoute } from '../src/routes/api/cron/backup/+server.ts';
@@ -199,6 +199,100 @@ describe('Test versions never back up the real database', () => {
 				if (saved[k] === undefined) delete process.env[k];
 				else process.env[k] = saved[k];
 			}
+		}
+	});
+});
+
+// Batch K-1 (Dave, 6 Dec 2026): headings, four sections, Build buttons and batches.
+// The Build buttons only queue a card for Claude; nothing here approves anything.
+describe('Headings, sections, Build and batches', () => {
+	const ev = (db: SupabaseClient, who: TestUser, body?: FormData) =>
+		({ locals: { supabase: db, user: { id: ids[who] } }, request: new Request('http://localhost/dev', { method: 'POST', body }) }) as never;
+	const add = async (text: string) => {
+		await addRequest(alice, text, 'later');
+		return (await loadBoard(alice)).find((c) => c.text === text)!.id;
+	};
+
+	it('a heading is the words before the first ":" or line break, cut to about 70 characters', () => {
+		expect(subjectOf('Money section (batch D): first get the spreadsheet')).toBe('Money section (batch D)');
+		expect(subjectOf('Make the save button bigger\nOn the Food screen')).toBe('Make the save button bigger');
+		expect(subjectOf('Ratio 3:1 is too faint')).toBe('Ratio 3:1 is too faint'); // a colon needs a space after it
+		const long = subjectOf('x'.repeat(200));
+		expect(long.length).toBeLessThanOrEqual(70);
+		expect(long.endsWith('…')).toBe(true);
+	});
+
+	it('four sections: Planned, In progress (building or testing only), Done, Parked', () => {
+		expect(STATUSES.filter((s) => GROUP_OF[s] === 'planned').sort()).toEqual(['filed', 'new', 'planned', 'queued']);
+		expect(STATUSES.filter((s) => GROUP_OF[s] === 'in-progress').sort()).toEqual(['building', 'testing']);
+		expect(STATUSES.filter((s) => GROUP_OF[s] === 'done')).toEqual(['live']);
+		expect(STATUSES.filter((s) => GROUP_OF[s] === 'parked')).toEqual(['parked']);
+	});
+
+	it('Build queues one card; Build these together queues several under one batch name', async () => {
+		const one = await add('One');
+		const r = (await actions.queue(ev(alice, 'alice', form({ id: one })))) as { message: string };
+		expect(r.message).toMatch(/check the board/);
+		const [a, b, c] = [await add('A'), await add('B'), await add('C')];
+		const many = (await actions.queueMany(ev(alice, 'alice', form({ ids: [a, b, c], batch: 'Batch 6 Dec 14:05' })))) as { message: string };
+		expect(many.message).toMatch(/Queued 3 cards as one batch/);
+		const board = await loadBoard(alice);
+		expect(board.find((x) => x.id === one)).toMatchObject({ status: 'queued', batch: '' });
+		for (const id of [a, b, c]) expect(board.find((x) => x.id === id)).toMatchObject({ status: 'queued', batch: 'Batch 6 Dec 14:05' });
+	});
+
+	it('only New, do-later or parked cards can be queued; nothing else is touched', async () => {
+		const id = await add('Being built');
+		await updateRequest(alice, change(id, { text: 'Being built', status: 'building' }));
+		expect((await queueCards(alice, [id], '')).ok).toBe(false);
+		expect((await loadBoard(alice))[0].status).toBe('building');
+	});
+
+	it('refuses odd ids, no ids, too many cards or a long batch name', async () => {
+		const id = await add('X');
+		expect((await queueCards(alice, [], '')).ok).toBe(false);
+		expect((await queueCards(alice, ['nope'], '')).ok).toBe(false);
+		expect((await queueCards(alice, Array.from({ length: MAX_BATCH + 1 }, () => crypto.randomUUID()), '')).ok).toBe(false);
+		expect((await queueCards(alice, [id], 'b'.repeat(61))).ok).toBe(false);
+		expect((await alice.from('app_ideas').update({ batch: 'b'.repeat(61) }).eq('id', id)).error).not.toBeNull();
+		expect((await alice.from('app_ideas').update({ status: 'shipped' }).eq('id', id)).error).not.toBeNull();
+	});
+
+	it('Bob can’t queue, unqueue or park Alice’s cards', async () => {
+		const id = await add('Alice only');
+		expect((await queueCards(bob, [id], 'x')).ok).toBe(false);
+		expect((await moveCard(bob, id, 'parked')).ok).toBe(false);
+		expect((await loadBoard(alice))[0]).toMatchObject({ status: 'new', batch: '' });
+	});
+
+	it('Not now takes a queued card back to New; Park parks any card', async () => {
+		const id = await add('Maybe');
+		expect((await moveCard(alice, id, 'new')).ok).toBe(false); // not queued yet
+		await queueCards(alice, [id], 'Batch');
+		expect((await moveCard(alice, id, 'new')).message).toBe('Taken off the queue.');
+		expect((await loadBoard(alice))[0]).toMatchObject({ status: 'new', batch: '' });
+		expect((await moveCard(alice, id, 'parked')).message).toBe('Parked.');
+		expect((await loadBoard(alice))[0].status).toBe('parked');
+	});
+
+	it('Save answers “Saved ✓”, the change sticks, and cards keep their place', async () => {
+		const first = await add('First');
+		await add('Second');
+		const r = (await actions.update(ev(alice, 'alice', form({ id: first, text: 'First, edited', kind: 'later', status: 'new', report: '', test_url: '' })))) as { message: string };
+		expect(r.message).toBe('Saved ✓');
+		const board = await loadBoard(alice);
+		expect(board.map((c) => c.text)).toEqual(['Second', 'First, edited']); // newest first, not moved by saving
+	});
+
+	it('Bob gets “That page isn’t here” from the new buttons too', async () => {
+		const zero = '00000000-0000-0000-0000-000000000000';
+		for (const p of [
+			() => actions.queue(ev(bob, 'bob', form({ id: zero }))),
+			() => actions.queueMany(ev(bob, 'bob', form({ ids: [zero], batch: 'x' }))),
+			() => actions.unqueue(ev(bob, 'bob', form({ id: zero }))),
+			() => actions.park(ev(bob, 'bob', form({ id: zero })))
+		]) {
+			await expect(Promise.resolve(p())).rejects.toSatisfy((e) => isHttpError(e) && e.status === 404);
 		}
 	});
 });

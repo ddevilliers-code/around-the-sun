@@ -186,3 +186,15 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 ### Noticed, not changed (your call)
 - **The ship-it catch also blocks a `dev/…` push chained after other commands, or any shell command whose text mentions a push.** It's on the safe side; I run the push on its own line and edit docs with the file editor.
 
+## Pass 6: 6 Dec 2026 (after batch K-1: a cleaner Dev board)
+
+### Found
+- Nothing to tidy. The new board code reuses the shared helpers (`formAction`, `devOnly`, `formId`, `cleanText`, `UUID`, `ok`/`no`); the Build, Not now and Park buttons share two small functions (`queueCards`, `moveCard`).
+
+### Checks
+- The full suite (one run: 487 passed, 1 skipped), the board tests (25), the type check (no errors, no warnings) and the build.
+- In the browser, the local test copy at phone and iPad size: the four sections, headings that open and close, Save shows "Saved ✓" by the button and the change is still there after a reload, Build on one card, ticking two cards and "Build these together", Not now, Park, and Done showing the history oldest first.
+
+### Noticed, not changed (your call)
+- **A closed card doesn't load its details into the page** until you open it. That keeps a 60-card board light on a phone; it just means the browser's own "find on page" only finds headings.
+
