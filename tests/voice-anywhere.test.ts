@@ -187,9 +187,9 @@ describe('App ideas', () => {
 		expect((await saveIdeas(alice, [], '')).ok).toBe(false);
 	});
 
-	it('the database refuses an empty idea, one over 500 characters, or one for someone else', async () => {
+	it('the database refuses an empty idea, one over 2000 characters, or one for someone else', async () => {
 		expect((await alice.from('app_ideas').insert({ text: '   ' })).error).not.toBeNull();
-		expect((await alice.from('app_ideas').insert({ text: 'x'.repeat(501) })).error).not.toBeNull();
+		expect((await alice.from('app_ideas').insert({ text: 'x'.repeat(2001) })).error).not.toBeNull();
 		expect((await alice.from('app_ideas').insert({ text: 'sneaky', user_id: ids.bob })).error).not.toBeNull();
 		expect(await loadIdeas(bob)).toEqual([]);
 	});
