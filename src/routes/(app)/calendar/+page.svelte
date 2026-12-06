@@ -168,7 +168,7 @@
 	.months a { color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 0 0.3rem; }
 	.months a.today { font-size: 0.75rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.2rem 0.5rem; }
 	.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 0.5rem; }
-	.wd { font-size: 0.7rem; color: var(--muted); text-align: center; padding: 0.2rem 0; font-family: var(--font-mono); text-transform: uppercase; }
+	.wd { font-size: 0.75rem; color: var(--muted); text-align: center; padding: 0.2rem 0; font-family: var(--font-mono); text-transform: uppercase; }
 	.day {
 		display: flex; flex-direction: column; gap: 2px; min-height: 4.2rem; padding: 0.2rem; overflow: hidden;
 		border: 1px solid var(--line); color: inherit; text-decoration: none; background: var(--panel);
@@ -177,7 +177,7 @@
 	.day.now .n { color: var(--accent-text); font-weight: 700; }
 	.day.picked { outline: 2px solid var(--accent); outline-offset: -2px; }
 	.n { font-size: 0.75rem; }
-	.bar { display: block; font-size: 0.62rem; line-height: 1.25; padding: 0 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 2px; }
+	.bar { display: block; font-size: 0.75rem; line-height: 1.25; padding: 0 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 2px; }
 	.bar.work { background: var(--accent); color: var(--on-accent); }
 	.bar.work.shift { background: var(--hot); color: var(--on-hot); }
 	.bar.work.done { opacity: 0.5; text-decoration: line-through; }
@@ -186,7 +186,7 @@
 	.bar.task.planned { border-left-style: dotted; }
 	.bar.task.repeat { opacity: 0.55; }
 	.bar.task.done { text-decoration: line-through; opacity: 0.5; }
-	.more { font-size: 0.6rem; color: var(--muted); }
+	.more { font-size: 0.75rem; color: var(--muted); }
 	h3.sub { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.8rem 0 0.2rem; }
 	.tasks { list-style: none; padding: 0; margin: 0; }
 	.tasks li { padding: 0.3rem 0; border-bottom: 1px dashed var(--line); }
@@ -194,7 +194,7 @@
 	.tasks li.done .t { text-decoration: line-through; color: var(--muted); }
 	.trow { display: flex; align-items: center; gap: 0.4rem; }
 	.trow .t { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.92rem; }
-	.trow small { color: var(--muted); font-size: 0.72rem; }
+	.trow small { color: var(--muted); font-size: 0.75rem; }
 	.tickf { display: grid; }
 	.tick { width: 1.3rem; height: 1.3rem; padding: 0; border-radius: 0; border: 2px solid var(--muted); background: none; color: var(--accent-text); font-weight: 700; cursor: pointer; }
 	.pen { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 0.95rem; padding: 0.2rem 0.4rem; border-radius: var(--radius); }
@@ -204,7 +204,7 @@
 	.task-form button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	.bar.google { border-left: 2px dashed var(--muted); color: var(--muted); }
 	.events li.g { color: var(--muted); }
-	.tag { font-size: 0.65rem; border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
+	.tag { font-size: 0.75rem; border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
 	.picked-day { margin-top: 1rem; }
 	h2 { margin: 0 0 0.4rem; font-size: 1.1rem; }
 	.adds { display: flex; gap: 0.5rem; margin-bottom: 0.4rem; }
@@ -218,7 +218,7 @@
 	.events .t { flex: 1; }
 	button.x { background: none; border: none; color: var(--danger); font-size: 1rem; cursor: pointer; }
 	.small { font-size: 0.8rem; color: var(--muted); }
-	@media (min-width: 700px) { .day { min-height: 5.5rem; } .bar { font-size: 0.7rem; } }
+	@media (min-width: 700px) { .day { min-height: 5.5rem; } .bar { font-size: 0.75rem; } }
 	/* On a phone the month shows dots, not cut-off words (batch I-0). The words are in the day list below.
 	   Filled = work (amber for a shift), grey = event, outlined = task, dashed = Google. */
 	@media (max-width: 600px) {
@@ -233,5 +233,5 @@
 		.more-word { display: none; }
 	}
 	@media (max-width: 600px) { .pen, button.x { min-width: 2rem; min-height: 2rem; } }
-	@media (min-width: 900px) { .day { min-height: 7rem; padding: 0.3rem; } .bar { font-size: 0.74rem; padding: 0.05rem 0.25rem; } }
+	@media (min-width: 900px) { .day { min-height: 7rem; padding: 0.3rem; } .bar { font-size: 0.75rem; padding: 0.05rem 0.25rem; } }
 </style>

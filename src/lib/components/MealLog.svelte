@@ -4,7 +4,7 @@
 	// The page it sits on provides the ?/saveMeal and ?/clearMeal actions.
 	import { enhance } from '$app/forms';
 	import { MEAL_SLOTS, TAP_SCORE, isHealthy, scoreLabel } from '#lib/food.ts';
-	import { keepForm } from '#lib/forms.ts';
+	import { keepForm, saveForm } from '#lib/forms.ts';
 
 	interface Props {
 		day: string;
@@ -21,7 +21,7 @@
 	<div class="meal">
 		<span class="slot">{s.label}</span>
 		{#if !m}
-			<form method="POST" action="?/saveMeal" use:enhance={keepForm} class="taps">
+			<form method="POST" action="?/saveMeal" use:enhance={saveForm} class="taps">
 				<input type="hidden" name="day" value={day} />
 				<input type="hidden" name="slot" value={s.value} />
 				<button name="score" value={TAP_SCORE.healthy} class="good">Healthy</button>
@@ -29,7 +29,7 @@
 			</form>
 		{:else}
 			{@const score = nudged[s.value] ?? m.score}
-			<form method="POST" action="?/saveMeal" use:enhance={keepForm} class="logged">
+			<form method="POST" action="?/saveMeal" use:enhance={saveForm} class="logged">
 				<input type="hidden" name="day" value={day} />
 				<input type="hidden" name="slot" value={s.value} />
 				<label class="slider">

@@ -59,7 +59,7 @@
 	li.done .name { color: var(--accent-text); }
 	.buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.35rem; }
 	button {
-		font: inherit; font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.3rem 0.5rem; border-radius: var(--radius);
+		font: inherit; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.3rem 0.5rem; border-radius: var(--radius);
 		border: 1px solid var(--line); background: none; color: inherit; cursor: pointer;
 	}
 	.time { display: block; font-size: 0.8rem; color: var(--muted); }

@@ -188,7 +188,7 @@
 	.sq { width: 14px; height: 9px; border: 1px solid var(--line); background: var(--panel); }
 	.sq.good { background: var(--accent); border-color: var(--accent); }
 	.sq.meh { background: var(--danger); border-color: var(--danger); }
-	.dlabel { font-size: 0.65rem; color: var(--muted); }
+	.dlabel { font-size: 0.75rem; color: var(--muted); }
 
 	.add { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.4rem 0; }
 	.add input[name='name'] { flex: 1 1 9rem; }

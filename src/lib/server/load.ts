@@ -44,7 +44,7 @@ export async function checkDbVersion(supabase: SupabaseClient): Promise<DbCheck>
 	// the screens' own "Couldn't load" lines cover that.
 	if (error && error.code !== 'PGRST202') return { ok: true };
 	const have = error ? 0 : Number(data);
-	if (have >= DB_VERSION) return { ok: true };
+	if (have >= DB_VERSION) return checkSkipped(supabase);
 	const needed = migrationName(have >= 18 ? have + 1 : 18);
 	const latest = migrationName(DB_VERSION);
 	return {
@@ -54,5 +54,34 @@ export async function checkDbVersion(supabase: SupabaseClient): Promise<DbCheck>
 			needed === latest
 				? `Database update ${latest} hasn't been run on this project yet. Nothing is lost: run it in Supabase and reload.`
 				: `Database updates ${needed} to ${latest} haven't been run on this project yet. Nothing is lost: run them in Supabase and reload.`
+	};
+}
+
+/** The first update with the list (public.db_updates), and the first one the list can vouch for. */
+export const FIRST_LISTED = 18;
+
+/** Updates from 0018 up to `upTo` that aren't on the list, as "0022" style names (batch L-0). */
+export function skippedUpdates(listed: number[], upTo = DB_VERSION): string[] {
+	const have = new Set(listed);
+	const out: string[] = [];
+	for (let n = FIRST_LISTED; n <= upTo; n++) if (!have.has(n)) out.push(migrationName(n));
+	return out;
+}
+
+/**
+ * The newest number is right, but was an earlier update skipped? (Batch L-0: 0023 set the
+ * number to 23 even where 0022 never ran, so the strip couldn't warn.) If the list can't be
+ * read, that says nothing about updates: no strip.
+ */
+async function checkSkipped(supabase: SupabaseClient): Promise<DbCheck> {
+	const { data, error } = await supabase.from('db_updates').select('n');
+	if (error || !data) return { ok: true };
+	const skipped = skippedUpdates(data.map((r) => Number(r.n)));
+	if (!skipped.length) return { ok: true };
+	const which = skipped.length === 1 ? `update ${skipped[0]} was` : `updates ${skipped.join(', ')} were`;
+	return {
+		ok: false,
+		needed: skipped[0],
+		message: `Database ${which} skipped on this project. Nothing is lost: run ${skipped.length === 1 ? 'it' : 'them'} in Supabase and reload.`
 	};
 }

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en-AU">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Around the Sun · offline</title>
+		<link rel="icon" href="/icon.svg" />
+		<!-- Batch L-0: shown by the service worker when the app is opened with no connection. -->
+		<style>
+			html, body { margin: 0; height: 100%; background: #0b1622; color: #dbe7ef; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+			@media (prefers-color-scheme: light) { html, body { background: #eef3f6; color: #10202c; } p { color: #4b6474; } }
+			main { min-height: 100%; display: grid; place-content: center; gap: 0.75rem; padding: 1.5rem; text-align: center; box-sizing: border-box; }
+			h1 { margin: 0; font-size: 1.3rem; font-weight: 600; }
+			p { margin: 0; color: #86a1b3; max-width: 22rem; line-height: 1.45; }
+			button { justify-self: center; font: inherit; padding: 0.55rem 1.1rem; border-radius: 6px; border: 1px solid currentColor; background: none; color: inherit; cursor: pointer; min-height: 40px; }
+		</style>
+	</head>
+	<body>
+		<main>
+			<img src="/icon.svg" alt="" width="56" height="56" style="justify-self: center" />
+			<h1>You’re offline</h1>
+			<p>Nothing is lost. Around the Sun will load again as soon as you’re back online.</p>
+			<button type="button" onclick="location.reload()">Try again</button>
+		</main>
+	</body>
+</html>

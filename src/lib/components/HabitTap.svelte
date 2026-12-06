@@ -35,7 +35,7 @@
 	.box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 	.box.done { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
 	.name {
-		font-size: 0.7rem; line-height: 1.15; color: var(--muted); text-align: center; width: 100%;
+		font-size: 0.75rem; line-height: 1.15; color: var(--muted); text-align: center; width: 100%;
 		overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
 	}
 </style>

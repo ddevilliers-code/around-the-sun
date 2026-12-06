@@ -4,17 +4,36 @@
 	import { duration } from '#lib/load-check.ts';
 	import { formatMoney } from '#lib/invoices.ts';
 	import type { PageProps } from './$types';
-	import { keepForm } from '#lib/forms.ts';
+	import { keepForm, saveForm } from '#lib/forms.ts';
 
 	let { data, form }: PageProps = $props();
 
 	const maxMinutes = $derived(Math.max(1, ...data.balance.map((b) => b.minutes)));
 	const maxDone = $derived(Math.max(1, ...data.balance.map((b) => b.completed)));
+	// Areas used (or already rated) this week first; the rest folded (batch L-0).
+	const shown = $derived(data.balance.filter((b) => b.used || b.rating !== null));
+	const others = $derived(data.balance.filter((b) => !b.used && b.rating === null));
 	const avg = (xs: (number | null)[]) => {
 		const v = xs.filter((x): x is number => x !== null);
 		return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : '–';
 	};
 </script>
+
+{#snippet row(b: (typeof data.balance)[number])}
+	<li>
+		<div class="name">{b.name}</div>
+		<div class="bars">
+			<span class="bar time" style="width: {(b.minutes / maxMinutes) * 100}%" title="{b.minutes} min timed"></span>
+			<span class="bar done" style="width: {(b.completed / maxDone) * 100}%" title="{b.completed} finished"></span>
+		</div>
+		<div class="nums">{b.minutes ? duration(b.minutes) : '0 min'} · {b.completed} done</div>
+		<div class="gut" role="group" aria-label="Gut feel for {b.name}">
+			{#each [1, 2, 3, 4, 5] as n (n)}
+				<label><input type="radio" name="r_{b.category_id}" value={n} checked={b.rating === n} /><span>{n}</span></label>
+			{/each}
+		</div>
+	</li>
+{/snippet}
 
 <main>
 	<h1>Weekly review</h1>
@@ -29,25 +48,20 @@
 	<section>
 		<h2>Balance</h2>
 		<p class="small">Time actually timed and things finished this week, per area of life. Then your gut feel: 1 = neglected, 5 = great.</p>
-		<form method="POST" action="?/balance" use:enhance={keepForm}>
+		<form method="POST" action="?/balance" use:enhance={saveForm}>
 			<input type="hidden" name="week" value={data.week.start} />
 			<ul class="balance">
-				{#each data.balance as b (b.category_id)}
-					<li>
-						<div class="name">{b.name}</div>
-						<div class="bars">
-							<span class="bar time" style="width: {(b.minutes / maxMinutes) * 100}%" title="{b.minutes} min timed"></span>
-							<span class="bar done" style="width: {(b.completed / maxDone) * 100}%" title="{b.completed} finished"></span>
-						</div>
-						<div class="nums">{b.minutes ? duration(b.minutes) : '–'} · {b.completed}</div>
-						<div class="gut" role="group" aria-label="Gut feel for {b.name}">
-							{#each [1, 2, 3, 4, 5] as n (n)}
-								<label><input type="radio" name="r_{b.category_id}" value={n} checked={b.rating === n} /><span>{n}</span></label>
-							{/each}
-						</div>
-					</li>
-				{/each}
+				{#each shown as b (b.category_id)}{@render row(b)}{/each}
 			</ul>
+			{#if others.length}
+				<!-- Batch L-0: areas with nothing this week are folded away (open to rate them anyway). -->
+				<details class="others">
+					<summary>Other areas, nothing this week ({others.length})</summary>
+					<ul class="balance">
+						{#each others as b (b.category_id)}{@render row(b)}{/each}
+					</ul>
+				</details>
+			{/if}
 			<p class="key"><span><i class="time"></i>TIME TIMED</span><span><i class="done"></i>FINISHED</span></p>
 			<button>Save balance</button>
 		</form>
@@ -125,7 +139,7 @@
 
 	<section>
 		<h2>Finish the week</h2>
-		<form method="POST" action="?/finish" use:enhance={keepForm} class="finish">
+		<form method="POST" action="?/finish" use:enhance={saveForm} class="finish">
 			<input type="hidden" name="week" value={data.week.start} />
 			<label>Weight (kg, optional) <input type="number" name="weight_kg" step="0.1" min="20" max="400" value={data.review?.weight_kg ?? ''} /></label>
 			<label>A note to yourself (optional) <textarea name="note" rows="2" maxlength="1000">{data.review?.note ?? ''}</textarea></label>
@@ -138,24 +152,26 @@
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
 	h1 { margin-bottom: 0.2rem; }
 	section { margin-top: 1.5rem; }
-	.mono { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); letter-spacing: 0.06em; }
+	.mono { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); letter-spacing: 0.06em; }
 	.small { font-size: 0.85rem; color: var(--muted); }
 	.health { font-size: 0.85rem; border: 1px solid var(--line); background: var(--panel); padding: 0.5rem 0.75rem; }
 	.note { background: var(--panel); border: 1px solid var(--line); padding: 0.6rem 0.9rem; }
 	ul { list-style: none; padding: 0; margin: 0; }
+	.others { margin: 0.5rem 0; }
+	.others summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; padding: 0.4rem 0; }
 	.balance li { display: grid; grid-template-columns: 6.5rem 1fr auto; grid-template-areas: 'name bars nums' 'gut gut gut'; gap: 0.3rem 0.6rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 	.name { grid-area: name; font-size: 0.9rem; }
 	.bars { grid-area: bars; display: grid; gap: 3px; }
 	.bar { display: block; height: 6px; min-width: 1px; }
 	.bar.time { background: var(--accent); }
 	.bar.done { background: var(--hot); }
-	.nums { grid-area: nums; font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); }
+	.nums { grid-area: nums; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
 	.gut { grid-area: gut; display: flex; gap: 0.3rem; }
 	.gut input { position: absolute; opacity: 0; width: 0; height: 0; }
 	.gut span { display: grid; place-items: center; width: 1.9rem; height: 1.6rem; border: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.75rem; cursor: pointer; }
 	.gut input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 	.gut input:focus-visible + span { outline: 2px solid var(--accent); }
-	.key { display: flex; gap: 1rem; font-family: var(--font-mono); font-size: 0.6rem; color: var(--muted); }
+	.key { display: flex; gap: 1rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
 	.key span { display: flex; align-items: center; gap: 0.3rem; }
 	.key i { width: 10px; height: 6px; display: inline-block; }
 	.key i.time { background: var(--accent); }

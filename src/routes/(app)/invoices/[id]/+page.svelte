@@ -29,7 +29,7 @@
 	import { addDays } from '#lib/recurrence.ts';
 	import { hoursOf } from '#lib/work.ts';
 	import type { PageProps } from './$types';
-	import { keepForm } from '#lib/forms.ts';
+	import { keepForm, saveForm } from '#lib/forms.ts';
 	import { remember, remembered } from '#lib/device.ts';
 
 	let { data, form }: PageProps = $props();
@@ -150,7 +150,7 @@
 		{/if}
 
 		{#if draft}
-			<form method="POST" action="?/save" use:enhance={keepForm} oninput={() => (dirty = true)} class="edit">
+			<form method="POST" action="?/save" use:enhance={saveForm} oninput={() => (dirty = true)} class="edit">
 				<div class="grid">
 					<label class="wide">
 						<span class="label">Client</span>
@@ -330,7 +330,7 @@
 				{/if}
 				<details class="tpl">
 					<summary>Change my usual message</summary>
-					<form method="POST" action="?/template" use:enhance={keepForm}>
+					<form method="POST" action="?/template" use:enhance={saveForm}>
 						<p class="small">Use {'{client}'} (their first name), {'{number}'}, {'{total}'}, {'{due}'} and {'{business}'}; they're filled in for each invoice.</p>
 						<textarea name="email_template" rows="7" maxlength="2000">{template}</textarea>
 						<button class="quiet">Save as my usual message</button>
@@ -346,7 +346,7 @@
 	.back a { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
 	h1 { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 	h2 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.5rem; border-bottom: 2px solid var(--line); padding-bottom: 0.25rem; }
-	.status { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--line); padding: 0.15rem 0.45rem; border-radius: var(--radius); }
+	.status { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--line); padding: 0.15rem 0.45rem; border-radius: var(--radius); }
 	.s-sent { color: var(--hot-text); }
 	.s-paid { color: var(--rank-lo); }
 	.late { color: var(--danger); }

@@ -61,7 +61,7 @@
 	.picker { border: none; padding: 0; margin: 0 0 0.4rem; display: grid; gap: 0.3rem; min-width: 0; }
 	legend { font-size: 0.8rem; color: var(--muted); padding: 0; margin-bottom: 0.2rem; }
 	.search { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); color: var(--text); background: none; min-width: 0; }
-	.sub { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+	.sub { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 	.chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 	.chips.all { max-height: 9.5rem; overflow-y: auto; }
 	.chip { position: relative; }

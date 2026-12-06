@@ -5,7 +5,7 @@
 	import { APPEARANCES, currentAppearance, parseAppearance } from '#lib/appearance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
-	import { keepForm } from '#lib/forms.ts';
+	import { keepForm, saveForm } from '#lib/forms.ts';
 	import { DAY_END_CHOICES, dayEndLabel } from '#lib/days.ts';
 
 	let { data, form }: PageProps = $props();
@@ -45,7 +45,7 @@
 	<h1>Settings</h1>
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
 
-	<Fold key="settings-look" title="Look">
+	<Fold key="settings-look" open={false} title="Look">
 		<form method="POST" action="?/appearance" use:enhance={applyAppearance} class="seg four" aria-label="Look">
 			{#each APPEARANCES as a (a.value)}
 				<button name="appearance" value={a.value} class:on={shownLook === a.value} aria-pressed={shownLook === a.value}>{a.label}</button>
@@ -53,18 +53,11 @@
 		</form>
 	</Fold>
 
-	<section class:paused={data.paused} class="panel switch" class:attention={data.paused}>
-		<h2>Pause all AI and syncs</h2>
-		{#if data.paused}
-			<p><strong>Paused.</strong> No agent, sync or scheduled job can do anything until you switch it back on.</p>
-			<form method="POST" action="?/resume" use:enhance={keepForm}><button>Switch AI and syncs back on</button></form>
-		{:else}
-			<p class="small">AI and syncs are on. One press stops every agent, sync and scheduled job.</p>
-			<form method="POST" action="?/pause" use:enhance={keepForm}><button class="stop">Pause everything</button></form>
-		{/if}
-	</section>
+	<!-- Batch L-0: while paused, the switch stays at the top; otherwise "Pause everything"
+	     sits at the end of the page, away from the Look buttons (a mis-tap paused Test Alice). -->
+	{#if data.paused}{@render pauseSwitch()}{/if}
 
-	<Fold key="settings-categories" title="Categories">
+	<Fold key="settings-categories" open={false} title="Categories">
 		<p class="small">Hidden ones don’t show when you pick a category. Tasks already filed under one keep it.</p>
 		<ul class="cats">
 			{#each data.categories as c (c.id)}
@@ -73,29 +66,29 @@
 					<form method="POST" action="?/categoryHidden" use:enhance={keepForm}>
 						<input type="hidden" name="id" value={c.id} />
 						<input type="hidden" name="hidden" value={c.hidden ? 'off' : 'on'} />
-						<button class="toggle" aria-pressed={!c.hidden} aria-label="{c.hidden ? 'Show' : 'Hide'} {c.name}">{c.hidden ? 'Hidden' : 'Shown'}</button>
+						<button class="toggle" role="switch" aria-checked={!c.hidden} aria-label="Show {c.name}"><span class="track" aria-hidden="true"><span class="knob"></span></span></button>
 					</form>
 				</li>
 			{/each}
 		</ul>
 	</Fold>
 
-	<Fold key="settings-awake-hours-usual" title="Awake hours (usual)">
-		<form method="POST" action="?/awake" use:enhance={keepForm} class="row">
+	<Fold key="settings-awake-hours-usual" open={false} title="Awake hours (usual)">
+		<form method="POST" action="?/awake" use:enhance={saveForm} class="row">
 			<label>Up <input type="time" name="wake" value={data.usualWake} required /></label>
 			<label>Bed <input type="time" name="sleep" value={data.usualSleep} required /></label>
 			<button>Save</button>
 		</form>
 		<p class="small">Any single day can still be changed on the Plan screen.</p>
-		<form method="POST" action="?/dayEnd" use:enhance={keepForm} class="grid day-end">
+		<form method="POST" action="?/dayEnd" use:enhance={saveForm} class="grid day-end">
 			<div class="field"><span>My day ends at</span><WheelSelect name="day_ends_at" label="My day ends at" value={data.settings.day_ends_at} options={DAY_END_CHOICES.map((t) => ({ value: t, label: dayEndLabel(t).replace(/^m/, 'M') }))} /></div>
 			<div><button>Save</button></div>
 		</form>
 		<p class="small">Up late? Until then it still counts as the day before: ticks, the nightly review and “tomorrow” all stay with the day you haven’t slept on yet.</p>
 	</Fold>
 
-	<Fold key="settings-work-and-pay" title="Work and pay">
-		<form method="POST" action="?/work" use:enhance={keepForm} class="grid">
+	<Fold key="settings-work-and-pay" open={false} title="Work and pay">
+		<form method="POST" action="?/work" use:enhance={saveForm} class="grid">
 			<div class="field"><span>Work mode</span><WheelSelect name="work_mode" label="Work mode" value={data.settings.work_mode} options={[{ value: 'employee', label: 'Employee (shifts set by someone else)' }, { value: 'self_employed', label: 'Self-employed (own work blocks)' }, { value: 'hybrid', label: 'Hybrid (a job plus your own business)' }]} /></div>
 			<div class="field"><span>Pay cycle</span><WheelSelect name="pay_cycle" label="Pay cycle" value={data.settings.pay_cycle} options={[{ value: 'weekly', label: 'Weekly' }, { value: 'fortnightly', label: 'Fortnightly' }, { value: 'monthly', label: 'Monthly' }]} /></div>
 			<label>A recent payday <input type="date" name="pay_anchor" value={data.settings.pay_anchor} /></label>
@@ -103,15 +96,15 @@
 		</form>
 	</Fold>
 
-	<Fold key="settings-food-likes-and-dislikes" title="Food likes and dislikes">
-		<form method="POST" action="?/food" use:enhance={keepForm} class="grid">
+	<Fold key="settings-food-likes-and-dislikes" open={false} title="Food likes and dislikes">
+		<form method="POST" action="?/food" use:enhance={saveForm} class="grid">
 			<label>Likes <textarea name="food_likes" rows="2" maxlength="1000" placeholder="e.g. spicy food, salmon, air-fryer chips">{data.settings.food_likes}</textarea></label>
 			<label>Dislikes <textarea name="food_dislikes" rows="2" maxlength="1000" placeholder="e.g. mushrooms, coriander">{data.settings.food_dislikes}</textarea></label>
 			<div><button>Save</button></div>
 		</form>
 	</Fold>
 
-	<Fold key="settings-app-ideas" title="App ideas">
+	<Fold key="settings-app-ideas" open={false} title="App ideas">
 		{#if data.developer}
 			<!-- Batch K-0: for a developer, app ideas live on the Dev board. -->
 			<p class="small">Your app ideas are on the <a href="/dev">Dev board</a>, with how each one is going.</p>
@@ -140,13 +133,13 @@
 		{/if}
 	</Fold>
 
-	<Fold key="settings-backups" title="Backups">
+	<Fold key="settings-backups" open={false} title="Backups">
 		<p class:warn={data.backup.state === 'problem'}>{data.backup.detail}</p>
 		{#if data.backup.lastOk}<p class="small">Last checked backup: {new Date(data.backup.lastOk).toLocaleString()}</p>{/if}
 		<p class="small">Every night your data is encrypted and stored separately (Cloudflare R2). A backup only counts once it has been read back and checked.</p>
 	</Fold>
 
-	<Fold key="settings-connected-accounts" title="Connected accounts">
+	<Fold key="settings-connected-accounts" open={false} title="Connected accounts">
 		<div class="google">
 			<h3>Google Calendar <span class="small">(test account only, until the safety sign-off)</span></h3>
 			{#if data.google.note}<p class="note" role="status">{data.google.note}</p>{/if}
@@ -216,7 +209,7 @@
 		<p class="small">Real accounts are only connected after all 7 safety tests pass and you sign off. Each will have a two-step Disconnect here.</p>
 	</Fold>
 
-	<Fold key="settings-ai-spending" title="AI spending">
+	<Fold key="settings-ai-spending" open={false} title="AI spending">
 		{#if !data.ai.readable}
 			<!-- Batch E-0: never show a made-up $0 when the spending can't be read. -->
 			<p class="small warn">Couldn't check this month's AI spending, so the AI is paused for now. Everything else works. Reload to try again.</p>
@@ -241,7 +234,7 @@
 			</p>
 			<details class="boost">
 				<summary>+ US$1 this month</summary>
-				<form method="POST" action="?/aiBoost" class="grid boost-form" use:enhance={keepForm}>
+				<form method="POST" action="?/aiBoost" class="grid boost-form" use:enhance={saveForm}>
 					<p>
 						Add US$1 to this month’s AI cap? It goes from US${data.ai.capUsd.toFixed(2)} to US${(data.ai.capUsd + 1).toFixed(2)},
 						for this month only. Anthropic’s console limit still applies on top.
@@ -251,7 +244,7 @@
 				</form>
 			</details>
 		{/if}
-		<form method="POST" action="?/aiCap" class="row" use:enhance={keepForm}>
+		<form method="POST" action="?/aiCap" class="row" use:enhance={saveForm}>
 			<label>Monthly cap (US$) <input type="number" name="cap" min="0" max="1000" step="0.01" value={data.ai.capUsd > 0 ? data.ai.baseCapUsd : 0} /></label>
 			<button>Save</button>
 		</form>
@@ -270,7 +263,7 @@
 		{/if}
 	</Fold>
 
-	<Fold key="settings-account" title="Account">
+	<Fold key="settings-account" open={false} title="Account">
 		<p class="small">Logged in as {data.email}. Passkeys (Face ID / fingerprint) come in a later section; the email link stays as a backup.</p>
 		<p class="small"><a href="/safety">Safety: activity log and actions waiting for your OK →</a></p>
 		{#if askLogOut}
@@ -285,7 +278,23 @@
 			<div class="log-out"><button type="button" class="plain" onclick={() => (askLogOut = true)}>Log out…</button></div>
 		{/if}
 	</Fold>
+
+	{#if !data.paused}{@render pauseSwitch()}{/if}
 </main>
+
+{#snippet pauseSwitch()}
+	<section class:paused={data.paused} class="panel switch" class:attention={data.paused}>
+		<h2>Pause all AI and syncs</h2>
+		{#if data.paused}
+			<p><strong>Paused.</strong> No agent, sync or scheduled job can do anything until you switch it back on.</p>
+			<form method="POST" action="?/resume" use:enhance={keepForm}><button>Switch AI and syncs back on</button></form>
+		{:else}
+			<p class="small">AI and syncs are on. One press stops every agent, sync and scheduled job.</p>
+			<form method="POST" action="?/pause" use:enhance={keepForm}><button class="stop">Pause everything</button></form>
+		{/if}
+	</section>
+{/snippet}
+
 
 <style>
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
@@ -296,8 +305,12 @@
 	.cats { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0 1rem; }
 	.cats li { display: flex; justify-content: space-between; align-items: center; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
 	.cats li.off span { color: var(--muted); }
-	.cats .toggle { font: inherit; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--accent); color: var(--on-accent); cursor: pointer; min-width: 4.5rem; }
-	.cats li.off .toggle { background: none; color: var(--muted); }
+	/* Batch L-0: quiet on/off switches instead of 15 bright "Shown" buttons. */
+	.cats .toggle { background: none; padding: 0.35rem 0.2rem; min-height: 32px; display: grid; place-items: center; }
+	.cats .track { position: relative; width: 2.1rem; height: 1.15rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--accent-soft, var(--panel)); transition: background 0.15s; }
+	.cats .knob { position: absolute; top: 2px; left: calc(100% - 0.85rem - 2px); width: 0.85rem; height: 0.85rem; border-radius: 2px; background: var(--accent); transition: left 0.15s; }
+	.cats li.off .track { background: none; }
+	.cats li.off .knob { left: 2px; background: var(--muted); }
 	.ideas { list-style: none; padding: 0; margin: 0 0 0.6rem; }
 	.ideas li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
 	.plain-x { background: none; border: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; min-width: 2rem; min-height: 2rem; }

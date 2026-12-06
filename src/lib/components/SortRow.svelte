@@ -178,7 +178,7 @@
 	}
 	.title { flex: 1 1 4.5rem; min-width: 0; font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
 	.note { color: var(--hot-text); font-weight: 700; }
-	.date { display: inline-flex; gap: 0.15rem; align-items: center; margin-left: 0.35rem; font-size: 0.72rem; font-weight: 400; color: var(--accent-text); }
+	.date { display: inline-flex; gap: 0.15rem; align-items: center; margin-left: 0.35rem; font-size: 0.75rem; font-weight: 400; color: var(--accent-text); }
 	.dup { margin-left: 0.3rem; font-weight: 700; color: var(--hot-text); }
 	li.done .title { text-decoration: line-through; color: var(--muted); }
 	.icons { display: flex; align-items: center; flex: none; margin-left: auto; }
@@ -194,7 +194,7 @@
 	@media (min-width: 900px) { .icons button { width: 2.3rem !important; height: 2.4rem; } .bump { width: 2.3rem; height: 2.4rem; } }
 	.icons button.time { width: auto; min-width: 1.32rem; gap: 0.1rem; display: inline-flex; align-items: center; }
 	@media (max-width: 600px) { .icons button { width: 2rem; height: 2rem; } .icons button.time { width: auto; min-width: 2rem; } .bump { width: 2rem; height: 2rem; } }
-	.icons button small { font-size: 0.66rem; font-variant-numeric: tabular-nums; }
+	.icons button small { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 	.icons button[aria-expanded='true'] { background: var(--line); }
 	.icons form { display: contents; }
 	.pop { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0 0.2rem; }

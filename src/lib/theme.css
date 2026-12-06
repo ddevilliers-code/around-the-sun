@@ -378,3 +378,27 @@ textarea {
 	--paper-paid: #1f8a4c;
 	--paper-void: #b3261e;
 }
+
+/* Batch L-0: the result of a Save shows right beside the button (saveForm in forms.ts),
+   not only at the top of the page, where it was off screen on a phone. */
+form[data-said]::after {
+	content: attr(data-said);
+	align-self: center;
+	grid-column: 1 / -1;
+	font-size: 0.85rem;
+	color: var(--muted);
+	animation: said-in 0.2s ease-out;
+}
+form[data-said][data-said-bad]::after {
+	color: var(--danger);
+}
+@keyframes said-in {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+/* Batch L-0: the box being typed in keeps room on its right for the 🎤 (VoiceAnywhere). */
+input[data-mic],
+textarea[data-mic] {
+	padding-right: 42px !important;
+}

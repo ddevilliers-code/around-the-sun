@@ -2,6 +2,7 @@
 	import MealLog from '#lib/components/MealLog.svelte';
 	import { enhance } from '$app/forms';
 	import { instant } from '#lib/optimistic.ts';
+	import { saveForm } from '#lib/forms.ts';
 	import { fade } from 'svelte/transition';
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
@@ -45,7 +46,7 @@
 	<div class="col">
 	<section>
 		<h2>Check in</h2>
-		<form method="POST" action="?/checkin" use:enhance={quiet} class="checkin">
+		<form method="POST" action="?/checkin" use:enhance={saveForm} class="checkin">
 			{#each [['mood', 'Mood'], ['energy', 'Energy'], ['sleep_quality', 'Sleep quality']] as [field, text] (field)}
 				<div class="scale" role="group" aria-label={text}>
 					<span class="lab">{text}</span>

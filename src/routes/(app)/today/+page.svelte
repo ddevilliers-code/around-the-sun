@@ -128,9 +128,9 @@
 	ul { padding: 0; margin: 0; }
 	.small { font-size: 0.9rem; color: var(--muted); }
 	.manage { font-size: 0.8rem; color: var(--muted); }
-	.towards { font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); margin: 0.5rem 0 0; }
+	.towards { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); margin: 0.5rem 0 0; }
 	.weekly { display: block; margin: 0 0 0.75rem; padding: 0.55rem 0.75rem; background: var(--panel); color: var(--hot-text); text-decoration: none; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; }
-	.planned { color: var(--accent-text); font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; margin: 0 0 0.5rem; }
+	.planned { color: var(--accent-text); font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.1em; margin: 0 0 0.5rem; }
 	.timeline li { list-style: none; display: flex; gap: 0.75rem; padding: 0.35rem 0; font-size: 0.9rem; }
 	.timeline .when { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 6.5rem; }
 	.timeline li.event { font-weight: 600; border-left: 3px solid var(--muted); padding-left: 0.5rem; }

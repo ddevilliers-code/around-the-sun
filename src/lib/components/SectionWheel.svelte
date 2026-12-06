@@ -120,7 +120,7 @@
 	.badge {
 		min-width: 1.1rem; height: 1.1rem; padding: 0 0.2rem; box-sizing: border-box;
 		display: inline-grid; place-items: center; background: var(--hot); color: var(--on-hot);
-		font-family: var(--font-mono); font-size: 0.65rem;
+		font-family: var(--font-mono); font-size: 0.75rem;
 	}
 	.current .badge { position: absolute; top: -0.45rem; right: -0.45rem; }
 </style>

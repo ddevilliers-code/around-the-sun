@@ -7,7 +7,7 @@
 	import { WORKOUT_TYPES, countByType, weekLine, workoutLabel } from '#lib/workouts.ts';
 	import { duration } from '#lib/load-check.ts';
 	import { shortDate } from '#lib/days.ts';
-	import { keepForm } from '#lib/forms.ts';
+	import { keepForm, saveForm } from '#lib/forms.ts';
 
 	interface Props {
 		today: string;
@@ -55,7 +55,7 @@
 		<p class="small">How many a week, and which habit a workout ticks (so it counts towards the day). Leave the number blank for no target.</p>
 		{#each WORKOUT_TYPES as t (t.value)}
 			{@const cur = target(t.value)}
-			<form method="POST" action="?/saveTarget" use:enhance={keepForm} class="target">
+			<form method="POST" action="?/saveTarget" use:enhance={saveForm} class="target">
 				<input type="hidden" name="type" value={t.value} />
 				<span class="tname">{t.label}</span>
 				<input name="per_week" value={cur?.per_week ?? ''} inputmode="numeric" placeholder="–" aria-label="{t.label} per week" class="num" />

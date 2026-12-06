@@ -198,3 +198,17 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 ### Noticed, not changed (your call)
 - **A closed card doesn't load its details into the page** until you open it. That keeps a 60-card board light on a phone; it just means the browser's own "find on page" only finds headings.
 
+
+## Pass 7: 6 Dec 2026 (after batch L-0: fix what you use every day)
+
+### Found
+- The two wheels (`WheelSelect`, `WheelPicker`) each needed the same "did you mean it?" rule: it lives once in `src/lib/wheel-guard.ts`, with the rule itself (`wheelIntent`) separate from the browser events (`guardWheel`) so it can be tested.
+- "Saved ✓" is one helper (`saveForm` in `src/lib/forms.ts`) and one style rule, not code in each screen. `keepForm` is unchanged for ticks and quick taps, so those stay quiet.
+- The error boundary is one component (`SafePart`), used by the app layout and by `Fold`.
+
+### Checks
+- See the batch L-0 report (full suite, type check, build, click-through at phone and iPad size, test version).
+
+### Noticed, not changed (your call)
+- **Orange text was already fine:** the light looks have used a darker text-only orange (`--hot-text`) since 30 Nov; contrast is 5.4–6.1:1. ADD-LATER 50's figures were from before that.
+- **The top-of-page message still shows too** on Settings and the reviews, for buttons whose row disappears (Delete). Beside the button is now the main place.

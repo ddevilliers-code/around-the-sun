@@ -5,6 +5,7 @@
 	//   mode "duration": total minutes (e.g. 95), or nothing until you touch it if it starts empty
 	//   mode "time":     "HH:MM" (e.g. "09:05")
 	import { onMount } from 'svelte';
+	import { guardWheel, wheelIntent } from '#lib/wheel-guard.ts';
 	import { MINUTE_STEP, minutesToParts, partsToMinutes, partsToTime, range, timeToParts } from '#lib/wheel.ts';
 
 	interface Props {
@@ -52,9 +53,17 @@
 		return () => ro.disconnect();
 	});
 
+	// Only your own touch, click or keys move the value (batch L-0, wheel-guard.ts).
+	const intent = wheelIntent();
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	function settle(col: 'h' | 'm', el: HTMLDivElement) {
 		clearTimeout(timer);
+		if (!intent.meant()) {
+			// Not you (the page settling, a fold opening): back to the chosen value.
+			const list = col === 'h' ? hours : minutes;
+			timer = setTimeout(() => el.scrollTo({ top: list.indexOf(col === 'h' ? h : m) * ITEM }), 90);
+			return;
+		}
 		timer = setTimeout(() => {
 			const list = col === 'h' ? hours : minutes;
 			const i = Math.max(0, Math.min(list.length - 1, Math.round(el.scrollTop / ITEM)));
@@ -80,7 +89,7 @@
 	}
 </script>
 
-<div class="wheel" role="group" aria-label={label}>
+<div class="wheel" role="group" aria-label={label} use:guardWheel={intent}>
 	<input type="hidden" {name} value={out} />
 	<div
 		class="col"

@@ -21,9 +21,20 @@ describe('Review maths', () => {
 			ratings: [{ category_id: 'w', rating: 2 }]
 		});
 		expect(rows).toEqual([
-			{ category_id: 'h', name: 'Health', minutes: 35, completed: 2, rating: null },
-			{ category_id: 'w', name: 'Work', minutes: 0, completed: 2, rating: 2 }
+			{ category_id: 'h', name: 'Health', minutes: 35, completed: 2, rating: null, used: true },
+			{ category_id: 'w', name: 'Work', minutes: 0, completed: 2, rating: 2, used: true }
 		]);
+	});
+
+	it('hidden categories are left out of the balance unless used or rated that week (batch L-0)', () => {
+		const rows = balance({
+			categories: [{ id: 'h', name: 'Health' }, { id: 'p', name: 'Pets', hidden: true }, { id: 't', name: 'Travel', hidden: true }, { id: 'c', name: 'Car', hidden: true }],
+			doneTasks: [{ category_id: 't' }],
+			habitTicks: [],
+			timed: [],
+			ratings: [{ category_id: 'c', rating: 3 }]
+		});
+		expect(rows.map((r) => [r.name, r.used])).toEqual([['Health', false], ['Travel', true], ['Car', false]]);
 	});
 
 	it('duplicates: same words ignoring capitals and spaces; dismissed ones stay quiet', () => {

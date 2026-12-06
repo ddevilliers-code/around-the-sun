@@ -494,7 +494,7 @@
 	main { max-width: 72rem; margin: 0 auto; padding: 0 0.75rem; }
 	.head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 	.links { display: flex; gap: 0.9rem; }
-	.review { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; }
+	.review { font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
 	.switch { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
 	.switch a { flex: 1; text-align: center; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); color: inherit; text-decoration: none; font-size: 0.9rem; }
 	.switch a[aria-current='page'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
@@ -568,7 +568,7 @@
 	.meta, .small { font-size: 0.8rem; color: var(--muted); }
 	.btns { display: flex; flex-wrap: wrap; gap: 0.2rem; margin-top: 0.25rem; }
 	.btns button { min-width: 1.9rem; padding: 0.2rem 0.35rem; font-size: 0.8rem; }
-	.btns .small-frog { font-size: 0.7rem; }
+	.btns .small-frog { font-size: 0.75rem; }
 	@media (min-width: 900px) { .btns button { min-width: 2.4rem; min-height: 2.3rem; } .toolbar button { width: 2.3rem; height: 2.3rem; } }
 	button { font: inherit; font-size: 0.8rem; padding: 0.3rem 0.55rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
@@ -579,7 +579,7 @@
 	.events .title { flex: 1; font-size: 0.85rem; }
 	button.x { background: none; color: var(--danger); font-size: 1rem; padding: 0 0.3rem; }
 	.events.google li { color: var(--muted); border-bottom-style: dotted; }
-	.gtag { font-size: 0.65rem; border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
+	.gtag { font-size: 0.75rem; border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
 	details { margin-bottom: 0.5rem; font-size: 0.85rem; }
 	summary { cursor: pointer; color: var(--muted); }
 	.mini { display: grid; gap: 0.4rem; margin-top: 0.4rem; }

@@ -21,8 +21,19 @@ sw.addEventListener('activate', (event) => {
 	);
 });
 
+// Batch L-0: opening the app with no connection shows a calm "You're offline. Nothing is
+// lost" page (static/offline.html, kept with the app's files) instead of the browser's error.
+// Pages still always come from the network when there is one; nothing else is stored.
+const OFFLINE = asset('/offline.html');
+
 sw.addEventListener('fetch', (event) => {
 	if (event.request.method !== 'GET') return;
+	if (event.request.mode === 'navigate') {
+		event.respondWith(
+			fetch(event.request).catch(async () => (await caches.match(OFFLINE)) ?? new Response('You’re offline. Nothing is lost.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } }))
+		);
+		return;
+	}
 	const url = new URL(event.request.url);
 	if (url.origin !== sw.location.origin || !ASSETS.includes(url.pathname)) return;
 	event.respondWith(caches.match(event.request).then((cached) => cached ?? fetch(event.request)));

@@ -3,6 +3,7 @@
 	// Remembered on this device only (not saved anywhere else).
 	import { onMount, type Snippet } from 'svelte';
 	import { remember, remembered } from '#lib/device.ts';
+	import SafePart from './SafePart.svelte';
 
 	interface Props {
 		/** Unique name, used to remember the choice. */
@@ -41,7 +42,7 @@
 		</h2>
 		{#if aside}{@render aside()}{/if}
 	</div>
-	{#if isOpen}{@render children()}{/if}
+	{#if isOpen}<SafePart what={title}>{@render children()}</SafePart>{/if}
 </section>
 
 <style>

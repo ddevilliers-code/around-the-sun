@@ -36,9 +36,10 @@
 		if (!box) return;
 		const r = box.getBoundingClientRect();
 		const size = 36;
-		// Just outside the box's right edge; inside it if there's no room (small phones).
-		const outside = r.right + 4 + size <= window.innerWidth - 4;
-		const left = outside ? r.right + 4 : r.right - size - 2;
+		// Always inside the right end of the box (batch L-0): just outside it, the 🎤 covered the
+		// next control at iPad width (the meal Save, a shift's "Ends", Invoices' unit). The box
+		// gets room on the right while it has the 🎤 (data-mic, theme.css), so words don't run under it.
+		const left = r.right - size - 2;
 		// Anchored on the right, so the note under the 🎤 opens leftwards with room to read.
 		pos = { top: Math.max(4, r.top + Math.min(r.height, 44) / 2 - size / 2), right: Math.max(0, window.innerWidth - left - size) };
 	}
@@ -119,6 +120,16 @@
 		note = null;
 		listening = listener?.start() ?? false;
 	}
+
+	// The box with the 🎤 keeps room on its right for it; taken off when the 🎤 moves on.
+	$effect(() => {
+		const el = box;
+		if (!el) return;
+		el.dataset.mic = '';
+		return () => {
+			delete el.dataset.mic;
+		};
+	});
 
 	onMount(() => {
 		listener = makeListener({

@@ -2,6 +2,7 @@
 	// One scroll wheel in place of a dropdown (ADD-LATER item 19), like the time wheels.
 	// Scroll, tap a choice, or use the arrow keys. Sends the same form value a dropdown did.
 	import { onMount } from 'svelte';
+	import { guardWheel, wheelIntent } from '#lib/wheel-guard.ts';
 
 	interface Props {
 		name: string;
@@ -31,8 +32,16 @@
 		return () => ro.disconnect();
 	});
 
+	// Only your own touch, click or keys move the value (batch L-0, wheel-guard.ts).
+	const intent = wheelIntent();
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	function settle() {
+		if (!intent.meant()) {
+			// Not you (the page settling, a fold opening): back to the chosen value.
+			clearTimeout(timer);
+			timer = setTimeout(() => col?.scrollTo({ top: index * ITEM }), 90);
+			return;
+		}
 		clearTimeout(timer);
 		timer = setTimeout(() => {
 			if (!col) return;
@@ -55,6 +64,7 @@
 <div
 	class="wheel"
 	bind:this={col}
+	use:guardWheel={intent}
 	onscroll={settle}
 	onkeydown={key}
 	tabindex="0"

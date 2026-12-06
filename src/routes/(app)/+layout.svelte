@@ -5,6 +5,7 @@
 	import VoiceAnywhere from '#lib/components/VoiceAnywhere.svelte';
 	import AskPanel from '#lib/components/AskPanel.svelte';
 	import type { LayoutProps } from './$types';
+	import SafePart from '#lib/components/SafePart.svelte';
 
 	let { data, children }: LayoutProps = $props();
 
@@ -38,7 +39,8 @@
 <TimerBar timer={data.timer} />
 
 <div class="content">
-	{@render children()}
+	<!-- Batch L-0: a screen that fails to draw shows a calm line; the bars and Ask keep working. -->
+	<SafePart what="this screen">{@render children()}</SafePart>
 </div>
 
 <SectionWheel toSortCount={data.toSortCount} />

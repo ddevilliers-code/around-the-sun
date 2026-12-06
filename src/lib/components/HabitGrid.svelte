@@ -47,7 +47,7 @@
 
 <style>
 	.bar { display: flex; justify-content: flex-end; align-items: center; gap: 0.4rem; margin: -0.2rem 0 0.2rem; }
-	.count { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.08em; color: var(--muted); }
+	.count { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; color: var(--muted); }
 	.pen { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; padding: 0; border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer; }
 	.pen[aria-expanded='true'] { background: var(--line); color: var(--text); }
 	.routine { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }

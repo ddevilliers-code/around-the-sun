@@ -311,7 +311,7 @@
 	.num { font-family: var(--font-mono); font-size: 0.85rem; }
 	.who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.amt { font-variant-numeric: tabular-nums; }
-	.status { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+	.status { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 	.s-sent { color: var(--hot-text); }
 	.s-paid { color: var(--rank-lo); }
 	.late { color: var(--danger); }

@@ -58,11 +58,11 @@
 	.b.past { background: var(--past); border-color: var(--past); }
 	.b.fixed { background: var(--accent); border-color: var(--accent); }
 	.b.now { border: 2px solid var(--hot); background: transparent; }
-	.labels { font-family: var(--font-mono); font-size: 0.6rem; color: var(--muted); }
+	.labels { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
 	.labels span { white-space: nowrap; overflow: visible; }
 	.labels .mid { justify-self: center; }
 	.labels .end { justify-self: end; }
-	.key { display: flex; gap: 0.9rem; font-family: var(--font-mono); font-size: 0.6rem; color: var(--muted); }
+	.key { display: flex; gap: 0.9rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
 	.key span { display: flex; align-items: center; gap: 0.3rem; }
 	.key i { width: 8px; height: 8px; display: inline-block; box-sizing: border-box; }
 	.key i.past { background: var(--past); }

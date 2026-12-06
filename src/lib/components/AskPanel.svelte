@@ -242,7 +242,7 @@
 	.part { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--line); }
 	.q { margin: 0 0 0.25rem; color: var(--muted); font-size: 0.85rem; }
 	.a { margin: 0 0 0.5rem; white-space: pre-wrap; }
-	.tag { font-weight: 400; font-size: 0.7rem; color: var(--muted); margin-left: 0.3rem; }
+	.tag { font-weight: 400; font-size: 0.75rem; color: var(--muted); margin-left: 0.3rem; }
 	.tick { display: flex; gap: 0.5rem; align-items: center; min-height: 2rem; margin-bottom: 0.25rem; }
 	.when { color: var(--muted); font-size: 0.8rem; }
 	.message { margin: 0.6rem 0 0; font-size: 0.85rem; }

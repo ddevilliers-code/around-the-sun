@@ -12,8 +12,13 @@ import { signInAs } from './test-supabase.ts';
 const src = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 /** A pretend database that only answers app_db_version(). */
-const fakeDb = (answer: { data?: unknown; error?: { code: string; message: string } | null }) =>
-	({ rpc: async () => ({ data: answer.data ?? null, error: answer.error ?? null }) }) as unknown as SupabaseClient;
+// Batch L-0: `listed` is the list of updates run (public.db_updates); null = it can't be read.
+const ALL_LISTED = Array.from({ length: DB_VERSION - 17 }, (_, i) => 18 + i);
+const fakeDb = (answer: { data?: unknown; error?: { code: string; message: string } | null }, listed: number[] | null = ALL_LISTED) =>
+	({
+		rpc: async () => ({ data: answer.data ?? null, error: answer.error ?? null }),
+		from: () => ({ select: async () => (listed ? { data: listed.map((n) => ({ n })), error: null } : { data: null, error: { code: '42P01', message: 'no such table' } }) })
+	}) as unknown as SupabaseClient;
 
 describe("Couldn't load is not empty (ADD-LATER 43)", () => {
 	it('a failed read is remembered by name; a good read (even an empty one) is not', () => {
@@ -43,6 +48,16 @@ describe("Couldn't load is not empty (ADD-LATER 43)", () => {
 describe('Database update check (ADD-LATER 43)', () => {
 	it('up to date: no strip', async () => {
 		expect(await checkDbVersion(fakeDb({ data: DB_VERSION }))).toEqual({ ok: true });
+	});
+
+	it('newest number right but an earlier update skipped: the strip names it (batch L-0)', async () => {
+		const r = await checkDbVersion(fakeDb({ data: DB_VERSION }, ALL_LISTED.filter((n) => n !== 22)));
+		expect(r).toMatchObject({ ok: false, needed: '0022' });
+		if (!r.ok) expect(r.message).toMatch(/0022 was skipped.*Nothing is lost/);
+	});
+
+	it("the list can't be read: no strip (that says nothing about updates)", async () => {
+		expect(await checkDbVersion(fakeDb({ data: DB_VERSION }, null))).toEqual({ ok: true });
 	});
 
 	it('a database from before 0018 (no version function yet) names the update to run', async () => {

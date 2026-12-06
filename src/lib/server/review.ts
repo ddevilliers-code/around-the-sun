@@ -47,7 +47,7 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 	const fourWeeksAgo = `${addDays(today, -28)}T00:00:00Z`;
 
 	const [cats, done, ticks, runs, ratings, review, open, doneRecent, habits, dismissed, goals, checkins] = await Promise.all([
-		supabase.from('categories').select('id, name').order('position'),
+		supabase.from('categories').select('id, name, hidden').order('position'),
 		supabase.from('tasks').select('category_id').is('deleted_at', null).gte('done_at', from).lt('done_at', to),
 		supabase.from('habit_ticks').select('day, habit:habits(category_id)').gte('day', week.start).lte('day', week.end),
 		supabase.from('time_logs').select('minutes, task:tasks(category_id), habit:habits(category_id)').not('ended_at', 'is', null).gte('started_at', from).lt('started_at', to),

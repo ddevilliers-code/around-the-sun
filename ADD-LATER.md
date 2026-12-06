@@ -195,7 +195,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **Dave (1 Dec 2026): "Yes, add them."** Goes into the next build batch, with the backup fix. Where the line sits gets settled in that plan. Suggestion: one quiet line at the top of the screen.
 46. ✅ *Built in batch I-0.* **A friendly error page** in the app's look, with "Try again" and "Go to Today", instead of the plain default page.
     - **Q:** Any wording you'd like?
-47. **Offline:**
+47. ✅ *(a) built in batch L-0 (6 Dec 2026); (b) still later.* **Offline:**
     - **(a)** a calm "You're offline, nothing is lost" page
     - **(b)** bigger: type or speak into the Dump while offline, and it saves once you're back online
     - **Q:** Just (a), or (b) as well? How often are you somewhere without signal?
@@ -203,7 +203,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **Q:** Do you do the nightly review after midnight sometimes? What time should your day end: 3 am, or your usual sleep time?
 49. ✅ *Built in batch I-0.* **Bigger header links, and Log out moved into Settings.** Settings, Safety and Log out are tiny (about 11 px) and Log out is one tap. Getting back in on the iPhone is fiddly, because the login email opens in Safari, not the app. Move Log out to the bottom of Settings with one "Log out?" check.
     - **Q:** OK to move it?
-50. **Easier-to-read text.**
+50. ✅ *Built in batch L-0 (6 Dec 2026): 12 px minimum everywhere. The orange text already used a darker text-only colour (5.4–6.1:1), so no change was needed there.* **Easier-to-read text.**
     - About 47 places use 9.6–11 px text.
     - In the two light looks, orange *text* is too faint: 3.6:1 in Clean light and 3.8:1 in Sci-fi light, where the standard is 4.5:1. A slightly darker orange for text only (`#C2410C` / `#A85400`) fixes it. Glows and icons stay bright.
     - **Q:** A minimum of 12 px everywhere, or a Text size setting (Normal / Large)? OK to darken the orange text in the light looks?
@@ -296,12 +296,12 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **Q:** Do you plan on the phone much, or mostly on the iPad? Want the switch on phones?
 66. ✅ *Built in batch I-0 (under 600px).* **Calendar month on a phone: dots, not cut-off words.** Phone cells show "Suppo…", "Websi…". Show coloured dots or bars in the month on a phone, with the words in the day list below (already there), and keep the words on iPad.
     - **Q:** Dots or thin coloured bars?
-67. **Weekly review tidy:**
+67. ✅ *Built in batch L-0 (6 Dec 2026): the bug, (a) and (b).* **Weekly review tidy:**
     - **(bug)** hidden categories (Pets, Car & transport, Travel) still show in the balance list
     - **(a)** rate only the categories you used that week, with the rest folded (18 ratings every Sunday is a lot of taps)
     - **(b)** plainer bar labels ("0 min · 1 done" instead of "– · 1")
     - **Q:** OK to fix the bug? Want (a) and (b)?
-68. **Settings tidy:**
+68. ✅ *Built in batch L-0 (6 Dec 2026): "Pause everything" moved to the end (it stays at the top while paused), switches, folded.* **Settings tidy:**
     - **(a)** move "Pause everything" away from the Look buttons, or add space (a tap after the page moved once paused Test Alice)
     - **(b)** quiet on/off switches for categories, like the starter habits, instead of 15 bright "Shown" buttons
     - **(c)** sections folded by default
@@ -359,7 +359,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
 ## Save buttons and the food scale, 4 Dec 2026 (Dave)
 
-80. **Save buttons "don't work": find out why and fix it** (Dave, 4 Dec 2026). Dave: "none of the save buttons work … when I change my meals for the day and I press save on what kind of meal it was, healthy or unhealthy, it just doesn't work." He wants every Save, Add and Accept button tested. **Checked on 4 Dec on a separate copy of the live version (J-0), as Test Alice with test data only:**
+80. ✅ *(a), (b), (c) and (e) built or checked in batch L-0 (6 Dec 2026): "Saved ✓" beside the button, the 🎤 inside its box, 0020–0022 confirmed on the real database, tests/saves.test.ts. (d) the slider still needs your iPhone.* **Save buttons "don't work": find out why and fix it** (Dave, 4 Dec 2026). Dave: "none of the save buttons work … when I change my meals for the day and I press save on what kind of meal it was, healthy or unhealthy, it just doesn't work." He wants every Save, Add and Accept button tested. **Checked on 4 Dec on a separate copy of the live version (J-0), as Test Alice with test data only:**
     - **The saves themselves work.** Tapping Healthy on a meal, moving the meal slider and pressing Save (75 → 34), and Settings → Food likes → Save all reached the database and were still there after a reload.
     - **(a) Settings: you can't see that it saved.** The "…saved." note only appears at the very top of the page. On a phone, scrolled down to Food likes, it was about 1,760 px above the screen. The boxes keep what you typed, so nothing on screen changes at all. This is the same for every Save on Settings (awake hours, day ends at, work and pay, food likes, AI cap). The nightly review also shows its note only at the top, so a meal Save there may look the same on a phone (on an iPad the note was in view).
       - **Fix idea:** show "Saved ✓" at the button you pressed (or a small note at the bottom of the screen) for a few seconds. Errors would show there too.
@@ -398,7 +398,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
 ## From the full scan, 6 Dec 2026 (Dave: "whack them into the dev tab"; also on the Dev board)
 
-82. **The "database is behind" warning can miss a skipped update.** The red strip only checks the latest update number, so if `0022` was never run on the real database (and `0023` was), nothing warns. Fix idea: have the version check notice a skipped update, not just the last number (see 80 c, which also has the read-only query to confirm `0020`–`0022` on the real database).
-83. **Scroll wheels can move by accident** (bug to confirm). In Settings, scrolling the page over the Work mode or Pay cycle wheel can spin the wheel and change what Save would send. Seen once in testing; not yet confirmed with a real finger scroll on a phone.
+82. ✅ *Built in batch L-0 (6 Dec 2026): `0026` keeps a list of updates run, and the strip names a skipped one.* **The "database is behind" warning can miss a skipped update.** The red strip only checks the latest update number, so if `0022` was never run on the real database (and `0023` was), nothing warns. Fix idea: have the version check notice a skipped update, not just the last number (see 80 c, which also has the read-only query to confirm `0020`–`0022` on the real database).
+83. ✅ *Built in batch L-0 (6 Dec 2026): a wheel only changes after you touch, click or use keys on it; a mouse or trackpad scroll over it moves the page.* **Scroll wheels can move by accident** (bug to confirm). In Settings, scrolling the page over the Work mode or Pay cycle wheel can spin the wheel and change what Save would send. Seen once in testing; not yet confirmed with a real finger scroll on a phone.
 84. **Prescription repeat heads-up.** The "every 47 days, after I tick it" task is built (39, batch I-0). Open question: should it show up a few days before it's due, so there's time to get it filled?
     - **Q:** Yes or no, and how many days early?

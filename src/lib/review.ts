@@ -20,22 +20,27 @@ export interface BalanceRow {
 	completed: number;
 	/** Your gut-feel rating, 1–5, or null if not rated yet. */
 	rating: number | null;
+	/** Anything timed or finished in it this week (batch L-0: the rest are folded away). */
+	used: boolean;
 }
 
 export function balance(input: {
-	categories: { id: string; name: string }[];
+	/** Hidden categories (Settings) are left out unless they were used or rated this week (batch L-0). */
+	categories: { id: string; name: string; hidden?: boolean }[];
 	doneTasks: { category_id: string | null }[];
 	habitTicks: { category_id: string }[];
 	timed: { category_id: string | null; minutes: number }[];
 	ratings: { category_id: string; rating: number }[];
 }): BalanceRow[] {
-	return input.categories.map((c) => ({
-		category_id: c.id,
-		name: c.name,
-		minutes: Math.round(input.timed.filter((t) => t.category_id === c.id).reduce((a, t) => a + t.minutes, 0)),
-		completed: input.doneTasks.filter((t) => t.category_id === c.id).length + input.habitTicks.filter((t) => t.category_id === c.id).length,
-		rating: input.ratings.find((r) => r.category_id === c.id)?.rating ?? null
-	}));
+	return input.categories
+		.map((c) => {
+			const minutes = Math.round(input.timed.filter((t) => t.category_id === c.id).reduce((a, t) => a + t.minutes, 0));
+			const completed = input.doneTasks.filter((t) => t.category_id === c.id).length + input.habitTicks.filter((t) => t.category_id === c.id).length;
+			const rating = input.ratings.find((r) => r.category_id === c.id)?.rating ?? null;
+			return { category_id: c.id, name: c.name, minutes, completed, rating, used: minutes > 0 || completed > 0, hidden: !!c.hidden };
+		})
+		.filter((r) => !r.hidden || r.used || r.rating !== null)
+		.map(({ hidden: _hidden, ...row }) => row);
 }
 
 /** Open tasks that look like the same thing twice (same words, ignoring capitals and spaces). */

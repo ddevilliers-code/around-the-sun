@@ -213,7 +213,7 @@
 	.arrow { color: var(--muted); flex: none; }
 	.words { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.3; }
 	article.open .words { display: block; }
-	.tag { flex: none; font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.1rem 0.35rem; }
+	.tag { flex: none; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.1rem 0.35rem; }
 	.tag.hot { color: var(--text); border-color: currentColor; }
 	.build { min-height: 2.5rem; padding: 0 0.75rem; flex: none; }
 	.body { padding: 0 1rem 0.75rem 2.9rem; }
