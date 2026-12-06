@@ -108,7 +108,7 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 
 ### Batch L-1: the big catch-up (7 Dec 2026)
 
-- **Built and checked, waiting for "ship it".** Dave: "make it as big as you possibly can"; plan approved 7 Dec. Branch `dev/big-catch-up`. `0027_big_catch_up.sql` run on **TEST only** (plus its PayID grant line). Real waits for "ship it".
+- **Built and checked, waiting for "ship it".** Dave: "make it as big as you possibly can"; plan approved 7 Dec. Branch `dev/big-catch-up` (test version `around-the-pjk3jes0r-de-villiers-digital.vercel.app`, checked as Test Alice: water saves, week view). `0027_big_catch_up.sql` run on **TEST only** (plus its PayID grant line). Real waits for "ship it".
 - **What's in it (12 items):**
   1. No jump to the top after a press (`scroll-hold.ts`, app-wide). Real cause found in the browser: while a list redraws, the page is shorter for a moment, the browser pulls the scroll up without a scroll event, and it stays up when the page grows back. The guard checks every frame for 4 s after a press (cancelled by any touch, scroll or key).
   2. The 🎤 follows its box when a form opens up (ResizeObserver), and keeps its spot while you tap it.
