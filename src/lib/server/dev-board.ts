@@ -67,3 +67,12 @@ export async function updateRequest(db: SupabaseClient, c: CardChange): Promise<
 	if (!data?.length) return no('That card wasn’t found.');
 	return ok('Card saved.');
 }
+
+/** Delete your own card (row-level security keeps it to your own). */
+export async function deleteRequest(db: SupabaseClient, id: unknown): Promise<Result> {
+	const key = String(id ?? '');
+	if (!UUID.test(key)) return no('That card wasn’t found.');
+	const { data, error } = await db.from('app_ideas').delete().eq('id', key).select('id');
+	if (error || !data?.length) return no('That card wasn’t found.');
+	return ok('Card deleted.');
+}

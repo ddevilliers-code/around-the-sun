@@ -4,8 +4,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { formAction, formId, type Work } from '#lib/server/form-action.ts';
-import { addRequest, isDeveloper, loadBoard, updateRequest } from '#lib/server/dev-board.ts';
-import { deleteIdea } from '#lib/server/app-ideas.ts';
+import { addRequest, deleteRequest, isDeveloper, loadBoard, updateRequest } from '#lib/server/dev-board.ts';
 
 const NOT_HERE = 'That page isn’t here.';
 
@@ -30,5 +29,5 @@ export const actions: Actions = {
 			updateRequest(db, { id: formId(f), text: f.get('text'), kind: f.get('kind'), status: f.get('status'), report: f.get('report'), test_url: f.get('test_url') })
 		)
 	),
-	remove: formAction(devOnly((db, f) => deleteIdea(db, formId(f))))
+	remove: formAction(devOnly((db, f) => deleteRequest(db, formId(f))))
 };

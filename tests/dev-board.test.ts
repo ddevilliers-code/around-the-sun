@@ -6,7 +6,7 @@ import { isHttpError } from '@sveltejs/kit';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient, ensureTestUsers, signInAs, type TestUser } from './test-supabase.ts';
 import { form } from './form-data.ts';
-import { addRequest, isDeveloper, loadBoard, updateRequest } from '../src/lib/server/dev-board.ts';
+import { addRequest, deleteRequest, isDeveloper, loadBoard, updateRequest } from '../src/lib/server/dev-board.ts';
 import { saveIdeas } from '../src/lib/server/app-ideas.ts';
 import { STATUSES, TEST_URL } from '../src/lib/dev-board.ts';
 import { isTestVersion, liveOrLocal } from '../src/lib/server/where.ts';
@@ -117,7 +117,16 @@ describe('Your board is yours only (test 7)', () => {
 		expect(await loadBoard(bob)).toEqual([]);
 		expect((await updateRequest(bob, change(id, { status: 'live' }))).ok).toBe(false);
 		expect((await bob.from('app_ideas').delete().eq('id', id).select('id')).data ?? []).toEqual([]);
+		expect(await deleteRequest(bob, id)).toEqual({ ok: false, message: 'That card wasn’t found.' });
 		expect(await cardOf(alice)).toMatchObject({ status: 'new', text: 'Alice’s secret plan' });
+	});
+
+	it('you can delete your own card', async () => {
+		await addRequest(alice, 'Delete me', 'later');
+		const { id } = await cardOf(alice);
+		expect((await deleteRequest(alice, 'not-an-id')).ok).toBe(false);
+		expect((await deleteRequest(alice, id)).message).toBe('Card deleted.');
+		expect(await loadBoard(alice)).toEqual([]);
 	});
 });
 

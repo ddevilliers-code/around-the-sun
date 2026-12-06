@@ -166,3 +166,23 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 ### Noticed, not changed (behaviour, so it's your call)
 - **Settings messages show at the top of the page.** Saving something far down Settings (e.g. "My day ends at") shows "Saved" up at the top, off screen on a phone. This is how every Settings form has always worked.
 
+## Pass 5: 6 Dec 2026 (after batch K-0: the Dev tab and releases)
+
+### Found
+- The Dev tab's Delete borrowed the App ideas delete and renamed its message inside the page code.
+- One old test still expected the 500-character limit for ideas; the database now allows 2,000 (board requests).
+
+### Done (no change in behaviour)
+- `deleteRequest` now lives in `src/lib/server/dev-board.ts`, next to add and update; the page calls it. It says "Card deleted." New tests: you can delete your own card; Bob's delete of Alice's card is refused.
+- The idea-length test checks the 2,000 limit.
+
+### Checks
+- The full suite (one run: 476 passed, 1 skipped, 1 failed: the old 500-limit test, fixed and re-run), the board tests (16), the type check (no errors, no warnings) and the build.
+- In the browser: the local test copy at phone and iPad size (add, edit to "Ready to try" with a test link, the glow, delete), and the Vercel test version (Test Alice's login works, so it's on the TEST database; the "Test version" strip shows; the backup says "Backups only run on the live app.").
+
+### Considered, not done
+- **Ask's own ideas stay capped at 500 characters** (`MAX_IDEA` in `app-ideas.ts`); the board takes 2,000. Different boxes, both fine.
+
+### Noticed, not changed (your call)
+- **The ship-it catch also blocks a `dev/…` push chained after other commands, or any shell command whose text mentions a push.** It's on the safe side; I run the push on its own line and edit docs with the file editor.
+

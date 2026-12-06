@@ -69,6 +69,8 @@ Only Dave can change these rules.
 - Every pushed `dev/…` branch gets one automatically. They're private: only someone signed in to Dave's Vercel account can open them (Deployment Protection).
 - In Vercel, Preview uses the **test** project's address and public key. The real project's keys, the backup settings (`CRON_SECRET`, `BACKUP_*`, `R2_*`) and the AI key are Production-only. The nightly backup also refuses to run anywhere but the live app (`liveOrLocal`, `src/lib/server/where.ts`).
 - No AI on test versions. AI changes are tested on my local test copy.
+- Vercel quirks (6 Dec 2026): a setting whose name starts `PUBLIC_` must be type **Config** (Vercel refuses Secret for those), and a Secret can't be turned into Config, only deleted and added again. Showing a saved value needs a code emailed to Dave, so I check a test version by logging in as Test Alice instead: that login only works against the test project.
+- The ship-it catch lets a `dev/…` push through only as a command on its own (`git push -u origin dev/<name>`), not chained after a commit.
 - For Dave to try one at the PC: `node scripts/test-login.ts --url https://<test-version>.vercel.app | Set-Clipboard` puts a one-time Test Alice login on his clipboard. On his phone: screenshots in the report.
 
 ## What Dave needs to have done (once)

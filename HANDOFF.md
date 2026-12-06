@@ -74,10 +74,17 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 - First real backup and restore, 3 Dec 2026 (evening): the backup had never run because Vercel was missing `CRON_SECRET` and all four `R2_*` settings, and `BACKUP_DATABASE_URL` still held a placeholder project id (`backup_reader.abcdefgh`). Dave made a new bucket-scoped R2 token (Object Read & Write, `around-the-sun-backups`), set a new `backup_reader` password (SQL editor) and the shared-pooler address (`backup_reader.<ref>@aws-0-ap-northeast-1.pooler.supabase.com:6543`), and a new `CRON_SECRET`; manual run gave STATUS 200 `{"ok":1,"skipped":0,"failed":0}`, Settings showed "Last checked backup 03/12/2026, 23:01". The downloaded file restored into Test Alice on the test project: 170 rows, "✓ Every table matches the backup (33 tables)". The copy was then wiped and Alice's own settings put back. Note: Supabase's Connect panel now writes the placeholder as `[YOUR-DATABASE-PASSWORD]`.
 - **Signed off by Dave (3 Dec):** test 6, the test 3 fail-safe, Phase 4 and the +US$1 boost. **The Gate is passed.** Dave to delete the old 30 Nov R2 token and the stray `sb_publishable_…` Vercel variable.
 
+### Batch K-0: the Dev tab and releases (6 Dec 2026)
+
+- **Built and tested on branch `dev/developer-tab`, pushed** (a Vercel test version builds from it). Waiting for Dave's report reply: "ship it" makes it live (RELEASES.md step 7).
+- `0024_dev_board.sql` is run on the **test** project (version 24). **Not on the real one yet:** that, plus the one-account developer line, runs only after "ship it".
+- **Vercel settings changed with Dave (6 Dec):** `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_PUBLISHABLE_KEY` were deleted and added again as Config: Production = real values, Preview = test values. The stray `sb_publishable_…` variable is deleted. Real keys, backup settings and the AI key were already Production-only. The live app is unchanged until the next production deploy.
+- **The ship-it catch is on** (`.claude/settings.json`, local only). It blocked a test push to `main` and a chained dev push.
+
 ### Done locally, not pushed yet
 
-- Nothing (J-0 pushed 3 Dec, `0023` run on both projects).
-- **Dave pushes.** He runs `git push` in the desktop app's Terminal panel, or in PowerShell from `C:\Around-The-Sun-Life-Planner`.
+- Nothing beyond `dev/developer-tab` (pushed as a test version; `main` waits for "ship it").
+- **From K-0, pushing follows RELEASES.md:** Claude pushes `dev/…` branches; `main` only after Dave's "ship it" in chat.
 
 ### Not tracked by git (on purpose)
 
@@ -1008,6 +1015,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 3 Dec (late) | **Batch J-0: voice anywhere, part 1** (plan approved by Dave): the 🎤 on every text box (tidies words or answers; words as said when the AI is off), Ask on every screen (answers, things to the Dump, app ideas), App ideas in Settings. Migration `0023` (run on both). Clean-up pass 4. Pushed 3 Dec. |
 | 3 Dec (evening) | Backups fixed and proven: missing Vercel settings added (CRON_SECRET, R2_*, a proper BACKUP_DATABASE_URL), first real run OK, restored on test with every table matching (test 6 passed). Dave signed off the last four items: **the Gate is passed**. |
 | 3 Dec | **Batch I-0: daily-use polish** (plan approved by Dave): custom repeats ("every 47 days after I tick it"), the day ends at 3 am, Plan Day \| Dump switch and calendar dots on a phone, 32px tap targets, Log out moved into Settings with a check, a friendly error page, Safety practice folded, starter habits notice your own. Migration `0022` (run on test). Clean-up pass 3. Pushed 3 Dec (`72ea1b3`). |
+| 4–6 Dec | **Batch K-0: the Dev tab and releases** (plan approved by Dave 4 Dec; CLAUDE.md v0.3): Dev tab with requests and a board (developers only), test versions on the TEST database with a strip, backups only on the live app, the ship-it catch, RELEASES.md. Migration `0024` (run on test). Vercel Supabase settings re-added as Config, split live/test (6 Dec, with Dave). Clean-up pass 5. `dev/developer-tab` pushed; live after "ship it". |
 
 ---
 
