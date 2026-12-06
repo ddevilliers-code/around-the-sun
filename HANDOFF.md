@@ -83,9 +83,10 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 
 ### Batch K-1: a cleaner Dev board (6 Dec 2026)
 
-- **Built and checked, waiting for Dave's "ship it".** Branch `dev/dev-board-batches` (pushed; test version `around-the-fy8kch27a-de-villiers-digital.vercel.app`, checked as Test Alice). Plan approved by Dave 6 Dec, with his changes: headings only, four sections (Planned / In progress / Done / Parked), a Build button on every row, tick boxes and "Build these together", "Saved ✓" by the Save button, and the whole history in Done.
-- `0025_dev_board_queue.sql` (status `queued`, column `batch`, version 25) is run on **test** only.
-- `supabase/data/2026-12-06_dev_board_history.sql` (27 Done cards, `screen = 'history'`) runs on **real** only after "ship it". On test, `scratchpad/seed-k1.ts` re-seeds Test Alice (the board tests wipe her cards when they finish).
+- **LIVE, 6 Dec 2026.** Dave sent "Ship it"; Claude ran `0025` (fingerprint matched; "Success"; `app_db_version()` = 25) and the history file (27 cards) on the **real** project, fast-forwarded `main` to `af7b707` and pushed it. Not yet seen behind the login (Claude's pane isn't logged in to Dave's real account): **ask Dave whether the board shows the four sections and Done holds 27 history cards.**
+- Built and checked first: branch `dev/dev-board-batches` (pushed; test version `around-the-fy8kch27a-de-villiers-digital.vercel.app`, checked as Test Alice). Plan approved by Dave 6 Dec, with his changes: headings only, four sections (Planned / In progress / Done / Parked), a Build button on every row, tick boxes and "Build these together", "Saved ✓" by the Save button, and the whole history in Done.
+- `0025_dev_board_queue.sql` (status `queued`, column `batch`, version 25) is run on **both** projects.
+- `supabase/data/2026-12-06_dev_board_history.sql` (27 Done cards, `screen = 'history'`) is run on **real** (6 Dec). On test, `scratchpad/seed-k1.ts` re-seeds Test Alice (the board tests wipe her cards when they finish).
 - Going live with it: docs commits `02b88b3` and `04a7339` (already on `dev/developer-tab`, which this branch was made from).
 
 ### Done locally, not pushed yet
@@ -1023,7 +1024,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 3 Dec (evening) | Backups fixed and proven: missing Vercel settings added (CRON_SECRET, R2_*, a proper BACKUP_DATABASE_URL), first real run OK, restored on test with every table matching (test 6 passed). Dave signed off the last four items: **the Gate is passed**. |
 | 3 Dec | **Batch I-0: daily-use polish** (plan approved by Dave): custom repeats ("every 47 days after I tick it"), the day ends at 3 am, Plan Day \| Dump switch and calendar dots on a phone, 32px tap targets, Log out moved into Settings with a check, a friendly error page, Safety practice folded, starter habits notice your own. Migration `0022` (run on test). Clean-up pass 3. Pushed 3 Dec (`72ea1b3`). |
 | 4–6 Dec | **Batch K-0: the Dev tab and releases** (plan approved by Dave 4 Dec; CLAUDE.md v0.3): Dev tab with requests and a board (developers only), test versions on the TEST database with a strip, backups only on the live app, the ship-it catch, RELEASES.md. Migration `0024` (run on test). Vercel Supabase settings re-added as Config, split live/test (6 Dec, with Dave). Clean-up pass 5. Live 6 Dec after Dave's "ship it" (`f76cfaf`; `0024` and the developer line run on real). |
-| 6 Dec | **Batch K-1: a cleaner Dev board** (plan approved by Dave, with his changes): headings in four sections, Build on each card, tick-and-batch ("Build these together"), "Saved ✓" by the button, cards keep their place, the whole history in Done. Migration `0025` (run on test). Clean-up pass 6. Waiting for "ship it". |
+| 6 Dec | **Batch K-1: a cleaner Dev board** (plan approved by Dave, with his changes): headings in four sections, Build on each card, tick-and-batch ("Build these together"), "Saved ✓" by the button, cards keep their place, the whole history in Done. Migration `0025`. Clean-up pass 6. Live 6 Dec after Dave's "ship it" (`af7b707`; `0025` and the 27 history cards run on real). |
 
 ---
 
