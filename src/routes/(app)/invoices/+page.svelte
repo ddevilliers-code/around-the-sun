@@ -16,7 +16,10 @@
 		fyLabel,
 		longDate,
 		overdueDays,
+		owingOn,
+		setAsideCents,
 		taxYearSummary,
+		whoOwes,
 		taxYears
 	} from '#lib/invoices.ts';
 	import type { PageProps } from './$types';
@@ -47,7 +50,10 @@
 	}
 	// ---- the list: overdue, search and filter ----
 	const overdue = $derived(data.invoices.filter((i) => overdueDays(i, data.today) > 0));
-	const overdueTotal = $derived(overdue.reduce((a, i) => a + i.total, 0));
+	const overdueTotal = $derived(overdue.reduce((a, i) => a + owingOn(i), 0));
+	// Batch L-2: who owes me (part-payments counted), and the set-aside reminder.
+	const owers = $derived(whoOwes(data.invoices, data.today));
+	const pct = $derived(p.set_aside_pct ?? 0);
 	let search = $state('');
 	let show = $state('all');
 	const shown = $derived(
@@ -65,6 +71,7 @@
 	// svelte-ignore state_referenced_locally
 	let fy = $state(financialYear(data.today));
 	const year = $derived(taxYearSummary(data.invoices, fy));
+	const thisYear = $derived(taxYearSummary(data.invoices, thisFy));
 
 	let termsRule = $state('days');
 	$effect(() => {
@@ -106,6 +113,23 @@
 				Owed to you: <strong>{formatMoney(data.owed)}</strong> <span class="small">(sent, not paid yet)</span>
 				{#if overdueTotal > 0}<br /><span class="late">{formatMoney(overdueTotal)} of it is overdue ({overdue.length} invoice{overdue.length === 1 ? '' : 's'})</span>{/if}
 			</p>
+			{#if owers.length}
+				<details class="owers">
+					<summary>Who owes me ({owers.length})</summary>
+					<ul>
+						{#each owers as o (o.client)}
+							<li>
+								<span class="grow">{o.client} <span class="small">({o.count} invoice{o.count === 1 ? '' : 's'})</span></span>
+								<strong>{formatMoney(o.owing)}</strong>
+								{#if o.overdue}<span class="late">{o.overdue} day{o.overdue === 1 ? '' : 's'} overdue</span>{/if}
+							</li>
+						{/each}
+					</ul>
+				</details>
+			{/if}
+		{/if}
+		{#if pct > 0 && thisYear.received > 0}
+			<p class="small">Put aside this financial year ({fyLabel(thisFy)}): <strong>{formatMoney(setAsideCents(thisYear.received, pct))}</strong> ({pct}% of {formatMoney(thisYear.received)} received). A reminder, not tax advice: the app never moves money.</p>
 		{/if}
 
 		{#if data.invoices.length}
@@ -237,6 +261,7 @@
 				<dt>Invoiced <span class="small">({year.count} sent or paid, dated this year)</span></dt><dd>{formatMoney(year.invoiced)}</dd>
 				<dt>Money received <span class="small">(by the date it arrived)</span></dt><dd>{formatMoney(year.received)}</dd>
 				<dt>Still owed from this year</dt><dd>{formatMoney(year.owing)}</dd>
+				{#if pct > 0}<dt>To put aside <span class="small">({pct}% of money received)</span></dt><dd>{formatMoney(setAsideCents(year.received, pct))}</dd>{/if}
 				{#if year.gst > 0}<dt>GST on those invoices</dt><dd>{formatMoney(year.gst)}</dd>{/if}
 			</dl>
 			<p class="small">Cancelled invoices and drafts aren't counted. The spreadsheet opens in Excel, Numbers or Google Sheets, ready for your accountant or tax return. This is a summary of your invoices, not tax advice.</p>
@@ -258,6 +283,11 @@
 			<label class="wide">
 				<span class="label">PayID (optional: your phone, email or ABN registered as a PayID)</span>
 				<input name="payid" value={p.payid ?? ''} maxlength="120" autocomplete="off" />
+			</label>
+			<!-- Batch L-2: a reminder of how much of each payment to keep for tax. Never moves money. -->
+			<label>
+				<span class="label">Put aside for tax (% of each payment, 0 = off)</span>
+				<input name="set_aside_pct" type="number" min="0" max="60" step="1" inputmode="numeric" value={p.set_aside_pct ?? 0} />
 			</label>
 
 			<div class="wide logo-row">
@@ -308,6 +338,10 @@
 	.primary { border: none; background: var(--accent); color: var(--on-accent); }
 	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
 	.owed { margin: 1rem 0 0.25rem; }
+	.owers summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); padding: 0.3rem 0; }
+	.owers ul { list-style: none; padding: 0; margin: 0 0 0.5rem; }
+	.owers li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; padding: 0.35rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+	.owers .grow { flex: 1; }
 	.list { list-style: none; padding: 0; margin: 0.75rem 0 0; }
 	.list a {
 		display: grid; grid-template-columns: auto 1fr auto auto; gap: 0.75rem; align-items: center;

@@ -318,6 +318,17 @@
 				</form>
 			</details>
 
+			{#if data.habits.blocks.length}
+				<!-- Batch L-2: the day's habit blocks, already in place before the day starts. -->
+				<ul class="events habit-blocks">
+					{#each data.habits.blocks as b (b.id)}
+						<li>
+							<span class="when">{b.starts}–{b.ends}</span>
+							<span class="title">{b.title}: {b.habits.map((h) => `${h.ticked ? '✓ ' : ''}${h.name}`).join(', ')}</span>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 			{#if data.events.length}
 				<ul class="events">
 					{#each data.events as e (e.id)}
@@ -434,7 +445,16 @@
 						{data.check.estimated === 1 ? 'task has' : 'tasks have'} no time set, counted as {DEFAULT_TASK_MINUTES} min each (estimate).
 					</p>
 				{/if}
-				{#if data.habitCount}<p class="small">Includes {data.habitCount} habit{data.habitCount === 1 ? '' : 's'} due.</p>{/if}
+				{#if data.habits.blocks.length || data.habits.untimedMinutes}
+					<!-- Batch L-2: habits sit in the day as blocks at set times (Settings → Awake hours); they're already out of the free time above. -->
+					<p class="habit-time">
+						<span class="mono">HABITS</span>
+						{[...data.habits.blocks.map((b) => `${b.title} ${duration(b.minutes)}`), ...(data.habits.untimedMinutes ? [`no set time ${duration(data.habits.untimedMinutes)} (counted as planned)`] : [])].join(' · ')}
+					</p>
+				{/if}
+				{#if data.habits.unset}
+					<p class="estimate">{data.habits.unset} habit{data.habits.unset === 1 ? ' has' : 's have'} no time set, so {data.habits.unset === 1 ? 'it adds' : 'they add'} nothing. <a href="/habits">Set a time</a></p>
+				{/if}
 			</div>
 
 			{#if data.which === 'tomorrow'}
@@ -640,6 +660,8 @@
 	.mini input { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 0.85rem; padding: 0.3rem 0.4rem; border-radius: var(--radius); border: 1px solid var(--line); }
 	.load { margin-top: 1rem; padding: 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); font-size: 0.85rem; }
 	.load p { margin: 0.3rem 0 0; }
+	.habit-time { font-size: 0.85rem; }
+	.habit-time .mono { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); letter-spacing: 0.06em; margin-right: 0.3rem; }
 	.load.room strong { color: var(--accent-text); }
 	.load.big { border-color: var(--hot); }
 	.load.big strong { color: var(--hot-text); }

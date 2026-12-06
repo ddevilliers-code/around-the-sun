@@ -211,7 +211,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **Q:** Include the database tests? They need the test project's secret key stored in GitHub. Or only the tests that don't need the database?
 52. ✅ *Built in batch L-1 (7 Dec 2026): Settings → Backups → Download my data, one CSV per area. "Delete my account" still later (second gate).* **"Download my data"** in Settings: your tasks, habits, goals, check-ins and so on, as a file you can open in Excel or Google Sheets. If other people use the app, it also needs "Delete my account".
     - **Q:** Want it? One file, or one sheet per area?
-53. **"Recently deleted".** Deleted items are kept forever now (for Undo). Like iPhone Photos: empty them for good after 30 days.
+53. ✅ *Built in batch L-2 (7 Dec 2026): Dave chose 90 days; tasks and calendar events, Settings → Recently deleted with Restore; removed for good only after a checked backup.* **"Recently deleted".** Deleted items are kept forever now (for Undo). Like iPhone Photos: empty them for good after 30 days.
     - **Q:** Want that? How many days?
 54. **Time zone setting.** It's fixed to Adelaide now.
     - **Q:** Do you travel interstate or overseas enough to need it?
@@ -248,7 +248,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
     Money is always stored as whole cents (a build rule, not a question).
     - **Q:** Which of (a) to (e) do you want? For (f), your spreadsheet will help decide.
-58. **Business extras** (tracking features, not tax advice):
+58. ✅ *(a) and (c) built in batch L-2 (7 Dec 2026), from your invoices: set-aside % and who owes me. Not registered for GST (Dave, 7 Dec), so no BAS dates. (d)–(f) wait for the money batch.* **Business extras** (tracking features, not tax advice):
     - **(a)** tax and GST set-aside: how much of each business payment to put aside, at a percentage you set. The app never moves money.
     - **(b)** BAS due dates on the Calendar
     - **(c)** who owes me (unpaid Xero invoices)
@@ -275,6 +275,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **Q:** Do you want barcode scanning for the pantry or shopping list?
 62. **Workouts.** A web app can't read Apple Health. Whether Grow State has a public API is unknown.
     - **Q:** Is the Workout tick (already built) plus a simple "log weights" box enough for now?
+    - **Answer (Dave, 7 Dec 2026):** no workout log. Grow State (his mate Henry's app, with its own dashboard), and later Henry's backend Grow State PT, does the workout details. Around the Sun only marks the workout as done. The workout itself is better as a **repeating task**, not a habit (batch L-2 adds "Make it a repeating task" on Habits). **Maybe later:** a workout builder that uses the Grow State CSV template.
 63. **Login: passkeys or a second step, sooner.** "Log in with Face ID" (passkeys) would also fix the phone login hassle. An authenticator-app second step is free on Supabase.
     - **Q:** Is logging in on the phone a pain? Move this up the list?
 
@@ -333,7 +334,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - a **sourced starter library** of basic cooking times and temperatures (any meat incl. fish, staple carbs, vegetables), with each figure cited (e.g. the Australian Food Composition Database)
     - **"rich in" micronutrient tags** and a light "lacking" flag (Dave watches B1 and B12): needs sourced figures
     - ✅ *(L-1)* **plan next week's meals** from recipes, putting their ingredients on the list
-    - **Grow State** for weights and progress, after the Gate
+    - **Grow State** for weights and progress, after the Gate (Dave, 7 Dec 2026: no log here; see 62)
     - **Section wheel:** if two taps feels slow, add a swipe on the button or 2–3 favourites beside it
 
 
@@ -352,7 +353,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
 ## Parked, 4 Dec 2026 (Dave: "put it in the background for now")
 
-77. **Voice anywhere, part 2 (J-1).** Changing things in any section from Ask ("move the dentist to Friday", "mark rice as low"), shown as a tick list with Undo all, one section at a time, each with new permissions for Dave to approve. Part 1 is live (batch J-0).
+77. ✅ *Tasks part built in batch L-2 (7 Dec 2026): Ask → "Find these in my tasks" → tick → Apply → Undo all, with the dump agent's existing permissions. Other sections still need their own OK.* **Voice anywhere, part 2 (J-1).** Changing things in any section from Ask ("move the dentist to Friday", "mark rice as low"), shown as a tick list with Undo all, one section at a time, each with new permissions for Dave to approve. Part 1 is live (batch J-0).
 78. **Connect Dave's real Google Calendar.** The Gate is passed (3 Dec 2026) and the code is built (batch C part 2). Needs Dave's Google Cloud setup first (HANDOFF §2 item 3).
 79. **The money section (batch D).** First ask Dave for his old budget spreadsheet (business and personal); bank feed through BankSync, signed up only now the Gate is passed, built against a pretend BankSync first (HANDOFF §2 item 4, ADD-LATER 56).
 

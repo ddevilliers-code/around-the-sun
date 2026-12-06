@@ -2,7 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { compareDump, needsSorting } from '#lib/ranking.ts';
 import { sortDay } from '#lib/dump-sort.ts';
-import { freeMinutes, loadCheck } from '#lib/load-check.ts';
+import { freeMinutes, loadCheck, habitBlocks, habitTimesOf } from '#lib/load-check.ts';
 import { addDays, habitDueOn, weekStart, weekday } from '#lib/recurrence.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
@@ -15,7 +15,7 @@ import { timingHistory } from '#lib/server/timers.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { budget } from '#lib/server/ai/claude.ts';
 import { sortDump, type DumpSource } from '#lib/server/ai/dump-sorter.ts';
-import { applyEdits, applySuggestions, readEditUndo, readTickedEdits, undoEdits } from '#lib/server/ai/apply.ts';
+import { applyEdits, applySuggestions, editsMessage, readEditUndo, readTickedEdits, undoEdits, undoMessage } from '#lib/server/ai/apply.ts';
 import { suggestEdits } from '#lib/server/ai/task-editor.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { DAY_NAMES } from '#lib/days.ts';
@@ -43,7 +43,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		budget(db),
 		loadCategoryUse(db),
 		loadBlocks(db, day, day, today, track),
-		db.from('profiles').select('work_mode').maybeSingle(),
+		db.from('profiles').select('work_mode, morning_habits_at, midday_habits_at, night_habits_at').maybeSingle(),
 		googleEventsFor(db, day, day)
 	]);
 
@@ -71,7 +71,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	);
 	// Work blocks with set times count like fixed events; length-only blocks are planned time.
 	const googleTimed = google.filter((e) => e.starts && e.ends).map((e) => ({ ...e, starts: e.starts as string, ends: e.ends as string }));
-	const free = freeMinutes(info.wake, info.sleep, [...events, ...timedBlocks(blocks), ...googleTimed]);
+	// Batch L-2 (Dave, 7 Dec): habits sit in the day as morning / midday / night blocks at set
+	// times; each block comes out of free time like a timed work block. A routine with no time
+	// set counts as planned time instead. Each habit is counted once.
+	const habitDay = habitBlocks(
+		dueHabits.map((h) => ({ name: h.name, routine: h.routine, minutes: h.allowance_minutes, ticked: ticks.some((t) => t.habit_id === h.id && t.day === day) })),
+		habitTimesOf(profile.data)
+	);
+	const free = freeMinutes(info.wake, info.sleep, [...events, ...timedBlocks(blocks), ...googleTimed, ...habitDay.blocks]);
 	const check = loadCheck(
 		free,
 		// Uses the best estimate for each: you set → learned → 30-min default (still labelled).
@@ -80,7 +87,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			...dayTasks.filter((t) => !t.done_at && !t.block_id).map((t) => ({ estimate_minutes: t.estimate.source === 'default' ? null : t.estimate.minutes })),
 			...lengthBlocks(blocks)
 		],
-		dueHabits.map((h) => h.allowance_minutes ?? 0)
+		habitDay.untimedMinutes ? [habitDay.untimedMinutes] : []
 	);
 
 	return {
@@ -108,7 +115,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		waiting,
 		someday,
 		stillWant,
-		habitCount: dueHabits.length,
+		// Batch L-2 (Dave's 6 Dec card): each habit due, with its time, so the total is visible.
+		habits: habitDay,
 		check,
 		couldNotLoad: track.list
 	};
@@ -175,14 +183,13 @@ export const actions: Actions = {
 		const ticked = readTickedEdits((await request.formData()).get('edits'));
 		if (!ticked.length) return fail(400, { message: 'Nothing ticked, so nothing changed.', voice: null });
 		const r = await applyEdits(locals.supabase, ticked);
-		const msg = `${r.changed} task${r.changed === 1 ? '' : 's'} changed.${r.failed ? ` ${r.failed} not changed: ${r.problems.join(' ')}` : ''}`;
-		return { message: msg, voice: null, applied: { changed: r.changed, undo: r.undo } };
+		return { message: editsMessage(r), voice: null, applied: { changed: r.changed, undo: r.undo } };
 	},
 
 	undoEdits: async ({ locals, request }) => {
 		if (!locals.user) redirect(303, '/login');
 		const list = readEditUndo((await request.formData()).get('undo'));
 		const r = await undoEdits(locals.supabase, list);
-		return { message: r.failed ? `Put back ${r.undone}; ${r.failed} couldn’t be undone.` : 'All put back as they were.', voice: null };
+		return { message: undoMessage(r), voice: null };
 	}
 };

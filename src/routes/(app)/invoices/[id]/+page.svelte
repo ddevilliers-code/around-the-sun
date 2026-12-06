@@ -23,6 +23,7 @@
 		overdueDays,
 		owingCents,
 		payidLine,
+		setAsideCents,
 		parseMoney,
 		parseQuantity,
 		quantityLabel,
@@ -70,6 +71,8 @@
 	const parsed = $derived(rows.map((r) => ({ quantity: parseQuantity(r.quantity) ?? 0, unit_cents: parseMoney(r.rate) ?? 0 })));
 	const totals = $derived(draft ? invoiceTotals(parsed, gst) : invoiceTotals(data.lines, inv?.gst ?? false));
 	const owing = $derived(owingCents(totals.total, data.payments));
+	// Batch L-2: the set-aside reminder (Business details). Never moves money.
+	const setAside = $derived(data.profile?.set_aside_pct ?? 0);
 	// A recorded payment empties its boxes, so a second tap can't record it twice.
 	const paymentForm: SubmitFunction = (input) => {
 		const done = saveForm(input);
@@ -286,7 +289,7 @@
 						<ul class="view">
 							{#each data.payments as p (p.id)}
 								<li>
-									<span>{longDate(p.paid_on)}{p.note ? ` · ${p.note}` : ''}</span>
+									<span>{longDate(p.paid_on)}{p.note ? ` · ${p.note}` : ''}{#if setAside}<br /><span class="small">Put aside {formatMoney(setAsideCents(p.amount_cents, setAside))} ({setAside}%)</span>{/if}</span>
 									<span class="amt">{formatMoney(p.amount_cents)}
 										<form method="POST" action="?/removePayment" use:enhance={keepForm} class="inline">
 											<input type="hidden" name="payment" value={p.id} />

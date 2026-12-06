@@ -9,7 +9,7 @@ import { todayFor } from './tasks.ts';
 import { backupStatus } from './backup/status.ts';
 import { addHabit } from './habits.ts';
 import { listInvoices } from './invoices.ts';
-import { overdueDays } from '../invoices.ts';
+import { overdueDays, owingOn } from '../invoices.ts';
 import { DATE, UUID } from '../checks.ts';
 import { no, ok, type Result } from './result.ts';
 
@@ -90,7 +90,7 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 	const backup = await backupStatus(supabase);
 	// Batch F-1: one quiet line about overdue invoices (no alerts: the silent-app rule).
 	const late = (await listInvoices(supabase)).filter((i) => overdueDays(i, today) > 0);
-	const overdueInvoices = { count: late.length, cents: late.reduce((a, i) => a + i.total, 0) };
+	const overdueInvoices = { count: late.length, cents: late.reduce((a, i) => a + owingOn(i), 0) };
 	// One quiet line for Google Calendar, only if it's connected.
 	const { data: gc } = await supabase.from('connections').select('approved_at, last_sync_at, last_error').eq('provider', 'google').maybeSingle();
 	const googleLine = !gc

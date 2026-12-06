@@ -14,6 +14,8 @@ export interface BusinessProfile {
 	phone: string;
 	pay_details: string;
 	payid?: string;
+	/** Batch L-2: % of each payment to put aside for tax (0-60). A reminder only; never moves money. */
+	set_aside_pct?: number;
 	logo: string | null;
 	accent: string;
 	gst_registered: boolean;
@@ -33,6 +35,7 @@ export const EMPTY_PROFILE: BusinessProfile = {
 	phone: '',
 	pay_details: '',
 	payid: '',
+	set_aside_pct: 0,
 	logo: null,
 	accent: '#1e6fd9',
 	gst_registered: false,
@@ -326,20 +329,51 @@ export interface InvoiceMoney {
 	subtotal: number;
 	gst: number;
 	total: number;
+	/** Part-payments recorded (batch L-1), if loaded. */
+	payments?: { paid_on: string; amount_cents: number }[];
+}
+
+/**
+ * Money that arrived in a financial year for one invoice (batch L-2): each part-payment on its
+ * date, plus, once it's marked paid, whatever wasn't recorded as a part-payment, on the paid date.
+ */
+export function receivedIn(i: InvoiceMoney, fy: number): number {
+	const pays = i.payments ?? [];
+	const parts = pays.filter((p) => financialYear(p.paid_on) === fy).reduce((a, p) => a + p.amount_cents, 0);
+	const rest = i.status === 'paid' && i.paid_on && financialYear(i.paid_on) === fy ? Math.max(0, i.total - pays.reduce((a, p) => a + p.amount_cents, 0)) : 0;
+	return parts + rest;
+}
+
+/** Still owing on a sent invoice, after part-payments. */
+export const owingOn = (i: InvoiceMoney) => (i.status === 'sent' ? owingCents(i.total, i.payments ?? []) : 0);
+
+/** Batch L-2: what to put aside from an amount at your set-aside %, in whole cents. */
+export const setAsideCents = (cents: number, pct: number | null | undefined) => (pct && pct > 0 ? Math.round((cents * pct) / 100) : 0);
+
+/** Batch L-2 "who owes me": each client with sent invoices still owing, most owed first. */
+export function whoOwes(list: (InvoiceMoney & { client_id: string })[], today: string) {
+	const by = new Map<string, { client: string; owing: number; count: number; overdue: number }>();
+	for (const i of list) {
+		const owing = owingOn(i);
+		if (owing <= 0) continue;
+		const c = by.get(i.client_id) ?? { client: i.client, owing: 0, count: 0, overdue: 0 };
+		by.set(i.client_id, { client: c.client, owing: c.owing + owing, count: c.count + 1, overdue: Math.max(c.overdue, overdueDays(i, today)) });
+	}
+	return [...by.values()].sort((a, b) => b.owing - a.owing || a.client.localeCompare(b.client));
 }
 
 /** A financial year's totals. "Invoiced" counts sent and paid invoices dated in the year; "received" counts payments that arrived in it. */
 export function taxYearSummary(list: InvoiceMoney[], fy: number) {
 	const live = list.filter((i) => i.status === 'sent' || i.status === 'paid');
 	const dated = live.filter((i) => financialYear(i.issue_date) === fy);
-	const paid = list.filter((i) => i.status === 'paid' && i.paid_on && financialYear(i.paid_on) === fy);
 	return {
 		fy,
 		count: dated.length,
 		invoiced: dated.reduce((a, i) => a + i.total, 0),
 		gst: dated.reduce((a, i) => a + i.gst, 0),
-		received: paid.reduce((a, i) => a + i.total, 0),
-		owing: dated.filter((i) => i.status === 'sent').reduce((a, i) => a + i.total, 0)
+		// Batch L-2: part-payments count when they arrived, and come off what's still owed.
+		received: list.reduce((a, i) => a + receivedIn(i, fy), 0),
+		owing: dated.reduce((a, i) => a + owingOn(i), 0)
 	};
 }
 

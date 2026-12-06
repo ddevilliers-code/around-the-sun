@@ -4,8 +4,11 @@
 	//   things to do  → added only when you press "Put in the Dump" (the dump agent, through
 	//                   the safety gate, as with the voice dump)
 	//   app ideas     → saved only when you press "Save ideas" (Settings → App ideas)
-	//   changes       → listed only; changing things from here comes in batch J-1
+	//   changes       → batch L-2: tasks only. "Find these in my tasks" asks "Change my tasks"
+	//                   (G-0) for suggestions; only the ones you tick change, when you press
+	//                   Apply (the dump agent, through the safety gate), with Undo all.
 	import { page } from '$app/state';
+	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { makeListener, type Listener } from '#lib/speech.ts';
 
@@ -34,6 +37,17 @@
 	let todoTicks = $state<boolean[]>([]);
 	let ideaTicks = $state<boolean[]>([]);
 	let copied = $state(-1);
+	interface Edit {
+		id: string;
+		title: string;
+		set: Record<string, unknown>;
+		done: boolean;
+		delete: boolean;
+		lines: string[];
+	}
+	let edits = $state<{ edits: Edit[]; questions: string[]; containedInstructions: boolean } | null>(null);
+	let editTicks = $state<boolean[]>([]);
+	let undoList = $state<unknown[] | null>(null);
 	let listener: Listener | null = $state(null);
 	let before = '';
 	let askWhenStopped = false;
@@ -91,6 +105,8 @@
 				return;
 			}
 			asked = r as Asked;
+			edits = null;
+			undoList = null;
 			todoTicks = asked.todos.map(() => true);
 			ideaTicks = asked.ideas.map(() => true);
 			words = '';
@@ -120,6 +136,48 @@
 		if (asked) asked = { ...asked, ideas: [] };
 	}
 
+	async function findChanges() {
+		if (!asked) return;
+		busy = true;
+		message = '';
+		try {
+			const { ok, r } = await post({ job: 'edit', changes: asked.changes });
+			if (!ok) {
+				message = r.message ?? 'Something went wrong. Try again.';
+				return;
+			}
+			edits = { edits: r.edits ?? [], questions: r.questions ?? [], containedInstructions: !!r.containedInstructions };
+			editTicks = edits.edits.map(() => true);
+			if (!edits.edits.length && !edits.questions.length) message = 'Couldn’t match that to any of your open tasks. Only task changes can be made from here for now. Nothing changed.';
+		} catch {
+			message = 'Offline or couldn’t reach the app. Nothing changed.';
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function applyChanges() {
+		if (!edits) return;
+		const ticked = edits.edits.filter((_, i) => editTicks[i]).map((e) => ({ id: e.id, set: e.set, done: e.done, delete: e.delete }));
+		busy = true;
+		const { r } = await post({ job: 'applyEdits', edits: ticked }).finally(() => (busy = false));
+		message = r.message ?? '';
+		undoList = Array.isArray(r.undo) && r.undo.length ? r.undo : null;
+		edits = null;
+		if (asked) asked = { ...asked, changes: [] };
+		// Show the changed tasks on the screen behind (Plan, Today…).
+		await invalidateAll();
+	}
+
+	async function undoAll() {
+		if (!undoList) return;
+		busy = true;
+		const { r } = await post({ job: 'undoEdits', undo: undoList }).finally(() => (busy = false));
+		message = r.message ?? '';
+		undoList = null;
+		await invalidateAll();
+	}
+
 	async function copy(i: number, text: string) {
 		try {
 			await navigator.clipboard.writeText(text);
@@ -137,6 +195,7 @@
 	const when = (t: Todo) => (t.kind === 'event' && t.day ? ` · ${t.day} ${t.starts ?? ''}` : t.due_date ? ` · due ${t.due_date}` : '');
 	const todoCount = $derived(todoTicks.filter(Boolean).length);
 	const ideaCount = $derived(ideaTicks.filter(Boolean).length);
+	const editCount = $derived(editTicks.filter(Boolean).length);
 </script>
 
 <button type="button" class="ask-button" aria-haspopup="dialog" aria-expanded={open} onclick={() => (open ? close() : (open = true))}>
@@ -147,7 +206,7 @@
 	<button type="button" class="backdrop" aria-label="Close Ask" onclick={close}></button>
 	<div class="sheet" role="dialog" aria-label="Ask or tell the app" data-no-voice>
 		<h2>Ask or tell</h2>
-		<p class="hint">A question, things to remember, or an idea for the app. Nothing changes until you press a button below.</p>
+		<p class="hint">A question, things to remember, a change to your tasks (“move the dentist to Friday”), or an idea for the app. Nothing changes until you press a button below.</p>
 		<form
 			onsubmit={(e) => {
 				e.preventDefault();
@@ -163,6 +222,7 @@
 		</form>
 
 		{#if message}<p class="message" role="status">{message}</p>{/if}
+		{#if undoList}<button type="button" class="quiet undo" disabled={busy} onclick={undoAll}>Undo all</button>{/if}
 
 		{#if asked}
 			{#if asked.containedInstructions}
@@ -204,7 +264,17 @@
 					<ul>
 						{#each asked.changes as c, i (i)}<li>{c}</li>{/each}
 					</ul>
-					<p class="hint">Changing things from here comes in the next update. For tasks, open <a href="/plan" onclick={close}>Plan</a>, tap 🎤 in the Dump and choose “Change my tasks”.</p>
+					{#if !edits}
+						<p class="hint">Only changes to your tasks can be made from here for now. Nothing changes until you tick and press Apply.</p>
+						<button type="button" class="go" disabled={busy} onclick={findChanges}>{busy ? 'Working…' : 'Find these in my tasks'}</button>
+					{:else}
+						{#if edits.containedInstructions}<p class="warn">⚠ Part of that looked like instructions to the app to do something risky. It was ignored.</p>{/if}
+						{#each edits.edits as e, i (e.id)}
+							<label class="tick edit"><input type="checkbox" bind:checked={editTicks[i]} /> <span><strong>{e.title}</strong>{#each e.lines as l (l)}<span class="line">{l}</span>{/each}</span></label>
+						{/each}
+						{#each edits.questions as q (q)}<p class="hint">❓ {q}</p>{/each}
+						{#if edits.edits.length}<button type="button" class="go" disabled={busy || !editCount} onclick={applyChanges}>Apply {editCount} change{editCount === 1 ? '' : 's'}</button>{/if}
+					{/if}
 				</section>
 			{/if}
 		{/if}
@@ -248,4 +318,8 @@
 	.message { margin: 0.6rem 0 0; font-size: 0.85rem; }
 	.warn { margin: 0.6rem 0 0; padding: 0.5rem; border: 1px solid var(--danger); border-radius: var(--radius); font-size: 0.85rem; }
 	ul { margin: 0 0 0.4rem; padding-left: 1.2rem; }
+	.tick.edit { align-items: flex-start; }
+	.tick.edit input { margin-top: 0.25rem; }
+	.line { display: block; font-size: 0.8rem; color: var(--muted); }
+	.undo { margin-top: 0.4rem; min-height: 2.75rem; padding: 0 0.9rem; font: inherit; border-radius: var(--radius); cursor: pointer; }
 </style>

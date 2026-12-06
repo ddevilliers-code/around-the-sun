@@ -2,10 +2,11 @@
 // The person's own manual edits; row-level security limits them to their own habits.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { findLibraryHabit, isRoutine, ownHabitFor, ROUTINES } from '../habit-library.ts';
-import { habitDueOn, weekStart, type HabitRepeat } from '../recurrence.ts';
-import { todayFor } from './tasks.ts';
+import { addDays, habitDueOn, weekday, weekStart, type HabitRepeat } from '../recurrence.ts';
+import { todayFor, updateTask } from './tasks.ts';
 import type { Tracker } from './load.ts';
 import { UUID } from '../checks.ts';
+import { shortDate } from '../days.ts';
 import { no, ok, type Result } from './result.ts';
 
 export interface Habit {
@@ -237,4 +238,33 @@ export async function habitFromTask(supabase: SupabaseClient, taskId: string, f:
 	const gone = await supabase.from('tasks').update({ deleted_at: new Date().toISOString() }).eq('id', taskId).is('deleted_at', null).select('id');
 	if (!gone.data?.length) return no('The habit was made, but the task could not be removed.');
 	return { ok: true, message: `“${clean.values.name}” is now a habit. The task left the Dump.`, undo: { kind: 'delete', id: taskId } };
+}
+
+/**
+ * Batch L-2 (Dave, 7 Dec 2026: the workout is bigger, it should be a repeating task, not a
+ * habit). Your tap: makes a repeating task with the habit's name, area, days and time, then
+ * switches the habit off (not deleted, so its history stays). Row-level security: your own.
+ * Daily → every day; specific days → the same days; N times a week → once a week (change it
+ * on the task if you like).
+ */
+export async function taskFromHabit(supabase: SupabaseClient, habitId: string): Promise<Result> {
+	if (!UUID.test(habitId)) return no('Habit not found.');
+	const { data: h } = await supabase.from('habits').select(HABIT_COLUMNS).eq('id', habitId).eq('active', true).maybeSingle<Habit>();
+	if (!h) return no('Habit not found (or it is already off).');
+	const today = await todayFor(supabase);
+	const kind = h.repeat_kind === 'daily' ? 'daily' : h.repeat_kind === 'days' ? 'days' : 'weekly';
+	const days = kind === 'days' ? (h.repeat_days ?? []) : [];
+	// First due date: today, or the next of its days.
+	let due = today;
+	if (kind === 'days') for (let i = 0; i < 7 && !days.includes(weekday(due)); i++) due = addDays(due, 1);
+	const ins = await supabase.from('tasks').insert({ title: h.name, category_id: h.category_id, rank: 'important', estimate_minutes: h.allowance_minutes }).select('id').single();
+	if (ins.error || !ins.data) return no('Could not make the task.');
+	const set = await updateTask(supabase, ins.data.id, { due_date: due, repeat_kind: kind, repeat_days: days });
+	if (!set.ok) {
+		await supabase.from('tasks').update({ deleted_at: new Date().toISOString() }).eq('id', ins.data.id);
+		return no('Could not set it to repeat, so nothing changed.');
+	}
+	const off = await supabase.from('habits').update({ active: false }).eq('id', habitId).select('id');
+	if (!off.data?.length) return no('The task was made, but the habit could not be switched off. Switch it off on this screen.');
+	return ok(`“${h.name}” is now a repeating task (first one ${shortDate(due)}). The habit is off; its history is kept.`);
 }

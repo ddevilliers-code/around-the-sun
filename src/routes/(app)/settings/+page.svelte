@@ -82,6 +82,14 @@
 			<button>Save</button>
 		</form>
 		<p class="small">Any single day can still be changed on the Plan screen.</p>
+		<!-- Batch L-2: habits sit in the day as three blocks at these times. -->
+		<form method="POST" action="?/habitTimes" use:enhance={saveForm} class="row">
+			<label>Morning habits <input type="time" name="morning" value={data.habitTimes.morning ?? ''} /></label>
+			<label>Midday habits <input type="time" name="midday" value={data.habitTimes.midday ?? ''} /></label>
+			<label>Night habits <input type="time" name="night" value={data.habitTimes.night ?? ''} /></label>
+			<button>Save</button>
+		</form>
+		<p class="small">Your habits sit in the day as blocks starting at these times, as long as their set times added up, so the day already has room for them. Leave one empty and those habits count as planned time instead.</p>
 		<form method="POST" action="?/dayEnd" use:enhance={saveForm} class="grid day-end">
 			<div class="field"><span>My day ends at</span><WheelSelect name="day_ends_at" label="My day ends at" value={data.settings.day_ends_at} options={DAY_END_CHOICES.map((t) => ({ value: t, label: dayEndLabel(t).replace(/^m/, 'M') }))} /></div>
 			<div><button>Save</button></div>
@@ -150,6 +158,9 @@
 		<ul class="downloads">
 			{#each EXPORT_AREAS as a (a.area)}<li><a href="/settings/export?area={a.area}" download data-sveltekit-reload>{a.label}</a></li>{/each}
 		</ul>
+		<!-- Batch L-2: deleted items wait 90 days, with Restore. -->
+		<h3>Recently deleted</h3>
+		<p class="small">Deleted tasks and events wait 90 days, then they’re removed for good. <a href="/settings/deleted">See and restore them</a></p>
 	</Fold>
 
 	<Fold key="settings-connected-accounts" open={false} title="Connected accounts">

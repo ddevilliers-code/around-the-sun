@@ -216,7 +216,7 @@ export type EditRun = ({ ok: true } & EditResult & { costUsd: number }) | { ok: 
 /** Asks the AI what to change. Your own words only: there's no paste option here on purpose. */
 export async function suggestEdits(
 	supabase: SupabaseClient,
-	input: { text: string; today: string; weekday: string; categories: { id: string; name: string }[] },
+	input: { text: string; today: string; weekday: string; categories: { id: string; name: string }[]; feature?: string },
 	send?: Sender
 ): Promise<EditRun> {
 	const text = input.text.trim();
@@ -253,7 +253,7 @@ ${list}
 ${text.replaceAll('</what_they_said>', '')}
 </what_they_said>`;
 
-	const r = await callClaude(supabase, { feature: 'voice_edit', system: SYSTEM, user, schema: schemaFor(input.categories.map((c) => c.name)), maxTokens: 4000 }, send);
+	const r = await callClaude(supabase, { feature: input.feature ?? 'voice_edit', system: SYSTEM, user, schema: schemaFor(input.categories.map((c) => c.name)), maxTokens: 4000 }, send);
 	if (!r.ok) return r;
 	return { ok: true, ...validateEdits(r.json, open.tasks, input.categories), leftOut: open.leftOut, costUsd: r.costUsd };
 }

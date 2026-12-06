@@ -204,6 +204,13 @@ export async function applyEdits(supabase: SupabaseClient, ticked: TickedEdit[])
 	return { changed, failed: ticked.length - changed, problems: [...new Set(problems)], undo };
 }
 
+/** "2 tasks changed." plus what wasn't (clean-up pass 9: shared by Plan and Ask). */
+export const editsMessage = (r: { changed: number; failed: number; problems: string[] }) =>
+	`${r.changed} task${r.changed === 1 ? '' : 's'} changed.${r.failed ? ` ${r.failed} not changed: ${r.problems.join(' ')}` : ''}`;
+
+/** What Undo all says afterwards. */
+export const undoMessage = (r: { undone: number; failed: number }) => (r.failed ? `Put back ${r.undone}; ${r.failed} couldn’t be undone.` : 'All put back as they were.');
+
 /** Reads the Undo all list sent back from the page. */
 export function readEditUndo(raw: unknown): EditUndo[] {
 	return jsonList(raw)

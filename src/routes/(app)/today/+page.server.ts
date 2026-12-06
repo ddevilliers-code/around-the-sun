@@ -12,8 +12,9 @@ import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { habitMinutesOn, habitRunsSince, timingHistory } from '#lib/server/timers.ts';
 import { DEFAULT_TIME_ZONE } from '#lib/days.ts';
-import { timeline } from '#lib/load-check.ts';
+import { habitBlocks, habitTimesOf, timeline } from '#lib/load-check.ts';
 import { loadTracker } from '#lib/server/load.ts';
+import { purgeOldDeleted } from '#lib/server/deleted.ts';
 import { energyFirst, energyToday, headsUp } from '#lib/focus-helpers.ts';
 
 function utcWindow(now = Date.now()): [string, string] {
@@ -43,7 +44,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		loadTicks(db, addDays(lo, -7), hi, track),
 		db.from('events').select(EVENT_COLUMNS).is('deleted_at', null).gte('day', lo).lte('day', hi).returns<EventRow[]>(),
 		db.from('day_plans').select('day, wake, sleep, confirmed_at').gte('day', lo).lte('day', hi),
-		db.from('profiles').select('usual_wake, usual_sleep, time_zone').maybeSingle(),
+		db.from('profiles').select('usual_wake, usual_sleep, time_zone, morning_habits_at, midday_habits_at, night_habits_at').maybeSingle(),
 		linkableGoals(db),
 		timingHistory(db),
 		habitRunsSince(db, `${addDays(lo, -1)}T00:00:00Z`),
@@ -51,7 +52,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).gt('show_early_days', 0).gte('due_date', lo).returns<Task[]>(),
 		db.from('checkins').select('day, energy').gte('day', addDays(lo, -1)).order('day', { ascending: false }).limit(1).maybeSingle()
 	]);
-	const [blocks, google] = await Promise.all([loadBlocks(db, today, today, today, track), googleEventsFor(db, today, today)]);
+	// Batch L-2: once a day, items deleted 90+ days ago are removed for good (after a checked
+	// backup, never while paused, logged; the database refuses anything newer).
+	const [blocks, google] = await Promise.all([loadBlocks(db, today, today, today, track), googleEventsFor(db, today, today), purgeOldDeleted(db, today)]);
 	// A failed read is noted (shown as "Couldn't load… nothing is lost"), never just empty.
 	const nearby = track.rows(nearbyRead, 'tasks');
 	const habitRows = track.rows(habitsRead, 'habits');
@@ -71,6 +74,12 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	// Habits due today, grouped into morning / midday / night.
 	const routines = dueRoutines(habitRows, ticks, today);
+	// Batch L-2 (Dave, 7 Dec): the habits as blocks at their set times, in the timeline.
+	const habitDay = habitBlocks(
+		routines.flatMap((r) => r.habits.map((x) => ({ name: x.habit.name, routine: x.habit.routine, minutes: x.habit.allowance_minutes, ticked: x.rating !== null }))),
+		habitTimesOf(profile.data)
+	);
+	events.push(...habitDay.blocks.map((b) => ({ id: b.id, day: today, starts: b.starts, ends: b.ends, title: `${b.title}: ${b.habits.map((h) => h.name).join(', ')}` })));
 
 	const frog = all.find((t) => t.is_frog) ?? null;
 	// Batch L-1: tasks that match your energy go first (from your latest check-in, if 1–2 or 4–5).
@@ -94,13 +103,15 @@ export const load: PageServerLoad = async ({ locals }) => {
 		shiftFrog: shiftFrog(blocks, !!frog)?.id ?? null,
 		done: all.filter((t) => !t.is_frog && t.done_at && !t.block_id),
 		routines,
+		habitDay,
 		hasHabits: habitRows.length > 0,
 		couldNotLoad: track.list,
 		timeline: events.length ? timeline(wake, sleep, events) : [],
 		// For the day-blocks strip.
 		wake,
 		sleep,
-		events: events.map((e) => ({ title: e.title, starts: e.starts, ends: e.ends })),
+		// The strip's labels are short, so habit blocks just say "Habits" there (batch L-2).
+		events: events.map((e) => ({ title: String(e.id).startsWith('habits-') ? 'Habits' : e.title, starts: e.starts, ends: e.ends })),
 		timeZone: profile.data?.time_zone ?? DEFAULT_TIME_ZONE,
 		// Sunday: the weekly review is waiting (a gentle glow, no alert).
 		isSunday: new Date(`${today}T00:00:00Z`).getUTCDay() === 0,

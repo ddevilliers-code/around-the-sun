@@ -109,3 +109,71 @@ export function timeline(wake: string, sleep: string, events: (TimeSpan & { titl
 	if (cursor < end) blocks.push({ kind: 'free', starts: fmt(cursor), ends: fmt(end), minutes: end - cursor });
 	return blocks;
 }
+
+/** One habit due on a day, for the load check's "Habits" line (batch L-2, Dave's 6 Dec card). */
+export interface HabitTime {
+	name: string;
+	/** Its time allowance (Habits screen), or null if none is set. Never a made-up default. */
+	minutes: number | null;
+	/** Ticked that day. Still counts: the time was part of the day. */
+	ticked: boolean;
+}
+
+/** Habits due on a day: their total time, and how many have no time set. */
+export function habitTime(habits: HabitTime[]): { total: number; unset: number; items: HabitTime[] } {
+	const items = [...habits].sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0) || a.name.localeCompare(b.name));
+	return {
+		total: items.reduce((sum, h) => sum + (h.minutes ?? 0), 0),
+		unset: items.filter((h) => !h.minutes).length,
+		items
+	};
+}
+
+// ---- Habit blocks (batch L-2 change, Dave 7 Dec 2026) -----------------------------------
+// Habits sit in the day as three chunks (morning, midday, night) at times you set in
+// Settings. A chunk lasts as long as its habits' time allowances added up, and counts like a
+// timed work block: it comes out of free time. A routine with no time set is counted as
+// planned time instead, so every habit is counted once.
+
+export type HabitRoutine = 'morning' | 'midday' | 'night';
+export const HABIT_BLOCK_LABEL: Record<HabitRoutine, string> = { morning: 'Morning habits', midday: 'Midday habits', night: 'Night habits' };
+/** Starting values for the three times (a first guess; changed in Settings → Awake hours). */
+export const HABIT_BLOCK_DEFAULTS: Record<HabitRoutine, string> = { morning: '07:00', midday: '12:30', night: '20:30' };
+
+export interface HabitBlock extends TimeSpan {
+	routine: HabitRoutine;
+	id: string;
+	title: string;
+	minutes: number;
+	habits: HabitTime[];
+}
+
+const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+export function habitBlocks(
+	due: (HabitTime & { routine: string })[],
+	times: Partial<Record<HabitRoutine, string | null>>
+): { blocks: HabitBlock[]; untimedMinutes: number; unset: number } {
+	const blocks: HabitBlock[] = [];
+	let untimedMinutes = 0;
+	for (const routine of ['morning', 'midday', 'night'] as HabitRoutine[]) {
+		const mine = habitTime(due.filter((h) => h.routine === routine));
+		if (!mine.total) continue;
+		const at = times[routine];
+		if (!at) {
+			untimedMinutes += mine.total;
+			continue;
+		}
+		const start = toMinutes(at);
+		const end = Math.min(start + mine.total, 24 * 60 - 1);
+		blocks.push({ routine, id: `habits-${routine}`, title: HABIT_BLOCK_LABEL[routine], starts: clock(start), ends: clock(end), minutes: mine.total, habits: mine.items });
+	}
+	return { blocks, untimedMinutes, unset: due.filter((h) => !h.minutes).length };
+}
+
+/** The three block times from a profile row ("07:00:00" → "07:00"); null = no set time. */
+export const habitTimesOf = (p: { morning_habits_at?: string | null; midday_habits_at?: string | null; night_habits_at?: string | null } | null | undefined) => ({
+	morning: p?.morning_habits_at?.slice(0, 5) ?? null,
+	midday: p?.midday_habits_at?.slice(0, 5) ?? null,
+	night: p?.night_habits_at?.slice(0, 5) ?? null
+});

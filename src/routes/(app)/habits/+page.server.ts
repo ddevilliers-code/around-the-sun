@@ -71,6 +71,8 @@ export const actions: Actions = {
 	add: formAction((db, f) => habits.addHabit(db, fields(f))),
 	update: formAction((db, f) => habits.updateHabit(db, formId(f), fields(f))),
 	active: formAction((db, f) => habits.setHabitActive(db, formId(f), f.get('on') === 'true')),
+	// Batch L-2: habit → repeating task (your tap), the habit switches off.
+	toTask: formAction((db, f) => habits.taskFromHabit(db, formId(f))),
 	// Delete for good (asked twice on screen; the name comes back as a second check).
 	delete: formAction((db, f) => habits.deleteHabit(db, formId(f), f.get('confirm_name'))),
 	// Batch H-0: workouts.

@@ -228,3 +228,20 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 ### Noticed, not changed (your call)
 - **Focus mode reuses the normal timer** (start and stop go through `/timer`), so a focus session shows in the timed runs like any other.
 - **The meal plan form saves all 7 days at once** (one Save). Picking a recipe doesn't save on its own, by design (fewer accidental saves).
+
+## Pass 9: 7 Dec 2026 (after batch L-2: habits in the day, business extras, Recently deleted, Ask changes tasks)
+
+### Found
+- The "N tasks changed" and "All put back" messages were written twice once Ask could change tasks (Plan's actions and `/api/voice`). They now live once as `editsMessage` and `undoMessage` in `src/lib/server/ai/apply.ts` (same words).
+- Ask reuses "Change my tasks" (G-0) whole: `suggestEdits`, `applyEdits`, `undoEdits` and the dump agent's existing permissions. No second copy of the editor.
+- "Owed to me", the weekly review's overdue line, the tax-year totals and the new "who owes me" all use one rule, `owingOn` / `receivedIn` in `src/lib/invoices.ts`, so part-payments are counted the same way everywhere. (Before, "owed to me" and the tax year ignored part-payments.)
+- The new rules are plain functions with tests: `habitTime` / `habitBlocks` (load-check.ts), `setAsideCents` / `whoOwes` / `receivedIn` (invoices.ts), `purgeAllowed` / `purgeCutoff` / `goneFrom` / `localDate` (deleted.ts).
+- The habit blocks (Dave's voice note) replaced the plan's first idea, a "Gym 2 h · Read 20 min" list in Plan's load box: habits are counted once, as blocks; only routines with no start time still count as planned time.
+- Lesson: two edits written through a shell command lost characters (`\d` in a time check became `d`, so every habit time was refused). Found in the click-through and fixed; the batch's added regexes were re-checked. Code is now edited with the editor or a quoted script file, never inline shell.
+
+### Checks
+- See the batch L-2 report (full suite, type check, build, click-through at phone and iPad size, test version).
+
+### Noticed, not changed (your call)
+- **Recently deleted covers tasks and calendar events.** Other things you delete (habits, recipes, clients and so on) are removed straight away, as before, after their own "Delete?" check.
+- **The 90-day removal runs from Today**, at most once a day, rather than from the nightly backup job. The nightly job only has a read-only database login, so this keeps it that way (see the L-2 report).

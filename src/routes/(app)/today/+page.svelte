@@ -69,6 +69,10 @@
 			<p class="small">No habits due today.</p>
 		{:else}
 			<HabitGrid routines={data.routines} minutes={data.habitMinutes} />
+			{#if data.habitDay.blocks.length || data.habitDay.unset}
+				<!-- Batch L-2: habit blocks at their set times (Settings → Awake hours); also in the timeline. -->
+				<p class="small">{data.habitDay.blocks.map((b) => `${b.title} ${b.starts}–${b.ends}`).join(' · ')}{data.habitDay.unset ? `${data.habitDay.blocks.length ? ' · ' : ''}${data.habitDay.unset} with no time set` : ''}</p>
+			{/if}
 		{/if}
 	</Fold>
 	</div>

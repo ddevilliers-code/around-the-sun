@@ -13,6 +13,7 @@ import { getConnection, syncIfDue, withdrawApproval } from '#lib/server/google/s
 import { createGate } from '#lib/server/safety/gate.ts';
 import { confirmProposal, rejectProposal } from '#lib/server/safety/user-controls.ts';
 import { DATE } from '#lib/checks.ts';
+import { habitTimesOf } from '#lib/load-check.ts';
 import { DAY_END_CHOICES, dayEndLabel, DEFAULT_DAY_END } from '#lib/days.ts';
 import { deleteIdea, loadIdeas } from '#lib/server/app-ideas.ts';
 import { formAction, formId } from '#lib/server/form-action.ts';
@@ -25,7 +26,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
 	const [profile, safety, ai, usage, info, backup, categories, gconf, gconn, gprops, ideas] = await Promise.all([
-		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at, water_goal').maybeSingle(),
+		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at, water_goal, morning_habits_at, midday_habits_at, night_habits_at').maybeSingle(),
 		db.from('safety_settings').select('ai_paused').maybeSingle(),
 		budget(db),
 		db.from('ai_usage').select('feature, input_tokens, output_tokens, cost_usd').gte('at', monthStartIso()),
@@ -82,6 +83,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			water_goal: Number(profile.data?.water_goal ?? 8),
 			day_ends_at: String(profile.data?.day_ends_at ?? DEFAULT_DAY_END).slice(0, 5)
 		},
+		// Batch L-2: when the morning / midday / night habit blocks start (empty = no set time).
+		habitTimes: habitTimesOf(profile.data),
 		usualWake: info.usualWake,
 		usualSleep: info.usualSleep,
 		// If the switch can't be read, show it as paused (agents treat it that way too).
@@ -185,6 +188,17 @@ export const actions: Actions = {
 		const { today } = await todayAndTomorrow(locals.supabase);
 		const r = await setAwake(locals.supabase, today, f.get('wake'), f.get('sleep'), true);
 		return r.ok ? { message: r.message } : fail(400, { message: r.message });
+	},
+
+	// Batch L-2 (Dave, 7 Dec): when each habit block starts. Empty = that block has no set time.
+	habitTimes: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const f = await request.formData();
+		const t = (k: string) => String(f.get(k) ?? '').trim();
+		const times = { morning_habits_at: t('morning'), midday_habits_at: t('midday'), night_habits_at: t('night') };
+		if (Object.values(times).some((v) => v && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v))) return fail(400, { message: 'Those times don’t look right.' });
+		const ok = await saveProfile(locals, { morning_habits_at: times.morning_habits_at || null, midday_habits_at: times.midday_habits_at || null, night_habits_at: times.night_habits_at || null });
+		return ok ? { message: 'Habit times saved.' } : fail(500, { message: 'Could not save that.' });
 	},
 
 	// When your day ends (batch I-0): before this time, "today" is still yesterday.

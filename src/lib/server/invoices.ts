@@ -22,7 +22,8 @@ import {
 	type Client,
 	type InvoiceStatus,
 	type LineInput,
-	type Service
+	type Service,
+	owingOn
 } from '../invoices.ts';
 import { blockMinutes, hoursOf } from '../work.ts';
 import { todayFor } from './tasks.ts';
@@ -53,7 +54,7 @@ export interface LineRow extends LineInput {
 }
 
 const PROFILE_COLUMNS =
-	'name, abn, address, email, phone, pay_details, payid, logo, accent, gst_registered, prefix, next_number, terms_days, email_template, default_notes, terms_rule';
+	'name, abn, address, email, phone, pay_details, payid, set_aside_pct, logo, accent, gst_registered, prefix, next_number, terms_days, email_template, default_notes, terms_rule';
 const CLIENT_COLUMNS = 'id, name, first_name, last_name, company, email, address, abn';
 const INVOICE_COLUMNS = 'id, number, client_id, issue_date, due_date, status, gst, notes, snapshot, sent_at, paid_at, paid_on, created_at';
 const LINE_COLUMNS = 'id, position, description, quantity, unit_cents, day, unit, block_id';
@@ -79,6 +80,7 @@ export async function saveProfile(db: SupabaseClient, f: FormData): Promise<Resu
 		phone: formText(f, 'phone', 40),
 		pay_details: formText(f, 'pay_details', 600),
 		payid: formText(f, 'payid', 120),
+		set_aside_pct: Number(String(f.get('set_aside_pct') ?? '').trim() || 0),
 		accent: formText(f, 'accent', 7) || EMPTY_PROFILE.accent,
 		gst_registered: f.get('gst_registered') === 'on',
 		prefix: formText(f, 'prefix', 12),
@@ -88,6 +90,7 @@ export async function saveProfile(db: SupabaseClient, f: FormData): Promise<Resu
 		default_notes: formText(f, 'default_notes', 1000)
 	};
 	if (!isTermsRule(p.terms_rule)) return no('Pick when payment is due.');
+	if (!Number.isInteger(p.set_aside_pct) || p.set_aside_pct < 0 || p.set_aside_pct > 60) return no('Set aside must be a whole number from 0 to 60%.');
 	if (!p.name) return no('Add your business or trading name.');
 	const abn = abnProblem(p.abn);
 	if (abn) return no(abn);
@@ -193,16 +196,19 @@ export interface InvoiceSummary {
 	subtotal: number;
 	gst: number;
 	total: number;
+	/** Part-payments recorded (batch L-1). */
+	payments: { paid_on: string; amount_cents: number }[];
 }
 
 export async function listInvoices(db: SupabaseClient, track?: Tracker): Promise<InvoiceSummary[]> {
 	const r = await db
 		.from('invoices')
-		.select('id, number, client_id, issue_date, due_date, status, gst, paid_on, snapshot, clients(name, first_name, last_name, company), invoice_lines(quantity, unit_cents)')
+		.select('id, number, client_id, issue_date, due_date, status, gst, paid_on, snapshot, clients(name, first_name, last_name, company), invoice_lines(quantity, unit_cents), invoice_payments(paid_on, amount_cents)')
 		.order('created_at', { ascending: false });
 	type Row = Pick<InvoiceRow, 'id' | 'number' | 'client_id' | 'issue_date' | 'due_date' | 'status' | 'gst' | 'paid_on' | 'snapshot'> & {
 		clients: Pick<Client, 'name' | 'first_name' | 'last_name' | 'company'> | null;
 		invoice_lines: { quantity: number; unit_cents: number }[];
+		invoice_payments: { paid_on: string; amount_cents: number }[] | null;
 	};
 	const rows = (track ? track.rows(r, 'invoices') : (r.data ?? [])) as unknown as Row[];
 	return rows.map((i) => {
@@ -218,13 +224,14 @@ export async function listInvoices(db: SupabaseClient, track?: Tracker): Promise
 			paid_on: i.paid_on,
 			subtotal: t.subtotal,
 			gst: t.gst,
-			total: t.total
+			total: t.total,
+			payments: i.invoice_payments ?? []
 		};
 	});
 }
 
-/** "Owed to me": sent but not yet paid. */
-export const owedCents = (list: InvoiceSummary[]) => list.filter((i) => i.status === 'sent').reduce((a, i) => a + i.total, 0);
+/** "Owed to me": sent but not yet paid, less any part-payments (batch L-2). */
+export const owedCents = (list: InvoiceSummary[]) => list.reduce((a, i) => a + owingOn(i), 0);
 
 export async function createInvoice(db: SupabaseClient, f: FormData): Promise<Result> {
 	const client = String(f.get('client_id') ?? '');

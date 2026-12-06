@@ -122,6 +122,20 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 - **Fixed during the click-through:** the glass row split over two lines; meal-plan selects had no names for screen readers; the focus page's tab title stuck after leaving; the download file name used the UTC date; a recorded part-payment left its amount in the box (a second tap could record it twice); "US$0.00" for tiny AI costs now says "under US$0.01"; the jump guard (above).
 - **Not checked here:** the 🎤 and the jump fix on Dave's iPhone (the test browser is a desktop emulator).
 
+### Batch L-2: habits in the day, voice changes tasks, business extras, Recently deleted (7 Dec 2026)
+
+- **BUILT, waiting for "ship it".** Plan approved by Dave 7 Dec (his picks: voice changes tasks, business extras; not registered for GST; Recently deleted 90 days; mark built Dev board cards done after ship it). Then Dave's voice note (approved as plan §1b): habits sit in the day as morning / midday / night blocks at set times; the workout becomes a repeating task, not a habit; **no workout log** (Grow State, later Henry's Grow State PT, does the details; a workout builder from the Grow State CSV template is "maybe later", ADD-LATER 62).
+- Branch `dev/l2` (made from `dev/big-catch-up`). `0028_l2.sql` run on **TEST only**; real waits for "ship it". Dev board SQL for after ship it: 17 cards (L-0 ×7, L-1 ×8, L-2 ×2), kept in the chat's scratchpad and quoted in the report.
+- **What's in it:**
+  1. **Habit blocks:** Settings → Awake hours has three start times (defaults 07:00, 12:30, 20:30: Claude's guess, Dave changes them). Plan and Today show "Morning habits 07:00–07:45: names" as a fixed block; its length is the due habits' set times added up; it comes out of free time like a work block. A routine with no start time counts as planned time instead. Plan's load box names the blocks. Code: `habitBlocks()` / `habitTimesOf()` in `load-check.ts`. This replaced the plan's first idea (a "Gym 2 h" list in the load box).
+  2. **"Make it a repeating task"** on each habit (Habits → Edit; Dave's tap): `habits.taskFromHabit()` makes a repeating task (same name, area, days, time; rank Important; first due the next matching day) and switches the habit off (history kept). Dave taps it on Gym himself; Claude doesn't change his real habits.
+  3. **Ask changes tasks:** Ask's "changes" go to the G-0 "Change my tasks" step (`suggestEdits`, cost feature `ask_change`), a tick list, Apply (dump agent through the gate, no new permissions), Undo all. Jobs `edit` / `applyEdits` / `undoEdits` in `voice-api.ts`.
+  4. **Business:** set-aside % (0–60, Business details; "a reminder, not tax advice"), "Put aside $X (Y%)" on each payment, a financial-year total, "Who owes me" (part-payments counted, days overdue). Helpers `receivedIn`, `owingOn`, `setAsideCents`, `whoOwes` in `invoices.ts`.
+  5. **Recently deleted** (Settings → Backups → Recently deleted): deleted tasks and events, Restore. **Changed from the plan:** the 90-day removal runs from Today's load (`purgeOldDeleted`, once a day, `profiles.purged_on`), not from the nightly job, because the backup job's database login is read-only. Same rules: only after a checked backup in the last 48 h, never while paused, logged first (agent `app`, `remove_old_deleted`). The database itself only lets you remove your own rows deleted more than 90 days ago (two delete policies in 0028). Dates show in Adelaide time (`localDate`).
+- **Database (`0028`):** `business_profiles.set_aside_pct`; `profiles.purged_on`, `morning_habits_at`, `midday_habits_at`, `night_habits_at`; delete policies on tasks and events (own, deleted > 90 days) plus `grant delete`; version 28.
+- **Checks:** `tests/l2.test.ts` (22, plus local-date checks); full suite **550 passed, 1 skipped** (the live AI test), about 17 min; type check 0 errors; build OK, click-through at phone and iPad size (habit blocks on Today/Plan, habit times save, convert to task, Recently deleted + Restore, who owes me, set-aside).
+- **Fixed during the click-through:** strip labels cut off ("MORNING HA"), the converted task landing in To sort, a raw date in the convert message, habit times always refused (a regex lost its backslashes), Recently deleted dates in UTC (showed Sunday on a Monday).
+
 ### Done locally, not pushed yet
 
 - Nothing beyond the `dev/…` branches above (test versions; `main` waits for "ship it").
@@ -136,7 +150,7 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 ### Checks
 
 - **Type check:** `npm run check` gives 0 errors and 0 warnings (3 Dec 2026).
-- **Test suite (7 Dec 2026, batch L-1):** **528 passed, 1 skipped** (the live AI test), about 17 minutes.
+- **Test suite (7 Dec 2026, batch L-2):** **550 passed, 1 skipped** (the live AI test), about 17 minutes. (L-1: 528.)
 - **Earlier, test suite:** **434 passed, 1 skipped** (the live AI test, on purpose), in one go, about 15 minutes (3 Dec 2026, after batch I-0, with `0022` on the test project).
   - `batch-e0`'s "the TEST project has had every update run" fails whenever a new migration isn't run on the test project yet.
   - Details in §11.
@@ -218,7 +232,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 ## 2. What to do next, in order
 
-**Now (7 Dec 2026):** batch L-1 is live (`0027` on both projects, `main` at `951b927`). Dave checked the 🎤 and no-jump fix on his iPhone: both work. Still waiting on Dave: "Recently deleted", time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
+**Now (7 Dec 2026):** batch L-2 is built on `dev/l2` and waits for Dave's "ship it" (`0028` on test only; then real, the 17 Dev board cards, push `main`). After it goes live: ask Dave to set his habit times and tap "Make it a repeating task" on Gym. L-1 is live (`0027` on both, `main` at `951b927`). Still waiting on Dave: time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
@@ -784,6 +798,8 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 | 0022_repeats_day_end | Custom task repeats (`repeat_every`, `repeat_unit`, `repeat_after_done`, kind `every`), `tick_task()` copies them; `profiles.day_ends_at` (default 03:00); `app_db_version()` → 22 (batch I-0). Run on **test** 3 Dec 2026; real: check with Dave (code pushed 3 Dec) |
 | 0023_app_ideas | `app_ideas` (row-level security, 1–500 characters, insert text/screen only); `app_db_version()` → 23 (batch J-0). Run on **test** and **real** 3 Dec 2026 |
 | 0026_db_updates | `db_updates` (the list of updates run; logged-in users read only), filled for 18–25 by checking what each made; `app_db_version()` → 26 (batch L-0). Run on **test** and **real** 6 Dec 2026 |
+| 0027_big_catch_up | Batch L-1 columns and tables (energy, waiting on, Someday, water, meal plan, invoice payments, PayID); version 27. Run on **test** and **real** 7 Dec 2026 |
+| 0028_l2 | Set-aside %, habit block times, `purged_on`, the 90-day delete policies on tasks and events; version 28 (batch L-2). Run on **test** 7 Dec 2026; real after "ship it" |
 
 ### 9.3 Rules for a new migration
 
@@ -1065,6 +1081,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 6 Dec | **Batch K-1: a cleaner Dev board** (plan approved by Dave, with his changes): headings in four sections, Build on each card, tick-and-batch ("Build these together"), "Saved ✓" by the button, cards keep their place, the whole history in Done. Migration `0025`. Clean-up pass 6. Live 6 Dec after Dave's "ship it" (`af7b707`; `0025` and the 27 history cards run on real). |
 | 6 Dec | **Batch L-0: fix what you use every day** (Claude picked, plan approved by Dave): "Saved ✓" beside Save, the 🎤 inside its box, the skipped-update check (`0026`), wheels only move on purpose, Settings and weekly review tidy, 12 px text, error boundaries, an offline page. Clean-up pass 7. Live 6 Dec after Dave's "ship it" (`4099347`; `0026` run on real). |
 | 7 Dec | **Batch L-1: the big catch-up** (Dave: "as big as you possibly can"; plan approved): no jump to the top, 🎤 follows its box, four meal grades, water, energy tags, focus mode, waiting on, Someday and "still want this?", frog glow, Break it down, show repeats early, monthly check, download my data, calendar week, part-payments and PayID, meal plan. `0027` on both projects; live 7 Dec (`main` at `951b927`). |
+| 7 Dec | **Batch L-2** (plan approved, then Dave's voice note): habit blocks at set times, habit → repeating task (no workout log: Grow State does that), Ask changes tasks, set-aside % and who owes me, Recently deleted (90 days, removal after a checked backup). `0028` on test. Clean-up pass 9. Built on `dev/l2`, waiting for "ship it". |
 
 ---
 

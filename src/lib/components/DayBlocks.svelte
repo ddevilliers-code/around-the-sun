@@ -41,7 +41,7 @@
 	</div>
 	<div class="labels" style="grid-template-columns: repeat({blocks.length}, minmax(0, 1fr))">
 		{#if blocks.length}<span style="grid-column: 1">{pad(blocks[0].hour)}</span>{/if}
-		{#each labels as l (l.at + l.text)}<span class="mid" style="grid-column: {l.at + 1}">{l.text}</span>{/each}
+		{#each labels as l (l.at + l.text)}<span class="mid" class:first={l.at === 0} style="grid-column: {l.at + 1}">{l.text}</span>{/each}
 		{#if blocks.length}<span class="end" style="grid-column: {blocks.length}">{pad(blocks[blocks.length - 1].hour + 1)}</span>{/if}
 	</div>
 	<div class="key">
@@ -61,6 +61,8 @@
 	.labels { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
 	.labels span { white-space: nowrap; overflow: visible; }
 	.labels .mid { justify-self: center; }
+	/* A label in the first hour starts at the edge instead of running off it (batch L-2). */
+	.labels .mid.first { justify-self: start; }
 	.labels .end { justify-self: end; }
 	.key { display: flex; gap: 0.9rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
 	.key span { display: flex; align-items: center; gap: 0.3rem; }

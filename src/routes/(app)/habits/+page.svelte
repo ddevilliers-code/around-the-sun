@@ -75,6 +75,8 @@
 							<div class="buttons">
 								<button>Save</button>
 								<button formaction="?/active" name="on" value="false" class="plain">Switch off</button>
+								<!-- Batch L-2 (Dave, 7 Dec): a bigger thing like a workout can be a repeating task instead. -->
+								<button formaction="?/toTask" class="plain" onclick={(e) => { if (!confirm(`Make “${h.name}” a repeating task? It will show on its days to tick when done, and this habit switches off (its history is kept).`)) e.preventDefault(); }}>Make it a repeating task</button>
 								<button type="button" class="plain" onclick={() => ((editing = null), (confirming = null))}>Close</button>
 								<button type="button" class="plain danger" onclick={() => (confirming = h.id)} aria-expanded={confirming === h.id}>Delete habit…</button>
 							</div>
