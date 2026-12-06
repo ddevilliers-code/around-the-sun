@@ -89,6 +89,22 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 - `supabase/data/2026-12-06_dev_board_history.sql` (27 Done cards, `screen = 'history'`) is run on **real** (6 Dec). On test, `scratchpad/seed-k1.ts` re-seeds Test Alice (the board tests wipe her cards when they finish).
 - Going live with it: docs commits `02b88b3` and `04a7339` (already on `dev/developer-tab`, which this branch was made from).
 
+### Batch L-0: fix what you use every day (6 Dec 2026)
+
+- **Built and checked, waiting for Dave's "ship it".** Dave said "You pick and start building"; plan approved 6 Dec. Branch `dev/everyday-fixes` (test version `around-the-4t3ttql4c-de-villiers-digital.vercel.app`, checked as Test Alice).
+- **What's in it:**
+  - "Saved ✓" beside the button (`saveForm`)
+  - the 🎤 inside its box
+  - `0026_db_updates.sql`: a list of the updates run, and a strip that names a skipped one (run on **test**)
+  - wheels only move on purpose (`wheel-guard.ts`)
+  - Settings tidy (Pause at the end, switches, folded)
+  - weekly review tidy
+  - 12 px minimum text
+  - error boundaries (`SafePart`)
+  - an offline page
+- **Checked on real before building (look only):** updates 0020, 0021 and 0022 had all run, and the version was 25.
+- **Left out on purpose:** "Recently deleted" emptying (automatic permanent deletion needs its own decision from Dave).
+
 ### Done locally, not pushed yet
 
 - Nothing beyond the `dev/…` branches above (test versions; `main` waits for "ship it").
