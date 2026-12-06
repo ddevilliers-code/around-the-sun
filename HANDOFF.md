@@ -108,7 +108,7 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 
 ### Batch L-1: the big catch-up (7 Dec 2026)
 
-- **LIVE, 7 Dec 2026.** Dave sent "Ship it"; Claude ran `0027` on the **real** project (editor text matched the fingerprint `853915a6…`; "Success"), then checked: `app_db_version()` = 27, `db_updates` lists 18–27 (nothing skipped), the 3 new tables exist. Fast-forwarded `main` to `951b927` and pushed it; the live app changed version about 30 s later, `/login` and `/offline.html` answer 200. **Dave to check on his iPhone:** the 🎤 and the no-jump fix.
+- **LIVE, 7 Dec 2026.** Dave sent "Ship it"; Claude ran `0027` on the **real** project (editor text matched the fingerprint `853915a6…`; "Success"), then checked: `app_db_version()` = 27, `db_updates` lists 18–27 (nothing skipped), the 3 new tables exist. Fast-forwarded `main` to `951b927` and pushed it; the live app changed version about 30 s later, `/login` and `/offline.html` answer 200. Dave checked the 🎤 and the no-jump fix on his iPhone: **"both work" (7 Dec).**
 - Built first: Dave: "make it as big as you possibly can"; plan approved 7 Dec. Branch `dev/big-catch-up` (test version `around-the-pjk3jes0r-de-villiers-digital.vercel.app`, checked as Test Alice: water saves, week view). `0027_big_catch_up.sql` run on **TEST only** (plus its PayID grant line). Real waits for "ship it".
 - **What's in it (12 items):**
   1. No jump to the top after a press (`scroll-hold.ts`, app-wide). Real cause found in the browser: while a list redraws, the page is shorter for a moment, the browser pulls the scroll up without a scroll event, and it stays up when the page grows back. The guard checks every frame for 4 s after a press (cancelled by any touch, scroll or key).
@@ -218,7 +218,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 ## 2. What to do next, in order
 
-**Now (7 Dec 2026):** batch L-1 is live (`0027` on both projects, `main` at `951b927`). Next: Dave checks the 🎤 and the no-jump fix on his iPhone. Still waiting on Dave: "Recently deleted", time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
+**Now (7 Dec 2026):** batch L-1 is live (`0027` on both projects, `main` at `951b927`). Dave checked the 🎤 and no-jump fix on his iPhone: both work. Still waiting on Dave: "Recently deleted", time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
