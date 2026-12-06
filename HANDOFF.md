@@ -108,7 +108,8 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 
 ### Batch L-1: the big catch-up (7 Dec 2026)
 
-- **Built and checked, waiting for "ship it".** Dave: "make it as big as you possibly can"; plan approved 7 Dec. Branch `dev/big-catch-up` (test version `around-the-pjk3jes0r-de-villiers-digital.vercel.app`, checked as Test Alice: water saves, week view). `0027_big_catch_up.sql` run on **TEST only** (plus its PayID grant line). Real waits for "ship it".
+- **LIVE, 7 Dec 2026.** Dave sent "Ship it"; Claude ran `0027` on the **real** project (editor text matched the fingerprint `853915a6…`; "Success"), then checked: `app_db_version()` = 27, `db_updates` lists 18–27 (nothing skipped), the 3 new tables exist. Fast-forwarded `main` to `951b927` and pushed it; the live app changed version about 30 s later, `/login` and `/offline.html` answer 200. **Dave to check on his iPhone:** the 🎤 and the no-jump fix.
+- Built first: Dave: "make it as big as you possibly can"; plan approved 7 Dec. Branch `dev/big-catch-up` (test version `around-the-pjk3jes0r-de-villiers-digital.vercel.app`, checked as Test Alice: water saves, week view). `0027_big_catch_up.sql` run on **TEST only** (plus its PayID grant line). Real waits for "ship it".
 - **What's in it (12 items):**
   1. No jump to the top after a press (`scroll-hold.ts`, app-wide). Real cause found in the browser: while a list redraws, the page is shorter for a moment, the browser pulls the scroll up without a scroll event, and it stays up when the page grows back. The guard checks every frame for 4 s after a press (cancelled by any touch, scroll or key).
   2. The 🎤 follows its box when a form opens up (ResizeObserver), and keeps its spot while you tap it.
@@ -217,7 +218,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 ## 2. What to do next, in order
 
-**Now (7 Dec 2026):** batch L-1 is built on `dev/big-catch-up` and waits for Dave's "ship it" (then run `0027` on real, check version 27 and `db_updates`, push `main`). After that: Dave checks the 🎤 and the no-jump fix on his iPhone. Still waiting on Dave: "Recently deleted", time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
+**Now (7 Dec 2026):** batch L-1 is live (`0027` on both projects, `main` at `951b927`). Next: Dave checks the 🎤 and the no-jump fix on his iPhone. Still waiting on Dave: "Recently deleted", time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
@@ -1063,7 +1064,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 4–6 Dec | **Batch K-0: the Dev tab and releases** (plan approved by Dave 4 Dec; CLAUDE.md v0.3): Dev tab with requests and a board (developers only), test versions on the TEST database with a strip, backups only on the live app, the ship-it catch, RELEASES.md. Migration `0024` (run on test). Vercel Supabase settings re-added as Config, split live/test (6 Dec, with Dave). Clean-up pass 5. Live 6 Dec after Dave's "ship it" (`f76cfaf`; `0024` and the developer line run on real). |
 | 6 Dec | **Batch K-1: a cleaner Dev board** (plan approved by Dave, with his changes): headings in four sections, Build on each card, tick-and-batch ("Build these together"), "Saved ✓" by the button, cards keep their place, the whole history in Done. Migration `0025`. Clean-up pass 6. Live 6 Dec after Dave's "ship it" (`af7b707`; `0025` and the 27 history cards run on real). |
 | 6 Dec | **Batch L-0: fix what you use every day** (Claude picked, plan approved by Dave): "Saved ✓" beside Save, the 🎤 inside its box, the skipped-update check (`0026`), wheels only move on purpose, Settings and weekly review tidy, 12 px text, error boundaries, an offline page. Clean-up pass 7. Live 6 Dec after Dave's "ship it" (`4099347`; `0026` run on real). |
-| 7 Dec | **Batch L-1: the big catch-up** (Dave: "as big as you possibly can"; plan approved): no jump to the top, 🎤 follows its box, four meal grades, water, energy tags, focus mode, waiting on, Someday and "still want this?", frog glow, Break it down, show repeats early, monthly check, download my data, calendar week, part-payments and PayID, meal plan. `0027` on TEST; waits for "ship it". |
+| 7 Dec | **Batch L-1: the big catch-up** (Dave: "as big as you possibly can"; plan approved): no jump to the top, 🎤 follows its box, four meal grades, water, energy tags, focus mode, waiting on, Someday and "still want this?", frog glow, Break it down, show repeats early, monthly check, download my data, calendar week, part-payments and PayID, meal plan. `0027` on both projects; live 7 Dec (`main` at `951b927`). |
 
 ---
 
