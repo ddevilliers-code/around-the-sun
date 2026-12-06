@@ -395,3 +395,10 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **Q:** Is exactly 80 Healthy and exactly 50 Balanced (as above)?
     - **Q:** Where should each tap button start? Suggestion: Healthy 90, Balanced 65, Unhealthy 30.
     - **Q:** "Unhealthy", or keep the softer "Not so healthy"?
+
+## From the full scan, 6 Dec 2026 (Dave: "whack them into the dev tab"; also on the Dev board)
+
+82. **The "database is behind" warning can miss a skipped update.** The red strip only checks the latest update number, so if `0022` was never run on the real database (and `0023` was), nothing warns. Fix idea: have the version check notice a skipped update, not just the last number (see 80 c, which also has the read-only query to confirm `0020`–`0022` on the real database).
+83. **Scroll wheels can move by accident** (bug to confirm). In Settings, scrolling the page over the Work mode or Pay cycle wheel can spin the wheel and change what Save would send. Seen once in testing; not yet confirmed with a real finger scroll on a phone.
+84. **Prescription repeat heads-up.** The "every 47 days, after I tick it" task is built (39, batch I-0). Open question: should it show up a few days before it's due, so there's time to get it filled?
+    - **Q:** Yes or no, and how many days early?
