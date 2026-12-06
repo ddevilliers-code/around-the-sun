@@ -76,8 +76,8 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 
 ### Batch K-0: the Dev tab and releases (6 Dec 2026)
 
-- **Built and tested on branch `dev/developer-tab`, pushed** (a Vercel test version builds from it). Waiting for Dave's report reply: "ship it" makes it live (RELEASES.md step 7).
-- `0024_dev_board.sql` is run on the **test** project (version 24). **Not on the real one yet:** that, plus the one-account developer line, runs only after "ship it".
+- **LIVE, 6 Dec 2026** (the first release through RELEASES.md). Dave sent "Ship it"; Claude ran `0024` and the one-account developer line on the **real** project ("Success"; `app_db_version()` = 24, 1 developer), fast-forwarded `main` to `f76cfaf` and pushed it. The catch let that push through and then blocked a second one (ticket used up). The live app serves the new version. Not yet seen behind the login (Claude's pane isn't logged in to Dave's real account): **ask Dave whether the Dev link shows beside Settings and Safety.**
+- `0024_dev_board.sql` is run on **both** projects.
 - **Vercel settings changed with Dave (6 Dec):** `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_PUBLISHABLE_KEY` were deleted and added again as Config: Production = real values, Preview = test values. The stray `sb_publishable_…` variable is deleted. Real keys, backup settings and the AI key were already Production-only. The live app is unchanged until the next production deploy.
 - **The ship-it catch is on** (`.claude/settings.json`, local only). It blocked a test push to `main` and a chained dev push.
 
@@ -1015,7 +1015,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 3 Dec (late) | **Batch J-0: voice anywhere, part 1** (plan approved by Dave): the 🎤 on every text box (tidies words or answers; words as said when the AI is off), Ask on every screen (answers, things to the Dump, app ideas), App ideas in Settings. Migration `0023` (run on both). Clean-up pass 4. Pushed 3 Dec. |
 | 3 Dec (evening) | Backups fixed and proven: missing Vercel settings added (CRON_SECRET, R2_*, a proper BACKUP_DATABASE_URL), first real run OK, restored on test with every table matching (test 6 passed). Dave signed off the last four items: **the Gate is passed**. |
 | 3 Dec | **Batch I-0: daily-use polish** (plan approved by Dave): custom repeats ("every 47 days after I tick it"), the day ends at 3 am, Plan Day \| Dump switch and calendar dots on a phone, 32px tap targets, Log out moved into Settings with a check, a friendly error page, Safety practice folded, starter habits notice your own. Migration `0022` (run on test). Clean-up pass 3. Pushed 3 Dec (`72ea1b3`). |
-| 4–6 Dec | **Batch K-0: the Dev tab and releases** (plan approved by Dave 4 Dec; CLAUDE.md v0.3): Dev tab with requests and a board (developers only), test versions on the TEST database with a strip, backups only on the live app, the ship-it catch, RELEASES.md. Migration `0024` (run on test). Vercel Supabase settings re-added as Config, split live/test (6 Dec, with Dave). Clean-up pass 5. `dev/developer-tab` pushed; live after "ship it". |
+| 4–6 Dec | **Batch K-0: the Dev tab and releases** (plan approved by Dave 4 Dec; CLAUDE.md v0.3): Dev tab with requests and a board (developers only), test versions on the TEST database with a strip, backups only on the live app, the ship-it catch, RELEASES.md. Migration `0024` (run on test). Vercel Supabase settings re-added as Config, split live/test (6 Dec, with Dave). Clean-up pass 5. Live 6 Dec after Dave's "ship it" (`f76cfaf`; `0024` and the developer line run on real). |
 
 ---
 
