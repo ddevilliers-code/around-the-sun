@@ -486,6 +486,47 @@
 				</ul>
 			{/if}
 			{#if dumpList.length === 0 && data.unsorted.length === 0}<p class="small">The Dump is empty.</p>{/if}
+
+			<!-- Batch L-1: one quiet question about an item that's sat here 60 days. -->
+			{#if data.stillWant && !hidden[data.stillWant.id]}
+				{@const s = data.stillWant}
+				<div class="still-want">
+					<p class="small">Still want this? <strong>{s.title}</strong> <span class="muted">(in the Dump since {shortDate((s.kept_at ?? s.created_at).slice(0, 10))})</span></p>
+					<div class="still-btns">
+						<form method="POST" action={act('keep')} use:enhance={hide(s.id)}><input type="hidden" name="id" value={s.id} /><button class="plain">Keep</button></form>
+						<form method="POST" action={act('someday')} use:enhance={hide(s.id)}><input type="hidden" name="id" value={s.id} /><button class="plain">Someday</button></form>
+						<form method="POST" action={act('remove')} use:enhance={hide(s.id)}><input type="hidden" name="id" value={s.id} /><button class="plain">Delete</button></form>
+					</div>
+				</div>
+			{/if}
+
+			<!-- Batch L-1: waiting on someone, and Someday: out of the way, folded. -->
+			{#if data.waiting.length}
+				<details class="shelf">
+					<summary>Waiting on someone ({data.waiting.length})</summary>
+					<ul class="tasks">
+						{#each data.waiting.filter((t) => !hidden[t.id]) as t (t.id)}
+							<li class="shelf-row">
+								<span class="t">{t.title} <span class="small muted">· waiting on {t.waiting_on}</span></span>
+								<form method="POST" action={act('stopWaiting')} use:enhance={hide(t.id)}><input type="hidden" name="id" value={t.id} /><button class="plain">Not waiting now</button></form>
+							</li>
+						{/each}
+					</ul>
+				</details>
+			{/if}
+			{#if data.someday.length}
+				<details class="shelf">
+					<summary>Someday ({data.someday.length})</summary>
+					<ul class="tasks">
+						{#each data.someday.filter((t) => !hidden[t.id]) as t (t.id)}
+							<li class="shelf-row">
+								<span class="t">{t.title}</span>
+								<form method="POST" action={act('someday')} use:enhance={hide(t.id)}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="on" value="off" /><button class="plain">Back to the Dump</button></form>
+							</li>
+						{/each}
+					</ul>
+				</details>
+			{/if}
 		</section>
 	</div>
 </main>
@@ -516,6 +557,17 @@
 	h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
 	ul { padding: 0; margin: 0; }
 	li { list-style: none; }
+	/* Batch L-1: "Still want this?", Waiting on someone, Someday. */
+	.still-want { margin: 0.75rem 0; padding: 0.5rem 0.6rem; border: 1px dashed var(--line); border-radius: var(--radius); }
+	.still-want p { margin: 0 0 0.4rem; }
+	.still-btns { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+	.still-btns form, .shelf-row form { display: contents; }
+	.muted { color: var(--muted); }
+	.shelf { margin-top: 0.75rem; }
+	.shelf summary { cursor: pointer; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); min-height: 32px; display: flex; align-items: center; }
+	.shelf-row { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; }
+	.shelf-row .t { min-width: 0; overflow-wrap: anywhere; }
+	.still-btns button.plain, .shelf-row button.plain { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; min-height: 32px; border-radius: var(--radius); border: 1px solid var(--line); background: none; color: var(--text); cursor: pointer; }
 	.tasks li { padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--line); background: var(--bg); }
 	.tasks li.frog { background: var(--hot-soft); border-radius: var(--radius); }
 	.tasks li.little { background: var(--hot-soft); border-radius: var(--radius); }

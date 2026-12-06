@@ -6,7 +6,9 @@
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 	import { keepForm, saveForm } from '#lib/forms.ts';
-	import { DAY_END_CHOICES, dayEndLabel } from '#lib/days.ts';
+	import { DAY_END_CHOICES, dayEndLabel, shortDate } from '#lib/days.ts';
+	import { GLASS_ML, WATER_GUIDE } from '#lib/food.ts';
+	import { EXPORT_AREAS } from '#lib/export.ts';
 
 	let { data, form }: PageProps = $props();
 
@@ -96,10 +98,15 @@
 		</form>
 	</Fold>
 
-	<Fold key="settings-food-likes-and-dislikes" open={false} title="Food likes and dislikes">
+	<Fold key="settings-food-likes-and-dislikes" open={false} title="Food and water">
 		<form method="POST" action="?/food" use:enhance={saveForm} class="grid">
 			<label>Likes <textarea name="food_likes" rows="2" maxlength="1000" placeholder="e.g. spicy food, salmon, air-fryer chips">{data.settings.food_likes}</textarea></label>
 			<label>Dislikes <textarea name="food_dislikes" rows="2" maxlength="1000" placeholder="e.g. mushrooms, coriander">{data.settings.food_dislikes}</textarea></label>
+			<div><button>Save</button></div>
+		</form>
+		<form method="POST" action="?/water" use:enhance={saveForm} class="grid">
+			<label>Water goal (glasses of {GLASS_ML} mL a day) <input type="number" name="water_goal" min="1" max="30" step="1" value={data.settings.water_goal} /></label>
+			<p class="small">{WATER_GUIDE.text} Source: <a href={WATER_GUIDE.url} target="_blank" rel="noopener noreferrer">{WATER_GUIDE.source}</a>, checked {shortDate(WATER_GUIDE.checked)}.</p>
 			<div><button>Save</button></div>
 		</form>
 	</Fold>
@@ -137,6 +144,12 @@
 		<p class:warn={data.backup.state === 'problem'}>{data.backup.detail}</p>
 		{#if data.backup.lastOk}<p class="small">Last checked backup: {new Date(data.backup.lastOk).toLocaleString()}</p>{/if}
 		<p class="small">Every night your data is encrypted and stored separately (Cloudflare R2). A backup only counts once it has been read back and checked.</p>
+		<!-- Batch L-1: "Download my data", one spreadsheet file per area (your rows only). -->
+		<h3>Download my data</h3>
+		<p class="small">One spreadsheet file (CSV) per area. Opens in Excel, Numbers or Google Sheets.</p>
+		<ul class="downloads">
+			{#each EXPORT_AREAS as a (a.area)}<li><a href="/settings/export?area={a.area}" download data-sveltekit-reload>{a.label}</a></li>{/each}
+		</ul>
 	</Fold>
 
 	<Fold key="settings-connected-accounts" open={false} title="Connected accounts">
@@ -354,4 +367,5 @@
 	.ask-out { border: 1px solid var(--line); padding: 0.6rem 0.75rem; display: grid; gap: 0.4rem; }
 	.ask-out p { margin: 0; font-size: 0.9rem; }
 	.check { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; color: var(--text); }
+	.downloads { list-style: none; padding: 0; margin: 0.25rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.9rem; }
 </style>

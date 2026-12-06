@@ -13,6 +13,7 @@ export interface BusinessProfile {
 	email: string;
 	phone: string;
 	pay_details: string;
+	payid?: string;
 	logo: string | null;
 	accent: string;
 	gst_registered: boolean;
@@ -31,6 +32,7 @@ export const EMPTY_PROFILE: BusinessProfile = {
 	email: '',
 	phone: '',
 	pay_details: '',
+	payid: '',
 	logo: null,
 	accent: '#1e6fd9',
 	gst_registered: false,
@@ -147,6 +149,12 @@ export function lineCents(quantity: number, unitCents: number): number {
 }
 
 /** Subtotal, GST (10% of the subtotal, rounded to the cent) and total. */
+/** Batch L-1: what's still owed after part-payments (never below 0). */
+export const owingCents = (total: number, payments: { amount_cents: number }[]) => Math.max(0, total - payments.reduce((a, p) => a + p.amount_cents, 0));
+
+/** Batch L-1: the PayID line printed on an invoice, with its number as the reference ('' if no PayID). */
+export const payidLine = (payid: string | null | undefined, number: string) => (payid?.trim() ? `PayID: ${payid.trim()} · Reference: ${number}` : '');
+
 export function invoiceTotals(lines: { quantity: number | string; unit_cents: number | string }[], gst: boolean) {
 	const subtotal = lines.reduce((a, l) => a + lineCents(Number(l.quantity), Number(l.unit_cents)), 0);
 	const tax = gst ? Math.round(subtotal / 10) : 0;

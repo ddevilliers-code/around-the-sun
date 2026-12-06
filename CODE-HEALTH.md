@@ -212,3 +212,19 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 ### Noticed, not changed (your call)
 - **Orange text was already fine:** the light looks have used a darker text-only orange (`--hot-text`) since 30 Nov; contrast is 5.4–6.1:1. ADD-LATER 50's figures were from before that.
 - **The top-of-page message still shows too** on Settings and the reviews, for buttons whose row disappears (Delete). Beside the button is now the main place.
+
+
+## Pass 8: 7 Dec 2026 (after batch L-1: the big catch-up)
+
+### Found
+- "Skip what's already on the shopping list" was written once in `recipeToList`; the meal plan needed the same rule plus "skip what the pantry has". It now lives once as `missingIngredients` in `src/lib/food.ts`, and `recipeToList` uses it (same behaviour: it passes no pantry).
+- The new rules are plain functions with their own tests, not code inside screens: `scroll-hold.ts` (the jump guard), `focus-helpers.ts` (energy, Someday, "Still want this?", heads-up), `export.ts` (download), `gradeOf`/`foodSummary` (meal grades), `monthlyCheck`, `owingCents`/`payidLine`.
+- "Download my data" reuses the invoice spreadsheet's `toCsv`/`csvCell`, so text that starts with = + - @ is made harmless in every file.
+- `WaterLog` is one component, used by Food and the nightly review.
+
+### Checks
+- See the batch L-1 report (full suite, type check, build, click-through at phone and iPad size, test version).
+
+### Noticed, not changed (your call)
+- **Focus mode reuses the normal timer** (start and stop go through `/timer`), so a focus session shows in the timed runs like any other.
+- **The meal plan form saves all 7 days at once** (one Save). Picking a recipe doesn't save on its own, by design (fewer accidental saves).

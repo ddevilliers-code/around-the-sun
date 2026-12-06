@@ -6,9 +6,13 @@
 	import AskPanel from '#lib/components/AskPanel.svelte';
 	import type { LayoutProps } from './$types';
 	import SafePart from '#lib/components/SafePart.svelte';
+	import { onMount } from 'svelte';
+	import { startScrollHold } from '#lib/scroll-hold.ts';
 
 	let { data, children }: LayoutProps = $props();
 
+	// Batch L-1: a button press never throws the page back to the top.
+	onMount(() => startScrollHold());
 </script>
 
 <header>

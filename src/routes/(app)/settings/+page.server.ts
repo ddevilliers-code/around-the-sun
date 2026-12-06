@@ -25,7 +25,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
 	const [profile, safety, ai, usage, info, backup, categories, gconf, gconn, gprops, ideas] = await Promise.all([
-		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at').maybeSingle(),
+		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at, water_goal').maybeSingle(),
 		db.from('safety_settings').select('ai_paused').maybeSingle(),
 		budget(db),
 		db.from('ai_usage').select('feature, input_tokens, output_tokens, cost_usd').gte('at', monthStartIso()),
@@ -79,6 +79,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			pay_anchor: profile.data?.pay_anchor ?? '',
 			food_likes: profile.data?.food_likes ?? '',
 			food_dislikes: profile.data?.food_dislikes ?? '',
+			water_goal: Number(profile.data?.water_goal ?? 8),
 			day_ends_at: String(profile.data?.day_ends_at ?? DEFAULT_DAY_END).slice(0, 5)
 		},
 		usualWake: info.usualWake,
@@ -215,6 +216,15 @@ export const actions: Actions = {
 		const dislikes = String(f.get('food_dislikes') ?? '').trim().slice(0, 1000);
 		if (!(await saveProfile(locals, { food_likes: likes, food_dislikes: dislikes }))) return fail(500, { message: 'Could not save that.' });
 		return { message: 'Food likes and dislikes saved.' };
+	},
+
+	// Batch L-1: your own daily water goal, in glasses.
+	water: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const goal = Number((await request.formData()).get('water_goal'));
+		if (!Number.isInteger(goal) || goal < 1 || goal > 30) return fail(400, { message: 'Pick 1 to 30 glasses.' });
+		if (!(await saveProfile(locals, { water_goal: goal }))) return fail(500, { message: 'Could not save that.' });
+		return { message: `Water goal: ${goal} glass${goal === 1 ? '' : 'es'} a day.` };
 	},
 
 	pause: async ({ locals }) => {

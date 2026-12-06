@@ -106,6 +106,21 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 - **Checked on real before building (look only):** updates 0020, 0021 and 0022 had all run, and the version was 25.
 - **Left out on purpose:** "Recently deleted" emptying (automatic permanent deletion needs its own decision from Dave).
 
+### Batch L-1: the big catch-up (7 Dec 2026)
+
+- **Built and checked, waiting for "ship it".** Dave: "make it as big as you possibly can"; plan approved 7 Dec. Branch `dev/big-catch-up`. `0027_big_catch_up.sql` run on **TEST only** (plus its PayID grant line). Real waits for "ship it".
+- **What's in it (12 items):**
+  1. No jump to the top after a press (`scroll-hold.ts`, app-wide). Real cause found in the browser: while a list redraws, the page is shorter for a moment, the browser pulls the scroll up without a scroll event, and it stays up when the page grows back. The guard checks every frame for 4 s after a press (cancelled by any touch, scroll or key).
+  2. The 🎤 follows its box when a form opens up (ResizeObserver), and keeps its spot while you tap it.
+  3. Four meal grades: 0–24 Junk food, 25–49 Not healthy, 50–74 Healthy, 75–100 Very healthy (taps 12/37/62/87).
+  4. Water: glasses on Food and in the nightly review; goal in Settings → Food and water, beside the official figure (eatforhealth.gov.au, checked 7 Dec 2026). The nightly review's "Food today" line.
+  5. Energy tags (Today puts matching tasks first after the check-in). 6. Focus mode (`/focus/[id]`, ◎ on Today rows). 7. "Waiting on (name)" (off Today, own shelf on the Dump). 8. Someday, plus "Still want this?" after 60 days (Keep / Someday / Delete; `tasks.kept_at`). 9. Frog glow when done (skipped with reduce motion). 10. "Break it down" (AI suggests 3–6 steps, `break_down` in the cost log; only ticked steps go to To sort, through the dump agent and the gate). 11. "Show it on Today early" for repeats (0–60 days).
+  12. Tidy-ups: monthly check in the first weekly review of the month; Settings → Backups → Download my data (CSV per area, fixed list, own rows); Calendar Week | Month; invoice part-payments (paid automatically at $0 owing, removing one reopens it) and an optional PayID line ("Reference: INV-0007"); a 7-day meal plan with "Add ingredients to shopping list" (skips what's on the list or in the pantry).
+- **Database (`0027`):** tasks.energy / waiting_on / someday / show_early_days / kept_at; tick_task now copies energy and show_early_days onto the next repeat; profiles.water_goal; business_profiles.payid; new tables water_days, meal_plan, invoice_payments (row-level security, own rows; in the backup list). Version 27.
+- **Checks:** full suite 528 passed, 1 skipped (live AI) before the click-through fixes; then type check, build and the batch's test files (84) again after them. Click-through at phone and iPad size on the local test copy, with the Browser pane on screen (a hidden pane pauses animation frames, so the jump guard can't be checked while hidden).
+- **Fixed during the click-through:** the glass row split over two lines; meal-plan selects had no names for screen readers; the focus page's tab title stuck after leaving; the download file name used the UTC date; a recorded part-payment left its amount in the box (a second tap could record it twice); "US$0.00" for tiny AI costs now says "under US$0.01"; the jump guard (above).
+- **Not checked here:** the 🎤 and the jump fix on Dave's iPhone (the test browser is a desktop emulator).
+
 ### Done locally, not pushed yet
 
 - Nothing beyond the `dev/…` branches above (test versions; `main` waits for "ship it").
@@ -120,7 +135,8 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 ### Checks
 
 - **Type check:** `npm run check` gives 0 errors and 0 warnings (3 Dec 2026).
-- **Test suite:** **434 passed, 1 skipped** (the live AI test, on purpose), in one go, about 15 minutes (3 Dec 2026, after batch I-0, with `0022` on the test project).
+- **Test suite (7 Dec 2026, batch L-1):** **528 passed, 1 skipped** (the live AI test), about 17 minutes.
+- **Earlier, test suite:** **434 passed, 1 skipped** (the live AI test, on purpose), in one go, about 15 minutes (3 Dec 2026, after batch I-0, with `0022` on the test project).
   - `batch-e0`'s "the TEST project has had every update run" fails whenever a new migration isn't run on the test project yet.
   - Details in §11.
 
@@ -200,6 +216,8 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 ---
 
 ## 2. What to do next, in order
+
+**Now (7 Dec 2026):** batch L-1 is built on `dev/big-catch-up` and waits for Dave's "ship it" (then run `0027` on real, check version 27 and `db_updates`, push `main`). After that: Dave checks the 🎤 and the no-jump fix on his iPhone. Still waiting on Dave: "Recently deleted", time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
@@ -1045,6 +1063,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 4–6 Dec | **Batch K-0: the Dev tab and releases** (plan approved by Dave 4 Dec; CLAUDE.md v0.3): Dev tab with requests and a board (developers only), test versions on the TEST database with a strip, backups only on the live app, the ship-it catch, RELEASES.md. Migration `0024` (run on test). Vercel Supabase settings re-added as Config, split live/test (6 Dec, with Dave). Clean-up pass 5. Live 6 Dec after Dave's "ship it" (`f76cfaf`; `0024` and the developer line run on real). |
 | 6 Dec | **Batch K-1: a cleaner Dev board** (plan approved by Dave, with his changes): headings in four sections, Build on each card, tick-and-batch ("Build these together"), "Saved ✓" by the button, cards keep their place, the whole history in Done. Migration `0025`. Clean-up pass 6. Live 6 Dec after Dave's "ship it" (`af7b707`; `0025` and the 27 history cards run on real). |
 | 6 Dec | **Batch L-0: fix what you use every day** (Claude picked, plan approved by Dave): "Saved ✓" beside Save, the 🎤 inside its box, the skipped-update check (`0026`), wheels only move on purpose, Settings and weekly review tidy, 12 px text, error boundaries, an offline page. Clean-up pass 7. Live 6 Dec after Dave's "ship it" (`4099347`; `0026` run on real). |
+| 7 Dec | **Batch L-1: the big catch-up** (Dave: "as big as you possibly can"; plan approved): no jump to the top, 🎤 follows its box, four meal grades, water, energy tags, focus mode, waiting on, Someday and "still want this?", frog glow, Break it down, show repeats early, monthly check, download my data, calendar week, part-payments and PayID, meal plan. `0027` on TEST; waits for "ship it". |
 
 ---
 

@@ -9,6 +9,8 @@ import {
 	clientLabel,
 	dueDateFor,
 	invoiceTotals,
+	owingCents,
+	formatMoney,
 	isHexColour,
 	isTermsRule,
 	isUnit,
@@ -51,7 +53,7 @@ export interface LineRow extends LineInput {
 }
 
 const PROFILE_COLUMNS =
-	'name, abn, address, email, phone, pay_details, logo, accent, gst_registered, prefix, next_number, terms_days, email_template, default_notes, terms_rule';
+	'name, abn, address, email, phone, pay_details, payid, logo, accent, gst_registered, prefix, next_number, terms_days, email_template, default_notes, terms_rule';
 const CLIENT_COLUMNS = 'id, name, first_name, last_name, company, email, address, abn';
 const INVOICE_COLUMNS = 'id, number, client_id, issue_date, due_date, status, gst, notes, snapshot, sent_at, paid_at, paid_on, created_at';
 const LINE_COLUMNS = 'id, position, description, quantity, unit_cents, day, unit, block_id';
@@ -76,6 +78,7 @@ export async function saveProfile(db: SupabaseClient, f: FormData): Promise<Resu
 		email: formText(f, 'email', 200),
 		phone: formText(f, 'phone', 40),
 		pay_details: formText(f, 'pay_details', 600),
+		payid: formText(f, 'payid', 120),
 		accent: formText(f, 'accent', 7) || EMPTY_PROFILE.accent,
 		gst_registered: f.get('gst_registered') === 'on',
 		prefix: formText(f, 'prefix', 12),
@@ -335,6 +338,65 @@ export async function setStatus(db: SupabaseClient, f: FormData): Promise<Result
 	const { data, error } = await db.from('invoices').update(changes).eq('id', id).select('id');
 	if (error || !data?.length) return no("Could not change that invoice's status.");
 	return { ok: true, message: STATUS_MESSAGE[status] ?? 'Saved.' };
+}
+
+// ---- part-payments (batch L-1) ------------------------------------------------------
+// Record-keeping only: the app never moves money. When the payments reach the total, the
+// invoice is marked paid (dated the last payment); removing one reopens it as sent.
+
+export interface Payment {
+	id: string;
+	paid_on: string;
+	amount_cents: number;
+	note: string;
+}
+
+export async function loadPayments(db: SupabaseClient, invoiceId: string, track?: Tracker): Promise<Payment[]> {
+	const r = await db.from('invoice_payments').select('id, paid_on, amount_cents, note').eq('invoice_id', invoiceId).order('paid_on').order('created_at');
+	if (r.error) track?.rows({ data: null, error: r.error }, 'payments');
+	return (r.data ?? []) as Payment[];
+}
+
+/** The invoice's status and total, and what's been paid so far (null if it can't be read). */
+async function payState(db: SupabaseClient, id: string) {
+	const one = await loadInvoice(db, id);
+	if (one.error || !one.invoice) return null;
+	const payments = await db.from('invoice_payments').select('amount_cents').eq('invoice_id', id);
+	if (payments.error) return null;
+	const total = invoiceTotals(one.lines ?? [], one.invoice.gst).total;
+	return { status: one.invoice.status, number: one.invoice.number, total, owing: owingCents(total, payments.data ?? []) };
+}
+
+export async function addPayment(db: SupabaseClient, f: FormData): Promise<Result> {
+	const id = formId(f);
+	const amount = parseMoney(f.get('amount'));
+	if (amount === null || amount < 1) return no('Enter the amount that arrived, like 250 or 250.50.');
+	const today = await todayFor(db);
+	const paidOn = String(f.get('paid_on') ?? '').trim() || today;
+	if (!isIsoDate(paidOn)) return no('Pick the date the money arrived.');
+	if (paidOn > today) return no("The date can't be in the future.");
+	const s = await payState(db, id);
+	if (!s) return no('Could not read that invoice. Try again.');
+	if (s.status !== 'sent') return no('Part-payments are for sent invoices that aren’t paid yet.');
+	if (amount > s.owing) return no(`That's more than the ${formatMoney(s.owing)} still owing.`);
+	const ins = await db.from('invoice_payments').insert({ invoice_id: id, paid_on: paidOn, amount_cents: amount, note: formText(f, 'note', 120) });
+	if (ins.error) return no('Could not save that payment. Try again.');
+	const left = s.owing - amount;
+	if (left > 0) return { ok: true, message: `${formatMoney(amount)} recorded. ${formatMoney(left)} still owing.` };
+	const paid = await db.from('invoices').update({ status: 'paid', paid_on: paidOn }).eq('id', id).select('id');
+	if (paid.error || !paid.data?.length) return no('Payment saved, but marking it paid didn’t work. Press Mark as paid.');
+	return { ok: true, message: `${formatMoney(amount)} recorded. Paid in full. 🎉` };
+}
+
+export async function removePayment(db: SupabaseClient, f: FormData): Promise<Result> {
+	const id = formId(f);
+	const payment = String(f.get('payment') ?? '');
+	if (!UUID.test(payment)) return no('Which payment?');
+	const del = await db.from('invoice_payments').delete().eq('id', payment).eq('invoice_id', id).select('id');
+	if (del.error || !del.data?.length) return no('Could not remove that payment.');
+	const s = await payState(db, id);
+	if (s?.status === 'paid' && s.owing > 0) await db.from('invoices').update({ status: 'sent' }).eq('id', id);
+	return { ok: true, message: s && s.owing > 0 ? `Payment removed. ${formatMoney(s.owing)} still owing.` : 'Payment removed.' };
 }
 
 export async function deleteDraft(db: SupabaseClient, f: FormData): Promise<Result> {

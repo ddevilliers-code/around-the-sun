@@ -2,7 +2,8 @@
 // The person's own data and clicks; row-level security limits everything to their rows.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays } from '../recurrence.ts';
-import { balance, findDuplicates, findHabitPatterns, reviewWeek } from '../review.ts';
+import { balance, findDuplicates, findHabitPatterns, isMonthlyCheckWeek, monthlyCheck, reviewWeek } from '../review.ts';
+import { budget } from './ai/claude.ts';
 import { goalStatus } from '../goals.ts';
 import { todayFor } from './tasks.ts';
 import { backupStatus } from './backup/status.ts';
@@ -99,9 +100,22 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 			: !gc.approved_at
 				? ' · Google Calendar: connected, not approved yet'
 				: ` · Google Calendar: last synced ${gc.last_sync_at ? gc.last_sync_at.slice(0, 16).replace('T', ' ') + ' UTC' : 'not yet'}`;
+	// Batch L-1: the monthly check (first weekly review of each month), from live figures.
+	let monthly = null;
+	if (isMonthlyCheckWeek(week.end)) {
+		const b = await budget(supabase);
+		monthly = monthlyCheck({
+			spentUsd: b.spentUsd,
+			capUsd: b.capUsd,
+			readable: b.readable,
+			lastBackupOk: backup.lastOk,
+			google: gc ? { approved: !!gc.approved_at, lastError: gc.last_error } : null
+		});
+	}
 	return {
 		today,
 		week,
+		monthly,
 		isSunday: new Date(`${today}T00:00:00Z`).getUTCDay() === 0,
 		balance: balance({
 			categories: cats.data ?? [],

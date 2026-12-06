@@ -1,0 +1,53 @@
+<script lang="ts">
+	// Water today (batch L-1, Dave: "if I've had enough water today"). Tap + for each glass,
+	// − for a mistake. On the Food screen and in the nightly review; the page provides
+	// the ?/changeWater action. Your goal is set in Settings → Food.
+	import { enhance } from '$app/forms';
+	import { GLASS_ML, waterLine } from '#lib/food.ts';
+
+	let { glasses, goal }: { glasses: number; goal: number } = $props();
+
+	// Shown straight away while it saves; the fresh number replaces it.
+	let shown = $state<number | null>(null);
+	const now = $derived(shown ?? glasses);
+	const step = (n: number) => () => {
+		shown = Math.max(0, now + n);
+		return async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => {
+			await update({ reset: false });
+			shown = null;
+		};
+	};
+</script>
+
+<div class="water" class:met={now >= goal}>
+	<span class="label">Water: {waterLine(now, goal)}</span>
+	<span class="glasses" aria-hidden="true">
+		{#each Array.from({ length: Math.max(goal, now) }, (_, i) => i) as i (i)}
+			<span class="g" class:full={i < now}></span>
+		{/each}
+	</span>
+	<form method="POST" action="?/changeWater" use:enhance={step(-1)}>
+		<input type="hidden" name="step" value="-1" />
+		<button class="b" disabled={now === 0} aria-label="One glass less">−</button>
+	</form>
+	<form method="POST" action="?/changeWater" use:enhance={step(1)}>
+		<input type="hidden" name="step" value="1" />
+		<button class="b plus" aria-label="One more glass ({GLASS_ML} mL)">+ glass</button>
+	</form>
+</div>
+
+<style>
+	.water { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.5rem 0; }
+	.label { font-weight: 600; min-width: 10rem; }
+	.met .label { color: var(--accent-text); }
+	.glasses { display: flex; gap: 3px; flex-wrap: wrap; flex: 0 1 auto; max-width: 100%; }
+	.g { width: 10px; height: 16px; border: 1px solid var(--accent); border-radius: 2px; }
+	.g.full { background: var(--accent); }
+	form { display: contents; }
+	.b {
+		font: inherit; min-height: 2.5rem; min-width: 2.5rem; padding: 0.4rem 0.8rem; cursor: pointer;
+		border-radius: var(--radius); border: 1px solid var(--line); background: none; color: var(--text);
+	}
+	.b.plus { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+	.b:disabled { opacity: 0.4; cursor: default; }
+</style>

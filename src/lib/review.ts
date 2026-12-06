@@ -76,3 +76,39 @@ export function findHabitPatterns(
 		.map(([key, c]) => ({ key, title: c.title, times: c.times }))
 		.sort((a, b) => b.times - a.times);
 }
+
+/**
+ * Batch L-1 (CLAUDE.md maintenance): the monthly check shows in the first weekly review of
+ * each month, the review week that ends in the month's first 7 days.
+ */
+export const isMonthlyCheckWeek = (weekEnd: string) => Number(weekEnd.slice(8, 10)) <= 7;
+
+export interface MonthlyCheck {
+	ai: string;
+	backup: string;
+	accounts: string;
+	updates: string;
+}
+
+/** The monthly check's four lines, from live figures (nothing made up). */
+export function monthlyCheck(input: {
+	spentUsd: number;
+	capUsd: number;
+	readable: boolean;
+	lastBackupOk: string | null;
+	google: { approved: boolean; lastError: string | null } | null;
+}): MonthlyCheck {
+	const g = input.google;
+	return {
+		ai: input.readable
+			? `AI costs this month so far: ${input.spentUsd > 0 && input.spentUsd < 0.005 ? 'under US$0.01' : `US$${input.spentUsd.toFixed(2)}`} of your US$${input.capUsd.toFixed(2)} cap.`
+			: 'AI costs: couldn’t read this month’s spending (AI features stay paused until it can).',
+		backup: input.lastBackupOk
+			? `Last checked backup: ${input.lastBackupOk.slice(0, 16).replace('T', ' ')} UTC.`
+			: 'No checked backup yet: look at Settings → Backups.',
+		accounts: g
+			? `Connected: Google Calendar${g.lastError ? ` (problem: ${g.lastError})` : g.approved ? '' : ' (not approved yet)'}. Disconnect anything you don’t use in Settings.`
+			: 'Connected accounts: none.',
+		updates: 'App updates: ask Claude for this month’s update and cost check.'
+	};
+}

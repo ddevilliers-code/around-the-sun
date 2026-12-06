@@ -32,8 +32,23 @@
 	let noteTimer: ReturnType<typeof setTimeout> | null = null;
 	let hideTimer: ReturnType<typeof setTimeout> | null = null;
 
+	// Set for a moment when your finger lands on the 🎤, so nothing moves it under your finger.
+	let pressing = false;
+	let pressTimer: ReturnType<typeof setTimeout> | null = null;
+	function press() {
+		pressing = true;
+		if (pressTimer) clearTimeout(pressTimer);
+		pressTimer = setTimeout(() => {
+			pressing = false;
+			place();
+		}, 700);
+	}
+
 	function place() {
-		if (!box) return;
+		// While it listens or works, the 🎤 keeps the spot it had when you tapped it (batch L-1,
+		// Dave: "if I click on it, it just bounces to the outside of the box"). On a phone the
+		// keyboard closing and the page settling used to move it mid-tap.
+		if (!box || listening || busy || pressing) return;
 		const r = box.getBoundingClientRect();
 		const size = 36;
 		// Always inside the right end of the box (batch L-0): just outside it, the 🎤 covered the
@@ -104,6 +119,7 @@
 			showNote('Offline or couldn’t reach the AI. Typed as said.');
 		} finally {
 			busy = false;
+			place(); // catch up with the box now it may move again
 		}
 	}
 
@@ -126,7 +142,15 @@
 		const el = box;
 		if (!el) return;
 		el.dataset.mic = '';
+		// Batch L-1: some forms open up when you tap into them, so the box grows or moves after
+		// it gets focus. Follow it (the 🎤 used to stay where the box had been, outside it).
+		const follow = new ResizeObserver(() => place());
+		follow.observe(el);
+		follow.observe(document.body);
+		const frame = requestAnimationFrame(() => place());
 		return () => {
+			follow.disconnect();
+			cancelAnimationFrame(frame);
 			delete el.dataset.mic;
 		};
 	});
@@ -164,7 +188,10 @@
 		document.addEventListener('focusout', focusOut);
 		window.addEventListener('scroll', move, true);
 		window.addEventListener('resize', move);
+		// The phone keyboard opening or closing moves what you see without a window resize.
+		window.visualViewport?.addEventListener('resize', move);
 		return () => {
+			window.visualViewport?.removeEventListener('resize', move);
 			document.removeEventListener('focusin', focusIn);
 			document.removeEventListener('focusout', focusOut);
 			window.removeEventListener('scroll', move, true);
@@ -184,7 +211,16 @@
 				class:busy
 				aria-label={listening ? 'Stop and fill in' : busy ? 'Working…' : 'Say it (voice to this box)'}
 				title={listening ? 'Tap to stop' : 'Say it'}
-				onpointerdown={(e) => e.preventDefault()}
+				onpointerdown={(e) => {
+					e.preventDefault();
+					press();
+				}}
+				ontouchend={(e) => {
+					// On a phone, handle the tap here and cancel the click that follows: the box keeps
+					// focus, so the keyboard doesn't close and shift the page under the 🎤.
+					e.preventDefault();
+					toggle();
+				}}
 				onclick={toggle}>{busy ? '…' : listening ? '■' : '🎤'}</button>
 		{/if}
 		{#if listening && heard}

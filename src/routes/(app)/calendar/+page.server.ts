@@ -18,15 +18,17 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const today = await todayFor(db);
+	// Batch L-1: a Week | Month switch (?v=week shows the 7 days around the picked day).
+	const view: 'week' | 'month' = url.searchParams.get('v') === 'week' ? 'week' : 'month';
 	const m = url.searchParams.get('m') ?? '';
-	const month = MONTH.test(m) ? m : today.slice(0, 7);
+	const d = url.searchParams.get('d') ?? '';
+	const month = view === 'week' && DATE.test(d) ? d.slice(0, 7) : MONTH.test(m) ? m : today.slice(0, 7);
 	const first = `${month}-01`;
 	const last = addDays(addMonths(first, 1), -1);
-	// The grid shows whole weeks, Monday to Sunday.
-	const gridFrom = weekStart(first);
-	const gridTo = addDays(weekStart(last), 6);
-	const d = url.searchParams.get('d') ?? '';
 	const picked = DATE.test(d) ? d : today.slice(0, 7) === month ? today : first;
+	// The month grid shows whole weeks, Monday to Sunday; the week view one of them.
+	const gridFrom = view === 'week' ? weekStart(picked) : weekStart(first);
+	const gridTo = view === 'week' ? addDays(gridFrom, 6) : addDays(weekStart(last), 6);
 
 	const track = loadTracker();
 	const [blocks, events, categories, profile, google, tasks, goals, used] = await Promise.all([
@@ -43,6 +45,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		today,
 		month,
+		view,
 		prev: addMonths(first, -1).slice(0, 7),
 		next: addMonths(first, 1).slice(0, 7),
 		gridFrom,

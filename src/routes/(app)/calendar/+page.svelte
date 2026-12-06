@@ -23,7 +23,9 @@
 		for (let d = data.gridFrom; d <= data.gridTo; d = addDays(d, 1)) out.push(d);
 		return out;
 	});
-	const query = $derived(`m=${data.month}&d=${data.picked}&`);
+	const vq = $derived(data.view === 'week' ? 'v=week&' : '');
+	const query = $derived(`${vq}m=${data.month}&d=${data.picked}&`);
+	const weekTitle = $derived(`${shortDate(data.gridFrom)} – ${shortDate(data.gridTo)}`);
 	const act = (name: string) => `?${query}/${name}`;
 	const hm = (t: string | null) => (t ? t.slice(0, 5).replace(/^0/, '').replace(':00', '') : '');
 	const blocksOn = (d: string) => data.blocks.filter((b) => b.day === d);
@@ -56,15 +58,40 @@
 	<div class="head">
 		<h1>Calendar</h1>
 		<nav class="months" aria-label="Month">
-			<a href="?m={data.prev}" aria-label="Previous month">‹</a>
-			<span>{monthName}</span>
-			<a href="?m={data.next}" aria-label="Next month">›</a>
-			<a class="today" href="/calendar">Today</a>
+			{#if data.view === 'week'}
+				<a href="?v=week&d={addDays(data.gridFrom, -7)}" aria-label="Previous week">‹</a>
+				<span>{weekTitle}</span>
+				<a href="?v=week&d={addDays(data.gridFrom, 7)}" aria-label="Next week">›</a>
+				<a class="today" href="/calendar?v=week">Today</a>
+			{:else}
+				<a href="?m={data.prev}" aria-label="Previous month">‹</a>
+				<span>{monthName}</span>
+				<a href="?m={data.next}" aria-label="Next month">›</a>
+				<a class="today" href="/calendar">Today</a>
+			{/if}
+		</nav>
+		<!-- Batch L-1: Week | Month switch. -->
+		<nav class="views" aria-label="View">
+			<a href="?v=week&d={data.picked}" aria-current={data.view === 'week' ? 'page' : undefined}>Week</a>
+			<a href="?m={data.month}&d={data.picked}" aria-current={data.view === 'month' ? 'page' : undefined}>Month</a>
 		</nav>
 	</div>
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} base="?{query}" />
 
+	{#if data.view === 'week'}
+		<ul class="week" aria-label={weekTitle}>
+			{#each days as d (d)}
+				<li>
+					<a href="?v=week&d={d}" class="wday" class:now={d === data.today} class:picked={d === data.picked} aria-current={d === data.picked ? 'date' : undefined}>
+						<span class="wn">{shortDate(d)}</span>
+						{#each barsOn(d) as x (x.key)}<span class="wbar {x.cls}">{x.text}</span>{/each}
+						{#if !barsOn(d).length}<span class="wempty">Nothing on</span>{/if}
+					</a>
+				</li>
+			{/each}
+		</ul>
+	{:else}
 	<div class="grid" role="grid" aria-label={monthName}>
 		{#each WEEKDAYS as w (w.value)}<div class="wd" role="columnheader">{w.short}</div>{/each}
 		{#each days as d (d)}
@@ -83,6 +110,7 @@
 			</a>
 		{/each}
 	</div>
+	{/if}
 
 	<section class="picked-day">
 		<h2>{shortDate(data.picked)}</h2>
@@ -167,6 +195,26 @@
 	.months { display: flex; align-items: center; gap: 0.6rem; font-size: 0.95rem; }
 	.months a { color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 0 0.3rem; }
 	.months a.today { font-size: 0.75rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.2rem 0.5rem; }
+	.views { display: flex; gap: 0; margin-top: 0.4rem; }
+	.views a { font-size: 0.85rem; padding: 0.3rem 0.9rem; border: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+	.views a:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+	.views a:last-child { border-radius: 0 var(--radius) var(--radius) 0; border-left: none; }
+	.views a[aria-current='page'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	.week { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 2px; }
+	.wday { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; padding: 0.45rem 0.5rem; min-height: 2.75rem; border: 1px solid var(--line); background: var(--panel); color: inherit; text-decoration: none; }
+	.wday.now .wn { color: var(--accent-text); font-weight: 700; }
+	.wday.picked { outline: 2px solid var(--accent); outline-offset: -2px; }
+	.wn { flex-basis: 100%; font-size: 0.75rem; font-family: var(--font-mono); text-transform: uppercase; color: var(--muted); }
+	.wbar { font-size: 0.85rem; padding: 0.1rem 0.4rem; border-radius: 2px; max-width: 100%; overflow-wrap: anywhere; }
+	.wbar.work { background: var(--accent); color: var(--on-accent); }
+	.wbar.work.shift { background: var(--hot); color: var(--on-hot); }
+	.wbar.work.done, .wbar.task.done { opacity: 0.5; text-decoration: line-through; }
+	.wbar.event { border-left: 2px solid var(--muted); }
+	.wbar.task { border-left: 2px solid var(--accent); }
+	.wbar.task.planned { border-left-style: dotted; }
+	.wbar.task.repeat { opacity: 0.6; }
+	.wbar.google { border-left: 2px dashed var(--muted); color: var(--muted); }
+	.wempty { font-size: 0.8rem; color: var(--muted); }
 	.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 0.5rem; }
 	.wd { font-size: 0.75rem; color: var(--muted); text-align: center; padding: 0.2rem 0; font-family: var(--font-mono); text-transform: uppercase; }
 	.day {

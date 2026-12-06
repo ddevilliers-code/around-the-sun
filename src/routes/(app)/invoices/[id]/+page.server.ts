@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		inv.loadServices(db, track),
 		todayFor(db)
 	]);
-	if (one.error) return { invoice: null, lines: [], profile, clients, services, today, shifts: null, couldNotLoad: [...track.list, 'invoice'] };
+	if (one.error) return { invoice: null, lines: [], payments: [], profile, clients, services, today, shifts: null, couldNotLoad: [...track.list, 'invoice'] };
 	if (!one.invoice) error(404, 'No such invoice.');
 
 	// "Bill my shifts": the range comes from the little search form (?from=…&to=…).
@@ -25,13 +25,16 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const to = url.searchParams.get('to');
 	let shifts: { from: string; to: string; blocks: inv.BillableBlock[] | null } | null = null;
 	if (one.invoice.status === 'draft' && from && to) shifts = { from, to, blocks: await inv.billableBlocks(db, from, to) };
-	return { invoice: one.invoice, lines: one.lines ?? [], profile, clients, services, today, shifts, couldNotLoad: track.list };
+	const payments = one.invoice.status === 'sent' || one.invoice.status === 'paid' ? await inv.loadPayments(db, one.invoice.id, track) : [];
+	return { invoice: one.invoice, lines: one.lines ?? [], payments, profile, clients, services, today, shifts, couldNotLoad: track.list };
 };
 
 export const actions: Actions = {
 	save: formAction(withPageId(inv.saveDraft)),
 	status: formAction(withPageId(inv.setStatus)),
 	template: formAction(withPageId(inv.saveEmailTemplate)),
+	addPayment: formAction(withPageId(inv.addPayment)),
+	removePayment: formAction(withPageId(inv.removePayment)),
 	billShifts: formAction(withPageId(inv.billShifts)),
 	billAgain: async (event) => {
 		if (!event.locals.user) redirect(303, '/login');

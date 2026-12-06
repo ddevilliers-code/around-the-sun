@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import type { SubmitFunction } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import {
@@ -20,6 +21,8 @@
 		longDate,
 		mailLink,
 		overdueDays,
+		owingCents,
+		payidLine,
 		parseMoney,
 		parseQuantity,
 		quantityLabel,
@@ -66,6 +69,19 @@
 
 	const parsed = $derived(rows.map((r) => ({ quantity: parseQuantity(r.quantity) ?? 0, unit_cents: parseMoney(r.rate) ?? 0 })));
 	const totals = $derived(draft ? invoiceTotals(parsed, gst) : invoiceTotals(data.lines, inv?.gst ?? false));
+	const owing = $derived(owingCents(totals.total, data.payments));
+	// A recorded payment empties its boxes, so a second tap can't record it twice.
+	const paymentForm: SubmitFunction = (input) => {
+		const done = saveForm(input);
+		return async (o) => {
+			if (typeof done === 'function') await done(o);
+			if (o.result.type !== 'success') return;
+			for (const n of ['amount', 'note']) {
+				const el = input.formElement.elements.namedItem(n);
+				if (el instanceof HTMLInputElement) el.value = '';
+			}
+		};
+	};
 
 	/** A saved service becomes a new line (replacing an empty first line). */
 	function addService(s: Service) {
@@ -256,10 +272,43 @@
 			<dl class="totals">
 				{#if inv.gst}<dt>Subtotal</dt><dd>{formatMoney(totals.subtotal)}</dd><dt>GST</dt><dd>{formatMoney(totals.gst)}</dd>{/if}
 				<dt class="big">Total{inv.gst ? ' incl. GST' : ''}</dt><dd class="big">{formatMoney(totals.total)}</dd>
+				{#if data.payments.length}<dt>Paid so far</dt><dd>{formatMoney(totals.total - owing)}</dd><dt class="big">Still owing</dt><dd class="big">{formatMoney(owing)}</dd>{/if}
 			</dl>
 			{#if inv.notes}<p class="small">{inv.notes}</p>{/if}
 			<p class="small">Sent invoices can't be changed, so your records stay honest. If something's wrong, mark it cancelled and start a new one (Bill again copies it).</p>
 		{/if}
+
+			{#if inv.status === 'sent' || inv.status === 'paid'}
+				<!-- Batch L-1: part-payments (a record only: the app never moves money). -->
+				<section class="do">
+					<h2>Payments</h2>
+					{#if data.payments.length}
+						<ul class="view">
+							{#each data.payments as p (p.id)}
+								<li>
+									<span>{longDate(p.paid_on)}{p.note ? ` · ${p.note}` : ''}</span>
+									<span class="amt">{formatMoney(p.amount_cents)}
+										<form method="POST" action="?/removePayment" use:enhance={keepForm} class="inline">
+											<input type="hidden" name="payment" value={p.id} />
+											<button class="quiet" aria-label="Remove payment of {formatMoney(p.amount_cents)}" onclick={confirmIt(`Remove the ${formatMoney(p.amount_cents)} payment from ${longDate(p.paid_on)}?`)}>×</button>
+										</form>
+									</span>
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="small">Paid in parts? Record each amount as it arrives. When they add up to the total, it’s marked paid.</p>
+					{/if}
+					{#if inv.status === 'sent'}
+						<form method="POST" action="?/addPayment" use:enhance={paymentForm} class="paid wrap">
+							<label><span class="label">Amount</span><input name="amount" inputmode="decimal" placeholder={(owing / 100).toFixed(2)} required /></label>
+							<label><span class="label">Arrived on</span><input type="date" name="paid_on" value={data.today} max={data.today} required /></label>
+							<label><span class="label">Note (optional)</span><input name="note" maxlength="120" /></label>
+							<button class="primary">Add payment</button>
+						</form>
+					{/if}
+				</section>
+			{/if}
 
 		<section class="do">
 			<h2>Export and status</h2>
@@ -396,6 +445,8 @@
 	.inline { display: contents; }
 	.paid { display: flex; gap: 0.6rem; align-items: end; }
 	.paid label { margin: 0; }
+	.paid.wrap { flex-wrap: wrap; }
+	.amt .inline { display: inline; margin-left: 0.4rem; }
 	.copies { margin-top: 0.6rem; align-items: center; }
 	.sentq { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; margin-top: 0.6rem; padding: 0.6rem 0.8rem; background: var(--panel); border-radius: var(--radius); }
 	button, .button {

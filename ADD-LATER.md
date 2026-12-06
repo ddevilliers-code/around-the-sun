@@ -209,13 +209,13 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **Q:** A minimum of 12 px everywhere, or a Text size setting (Normal / Large)? OK to darken the orange text in the light looks?
 51. **Automatic checks on GitHub.** The type check and tests run on every push, so a broken push gets flagged before Vercel deploys it.
     - **Q:** Include the database tests? They need the test project's secret key stored in GitHub. Or only the tests that don't need the database?
-52. **"Download my data"** in Settings: your tasks, habits, goals, check-ins and so on, as a file you can open in Excel or Google Sheets. If other people use the app, it also needs "Delete my account".
+52. ✅ *Built in batch L-1 (7 Dec 2026): Settings → Backups → Download my data, one CSV per area. "Delete my account" still later (second gate).* **"Download my data"** in Settings: your tasks, habits, goals, check-ins and so on, as a file you can open in Excel or Google Sheets. If other people use the app, it also needs "Delete my account".
     - **Q:** Want it? One file, or one sheet per area?
 53. **"Recently deleted".** Deleted items are kept forever now (for Undo). Like iPhone Photos: empty them for good after 30 days.
     - **Q:** Want that? How many days?
 54. **Time zone setting.** It's fixed to Adelaide now.
     - **Q:** Do you travel interstate or overseas enough to need it?
-55. **Monthly maintenance checklist.** `CLAUDE.md` asks for a monthly check of costs, connected accounts, backups and updates. Show a short checklist in the weekly review on the first Sunday of each month.
+55. ✅ *Built in batch L-1 (7 Dec 2026): in the first weekly review of each month.* **Monthly maintenance checklist.** `CLAUDE.md` asks for a monthly check of costs, connected accounts, backups and updates. Show a short checklist in the weekly review on the first Sunday of each month.
     - **Q:** Want it?
 
 **Money, bank and business (review §5.1–5.2)**
@@ -280,7 +280,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
 **Ideas from other ADHD and planner apps (review §7)**
 
-64. **ADHD idea pack.** Pick any, or none:
+64. ✅ *Built in batch L-1 (7 Dec 2026): (a) to (f). (g) still needs a security decision.* **ADHD idea pack.** Pick any, or none:
     - **(a)** "Break it down": AI splits a big task into small steps (small cost, inside the cap)
     - **(b)** energy tags (low/high) matched to your check-in energy
     - **(c)** focus mode: one task and its timer, nothing else
@@ -319,7 +319,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - Maybe: pull hours from your work blocks onto an invoice; a PDF made by the app itself (needs a small add-on, your OK first); reminders for overdue invoices.
     - **Q:** Which of these first, when the money batch comes?
 
-73. **Invoices: PayID and part-payments** (Dave, 2 Dec 2026, left out of batch F-1).
+73. ✅ *Built in batch L-1 (7 Dec 2026): PayID line and part-payments. The rest of §5 still later.* **Invoices: PayID and part-payments** (Dave, 2 Dec 2026, left out of batch F-1).
     - **PayID:** an optional PayID field printed on invoices with "Reference: INV-0007". Dave will set up a business PayID first, then ask.
     - **Part-payments:** record several payments against one invoice and show the balance still owing.
     - The rest of `INVOICING-PLAN.md` §5 (send from the app, sharing the PDF directly, pay-now links, "client opened it", reminders, bank matching, quotes / credit notes / recurring) still needs Dave's OK, a vendor decision, or the Gate.
@@ -332,7 +332,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 75. **Food and workouts, next steps** (from batch H-0, 3 Dec 2026). Not built yet:
     - a **sourced starter library** of basic cooking times and temperatures (any meat incl. fish, staple carbs, vegetables), with each figure cited (e.g. the Australian Food Composition Database)
     - **"rich in" micronutrient tags** and a light "lacking" flag (Dave watches B1 and B12): needs sourced figures
-    - **plan next week's meals** from recipes, putting their ingredients on the list
+    - ✅ *(L-1)* **plan next week's meals** from recipes, putting their ingredients on the list
     - **Grow State** for weights and progress, after the Gate
     - **Section wheel:** if two taps feels slow, add a swipe on the button or 2–3 favourites beside it
 
@@ -386,7 +386,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **(e) An automatic test that presses every Save:** go through each screen as Test Alice, press every Save, Add and Accept, reload, and check that the change stuck and that "Saved" showed where you were looking. That stops this slipping back. Checked by hand so far: the meals and Settings → Food likes. The other Settings saves use the same code as Food likes.
     - **Q:** Which device did it fail on (phone or iPad), and what did you see after pressing Save: no change at all, a message, or the old value coming back later?
     - **Q:** For (a): "Saved ✓" on the button, or a note at the bottom of the screen?
-81. **Food: three levels instead of two** (Dave, 4 Dec 2026). The meal slider stays 0–100, with three bands instead of one line at 50:
+81. ✅ *Replaced by Dave's Dev card (7 Dec 2026) and built in batch L-1: four grades, 0–24 Junk food, 25–49 Not healthy, 50–74 Healthy, 75–100 Very healthy; taps 12/37/62/87.* **Food: three levels instead of two** (Dave, 4 Dec 2026). The meal slider stays 0–100, with three bands instead of one line at 50:
     - **under 50: Unhealthy**
     - **50 to 79: Balanced**
     - **80 to 100: Healthy**
@@ -400,5 +400,5 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
 82. ✅ *Built in batch L-0 (6 Dec 2026): `0026` keeps a list of updates run, and the strip names a skipped one.* **The "database is behind" warning can miss a skipped update.** The red strip only checks the latest update number, so if `0022` was never run on the real database (and `0023` was), nothing warns. Fix idea: have the version check notice a skipped update, not just the last number (see 80 c, which also has the read-only query to confirm `0020`–`0022` on the real database).
 83. ✅ *Built in batch L-0 (6 Dec 2026): a wheel only changes after you touch, click or use keys on it; a mouse or trackpad scroll over it moves the page.* **Scroll wheels can move by accident** (bug to confirm). In Settings, scrolling the page over the Work mode or Pay cycle wheel can spin the wheel and change what Save would send. Seen once in testing; not yet confirmed with a real finger scroll on a phone.
-84. **Prescription repeat heads-up.** The "every 47 days, after I tick it" task is built (39, batch I-0). Open question: should it show up a few days before it's due, so there's time to get it filled?
+84. ✅ *Built in batch L-1 (7 Dec 2026): repeating tasks have "Show it on Today early" (0–60 days).* **Prescription repeat heads-up.** The "every 47 days, after I tick it" task is built (39, batch I-0). Open question: should it show up a few days before it's due, so there's time to get it filled?
     - **Q:** Yes or no, and how many days early?

@@ -254,6 +254,11 @@
 				<span class="label">How to pay you (printed on the invoice)</span>
 				<textarea name="pay_details" rows="3" maxlength="600" placeholder="Bank transfer: BSB 000-000, Account 12345678. Please use the invoice number as the reference.">{p.pay_details}</textarea>
 			</label>
+			<!-- Batch L-1: optional PayID, printed with the invoice number as the reference. -->
+			<label class="wide">
+				<span class="label">PayID (optional: your phone, email or ABN registered as a PayID)</span>
+				<input name="payid" value={p.payid ?? ''} maxlength="120" autocomplete="off" />
+			</label>
 
 			<div class="wide logo-row">
 				<div>

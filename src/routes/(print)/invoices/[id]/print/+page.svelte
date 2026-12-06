@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { clientDisplay, formatAbn, formatMoney, invoiceTitle, invoiceTotals, lineCents, longDate, quantityLabel } from '#lib/invoices.ts';
+	import { clientDisplay, formatAbn, formatMoney, invoiceTitle, invoiceTotals, lineCents, longDate, payidLine, quantityLabel } from '#lib/invoices.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -66,8 +66,8 @@
 	</dl>
 
 	{#if i.notes}<p class="pre notes">{i.notes}</p>{/if}
-	{#if b.pay_details}
-		<section class="pay"><div class="lbl">How to pay</div><div class="pre">{b.pay_details}</div></section>
+	{#if b.pay_details || payidLine(b.payid, i.number)}
+		<section class="pay"><div class="lbl">How to pay</div>{#if b.pay_details}<div class="pre">{b.pay_details}</div>{/if}{#if payidLine(b.payid, i.number)}<div>{payidLine(b.payid, i.number)}</div>{/if}</section>
 	{/if}
 </article>
 

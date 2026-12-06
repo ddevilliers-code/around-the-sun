@@ -9,6 +9,8 @@
 	import { shortDate } from '#lib/days.ts';
 	import { duration } from '#lib/load-check.ts';
 	import type { PageProps } from './$types';
+	import { enhance } from '$app/forms';
+	import { keepForm } from '#lib/forms.ts';
 
 	let { data, form }: PageProps = $props();
 </script>
@@ -82,7 +84,20 @@
 	</div>
 
 	<div class="area tasks">
-	<Fold key="today-tasks" title="Also today">
+	<Fold key="today-tasks" title="Also today" note={data.energy ? `// ${data.energy} energy first` : ''}>
+		{#if data.comingUp.length}
+			<!-- Batch L-1: repeats set to "show it early", before they're due. -->
+			<div class="coming">
+				<p class="small">Coming up (shown early so there’s time):</p>
+				<ul>
+					{#each data.comingUp as t (t.id)}
+						<li><span>{t.title}</span> <span class="due">due {shortDate(t.due_date ?? '')}</span>
+							<form method="POST" action="?/today" use:enhance={keepForm}><input type="hidden" name="id" value={t.id} /><button class="plain">Put on today</button></form>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
 		{#if data.todo.length === 0}
 			<p class="small">Nothing else on today. Bump things across from the Dump on the <a href="/plan">Plan</a> screen.</p>
 		{/if}
@@ -136,4 +151,10 @@
 	.timeline li.event { font-weight: 600; border-left: 3px solid var(--muted); padding-left: 0.5rem; }
 	.timeline li.free { color: var(--accent-text); border-left: 3px dashed var(--accent); padding-left: 0.5rem; }
 	.leave-room { margin-top: 2.5rem; text-align: center; }
+	.coming { margin-bottom: 0.5rem; padding: 0.4rem 0.6rem; border-left: 3px solid var(--hot); background: var(--panel); }
+	.coming p { margin: 0 0 0.3rem; }
+	.coming li { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.2rem 0; }
+	.coming .due { font-size: 0.8rem; color: var(--hot-text); }
+	.coming form { display: contents; }
+	.coming button { font: inherit; font-size: 0.85rem; min-height: 32px; padding: 0.3rem 0.7rem; border-radius: var(--radius); border: 1px solid var(--line); background: none; color: var(--text); cursor: pointer; margin-left: auto; }
 </style>

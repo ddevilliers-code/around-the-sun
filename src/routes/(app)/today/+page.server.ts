@@ -14,6 +14,7 @@ import { habitMinutesOn, habitRunsSince, timingHistory } from '#lib/server/timer
 import { DEFAULT_TIME_ZONE } from '#lib/days.ts';
 import { timeline } from '#lib/load-check.ts';
 import { loadTracker } from '#lib/server/load.ts';
+import { energyFirst, energyToday, headsUp } from '#lib/focus-helpers.ts';
 
 function utcWindow(now = Date.now()): [string, string] {
 	const day = (offset: number) => new Date(now + offset * 86_400_000).toISOString().slice(0, 10);
@@ -28,7 +29,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	// window around it and keep only their today (and this week for habits).
 	const [lo, hi] = utcWindow();
 	const track = loadTracker();
-	const [today, categories, nearbyRead, habitsRead, ticks, eventsRead, plansRead, profile, goals, timing, habitRuns] = await Promise.all([
+	const [today, categories, nearbyRead, habitsRead, ticks, eventsRead, plansRead, profile, goals, timing, habitRuns, earlyRead, checkinRead] = await Promise.all([
 		todayFor(db),
 		loadCategories(db, track),
 		db
@@ -45,7 +46,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		db.from('profiles').select('usual_wake, usual_sleep, time_zone').maybeSingle(),
 		linkableGoals(db),
 		timingHistory(db),
-		habitRunsSince(db, `${addDays(lo, -1)}T00:00:00Z`)
+		habitRunsSince(db, `${addDays(lo, -1)}T00:00:00Z`),
+		// Batch L-1: repeats set to show early, and your latest check-in energy.
+		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).gt('show_early_days', 0).gte('due_date', lo).returns<Task[]>(),
+		db.from('checkins').select('day, energy').gte('day', addDays(lo, -1)).order('day', { ascending: false }).limit(1).maybeSingle()
 	]);
 	const [blocks, google] = await Promise.all([loadBlocks(db, today, today, today, track), googleEventsFor(db, today, today)]);
 	// A failed read is noted (shown as "Couldn't load… nothing is lost"), never just empty.
@@ -69,6 +73,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const routines = dueRoutines(habitRows, ticks, today);
 
 	const frog = all.find((t) => t.is_frog) ?? null;
+	// Batch L-1: tasks that match your energy go first (from your latest check-in, if 1–2 or 4–5).
+	const energy = energyToday((checkinRead.data?.energy as number | null | undefined) ?? null);
 	const habitMinutes = habitMinutesOn(habitRuns, today, profile.data?.time_zone ?? DEFAULT_TIME_ZONE);
 	return {
 		today,
@@ -78,7 +84,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		// Light nudge: the goal today's frog works towards, if any.
 		frogGoal: frog?.goal_id ? (goals.find((g) => g.id === frog.goal_id)?.title ?? null) : null,
 		frog: all.find((t) => t.is_frog) ?? null,
-		todo: sortDay(all.filter((t) => !t.is_frog && !t.done_at && !t.block_id)),
+		todo: energyFirst(sortDay(all.filter((t) => !t.is_frog && !t.done_at && !t.block_id)), energy),
+		energy,
+		// Batch L-1 (wish list 84): coming up soon, shown early so there's time.
+		comingUp: track.rows(earlyRead, 'coming up').filter((t) => headsUp(t, today)).sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? '')),
 		blocks,
 		nested: all.filter((t) => t.block_id).map((t) => ({ id: t.id, title: t.title, done_at: t.done_at, block_id: t.block_id as string })),
 		// No frog picked? The day's shift stands in as the frog (spec: a booked shift is the frog).

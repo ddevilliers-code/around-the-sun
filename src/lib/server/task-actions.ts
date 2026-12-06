@@ -5,6 +5,9 @@ import * as plan from './plan.ts';
 import * as work from './work.ts';
 import type { Tracker } from './load.ts';
 import { formAction, formId, type Db } from './form-action.ts';
+import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { breakDown, stepsAsItems } from './ai/break-down.ts';
+import { applySuggestions } from './ai/apply.ts';
 
 const optional = (f: FormData, name: string) => (f.has(name) ? f.get(name) : undefined);
 
@@ -32,9 +35,31 @@ export const taskActions = {
 			repeat_from: optional(f, 'repeat_from'),
 			estimate_minutes: optional(f, 'estimate_minutes'),
 			goal_id: optional(f, 'goal_id'),
-			quantity: optional(f, 'quantity')
+			quantity: optional(f, 'quantity'),
+			energy: optional(f, 'energy'),
+			waiting_on: optional(f, 'waiting_on'),
+			show_early_days: optional(f, 'show_early_days')
 		})
 	),
+	// Batch L-1: Someday, "Still want this?" → Keep, and done waiting.
+	someday: formAction((db, f) => tasks.setSomeday(db, formId(f), f.get('on') !== 'off')),
+	keep: formAction((db, f) => tasks.keepTask(db, formId(f))),
+	stopWaiting: formAction((db, f) => tasks.stopWaiting(db, formId(f))),
+	// Batch L-1: "Break it down". The AI only suggests steps; addSteps adds the ones you ticked.
+	breakDown: async ({ locals, request }: RequestEvent) => {
+		if (!locals.user) redirect(303, '/login');
+		const f = await request.formData();
+		const r = await breakDown(locals.supabase, f.get('title'));
+		if (!r.ok) return fail(r.blocked ? 403 : 400, { message: r.reason, steps: null, stepsFor: formId(f) });
+		return { message: '', steps: r.steps, stepsFor: formId(f), costUsd: r.costUsd };
+	},
+	addSteps: async ({ locals, request }: RequestEvent) => {
+		if (!locals.user) redirect(303, '/login');
+		const items = stepsAsItems((await request.formData()).getAll('step'));
+		if (!items.length) return fail(400, { message: 'Nothing ticked, so nothing added.', steps: null });
+		const added = (await applySuggestions(locals.supabase, items, 'paste')).filter((a) => a.status === 'added').length;
+		return { message: `${added} step${added === 1 ? '' : 's'} added to To sort.`, steps: null };
+	},
 	today: formAction((db, f) => tasks.planToday(db, formId(f))),
 	acceptSuggestion: formAction((db, f) => tasks.acceptSuggestion(db, formId(f))),
 	acceptAll: formAction((db) => tasks.acceptAllSuggestions(db)),

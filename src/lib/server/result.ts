@@ -4,7 +4,7 @@
 // copied into every file.
 
 /** What an Undo button can put back. */
-export type UndoKind = 'delete' | 'tick' | 'event' | 'reach' | 'letgo';
+export type UndoKind = 'delete' | 'tick' | 'event' | 'reach' | 'letgo' | 'someday';
 export type Undo = { kind: UndoKind; id: string };
 
 export type Result = { ok: true; message: string; undo?: Undo; id?: string } | { ok: false; message: string };

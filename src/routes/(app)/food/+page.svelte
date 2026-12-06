@@ -5,7 +5,8 @@
 	import Fold from '#lib/components/Fold.svelte';
 	import RecipeForm from '#lib/components/RecipeForm.svelte';
 	import MealLog from '#lib/components/MealLog.svelte';
-	import { AISLES, MEAL_SLOTS, PANTRY_LEVELS, dislikedIn, groupByAisle, isHealthy, needsBuying, scoreLabel } from '#lib/food.ts';
+	import WaterLog from '#lib/components/WaterLog.svelte';
+	import { AISLES, MEAL_SLOTS, PANTRY_LEVELS, dislikedIn, gradeOf, groupByAisle, needsBuying, planDays, scoreLabel } from '#lib/food.ts';
 	import { addDays } from '#lib/recurrence.ts';
 	import { shortDate } from '#lib/days.ts';
 	import type { PageProps } from './$types';
@@ -17,6 +18,10 @@
 	// ---- meals ----
 	const mealOn = (day: string, slot: string) => data.meals.find((m) => m.day === day && m.slot === slot);
 	const week = $derived(Array.from({ length: 7 }, (_, i) => addDays(data.today, i - 6)));
+
+	// ---- meal plan (batch L-1) ----
+	const planWeek = $derived(planDays(data.today, addDays));
+	const plannedOn = (day: string, slot: string) => data.plan.find((p) => p.day === day && p.slot === slot)?.recipe_id ?? '';
 
 	// ---- shopping list and pantry ----
 	const toBuy = $derived(data.shopping.filter((i) => !i.bought_at));
@@ -36,12 +41,13 @@
 
 	<Fold key="food-meals" title="Meals" note="// today">
 		<MealLog day={data.today} meals={data.meals} />
+		<WaterLog glasses={data.water.glasses} goal={data.water.goal} />
 		<div class="strip" aria-label="The last 7 days">
 			{#each week as d (d)}
 				<div class="day" title={shortDate(d)}>
 					{#each MEAL_SLOTS as s (s.value)}
 						{@const m = mealOn(d, s.value)}
-						<span class="sq" class:good={m && isHealthy(m.score)} class:meh={m && !isHealthy(m.score)} title="{s.label}: {m ? scoreLabel(m.score) : 'not logged'}"></span>
+						<span class="sq {m ? 'g-' + gradeOf(m.score).value : ''}" title="{s.label}: {m ? scoreLabel(m.score) : 'not logged'}"></span>
 					{/each}
 					<span class="dlabel">{shortDate(d).split(' ')[0].replace(',', '')}</span>
 				</div>
@@ -121,6 +127,37 @@
 		{/each}
 	</Fold>
 
+	<!-- Batch L-1: plan the next 7 days from your recipes, then shop for what's missing. -->
+	<Fold key="food-plan" title="Meal plan" open={false} note={data.plan.length ? `// ${data.plan.length} planned` : ''}>
+		{#if !data.recipes.length}
+			<p class="small">Add a recipe or two first (below), then plan your week here.</p>
+		{:else}
+			<form method="POST" action="?/saveMealPlan" use:enhance={keepForm} class="plan">
+				{#each planWeek as d (d)}
+					<fieldset>
+						<legend>{d === data.today ? 'Today' : shortDate(d)}</legend>
+						{#each MEAL_SLOTS as s (s.value)}
+							<label>
+								<span>{s.label}</span>
+								<select name="plan_{d}_{s.value}" aria-label="{shortDate(d)} {s.label.toLowerCase()}">
+									<option value="" selected={!plannedOn(d, s.value)}>–</option>
+									{#each data.recipes as r (r.id)}<option value={r.id} selected={plannedOn(d, s.value) === r.id}>{r.title}</option>{/each}
+								</select>
+							</label>
+						{/each}
+					</fieldset>
+				{/each}
+				<button>Save plan</button>
+			</form>
+			{#if data.plan.length}
+				<form method="POST" action="?/planToList" use:enhance={keepForm}>
+					<button class="quiet">Add ingredients to shopping list</button>
+					<span class="small">Only what isn't on the list or in the pantry already.</span>
+				</form>
+			{/if}
+		{/if}
+	</Fold>
+
 	<Fold key="food-recipes" title="Recipes" note={data.recipes.length ? `// ${data.recipes.length}` : ''}>
 		{#if data.recipes.length}
 			<ul class="recipes">
@@ -186,8 +223,10 @@
 	.strip { display: flex; gap: 0.5rem; margin-top: 0.8rem; }
 	.day { display: grid; gap: 2px; justify-items: center; }
 	.sq { width: 14px; height: 9px; border: 1px solid var(--line); background: var(--panel); }
-	.sq.good { background: var(--accent); border-color: var(--accent); }
-	.sq.meh { background: var(--danger); border-color: var(--danger); }
+	.sq.g-very { background: var(--accent); border-color: var(--accent); }
+	.sq.g-healthy { background: var(--accent-soft); border-color: var(--accent); }
+	.sq.g-unhealthy { background: var(--hot-soft); border-color: var(--hot); }
+	.sq.g-junk { background: var(--danger); border-color: var(--danger); }
 	.dlabel { font-size: 0.75rem; color: var(--muted); }
 
 	.add { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.4rem 0; }
@@ -213,4 +252,10 @@
 	.add-recipe summary { cursor: pointer; font-weight: 600; }
 	.add-recipe form, .draft { margin-top: 0.5rem; display: grid; gap: 0.5rem; }
 	.add-recipe form > .primary { justify-self: start; }
+	.plan { display: grid; gap: 0.5rem; margin-bottom: 0.6rem; }
+	.plan fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.4rem 0.6rem; margin: 0; display: grid; gap: 0.3rem; }
+	.plan legend { font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; color: var(--muted); padding: 0 0.3rem; }
+	.plan label { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--muted); }
+	.plan select { font: inherit; font-size: 0.9rem; padding: 0.3rem 0.4rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); min-width: 0; }
+	@media (min-width: 900px) { .plan { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); } .plan > button { grid-column: 1 / -1; justify-self: start; } }
 </style>

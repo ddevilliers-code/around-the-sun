@@ -28,8 +28,8 @@ describe('Food logic', () => {
 	it('50 is the line between healthy and not', () => {
 		expect(isHealthy(50)).toBe(true);
 		expect(isHealthy(49)).toBe(false);
-		expect(scoreLabel(80)).toBe('Healthy');
-		expect(scoreLabel(10)).toBe('Not so healthy');
+		expect(scoreLabel(80)).toBe('Very healthy');
+		expect(scoreLabel(10)).toBe('Junk food');
 	});
 
 	it('flags dislikes by whole word, ignoring case and a leading "no"', () => {

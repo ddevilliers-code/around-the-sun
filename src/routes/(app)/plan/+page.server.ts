@@ -19,6 +19,7 @@ import { applyEdits, applySuggestions, readEditUndo, readTickedEdits, undoEdits 
 import { suggestEdits } from '#lib/server/ai/task-editor.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { DAY_NAMES } from '#lib/days.ts';
+import { askStillWant, dumpShelf } from '#lib/focus-helpers.ts';
 
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -52,12 +53,16 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const habitRows = track.rows(habitsRead, 'habits');
 	const dayTasks = timing.apply(onDay);
 	// The Dump: same as the Dump screen's ranked list (sorted items not on today or later).
-	const dump = timing.apply(open)
-		.filter((t) => (!t.planned_for || t.planned_for < today) && !needsSorting(t))
-		.sort(compareDump);
+	// Batch L-1: "waiting on someone" and Someday items sit on their own folded shelves.
+	const offDay = timing.apply(open).filter((t) => !t.planned_for || t.planned_for < today);
+	const dump = offDay.filter((t) => !needsSorting(t) && dumpShelf(t) === 'dump').sort(compareDump);
+	const waiting = offDay.filter((t) => dumpShelf(t) === 'waiting').sort((a, b) => a.created_at.localeCompare(b.created_at));
+	const someday = offDay.filter((t) => dumpShelf(t) === 'someday').sort((a, b) => a.title.localeCompare(b.title));
+	// One quiet "Still want this?" at a time, oldest first.
+	const stillWant = dump.filter((t) => askStillWant(t, today)).sort((a, b) => (a.kept_at ?? a.created_at).localeCompare(b.kept_at ?? b.created_at))[0] ?? null;
 	// Unsorted items (To sort) show in the Dump column too, marked "needs sorting".
-	const unsorted = timing.apply(open)
-		.filter((t) => (!t.planned_for || t.planned_for < today) && needsSorting(t))
+	const unsorted = offDay
+		.filter((t) => needsSorting(t) && dumpShelf(t) === 'dump')
 		.sort((a, b) => a.created_at.localeCompare(b.created_at));
 
 	// Load check: unfinished tasks on the day + time allowances of habits due that day.
@@ -100,6 +105,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		doneCount: dayTasks.filter((t) => t.done_at).length,
 		dump,
 		unsorted,
+		waiting,
+		someday,
+		stillWant,
 		habitCount: dueHabits.length,
 		check,
 		couldNotLoad: track.list

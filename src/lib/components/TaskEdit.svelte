@@ -12,6 +12,8 @@
 	import RepeatCustom from './RepeatCustom.svelte';
 	import FoldField from './FoldField.svelte';
 	import { ROUTINES } from '#lib/habit-library.ts';
+	import { ENERGIES } from '#lib/focus-helpers.ts';
+	import BreakDown from './BreakDown.svelte';
 
 	interface Props {
 		task: {
@@ -29,6 +31,9 @@
 			goal_id?: string | null;
 			quantity?: number | null;
 			runs?: { id: string; minutes: number; check: boolean }[];
+			energy?: string | null;
+			waiting_on?: string;
+			show_early_days?: number;
 		};
 		categories: Category[];
 		goals?: { id: string; title: string }[];
@@ -56,7 +61,8 @@
 	let habitHow = $state<'daily' | 'days'>('daily');
 	let routineText = $state('');
 	let allowText = $state('');
-	const habitMade: SubmitFunction = () => async ({ result, update }) => {
+	let breakOpen = $state(false);
+	const closeOnSuccess: SubmitFunction = () => async ({ result, update }) => {
 		await update({ reset: false });
 		if (result.type === 'success') onclose();
 	};
@@ -94,6 +100,18 @@
 		How many (e.g. 10 emails)
 		<input type="number" name="quantity" min="1" max="10000" value={task.quantity ?? ''} placeholder="1" />
 	</label>
+	<!-- Batch L-1: energy tag, and "waiting on someone" (off Today until it's cleared). -->
+	<label>
+		Energy
+		<select name="energy">
+			<option value="" selected={!task.energy}>Not tagged</option>
+			{#each ENERGIES as e (e.value)}<option value={e.value} selected={task.energy === e.value}>{e.label}</option>{/each}
+		</select>
+	</label>
+	<label>
+		Waiting on (name)
+		<input name="waiting_on" maxlength="80" value={task.waiting_on ?? ''} placeholder="Nobody" autocomplete="off" />
+	</label>
 	<div class="wide">
 		<FoldField label="Repeats" summary={repeatText}>
 			<WheelSelect name="repeat_kind" label="Repeats" bind:value={repeatKind} options={TASK_REPEAT_CHOICES} bind:display={repeatText} />
@@ -112,16 +130,32 @@
 			{:else if repeatKind}
 				<p class="hint">Counts from the due date (or today if there isn’t one). Ticking it done makes the next one.</p>
 			{/if}
+			{#if repeatKind}
+				<!-- Batch L-1 (wish list 84): e.g. a script that needs filling before it runs out. -->
+				<label>
+					Show it on Today early (days before it’s due, 0 = on the day)
+					<input type="number" name="show_early_days" min="0" max="60" value={task.show_early_days ?? 0} />
+				</label>
+			{/if}
 		</FoldField>
 	</div>
 	<div class="buttons wide">
 		<button>Save</button>
 		<button type="button" class="plain" onclick={onclose}>Close</button>
 		<button type="button" class="plain habit-btn" aria-expanded={habitOpen} onclick={() => (habitOpen = !habitOpen)}>Make this a habit…</button>
+		<button type="button" class="plain" aria-expanded={breakOpen} onclick={() => (breakOpen = !breakOpen)}>Break it down…</button>
 	</div>
 </form>
+<!-- Batch L-1: Someday (out of the way, Undo brings it back). -->
+<form method="POST" action="?{query}/someday" use:enhance={closeOnSuccess} class="edit tools" class:narrow>
+	<input type="hidden" name="id" value={task.id} />
+	<div class="buttons wide"><button class="plain">Move to Someday</button></div>
+</form>
+{#if breakOpen}
+	<BreakDown id={task.id} title={task.title} {query} {narrow} onclose={() => (breakOpen = false)} />
+{/if}
 {#if habitOpen}
-	<form method="POST" action="?{query}/taskToHabit" use:enhance={habitMade} class="edit habit" class:narrow>
+	<form method="POST" action="?{query}/taskToHabit" use:enhance={closeOnSuccess} class="edit habit" class:narrow>
 		<input type="hidden" name="id" value={task.id} />
 		<p class="hint wide">Turns “{task.title}” into a habit (same name and category). The task leaves the Dump; Undo brings it back.</p>
 		<div class="wide">

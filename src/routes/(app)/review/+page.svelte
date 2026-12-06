@@ -45,6 +45,19 @@
 		<p class="health"><span class="mono">INVOICES</span> <a href="/invoices">{data.overdueInvoices.count} invoice{data.overdueInvoices.count === 1 ? '' : 's'} overdue: {formatMoney(data.overdueInvoices.cents)}</a></p>
 	{/if}
 
+	{#if data.monthly}
+		<!-- Batch L-1: the monthly check (first weekly review of the month). -->
+		<section>
+			<h2>Monthly check</h2>
+			<ul class="monthly">
+				<li>{data.monthly.ai}</li>
+				<li>{data.monthly.backup}</li>
+				<li>{data.monthly.accounts}</li>
+				<li>{data.monthly.updates}</li>
+			</ul>
+		</section>
+	{/if}
+
 	<section>
 		<h2>Balance</h2>
 		<p class="small">Time actually timed and things finished this week, per area of life. Then your gut feel: 1 = neglected, 5 = great.</p>
@@ -182,6 +195,9 @@
 	.dup { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
 	.why { font-size: 0.85rem; color: var(--muted); }
 	.why li { padding: 0.15rem 0; }
+	.monthly { font-size: 0.85rem; border: 1px solid var(--line); background: var(--panel); padding: 0.5rem 0.75rem; }
+	.monthly li { padding: 0.2rem 0 0.2rem 1.1rem; position: relative; }
+	.monthly li::before { content: '☐'; position: absolute; left: 0; color: var(--muted); }
 	.finish { display: grid; gap: 0.6rem; }
 	label { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); }
 	input[type='number'], textarea { font: inherit; font-size: 0.95rem; padding: 0.45rem 0.55rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }

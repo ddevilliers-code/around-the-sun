@@ -13,13 +13,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const db = locals.supabase;
 	const track = loadTracker();
 	const today = await todayFor(db);
-	const [data, b] = await Promise.all([food.loadFood(db, today, track), budget(db)]);
-	return { today, ...data, ai: { on: b.capUsd > 0 && b.readable, percent: b.percent }, couldNotLoad: track.list };
+	const [data, b, water, plan] = await Promise.all([food.loadFood(db, today, track), budget(db), food.loadWater(db, today), food.loadMealPlan(db, today, track)]);
+	return { today, ...data, water, plan, ai: { on: b.capUsd > 0 && b.readable, percent: b.percent }, couldNotLoad: track.list };
 };
 
 export const actions: Actions = {
 	saveMeal: formAction(food.saveMeal),
 	clearMeal: formAction(food.clearMeal),
+	changeWater: formAction(food.changeWater),
 	addShopping: formAction(food.addShopping),
 	setBought: formAction(food.setBought),
 	clearBought: formAction((db) => food.clearBought(db)),
@@ -28,6 +29,8 @@ export const actions: Actions = {
 	setPantryLevel: formAction(food.setPantryLevel),
 	removePantry: formAction(food.removePantry),
 	recipeToList: formAction(food.recipeToList),
+	saveMealPlan: formAction(food.saveMealPlan),
+	planToList: formAction((db) => food.planToList(db)),
 
 	// "Paste a recipe": the AI fills in a draft. Nothing is saved until you press Save.
 	readRecipe: async ({ locals, request }) => {

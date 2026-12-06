@@ -36,6 +36,9 @@
 			/** AI suggestions for dumped items: pre-picked in To sort, never applied without you. */
 			ai_suggestion?: { category_id: string | null; rank: string | null; due_date: string | null; question: string | null; flags: string[] } | null;
 			source?: 'voice' | 'paste' | null;
+			energy?: string | null;
+			waiting_on?: string;
+			show_early_days?: number;
 		};
 		categories: { id: string; name: string }[];
 		/** Where it's shown: changes which icons appear. (To sort uses SortRow.) */
@@ -74,7 +77,15 @@
 	const timerForm = timerSubmit({ before: () => (timerBusy = true), after: () => (timerBusy = false) });
 
 	const hide = instant(() => (gone = true), reset);
-	const markDone = instant(() => (doneNow = true), reset);
+	// The frog's small celebration lasts a moment past the save.
+	let celebrating = $state(false);
+	const markDone = instant(() => {
+		doneNow = true;
+		if (isFrog) {
+			celebrating = true;
+			setTimeout(() => (celebrating = false), 1500);
+		}
+	}, reset);
 	const crown = instant(() => (frogNow = true), reset);
 
 	// Saving an edit: show the new title/category straight away and close the box.
@@ -102,7 +113,8 @@
 </script>
 
 {#if !gone}
-	<li class:done={isDone} class:frog={isFrog}>
+	<!-- Batch L-1: a small glow when the frog is done (none if the phone asks for less motion). -->
+	<li class:done={isDone} class:frog={isFrog} class:celebrate={celebrating}>
 		<!-- The key information on one line; small icons beside it; editing opens underneath. -->
 		<div class="line">
 			<form method="POST" action="?/tick" class="tick" use:enhance={markDone}>
@@ -111,7 +123,7 @@
 			</form>
 			<div class="text">
 				<span class="title">{isFrog ? '🐸 ' : ''}{title}</span>
-				<span class="meta" title="{categoryName} · {rankLabel(task.rank)}{repeats ? ` · repeats ${repeats}` : ''}">{task.estimate?.label ?? (task.estimate_minutes ? `${task.estimate_minutes} min · you set` : '30 min · estimate')}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}{repeats ? ' · ↻' : ''}{task.worked ? ` · worked ${task.worked} min` : ''}</span>
+				<span class="meta" title="{categoryName} · {rankLabel(task.rank)}{repeats ? ` · repeats ${repeats}` : ''}">{task.estimate?.label ?? (task.estimate_minutes ? `${task.estimate_minutes} min · you set` : '30 min · estimate')}{task.due_date ? ` · due ${shortDate(task.due_date)}` : ''}{repeats ? ' · ↻' : ''}{task.worked ? ` · worked ${task.worked} min` : ''}{task.energy ? ` · ${task.energy} energy` : ''}</span>
 			</div>
 			{#if !isDone}
 				<div class="icons">
@@ -123,6 +135,8 @@
 						</form>
 					{/if}
 					{#if place === 'today'}
+						<!-- Batch L-1: focus mode (just this task and its timer). -->
+						<a class="focus" href="/focus/{task.id}" title="Focus on this" aria-label="Focus on: {title}">◎</a>
 						<form method="POST" action={timing ? '/timer?/stop' : '/timer?/start'} use:enhance={timerForm}>
 							<input type="hidden" name="task" value={task.id} />
 							<button class:on={timing} disabled={timerBusy} title={timing ? 'Stop timer' : 'Start timer'} aria-label="{timing ? 'Stop timer' : 'Start timer'}: {title}"><Icon name={timing ? 'stop' : 'timer'} /></button>
@@ -175,5 +189,15 @@
 	@media (min-width: 900px) { .icons button { width: 2.3rem; height: 2.4rem; } }
 	@media (max-width: 600px) { .icons button { width: 2rem; height: 2rem; } }
 	.icons button.emoji { font-size: 1rem; }
+	.icons .focus { display: grid; place-items: center; width: 1.75rem; height: 1.9rem; color: var(--muted); text-decoration: none; font-size: 1.05rem; border-radius: var(--radius); }
+	@media (min-width: 900px) { .icons .focus { width: 2.3rem; height: 2.4rem; } }
+	@media (max-width: 600px) { .icons .focus { width: 2rem; height: 2rem; } }
+	li.celebrate { animation: frog-done 1.4s ease-out; }
+	@keyframes frog-done {
+		0% { box-shadow: 0 0 0 0 var(--accent); }
+		40% { box-shadow: 0 0 18px 4px var(--accent); }
+		100% { box-shadow: 0 0 0 0 transparent; }
+	}
+	@media (prefers-reduced-motion: reduce) { li.celebrate { animation: none; } }
 	.icons button[aria-expanded='true'] { background: var(--line); color: var(--text); }
 </style>

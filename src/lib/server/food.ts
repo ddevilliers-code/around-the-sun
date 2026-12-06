@@ -3,7 +3,7 @@
 // security keeps each person to their own rows (0021_food_workouts.sql). The database
 // also refuses doubles on the shopping list and nutrition without a source.
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isAisle, isMealSlot, isPantryLevel, needsBuying, parseTags, type Aisle } from '../food.ts';
+import { WATER_GOAL_DEFAULT, clampGlasses, isAisle, isMealSlot, isPantryLevel, missingIngredients, needsBuying, parseTags, planDays, type Aisle } from '../food.ts';
 import { addDays } from '../recurrence.ts';
 import { UUID, isIsoDate } from '../checks.ts';
 import { no, ok, type Result } from './result.ts';
@@ -90,6 +90,36 @@ export async function saveMeal(db: SupabaseClient, f: FormData): Promise<Result>
 export async function clearMeal(db: SupabaseClient, f: FormData): Promise<Result> {
 	const { error } = await db.from('meals').delete().eq('day', formText(f, 'day', 10)).eq('slot', formText(f, 'slot', 10));
 	return error ? no('Could not clear that meal.') : ok('Meal cleared.');
+}
+
+// ---- water (batch L-1) --------------------------------------------------------------
+
+export interface Water {
+	glasses: number;
+	goal: number;
+}
+
+/** Today's glasses and your own goal. */
+export async function loadWater(db: SupabaseClient, day: string): Promise<Water> {
+	const [w, p] = await Promise.all([
+		db.from('water_days').select('glasses').eq('day', day).maybeSingle(),
+		db.from('profiles').select('water_goal').maybeSingle()
+	]);
+	return { glasses: Number(w.data?.glasses ?? 0), goal: Number(p.data?.water_goal ?? WATER_GOAL_DEFAULT) };
+}
+
+/** One glass more (step 1) or one less (step -1), for today only. */
+export async function changeWater(db: SupabaseClient, f: FormData): Promise<Result> {
+	const step = Number(f.get('step'));
+	if (step !== 1 && step !== -1) return no('Add or take away one glass.');
+	const day = await todayFor(db);
+	const now = await db.from('water_days').select('glasses').eq('day', day).maybeSingle();
+	if (now.error) return no('Could not save that. Try again.');
+	const glasses = clampGlasses(Number(now.data?.glasses ?? 0) + step);
+	const { error } = now.data
+		? await db.from('water_days').update({ glasses, updated_at: new Date().toISOString() }).eq('day', day)
+		: await db.from('water_days').insert({ day, glasses });
+	return error ? no('Could not save that. Try again.') : ok(`Water: ${glasses} glass${glasses === 1 ? '' : 'es'}.`);
 }
 
 // ---- shopping list ------------------------------------------------------------------
@@ -333,6 +363,64 @@ export async function loadRecipe(db: SupabaseClient, recipeId: string) {
 	};
 }
 
+// ---- meal plan (batch L-1) -------------------------------------------------------------
+
+export interface PlannedMeal {
+	day: string;
+	slot: string;
+	recipe_id: string;
+}
+
+export async function loadMealPlan(db: SupabaseClient, today: string, track: Tracker): Promise<PlannedMeal[]> {
+	const days = planDays(today, addDays);
+	const r = await db.from('meal_plan').select('day, slot, recipe_id').gte('day', days[0]).lte('day', days.at(-1)!);
+	return track.rows(r, 'meal plan') as PlannedMeal[];
+}
+
+/** Saves the whole 7-day plan from one form: plan_<day>_<slot> = a recipe id, or blank. */
+export async function saveMealPlan(db: SupabaseClient, f: FormData): Promise<Result> {
+	const today = await todayFor(db);
+	const days = planDays(today, addDays);
+	const rows: PlannedMeal[] = [];
+	for (const day of days)
+		for (const slot of ['breakfast', 'lunch', 'dinner']) {
+			const v = String(f.get(`plan_${day}_${slot}`) ?? '');
+			if (!v) continue;
+			if (!UUID.test(v) || !isMealSlot(slot)) return no('Pick recipes from the lists.');
+			rows.push({ day, slot, recipe_id: v });
+		}
+	const del = await db.from('meal_plan').delete().gte('day', days[0]).lte('day', days.at(-1)!);
+	if (del.error) return no('Could not save the plan. Try again.');
+	if (rows.length) {
+		const ins = await db.from('meal_plan').insert(rows);
+		if (ins.error) return no('Could not save the plan. Try again.');
+	}
+	return ok(rows.length ? `Meal plan saved: ${rows.length} meal${rows.length === 1 ? '' : 's'} planned.` : 'Meal plan cleared.');
+}
+
+/** The planned recipes' ingredients onto the shopping list, only what you don't already have. */
+export async function planToList(db: SupabaseClient): Promise<Result> {
+	const today = await todayFor(db);
+	const days = planDays(today, addDays);
+	const plan = await db.from('meal_plan').select('recipe_id').gte('day', days[0]).lte('day', days.at(-1)!);
+	if (plan.error) return no('Could not load the plan. Try again.');
+	const ids = [...new Set((plan.data ?? []).map((p) => String(p.recipe_id)))];
+	if (!ids.length) return no('Plan some meals first.');
+	const [ings, open, pantry] = await Promise.all([
+		db.from('recipe_ingredients').select('name, amount, aisle').in('recipe_id', ids).order('position'),
+		db.from('shopping_items').select('name').is('bought_at', null),
+		db.from('pantry_items').select('name, level')
+	]);
+	if (ings.error || open.error || pantry.error) return no('Could not load that. Try again.');
+	const all = (ings.data ?? []) as IngredientInput[];
+	const fresh = missingIngredients(all, (open.data ?? []).map((i) => String(i.name)), (pantry.data ?? []) as { name: string; level: string }[]);
+	if (fresh.length) {
+		const { error } = await db.from('shopping_items').insert(fresh);
+		if (error) return no('Could not add the ingredients. Try again.');
+	}
+	return ok(fresh.length ? `Added ${fresh.length} to the shopping list (you already have the rest).` : 'You already have everything for the plan.');
+}
+
 /** One tap: a recipe's ingredients onto the shopping list. Anything already on it is skipped. */
 export async function recipeToList(db: SupabaseClient, f: FormData): Promise<Result> {
 	const recipeId = formId(f);
@@ -342,14 +430,7 @@ export async function recipeToList(db: SupabaseClient, f: FormData): Promise<Res
 	]);
 	if (ings.error || open.error) return no('Could not load that. Try again.');
 	if (!ings.data?.length) return no('This recipe has no ingredients yet.');
-	const have = new Set((open.data ?? []).map((i) => String(i.name).trim().toLowerCase()));
-	const fresh: IngredientInput[] = [];
-	for (const g of ings.data as IngredientInput[]) {
-		const key = g.name.trim().toLowerCase();
-		if (have.has(key)) continue;
-		have.add(key);
-		fresh.push(g);
-	}
+	const fresh = missingIngredients(ings.data as IngredientInput[], (open.data ?? []).map((i) => String(i.name)), []);
 	if (fresh.length) {
 		const { error } = await db.from('shopping_items').insert(fresh);
 		if (error) return no('Could not add the ingredients. Try again.');

@@ -6,6 +6,7 @@ import { DEFAULT_DAY_END, DEFAULT_TIME_ZONE, shortDate, todayIn } from '../days.
 import { isRank } from '../ranking.ts';
 import { addDays, customOf, isRepeatUnit, isTaskRepeat, nextTaskDate, repeatDates, REPEAT_UNITS, type TaskRepeat } from '../recurrence.ts';
 import { RANKS } from '../ranking.ts';
+import { isEnergy } from '../focus-helpers.ts';
 import { stopIfTiming } from './timers.ts';
 import type { Tracker } from './load.ts';
 import { DATE, UUID } from '../checks.ts';
@@ -39,6 +40,16 @@ export interface Task {
 	day_order: number | null;
 	/** The work block it's tucked into, if any (batch C). */
 	block_id: string | null;
+	/** Batch L-1: low or high energy (empty = not tagged). */
+	energy: 'low' | 'high' | null;
+	/** Batch L-1: who it's waiting on ("" = not waiting). Off Today until cleared. */
+	waiting_on: string;
+	/** Batch L-1: parked in Someday, out of the way. */
+	someday: boolean;
+	/** Batch L-1: a repeat shows on Today this many days before it's due (0 = on the day). */
+	show_early_days: number;
+	/** Batch L-1: when you last answered "Keep" to "Still want this?". */
+	kept_at: string | null;
 }
 
 /** What the AI suggested for a dumped item: shown pre-picked in To sort, never applied without you. */
@@ -52,7 +63,7 @@ export interface AiSuggestion {
 }
 
 export const TASK_COLUMNS =
-	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, repeat_every, repeat_unit, repeat_after_done, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source, day_order, block_id';
+	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, repeat_every, repeat_unit, repeat_after_done, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source, day_order, block_id, energy, waiting_on, someday, show_early_days, kept_at';
 
 export function cleanTitle(raw: unknown): string | null {
 	const t = String(raw ?? '').trim().replace(/\s+/g, ' ');
@@ -100,10 +111,32 @@ export async function updateTask(
 		estimate_minutes?: unknown;
 		goal_id?: unknown;
 		quantity?: unknown;
+		/** Batch L-1. */
+		energy?: unknown;
+		waiting_on?: unknown;
+		show_early_days?: unknown;
 	}
 ): Promise<Result> {
 	if (!UUID.test(id)) return no('Task not found.');
 	const changes: Record<string, string | number | number[] | boolean | null> = {};
+
+	if (fields.energy !== undefined) {
+		const e = String(fields.energy);
+		if (e && !isEnergy(e)) return no('Pick low or high energy.');
+		changes.energy = e || null;
+	}
+	if (fields.waiting_on !== undefined) {
+		const w = String(fields.waiting_on).trim().replace(/\s+/g, ' ').slice(0, 80);
+		changes.waiting_on = w;
+		// Waiting on someone: off Today (and off the frog) until it's cleared.
+		if (w) Object.assign(changes, { planned_for: null, is_frog: false, is_little_frog: false, someday: false });
+	}
+	if (fields.show_early_days !== undefined) {
+		const raw = String(fields.show_early_days).trim();
+		const n = raw ? Number(raw) : 0;
+		if (!Number.isInteger(n) || n < 0 || n > 60) return no('Show it early: 0 to 60 days.');
+		changes.show_early_days = n;
+	}
 
 	if (fields.title !== undefined) {
 		const title = cleanTitle(fields.title);
@@ -307,6 +340,26 @@ export async function takeOffToday(supabase: SupabaseClient, id: string): Promis
 	return r.found ? ok('Taken off today. It’s back in the Dump.') : no('Task not found.');
 }
 
+/** Batch L-1: park an item in Someday (off Today and out of the Dump list), or bring it back. */
+export async function setSomeday(supabase: SupabaseClient, id: string, on: boolean): Promise<Result> {
+	const changes = on ? { someday: true, planned_for: null, block_id: null, is_frog: false, is_little_frog: false } : { someday: false, kept_at: new Date().toISOString() };
+	const r = await setFields(supabase, id, changes, { notDeleted: true, notDone: true });
+	if (!r.found) return no('Task not found.');
+	return on ? ok('Moved to Someday. It’s out of the way until you want it.', { kind: 'someday', id }) : ok('Back in the Dump.');
+}
+
+/** Batch L-1: "Still want this?" → Keep. Asks again after another 60 days. */
+export async function keepTask(supabase: SupabaseClient, id: string): Promise<Result> {
+	const r = await setFields(supabase, id, { kept_at: new Date().toISOString() }, { notDeleted: true, notDone: true });
+	return r.found ? ok('Kept.') : no('Task not found.');
+}
+
+/** Batch L-1: clear "waiting on someone" (it's back in the Dump, ready to plan). */
+export async function stopWaiting(supabase: SupabaseClient, id: string): Promise<Result> {
+	const r = await setFields(supabase, id, { waiting_on: '' }, { notDeleted: true });
+	return r.found ? ok('Not waiting any more. It’s back in the Dump.') : no('Task not found.');
+}
+
 export async function crownFrog(supabase: SupabaseClient, id: string): Promise<Result> {
 	if (!UUID.test(id)) return no('Task not found.');
 	const { error } = await supabase.rpc('crown_frog', { p_task: id });
@@ -356,6 +409,10 @@ export async function undo(supabase: SupabaseClient, kind: string, id: string): 
 			return r.found ? ok('Brought back (another task has the frog crown now).') : no('Could not undo.');
 		}
 		return r.found ? ok('Brought back.') : no('Could not undo.');
+	}
+	if (kind === 'someday') {
+		const r = await setFields(supabase, id, { someday: false }, { notDeleted: true });
+		return r.found ? ok('Back in the Dump.') : no('Could not undo.');
 	}
 	return no('Could not undo.');
 }

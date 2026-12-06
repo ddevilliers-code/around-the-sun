@@ -1,5 +1,7 @@
 <script lang="ts">
 	import MealLog from '#lib/components/MealLog.svelte';
+	import WaterLog from '#lib/components/WaterLog.svelte';
+	import { foodSummary } from '#lib/food.ts';
 	import { enhance } from '$app/forms';
 	import { instant } from '#lib/optimistic.ts';
 	import { saveForm } from '#lib/forms.ts';
@@ -13,6 +15,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	const foodLine = $derived(foodSummary(data.meals.map((m) => m.score), data.water.glasses, data.water.goal));
 	// Which leftover has its full edit box open (it includes "Make this a habit").
 	let editing = $state<string | null>(null);
 
@@ -71,8 +74,11 @@
 	</div>
 	<div class="col">
 	<section>
-		<h2>Meals today</h2>
+		<h2>Food today</h2>
+		<!-- Batch L-1: the food side of the day in one line (meals by grade, and water). -->
+		<p class="small food-line">{foodLine}</p>
 		<MealLog day={data.today} meals={data.meals} />
+		<WaterLog glasses={data.water.glasses} goal={data.water.goal} />
 	</section>
 
 	<section>
