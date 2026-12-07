@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient, anonClient, ensureTestUsers, signInAs, testEnv, TEST_USERS } from './test-supabase.ts';
 import { logRows } from './ai-helpers.ts';
-import { LOCKED_MESSAGE, loginWithLink, pinLocked, pinLogin, pinOff, pinPassword, readPastedLink, setPin } from '../src/lib/server/login.ts';
+import { derivePepper, LOCKED_MESSAGE, loginWithLink, pinLocked, pinLogin, pinOff, pinPassword, readPastedLink, setPin } from '../src/lib/server/login.ts';
 
 const SUPA = 'https://abcdefghijklmnop.supabase.co';
 const APP = 'https://around-the-sun-tau.vercel.app';
@@ -19,6 +19,14 @@ describe('PIN rules (no database)', () => {
 		expect(pinPassword('y'.repeat(40), 'dave@example.com', '1234')).not.toBe(p);
 		expect(pinPassword('x'.repeat(40), 'eve@example.com', '1234')).not.toBe(p);
 		expect(pinPassword('x'.repeat(40), 'dave@example.com', '1235')).not.toBe(p);
+	});
+
+	it('with no PIN secret set, one is made one-way from the backup key (never the key itself)', () => {
+		const key = 'k'.repeat(44);
+		expect(derivePepper(key)).toBe(derivePepper(key));
+		expect(derivePepper(key)).not.toContain(key);
+		expect(derivePepper(key).length).toBeGreaterThanOrEqual(32);
+		expect(derivePepper('j'.repeat(44))).not.toBe(derivePepper(key));
 	});
 
 	it('reads only login links for this app’s own Supabase project or this app', () => {

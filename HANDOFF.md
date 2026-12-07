@@ -146,7 +146,7 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
   - `pin_try(email)` counts a try **before** checking (3, then -1 = locked); `pin_locked(email)`; `pin_clear()` after every good login (link, paste or PIN), own count only. `pin_locks` holds sha256(email), no direct access, not backed up.
   - Paste: `readPastedLink()` accepts only this project's `/auth/v1/verify` link or the app's `/auth/callback`. A `pkce_` link is fetched without following (`redirect: 'manual'`) and the code from its Location is swapped with this device's code-verifier cookie, so it must be pasted into the same app that asked for the link.
   - Settings → Account → Login PIN: set/change (typed twice), turn off (random password). Both logged (`pin_set`, `pin_off`); PIN logins log `login_pin`. Email remembered in an httpOnly cookie on `/login`.
-- **Secret:** `PIN_PEPPER` (Vercel; Production and a different Preview value, both added by Dave). Missing = no PIN box, links only. Locally: `TEST_PIN_PEPPER` in `.env.test` (test only), passed in by `scripts/dev-test.ts`.
+- **Secret (changed 7 Dec, Dave was out: "get rid of the need for the code", proper version = ADD-LATER 85):** no new Vercel setting. `serverPepper()` uses `PIN_PEPPER` if ever set, otherwise HMAC(`BACKUP_ENCRYPTION_KEY`, "around-the-sun login PIN v1"). The backup key is Production-only, so **test versions show no PIN box** (links and paste only); the PIN itself is tested locally. Changing the backup key breaks PINs until set again. Locally: `TEST_PIN_PEPPER` in `.env.test` (test only), passed in by `scripts/dev-test.ts`.
 - **Supabase settings checked (look only, both projects, 7 Dec):** email provider on, "Secure password change" off, no current password needed, minimum length 6. Nothing changed.
 - **Checks:** `tests/pin.test.ts` 13 passed; full suite 560 passed, 1 skipped, 3 failed (the old callback test's stand-in Supabase had no `rpc`; fixed, and that file plus pin re-run: 20 passed), so 563 + 1 skipped in all; build OK; type check 0 errors; click-through at phone and iPad size on the local test copy (set PIN, wrong PIN "2 tries left", right PIN → Today, 3 wrong → locked screen, pasted Supabase link → logged in and unlocked, PIN works again). The real-email `pkce_` path is tested with a stand-in for Supabase only; Dave's own login after ship it is the first real check (fallback: ask for the link in Chrome and tap it there).
 
@@ -246,7 +246,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 ## 2. What to do next, in order
 
-**Now (7 Dec 2026):** batch L-3 (PIN login, paste your login link) is built on `dev/pin` and waits for Dave's `PIN_PEPPER` values in Vercel and "ship it" (`0029` on test only). Batch L-2 is live (`0028` on both projects, 17 Dev board cards marked live, `main` at `7dad7fd`). Ask Dave to set his habit times and tap "Make it a repeating task" on Gym, and how the habit blocks look on his iPhone. Still waiting on Dave: time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
+**Now (7 Dec 2026):** batch L-3 (PIN login, paste your login link) is built on `dev/pin` and waits for Dave's "ship it" (no Vercel step: the PIN secret is made from the backup key) (`0029` on test only). Batch L-2 is live (`0028` on both projects, 17 Dev board cards marked live, `main` at `7dad7fd`). Ask Dave to set his habit times and tap "Make it a repeating task" on Gym, and how the habit blocks look on his iPhone. Still waiting on Dave: time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
@@ -593,7 +593,7 @@ All of this comes from `CLAUDE.md`. This is how it has actually worked.
 | `BACKUP_ENCRYPTION_KEY` | Vercel (+ `.env.test` for restores) | 32 random bytes, base64. **Without it, backups can't be opened.** |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Vercel | Cloudflare R2. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` | Vercel (after the Gate) | Missing = the Google button says it isn't set up. |
-| `PIN_PEPPER` | Vercel (Production, and a different value for Preview) | Batch L-3: mixes the 4-digit PIN into the Supabase password. Missing = PIN login off. Changing it breaks every PIN until set again. Locally `TEST_PIN_PEPPER` in `.env.test` (test only). |
+| `PIN_PEPPER` | Not set (optional; ADD-LATER 85) | Batch L-3: mixes the 4-digit PIN into the Supabase password. Missing = made from `BACKUP_ENCRYPTION_KEY`; neither = PIN login off. Changing it breaks every PIN until set again. Locally `TEST_PIN_PEPPER` in `.env.test` (test only). |
 | `RUN_LIVE_AI=1` | your shell, one-off | Switches on the optional real-AI test (costs well under 1 US cent; ask Dave first). |
 
 - **Local files:** the local `.env` holds the real project's two public values plus `ANTHROPIC_API_KEY`. `.env.test` holds the three `TEST_SUPABASE_*` values.

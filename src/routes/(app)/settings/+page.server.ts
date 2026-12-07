@@ -17,7 +17,7 @@ import { habitTimesOf } from '#lib/load-check.ts';
 import { DAY_END_CHOICES, dayEndLabel, DEFAULT_DAY_END } from '#lib/days.ts';
 import { deleteIdea, loadIdeas } from '#lib/server/app-ideas.ts';
 import { formAction, formId } from '#lib/server/form-action.ts';
-import { pinOff, setPin } from '#lib/server/login.ts';
+import { pinOff, serverPepper, setPin } from '#lib/server/login.ts';
 
 const WORK_MODES = ['employee', 'self_employed', 'hybrid'] as const;
 const PAY_CYCLES = ['weekly', 'fortnightly', 'monthly'] as const;
@@ -87,7 +87,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		// Batch L-2: when the morning / midday / night habit blocks start (empty = no set time).
 		habitTimes: habitTimesOf(profile.data),
 		// Batch L-3: login PIN (only offered when the server has its PIN secret).
-		pin: { on: !!(await import('$app/env/private')).PIN_PEPPER, setAt: (profile.data?.pin_set_at as string | null) ?? null },
+		pin: { on: !!(await serverPepper()), setAt: (profile.data?.pin_set_at as string | null) ?? null },
 		usualWake: info.usualWake,
 		usualSleep: info.usualSleep,
 		// If the switch can't be read, show it as paused (agents treat it that way too).
@@ -121,7 +121,7 @@ export const actions: Actions = {
 	// Batch J-0: remove one saved app idea.
 	deleteIdea: formAction((db, f) => deleteIdea(db, formId(f))),
 	// Batch L-3: set, change or turn off the login PIN (your own press, logged in).
-	setPin: formAction(async (db, f) => setPin(db, (await import('$app/env/private')).PIN_PEPPER, f.get('pin'), f.get('again'))),
+	setPin: formAction(async (db, f) => setPin(db, await serverPepper(), f.get('pin'), f.get('again'))),
 	pinOff: formAction((db) => pinOff(db)),
 
 	// ---- Google Calendar (batch C part 2) ----

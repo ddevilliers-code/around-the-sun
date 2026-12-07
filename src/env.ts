@@ -44,9 +44,9 @@ export const variables = defineEnvVars({
 		schema: (value) => (value ? value : undefined)
 	},
 	// Batch L-3: mixes a 4-digit PIN into a long password, so PINs can only be tried through
-	// the app (3 tries, then locked). Missing = no PIN box; email links work as before.
+	// the app (3 tries, then locked). Optional: missing = made from the backup key (login.ts).
 	PIN_PEPPER: {
-		description: 'Secret for PIN logins: 32 random bytes (secret, server only). Missing = PIN login off.',
+		description: 'Optional secret for PIN logins (server only). Missing = made from BACKUP_ENCRYPTION_KEY; neither = PIN login off.',
 		schema: (value) => (value && value.length >= 32 ? value : undefined)
 	},
 	TOKEN_ENCRYPTION_KEY: {

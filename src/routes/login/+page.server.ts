@@ -1,9 +1,7 @@
 import { fail, redirect, type Cookies } from '@sveltejs/kit';
 import { PUBLIC_SUPABASE_URL } from '$app/env/public';
 import type { Actions, PageServerLoad } from './$types';
-import { cleanEmail, loginWithLink, pinLocked, pinLogin, readPastedLink } from '#lib/server/login.ts';
-
-const pepper = async () => (await import('$app/env/private')).PIN_PEPPER;
+import { cleanEmail, loginWithLink, pinLocked, pinLogin, readPastedLink, serverPepper as pepper } from '#lib/server/login.ts';
 
 // Batch L-3: the email is remembered on this device so the PIN is all you type.
 const EMAIL_COOKIE = 'login_email';

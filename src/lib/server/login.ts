@@ -25,6 +25,23 @@ export const LOCKED_MESSAGE = 'Your PIN is locked after 3 wrong tries. Log in wi
 
 export const cleanEmail = (v: unknown) => String(v ?? '').trim().toLowerCase();
 
+/**
+ * The PIN secret (Dave, 7 Dec 2026: "get rid of the need for the code"; a separate secret is
+ * ADD-LATER). PIN_PEPPER if one is set; otherwise made one-way from the backup key the live
+ * app already has (HMAC, labelled "PIN", so the backup key itself is never used or shown).
+ * Neither set (test versions) = no PIN login, email links only.
+ */
+export function derivePepper(backupKey: string): string {
+	return createHmac('sha256', backupKey).update('around-the-sun login PIN v1').digest('base64url');
+}
+
+export async function serverPepper(): Promise<string | undefined> {
+	const { PIN_PEPPER } = await import('$app/env/private');
+	if (PIN_PEPPER) return PIN_PEPPER;
+	const backupKey = process.env.BACKUP_ENCRYPTION_KEY;
+	return backupKey && backupKey.length >= 32 ? derivePepper(backupKey) : undefined;
+}
+
 /** The long password a PIN stands for. "Aa1!" meets any Supabase password rule. */
 export function pinPassword(pepper: string, email: string, pin: string): string {
 	return `Aa1!${createHmac('sha256', pepper).update(`${cleanEmail(email)}\n${pin}`).digest('base64url')}`;
