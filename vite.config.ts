@@ -39,6 +39,12 @@ export default defineConfig({
 			version: { pollInterval: 10 * 60_000 }
 		})
 	],
+	build: {
+		// Fonts always ship as their own files. Small ones (e.g. a 3.6 KB Vietnamese subset) were
+		// tucked into the CSS as data: addresses, which the security policy (font-src 'self')
+		// rightly blocks, so the browser logged errors and fell back to a slower .woff copy.
+		assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined)
+	},
 	test: {
 		expect: { requireAssertions: true },
 		projects: [

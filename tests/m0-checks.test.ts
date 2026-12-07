@@ -43,3 +43,14 @@ describe('GitHub checks', () => {
 		}
 	});
 });
+
+describe('Fonts and the security policy', () => {
+	const cfg = readFileSync('vite.config.ts', 'utf8');
+	it('fonts are never tucked into the CSS as data: (the policy only allows font files)', () => {
+		expect(cfg).toMatch(/'font-src': \['self'\]/);
+		expect(cfg).toMatch(/assetsInlineLimit: \(file\) => \(\/\\.\(woff2\?\|ttf\|otf\)\$\/\.test\(file\) \? false : undefined\)/);
+		const rule = (file: string) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined);
+		expect(rule('chakra-petch-vietnamese-400-normal.woff2')).toBe(false);
+		expect(rule('icon.svg')).toBeUndefined();
+	});
+});
