@@ -30,6 +30,10 @@ export function testEnv() {
 	if (app.PUBLIC_SUPABASE_URL && app.PUBLIC_SUPABASE_URL === url) {
 		throw new Error('Refusing to run: .env.test points at the REAL project. Use around-the-sun-test.');
 	}
+	// Batch M-0: on GitHub there is no .env to compare with, so also refuse the real project by
+	// its address, and insist on the test project's address there.
+	if (url.includes('aecdagwibuzczratkotf')) throw new Error('Refusing to run: that is the REAL project.');
+	if (test.CI && !url.includes('tamiwjcadugggtfjdapg')) throw new Error('Refusing to run on GitHub: not the TEST project.');
 	// Batch L-3: a TEST-ONLY pepper for PIN logins (made locally; the real one lives only in Vercel).
 	const pinPepper = test.TEST_PIN_PEPPER ?? '';
 	return { url, publishable, secret, pinPepper };
