@@ -38,6 +38,13 @@ describe('PIN rules (no database)', () => {
 		});
 		expect(readPastedLink(`${APP}/auth/callback?code=abcdefgh12345`, SUPA, APP)).toEqual({ kind: 'code', code: 'abcdefgh12345' });
 		expect(readPastedLink(`${APP}/auth/callback?token_hash=abcdefgh12345&type=email`, SUPA, APP)).toEqual({ kind: 'hash', tokenHash: 'abcdefgh12345', type: 'email' });
+		// Wrapped by an email app's link-checker: the login link inside is found.
+		const inner = `${SUPA}/auth/v1/verify?token=pkce_abc123def456&type=magiclink&redirect_to=${APP}/auth/callback`;
+		expect(readPastedLink(`https://www.google.com/url?q=${encodeURIComponent(inner)}&sa=D&source=gmail&ust=1&usg=AOv`, SUPA, APP)).toEqual({
+			kind: 'verify',
+			url: `${SUPA}/auth/v1/verify?token=pkce_abc123def456&type=magiclink`
+		});
+		expect(readPastedLink(`https://www.google.com/url?q=${encodeURIComponent('https://evil.example/auth/v1/verify?token=abc123def456&type=magiclink')}`, SUPA, APP)).toBeNull();
 		// Refused: another site, another path, a bad type, a broken token, no link at all.
 		expect(readPastedLink('https://evil.example/auth/v1/verify?token=abc123def456&type=magiclink', SUPA, APP)).toBeNull();
 		expect(readPastedLink(`${SUPA}/rest/v1/tasks?token=abc123def456&type=magiclink`, SUPA, APP)).toBeNull();

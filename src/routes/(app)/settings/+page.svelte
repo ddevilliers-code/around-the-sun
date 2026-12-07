@@ -295,11 +295,10 @@
 		{/if}
 	</Fold>
 
-	<Fold key="settings-account" open={false} title="Account">
-		<p class="small">Logged in as {data.email}. Passkeys (Face ID / fingerprint) come in a later section; the email link stays as a backup.</p>
-		{#if data.pin.on}
-			<!-- Batch L-3: a 4-digit login PIN. 3 wrong tries lock it until you log in with an email link. -->
-			<h3 class="pin-head">Login PIN</h3>
+	{#if data.pin.on}
+		<!-- Batch L-3: a 4-digit login PIN. 3 wrong tries lock it until you log in with an email link.
+		     Its own section (Dave, 7 Dec 2026), open until a PIN is set. -->
+		<Fold key="settings-pin" open={!data.pin.setAt} title="Login PIN">
 			<p class="small">
 				{data.pin.setAt ? `PIN set on ${new Date(data.pin.setAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}.` : 'No PIN yet: you log in with an email link.'}
 				Log in with your email and 4 digits. 3 wrong tries lock it until you log in with an email link.
@@ -314,7 +313,11 @@
 					<button class="plain" onclick={(e) => { if (!confirm('Turn the PIN off? You’ll log in with an email link instead.')) e.preventDefault(); }}>Turn PIN off</button>
 				</form>
 			{/if}
-		{/if}
+		</Fold>
+	{/if}
+
+	<Fold key="settings-account" open={false} title="Account">
+		<p class="small">Logged in as {data.email}. Passkeys (Face ID / fingerprint) come in a later section; the email link stays as a backup.</p>
 		<p class="small"><a href="/safety">Safety: activity log and actions waiting for your OK →</a></p>
 		{#if askLogOut}
 			<div class="ask-out log-out" role="group" aria-label="Log out">
@@ -350,7 +353,6 @@
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
 	section { margin-top: 1.5rem; }
 	h2 { margin: 0 0 0.5rem; }
-	.pin-head { margin: 1rem 0 0.25rem; font-size: 1rem; }
 	input.pin { width: 5.5rem; letter-spacing: 0.4em; }
 	.panel { background: var(--panel); border: 1px solid var(--line); padding: 0.75rem 1rem; }
 	.switch.paused { border-color: var(--hot); }

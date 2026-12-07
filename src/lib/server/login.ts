@@ -127,11 +127,34 @@ export type PastedLink =
  * this app's own /auth/callback link. Anything else (another site, a broken link) is null.
  */
 export function readPastedLink(text: unknown, supabaseUrl: string, appOrigin: string): PastedLink | null {
-	const found = String(text ?? '').slice(0, 4000).match(/https:\/\/[^\s<>"']+|http:\/\/localhost[^\s<>"']+/);
-	if (!found) return null;
+	// Every link in the text, and links wrapped inside others (an email app's
+	// "google.com/url?q=https%3A%2F%2F…" link-checker), tried in turn.
+	const raw = String(text ?? '').slice(0, 4000).replace(/&amp;/g, '&');
+	let unwrapped = '';
+	try {
+		unwrapped = decodeURIComponent(raw);
+	} catch {
+		/* not encoded */
+	}
+	// A link starting at every "https://", so one inside another is found too.
+	const starts = (s: string) => [...s.matchAll(/(?=https:\/\/|http:\/\/localhost)/g)].map((m) => s.slice(m.index).match(/^[^\s<>"']+/)?.[0] ?? '');
+	const tried = new Set<string>();
+	for (const candidate of [...starts(raw), ...starts(unwrapped)]) {
+		// A wrapped link's own end: stop at the wrapper's next parameter.
+		for (const link of [candidate, candidate.split(/&(?:sa|source|ust|usg|data)=/)[0]]) {
+			if (tried.has(link)) continue;
+			tried.add(link);
+			const read = readOneLink(link, supabaseUrl, appOrigin);
+			if (read) return read;
+		}
+	}
+	return null;
+}
+
+function readOneLink(link: string, supabaseUrl: string, appOrigin: string): PastedLink | null {
 	let u: URL;
 	try {
-		u = new URL(found[0].replace(/&amp;/g, '&'));
+		u = new URL(link);
 	} catch {
 		return null;
 	}
