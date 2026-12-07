@@ -124,8 +124,9 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 
 ### Batch L-2: habits in the day, voice changes tasks, business extras, Recently deleted (7 Dec 2026)
 
-- **BUILT, waiting for "ship it".** Plan approved by Dave 7 Dec (his picks: voice changes tasks, business extras; not registered for GST; Recently deleted 90 days; mark built Dev board cards done after ship it). Then Dave's voice note (approved as plan §1b): habits sit in the day as morning / midday / night blocks at set times; the workout becomes a repeating task, not a habit; **no workout log** (Grow State, later Henry's Grow State PT, does the details; a workout builder from the Grow State CSV template is "maybe later", ADD-LATER 62).
-- Branch `dev/l2` (made from `dev/big-catch-up`; test version `around-the-418asr6lg-de-villiers-digital.vercel.app`, checked as Test Alice). `0028_l2.sql` run on **TEST only**; real waits for "ship it". Dev board SQL for after ship it: 17 cards (L-0 ×7, L-1 ×8, L-2 ×2), kept in the chat's scratchpad and quoted in the report.
+- **LIVE, 7 Dec 2026.** Dave sent "Ship it"; Claude ran `0028` on the **real** project (editor text matched the fingerprint `01761e7c…`; "Success"), then checked: `app_db_version()` = 28, `db_updates` lists 18–28 (nothing skipped), both delete rules and all 5 new columns exist. Ran the Dev board update (17 cards found as "new" first; now L-0 ×7, L-1 ×8, L-2 ×2 live). Fast-forwarded `main` to `7dad7fd` and pushed it; the live app changed version about 30 s later, `/login` and `/offline.html` answer 200. **Ask Dave:** set his habit times (Settings → Awake hours) and tap "Make it a repeating task" on Gym; whether the habit blocks look right on his iPhone.
+- Plan approved by Dave 7 Dec (his picks: voice changes tasks, business extras; not registered for GST; Recently deleted 90 days; mark built Dev board cards done after ship it). Then Dave's voice note (approved as plan §1b): habits sit in the day as morning / midday / night blocks at set times; the workout becomes a repeating task, not a habit; **no workout log** (Grow State, later Henry's Grow State PT, does the details; a workout builder from the Grow State CSV template is "maybe later", ADD-LATER 62).
+- Branch `dev/l2` (made from `dev/big-catch-up`; test version `around-the-418asr6lg-de-villiers-digital.vercel.app`, checked as Test Alice). `0028_l2.sql` run on **both** projects (real 7 Dec, after "ship it"). Dev board SQL for after ship it: 17 cards (L-0 ×7, L-1 ×8, L-2 ×2), kept in the chat's scratchpad and quoted in the report.
 - **What's in it:**
   1. **Habit blocks:** Settings → Awake hours has three start times (defaults 07:00, 12:30, 20:30: Claude's guess, Dave changes them). Plan and Today show "Morning habits 07:00–07:45: names" as a fixed block; its length is the due habits' set times added up; it comes out of free time like a work block. A routine with no start time counts as planned time instead. Plan's load box names the blocks. Code: `habitBlocks()` / `habitTimesOf()` in `load-check.ts`. This replaced the plan's first idea (a "Gym 2 h" list in the load box).
   2. **"Make it a repeating task"** on each habit (Habits → Edit; Dave's tap): `habits.taskFromHabit()` makes a repeating task (same name, area, days, time; rank Important; first due the next matching day) and switches the habit off (history kept). Dave taps it on Gym himself; Claude doesn't change his real habits.
@@ -232,7 +233,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 ## 2. What to do next, in order
 
-**Now (7 Dec 2026):** batch L-2 is built on `dev/l2` and waits for Dave's "ship it" (`0028` on test only; then real, the 17 Dev board cards, push `main`). After it goes live: ask Dave to set his habit times and tap "Make it a repeating task" on Gym. L-1 is live (`0027` on both, `main` at `951b927`). Still waiting on Dave: time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
+**Now (7 Dec 2026):** batch L-2 is live (`0028` on both projects, 17 Dev board cards marked live, `main` at `7dad7fd`). Ask Dave to set his habit times and tap "Make it a repeating task" on Gym, and how the habit blocks look on his iPhone. Still waiting on Dave: time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
@@ -799,7 +800,7 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 | 0023_app_ideas | `app_ideas` (row-level security, 1–500 characters, insert text/screen only); `app_db_version()` → 23 (batch J-0). Run on **test** and **real** 3 Dec 2026 |
 | 0026_db_updates | `db_updates` (the list of updates run; logged-in users read only), filled for 18–25 by checking what each made; `app_db_version()` → 26 (batch L-0). Run on **test** and **real** 6 Dec 2026 |
 | 0027_big_catch_up | Batch L-1 columns and tables (energy, waiting on, Someday, water, meal plan, invoice payments, PayID); version 27. Run on **test** and **real** 7 Dec 2026 |
-| 0028_l2 | Set-aside %, habit block times, `purged_on`, the 90-day delete policies on tasks and events; version 28 (batch L-2). Run on **test** 7 Dec 2026; real after "ship it" |
+| 0028_l2 | Set-aside %, habit block times, `purged_on`, the 90-day delete policies on tasks and events; version 28 (batch L-2). Run on **test** and **real** 7 Dec 2026 |
 
 ### 9.3 Rules for a new migration
 
@@ -1081,7 +1082,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 6 Dec | **Batch K-1: a cleaner Dev board** (plan approved by Dave, with his changes): headings in four sections, Build on each card, tick-and-batch ("Build these together"), "Saved ✓" by the button, cards keep their place, the whole history in Done. Migration `0025`. Clean-up pass 6. Live 6 Dec after Dave's "ship it" (`af7b707`; `0025` and the 27 history cards run on real). |
 | 6 Dec | **Batch L-0: fix what you use every day** (Claude picked, plan approved by Dave): "Saved ✓" beside Save, the 🎤 inside its box, the skipped-update check (`0026`), wheels only move on purpose, Settings and weekly review tidy, 12 px text, error boundaries, an offline page. Clean-up pass 7. Live 6 Dec after Dave's "ship it" (`4099347`; `0026` run on real). |
 | 7 Dec | **Batch L-1: the big catch-up** (Dave: "as big as you possibly can"; plan approved): no jump to the top, 🎤 follows its box, four meal grades, water, energy tags, focus mode, waiting on, Someday and "still want this?", frog glow, Break it down, show repeats early, monthly check, download my data, calendar week, part-payments and PayID, meal plan. `0027` on both projects; live 7 Dec (`main` at `951b927`). |
-| 7 Dec | **Batch L-2** (plan approved, then Dave's voice note): habit blocks at set times, habit → repeating task (no workout log: Grow State does that), Ask changes tasks, set-aside % and who owes me, Recently deleted (90 days, removal after a checked backup). `0028` on test. Clean-up pass 9. Built on `dev/l2`, waiting for "ship it". |
+| 7 Dec | **Batch L-2** (plan approved, then Dave's voice note): habit blocks at set times, habit → repeating task (no workout log: Grow State does that), Ask changes tasks, set-aside % and who owes me, Recently deleted (90 days, removal after a checked backup). Clean-up pass 9. `0028` on both projects and 17 Dev board cards marked live; live 7 Dec after Dave's "ship it" (`main` at `7dad7fd`). |
 
 ---
 
