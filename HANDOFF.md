@@ -139,7 +139,8 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 
 ### Batch L-3: PIN login and "paste your login link" (7 Dec 2026)
 
-- **BUILT, waiting for "ship it".** After L-2 went live Dave was logged out of the installed iPhone app: tapping the emailed link opens Chrome, and because the app asks for links with a one-time PKCE code, a link only works in the browser/app that asked for it. Dave: "a 4-digit PIN, and if it's typed wrong 3 times, a paste-login-link." Plan approved 7 Dec (security trade-off spelled out: 3 in 10,000 per lock; anyone with the email can lock it).
+- **LIVE 7 Dec 2026** (Dave's "Ship it"): `0029` run on **real** (fingerprint `bcceff5f…70a54c3` matched; version 29, updates 18–29, `pin_locks` + 3 functions + `pin_set_at` checked), `main` at `cd352f5`, live `/login` shows the PIN box and the paste box (so the backup-key pepper works). Dave's first login is the real test of pasting an emailed `pkce_` link.
+- After L-2 went live Dave was logged out of the installed iPhone app: tapping the emailed link opens Chrome, and because the app asks for links with a one-time PKCE code, a link only works in the browser/app that asked for it. Dave: "a 4-digit PIN, and if it's typed wrong 3 times, a paste-login-link." Plan approved 7 Dec (security trade-off spelled out: 3 in 10,000 per lock; anyone with the email can lock it).
 - Branch `dev/pin` (from `dev/l2`; test version `around-the-1fq24aoi0-de-villiers-digital.vercel.app`, link login and the no-pepper login screen checked as Test Alice). `0029_pin.sql` run on **TEST only** (plus its `service_role` grant line).
 - **How it works:** `src/lib/server/login.ts`.
   - `pinPassword()` = "Aa1!" + HMAC-SHA256(`PIN_PEPPER`, email + PIN), used as the Supabase password (`signInWithPassword`). No admin key in the app.
@@ -246,7 +247,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 ## 2. What to do next, in order
 
-**Now (7 Dec 2026):** batch L-3 (PIN login, paste your login link) is built on `dev/pin` and waits for Dave's "ship it" (no Vercel step: the PIN secret is made from the backup key) (`0029` on test only). Batch L-2 is live (`0028` on both projects, 17 Dev board cards marked live, `main` at `7dad7fd`). Ask Dave to set his habit times and tap "Make it a repeating task" on Gym, and how the habit blocks look on his iPhone. Still waiting on Dave: time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
+**Now (7 Dec 2026):** batch L-3 (PIN login, paste your login link) is **live** (`0029` on both projects, `main` at `cd352f5`). Ask Dave whether pasting the emailed link logged him in to the home-screen app, and whether he set his PIN (Settings → Account). Batch L-2 is live too (`0028` on both projects, 17 Dev board cards marked live). Ask Dave to set his habit times and tap "Make it a repeating task" on Gym, and how the habit blocks look on his iPhone. Still waiting on Dave: time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
@@ -815,7 +816,7 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 | 0026_db_updates | `db_updates` (the list of updates run; logged-in users read only), filled for 18–25 by checking what each made; `app_db_version()` → 26 (batch L-0). Run on **test** and **real** 6 Dec 2026 |
 | 0027_big_catch_up | Batch L-1 columns and tables (energy, waiting on, Someday, water, meal plan, invoice payments, PayID); version 27. Run on **test** and **real** 7 Dec 2026 |
 | 0028_l2 | Set-aside %, habit block times, `purged_on`, the 90-day delete policies on tasks and events; version 28 (batch L-2). Run on **test** and **real** 7 Dec 2026 |
-| 0029_pin | `pin_locks` (sha256 of email, try count; no direct access), `pin_try` / `pin_locked` / `pin_clear`, `profiles.pin_set_at`; version 29 (batch L-3). Run on **test** 7 Dec 2026 |
+| 0029_pin | `pin_locks` (sha256 of email, try count; no direct access), `pin_try` / `pin_locked` / `pin_clear`, `profiles.pin_set_at`; version 29 (batch L-3). Run on **test** and **real** 7 Dec 2026 |
 
 ### 9.3 Rules for a new migration
 
@@ -1098,7 +1099,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 6 Dec | **Batch L-0: fix what you use every day** (Claude picked, plan approved by Dave): "Saved ✓" beside Save, the 🎤 inside its box, the skipped-update check (`0026`), wheels only move on purpose, Settings and weekly review tidy, 12 px text, error boundaries, an offline page. Clean-up pass 7. Live 6 Dec after Dave's "ship it" (`4099347`; `0026` run on real). |
 | 7 Dec | **Batch L-1: the big catch-up** (Dave: "as big as you possibly can"; plan approved): no jump to the top, 🎤 follows its box, four meal grades, water, energy tags, focus mode, waiting on, Someday and "still want this?", frog glow, Break it down, show repeats early, monthly check, download my data, calendar week, part-payments and PayID, meal plan. `0027` on both projects; live 7 Dec (`main` at `951b927`). |
 | 7 Dec | **Batch L-2** (plan approved, then Dave's voice note): habit blocks at set times, habit → repeating task (no workout log: Grow State does that), Ask changes tasks, set-aside % and who owes me, Recently deleted (90 days, removal after a checked backup). Clean-up pass 9. `0028` on both projects and 17 Dev board cards marked live; live 7 Dec after Dave's "ship it" (`main` at `7dad7fd`). |
-| 7 Dec | **Batch L-3: PIN login** (Dave was logged out of the iPhone app; plan approved): 4-digit PIN (peppered into a Supabase password), 3 tries then locked until a link login, "paste your login link" for the installed app, Login PIN in Settings. `0029` on test. Clean-up pass 10. Built on `dev/pin`, waiting for "ship it". |
+| 7 Dec | **Batch L-3: PIN login** (Dave was logged out of the iPhone app; plan approved): 4-digit PIN (peppered into a Supabase password), 3 tries then locked until a link login, "paste your login link" for the installed app, Login PIN in Settings. `0029` on test. Clean-up pass 10. Built on `dev/pin`; **live** after Dave's "Ship it" (`0029` on real, `main` at `cd352f5`). |
 
 ---
 
