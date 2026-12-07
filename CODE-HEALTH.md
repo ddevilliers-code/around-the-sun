@@ -257,3 +257,20 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 ### Checks
 - See the batch L-3 report.
 
+
+## Pass 11: 7 Dec 2026 (after batch M-0: Ask changes food, habits, calendar and invoices; time zone; favourites; cooking temperatures; B1/B12; GitHub checks; Schedules)
+
+### Found
+- Ask's new "life" changes reuse each area's own server functions (`food.ts`, `invoices.ts`, habits, events, work blocks) through `src/lib/server/life-actions.ts`. There is no second copy of any save. Every change goes through that area's own agent in the safety gate (food, habits, planner, invoices). None of them has the dump agent's permissions.
+- The favourites rule ("real sections only, at most 3") was written twice: once in Settings and once in the menu's load. It now lives once as `cleanFavourites` in `src/lib/sections.ts`.
+- The time zone choices, the "is it on the list" check and the "time there now" words live once in `src/lib/days.ts`. Recently deleted now shows dates in your own time zone (it used Adelaide for everyone).
+- Cooking temperatures (`src/lib/cooking.ts`) and B1/B12 (`src/lib/nutrients.ts`) are plain lists, and each figure carries its source and the date it was checked. Tests check that every figure has a source. Nothing comes from the AI.
+- Found in the click-through: on a phone the Ask button covered the right-hand favourite. All favourites now sit to the left of the section button. Ask also filed "we're almost out of oats" as a to-do ("Buy rolled oats"), not a change. Its instructions now list pantry levels, meals, habits, workouts and invoice payments as changes, and the same sentence then gave the right two changes. Apply and Undo all were checked on TEST.
+- Caught by a test: "pork chops" also showed the beef and lamb guide. That guide now needs beef, lamb or kangaroo named.
+
+### Checks
+- See the batch M-0 report.
+
+### Noticed, not changed (your call)
+- **Cooking times for rice, pasta and vegetables aren't in the library.** No Australian food-safety body publishes them; they depend on the packet. The library shows temperatures only and says so.
+- **The cooking and B1/B12 lists each have their own small word matcher.** They differ slightly (B1/B12 matches two-word foods like "brown rice"). Merging them would be a small saving with some risk, so they were left as they are.

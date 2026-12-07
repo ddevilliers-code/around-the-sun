@@ -67,8 +67,9 @@
 	</div>
 {/if}
 
-<nav class="bar" aria-label="Main">
-	{#each favs.slice(0, Math.ceil(favs.length / 2)) as f (f.href)}
+<nav class="bar" class:with-favs={favs.length > 0} aria-label="Main">
+	<!-- All favourites sit to the left: the right side is kept for the Ask button. -->
+	{#each favs as f (f.href)}
 		<a class="fav" href={f.href} aria-label={f.label} title={f.label}><SectionIcon icon={f.icon} size={20} /></a>
 	{/each}
 	<button type="button" class="current" aria-haspopup="dialog" aria-expanded={open} onclick={() => (open ? close() : show())}>
@@ -77,9 +78,6 @@
 		<svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8 L6 4 L10 8" /></svg>
 		{#if here.icon !== 'plan' && toSortCount > 0}<span class="badge" aria-label="{toSortCount} to sort">{toSortCount}</span>{/if}
 	</button>
-	{#each favs.slice(Math.ceil(favs.length / 2)) as f (f.href)}
-		<a class="fav" href={f.href} aria-label={f.label} title={f.label}><SectionIcon icon={f.icon} size={20} /></a>
-	{/each}
 </nav>
 
 <style>
@@ -100,7 +98,11 @@
 		border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); background: var(--panel);
 	}
 	.fav:hover, .fav:focus-visible { color: var(--text); border-color: var(--accent); }
-	@media (max-width: 360px) { .current { min-width: 0; } }
+	/* On a phone, favourites + the button fill the left and leave room for Ask on the right. */
+	@media (max-width: 600px) {
+		.bar.with-favs { justify-content: flex-start; padding-left: 0.6rem; padding-right: 6.5rem; }
+		.bar.with-favs .current { min-width: 0; flex: 1; padding: 0 0.6rem; }
+	}
 	.backdrop { position: fixed; inset: 0; z-index: 6; border: none; padding: 0; background: var(--backdrop, rgba(0, 0, 0, 0.45)); cursor: default; }
 	.sheet {
 		position: fixed; left: 50%; bottom: 0; z-index: 7; transform: translateX(-50%);

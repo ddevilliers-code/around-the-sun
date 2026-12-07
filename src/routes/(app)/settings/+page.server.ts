@@ -15,7 +15,7 @@ import { confirmProposal, rejectProposal } from '#lib/server/safety/user-control
 import { DATE } from '#lib/checks.ts';
 import { habitTimesOf } from '#lib/load-check.ts';
 import { DAY_END_CHOICES, dayEndLabel, DEFAULT_DAY_END, DEFAULT_TIME_ZONE, isTimeZoneChoice, timeNowIn, timeZoneLabel } from '#lib/days.ts';
-import { SECTIONS } from '#lib/sections.ts';
+import { cleanFavourites, SECTIONS } from '#lib/sections.ts';
 import { deleteIdea, loadIdeas } from '#lib/server/app-ideas.ts';
 import { formAction, formId } from '#lib/server/form-action.ts';
 import { pinOff, serverPepper, setPin } from '#lib/server/login.ts';
@@ -86,7 +86,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			day_ends_at: String(profile.data?.day_ends_at ?? DEFAULT_DAY_END).slice(0, 5),
 			// Batch M-0: your time zone, and the sections beside the section button.
 			time_zone: (profile.data?.time_zone as string | undefined) ?? DEFAULT_TIME_ZONE,
-			wheel_favourites: ((profile.data?.wheel_favourites as string[] | undefined) ?? []).filter((h) => SECTIONS.some((s) => s.href === h))
+			wheel_favourites: cleanFavourites(profile.data?.wheel_favourites)
 		},
 		// Batch L-2: when the morning / midday / night habit blocks start (empty = no set time).
 		habitTimes: habitTimesOf(profile.data),

@@ -18,3 +18,7 @@ export type Section = (typeof SECTIONS)[number];
 export function sectionOf(pathname: string): Section {
 	return SECTIONS.find((s) => pathname === s.href || pathname.startsWith(`${s.href}/`)) ?? SECTIONS[0];
 }
+
+/** Batch M-0: the saved favourites, keeping only real sections, at most 3 (settings and the wheel). */
+export const cleanFavourites = (saved: unknown): string[] =>
+	(Array.isArray(saved) ? saved : []).filter((h): h is string => SECTIONS.some((s) => s.href === h)).slice(0, 3);
