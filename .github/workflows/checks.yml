@@ -45,6 +45,9 @@ jobs:
           TEST_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
           TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
           TEST_PIN_PEPPER: ${{ secrets.TEST_PIN_PEPPER }}
+          # The test runner loads the app's settings too: TEST values, never the real project.
+          PUBLIC_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
+          PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           if [ -z "$TEST_SUPABASE_SECRET_KEY" ]; then
             echo "::warning::Tests skipped: the TEST keys aren't added as GitHub secrets yet."
