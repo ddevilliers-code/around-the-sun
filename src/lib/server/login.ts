@@ -97,6 +97,24 @@ export async function sendLoginLink(supabaseUrl: string, publicKey: string, emai
 	return sender.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirectTo } });
 }
 
+/**
+ * The emailed link (sendLoginLink) hands the login to whatever browser opens it, in the part
+ * of the address after "#", which only that browser's page can read. The login page sends it
+ * here, Supabase checks it, and that browser is logged in (Dave, 7 Dec 2026: on an iPhone,
+ * even press-and-hold opens the link in Chrome, so the link can't be copied unused).
+ */
+export async function loginWithTokens(db: SupabaseClient, accessIn: unknown, refreshIn: unknown): Promise<boolean> {
+	const access_token = String(accessIn ?? '');
+	const refresh_token = String(refreshIn ?? '');
+	if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(access_token) || access_token.length > 4000) return false;
+	if (!/^[\w-]{6,200}$/.test(refresh_token)) return false;
+	const { data, error } = await db.auth.setSession({ access_token, refresh_token });
+	if (error || !data.user) return false;
+	await afterLogin(db);
+	await writeLog(db, { agent: 'app', action: 'login_link', result: 'done', detail: 'Logged in with an email link.' }).catch(() => {});
+	return true;
+}
+
 /** Is this email's PIN locked? (For the login screen.) */
 export async function pinLocked(db: SupabaseClient, email: unknown): Promise<boolean> {
 	const { data, error } = await db.rpc('pin_locked', { p_email: cleanEmail(email) });

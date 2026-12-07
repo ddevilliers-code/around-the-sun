@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form: reply }: PageProps = $props();
@@ -9,7 +10,27 @@
 	// Locked (3 wrong PINs) or no PIN on this server: the email link and paste box come first.
 	const locked = $derived(!!(form?.locked ?? data.locked));
 	const linkFirst = $derived(!data.pinOn || locked);
+
+	// The emailed link opened here (often Chrome on an iPhone): its login is in the part of the
+	// address after "#". Send it to the server to log this browser in, and take it out of the
+	// address bar straight away.
+	let sessionForm = $state<HTMLFormElement>();
+	let fromLink = $state({ access: '', refresh: '' });
+	$effect(() => {
+		const h = new URLSearchParams(location.hash.slice(1));
+		const access = h.get('access_token') ?? '';
+		const refresh = h.get('refresh_token') ?? '';
+		if (!access || !refresh) return;
+		history.replaceState(null, '', location.pathname);
+		fromLink = { access, refresh };
+		tick().then(() => sessionForm?.requestSubmit());
+	});
 </script>
+
+<form method="POST" action="?/session" bind:this={sessionForm} hidden>
+	<input type="hidden" name="access_token" value={fromLink.access} />
+	<input type="hidden" name="refresh_token" value={fromLink.refresh} />
+</form>
 
 {#snippet linkForm()}
 	<form method="POST" action="?/sendLink">
@@ -27,7 +48,7 @@
 			Paste your login link
 			<textarea name="link" rows="3" required placeholder="https://…" autocomplete="off" spellcheck="false"></textarea>
 		</label>
-		<p class="small">Using the app from your home screen? Don’t tap the link in the email: press and hold it, tap Copy, and paste it here.</p>
+		<p class="small">Tapping the link in the email logs in the browser it opens (Chrome or Safari). To use the home-screen app: log in there with the link, set a PIN in Settings → Login PIN, then log in here with your email and PIN.</p>
 		<button>Log in with this link</button>
 	</form>
 	{#if form?.pasteError}<p role="alert">{form.pasteError}</p>{/if}
@@ -39,12 +60,14 @@
 		<p class="small">
 			We've sent a link to <strong>{form.email}</strong> if it has an account. It works once and expires after an hour.
 		</p>
-		<p class="small"><strong>Using the app from your home screen?</strong> Don’t tap the link: press and hold it, tap Copy, and paste it here.</p>
+		<p class="small"><strong>Using the app from your home screen?</strong> Tap the link: it logs you in to the browser it opens. Set a PIN there in Settings → Login PIN, then come back here and log in with your email and PIN.</p>
 		{@render pasteForm()}
 		<p><a href="/login">Back</a></p>
 	{:else}
 		<h1>Log in</h1>
-		{#if data.linkFailed}
+		{#if fromLink.access}
+			<p role="status">Logging you in…</p>
+		{:else if data.linkFailed}
 			<p role="alert">That login link didn’t work. It may have expired, been used already, or been opened in a different browser or app. Ask for a new one below, or paste it in.</p>
 		{/if}
 

@@ -1,7 +1,7 @@
 import { fail, redirect, type Cookies } from '@sveltejs/kit';
 import { PUBLIC_SUPABASE_PUBLISHABLE_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
 import type { Actions, PageServerLoad } from './$types';
-import { cleanEmail, loginWithLink, sendLoginLink, pinLocked, pinLogin, readPastedLink, serverPepper as pepper } from '#lib/server/login.ts';
+import { cleanEmail, loginWithLink, loginWithTokens, sendLoginLink, pinLocked, pinLogin, readPastedLink, serverPepper as pepper } from '#lib/server/login.ts';
 
 // Batch L-3: the email is remembered on this device so the PIN is all you type.
 const EMAIL_COOKIE = 'login_email';
@@ -53,6 +53,15 @@ export const actions: Actions = {
 		const r = await pinLogin(locals.supabase, key, email, f.get('pin'));
 		if (!r.ok) return fail(400, { email, error: r.message, locked: r.locked });
 		rememberEmail(cookies, email, url.protocol === 'https:');
+		redirect(303, '/');
+	},
+
+	// The emailed link opened in this browser: log this browser in (see loginWithTokens).
+	session: async ({ request, locals }) => {
+		const f = await request.formData();
+		if (!(await loginWithTokens(locals.supabase, f.get('access_token'), f.get('refresh_token')))) {
+			return fail(400, { pasteError: 'That link didn’t work. It may be used already or over an hour old. Ask for a new one.' });
+		}
 		redirect(303, '/');
 	},
 

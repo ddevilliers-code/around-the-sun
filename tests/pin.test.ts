@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient, anonClient, ensureTestUsers, signInAs, testEnv, TEST_USERS } from './test-supabase.ts';
 import { logRows } from './ai-helpers.ts';
-import { derivePepper, LOCKED_MESSAGE, sendLoginLink, loginWithLink, pinLocked, pinLogin, pinOff, pinPassword, readPastedLink, setPin } from '../src/lib/server/login.ts';
+import { derivePepper, LOCKED_MESSAGE, loginWithTokens, sendLoginLink, loginWithLink, pinLocked, pinLogin, pinOff, pinPassword, readPastedLink, setPin } from '../src/lib/server/login.ts';
 
 const SUPA = 'https://abcdefghijklmnop.supabase.co';
 const APP = 'https://around-the-sun-tau.vercel.app';
@@ -194,6 +194,23 @@ describe('PIN login (Test Alice and Test Bob)', () => {
 		await bob.rpc('pin_clear');
 		expect((await anonClient().rpc('pin_clear')).error).not.toBeNull();
 		expect(await pinLocked(anonClient(), alice)).toBe(true);
+	});
+
+	it('a link opened in a browser logs that browser in (and unlocks the PIN); junk is refused', async () => {
+		for (let i = 0; i < 4; i++) await tryPin(alice, '0000');
+		const link = await admin.auth.admin.generateLink({ type: 'magiclink', email: alice });
+		if (link.error) throw link.error;
+		// What the browser gets after opening the link: a login, after the "#".
+		const src = anonClient();
+		const { data: v } = await src.auth.verifyOtp({ token_hash: link.data.properties.hashed_token, type: 'magiclink' });
+		const at = v.session!.access_token;
+		const rt = v.session!.refresh_token;
+		expect(await loginWithTokens(anonClient(), 'not-a-token', rt)).toBe(false);
+		expect(await loginWithTokens(anonClient(), `${at}x`, 'bad token!')).toBe(false);
+		const db = anonClient();
+		expect(await loginWithTokens(db, at, rt)).toBe(true);
+		expect((await db.auth.getUser()).data.user?.id).toBe(ids.alice);
+		expect(await pinLocked(anonClient(), alice)).toBe(false);
 	});
 
 	it('turning the PIN off means the PIN no longer works (email links still do)', async () => {
