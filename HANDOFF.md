@@ -140,7 +140,7 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 ### Batch L-3: PIN login and "paste your login link" (7 Dec 2026)
 
 - **BUILT, waiting for "ship it".** After L-2 went live Dave was logged out of the installed iPhone app: tapping the emailed link opens Chrome, and because the app asks for links with a one-time PKCE code, a link only works in the browser/app that asked for it. Dave: "a 4-digit PIN, and if it's typed wrong 3 times, a paste-login-link." Plan approved 7 Dec (security trade-off spelled out: 3 in 10,000 per lock; anyone with the email can lock it).
-- Branch `dev/pin` (from `dev/l2`). `0029_pin.sql` run on **TEST only** (plus its `service_role` grant line).
+- Branch `dev/pin` (from `dev/l2`; test version `around-the-pxisl51jn-de-villiers-digital.vercel.app`, link login and the no-pepper login screen checked as Test Alice). `0029_pin.sql` run on **TEST only** (plus its `service_role` grant line).
 - **How it works:** `src/lib/server/login.ts`.
   - `pinPassword()` = "Aa1!" + HMAC-SHA256(`PIN_PEPPER`, email + PIN), used as the Supabase password (`signInWithPassword`). No admin key in the app.
   - `pin_try(email)` counts a try **before** checking (3, then -1 = locked); `pin_locked(email)`; `pin_clear()` after every good login (link, paste or PIN), own count only. `pin_locks` holds sha256(email), no direct access, not backed up.
