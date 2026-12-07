@@ -17,6 +17,7 @@ import { isRank } from '../../ranking.ts';
 import { UUID } from '../../checks.ts';
 import { googleConfig } from '../google/client.ts';
 import * as gsync from '../google/sync.ts';
+import * as life from '../life-actions.ts';
 
 async function needGoogle() {
 	const c = await googleConfig();
@@ -63,7 +64,11 @@ function deepFreeze<T>(obj: T): T {
 // Phase 4: the dump agent turns a voice dump or pasted text into items. It can
 // ONLY add to the person's own Dump or in-app calendar. It has no delete, send,
 // email or money actions, so nothing it reads can make it do those.
-export const AGENTS = deepFreeze(['practice', 'practice_neighbour', 'dump', 'calendar'] as const);
+// Batch M-0 (approved by Dave, 7 Dec 2026): Ask can change things in Food, Habits, the in-app
+// calendar and Invoices. Each area has its own agent that can only touch its own area; every
+// action is in_app (your own data, undoable, logged) and runs only for a change you ticked
+// and confirmed with Apply. None of them reach outside the app or move money.
+export const AGENTS = deepFreeze(['practice', 'practice_neighbour', 'dump', 'calendar', 'food', 'habits', 'planner', 'invoices'] as const);
 export type AgentId = (typeof AGENTS)[number];
 
 export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze({
@@ -232,7 +237,21 @@ export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze
 				.maybeSingle();
 			return { note: `Added event “${params.title}” on ${params.day}.`, id: data?.id };
 		}
-	}
+	},
+	// ---- Batch M-0: Ask changes things outside tasks (each confirmed by your Apply) ----
+	'food.set_pantry_level': { agent: 'food', risk: 'in_app', describe: 'Set a pantry item to plenty, low or out, as you asked and confirmed (undoable)', run: (p, { supabase }) => life.pantryLevel(supabase, p) },
+	'food.add_shopping': { agent: 'food', risk: 'in_app', describe: 'Add something to your shopping list, as you asked and confirmed (undoable)', run: (p, { supabase }) => life.addShoppingItem(supabase, p) },
+	'food.tick_shopping': { agent: 'food', risk: 'in_app', describe: 'Tick a shopping list item as bought, as you said and confirmed (undoable)', run: (p, { supabase }) => life.tickShopping(supabase, p) },
+	'food.log_meal': { agent: 'food', risk: 'in_app', describe: 'Log a meal, as you said and confirmed (undoable)', run: (p, { supabase }) => life.logMeal(supabase, p) },
+	'habits.tick': { agent: 'habits', risk: 'in_app', describe: 'Tick a habit for a day, as you said and confirmed (undoable)', run: (p, { supabase }) => life.tickHabitOn(supabase, p) },
+	'habits.untick': { agent: 'habits', risk: 'in_app', describe: 'Untick a habit for a day, as you said and confirmed (undoable)', run: (p, { supabase }) => life.untickHabitOn(supabase, p) },
+	'habits.log_workout': { agent: 'habits', risk: 'in_app', describe: 'Log a workout (and tick its linked habit), as you said and confirmed (undoable)', run: (p, { supabase }) => life.logWorkoutFor(supabase, p) },
+	'planner.change_event': { agent: 'planner', risk: 'in_app', describe: 'Move or rename one of your in-app calendar events, as you asked and confirmed (undoable; Google Calendar is not touched)', run: (p, { supabase }) => life.changeEvent(supabase, p) },
+	'planner.delete_event': { agent: 'planner', risk: 'in_app', describe: 'Delete one of your in-app calendar events, as you asked and confirmed (it can be brought back)', run: (p, { supabase }) => life.deleteEventById(supabase, p) },
+	'planner.change_block': { agent: 'planner', risk: 'in_app', describe: 'Move or rename one work block, as you asked and confirmed (undoable)', run: (p, { supabase }) => life.changeBlock(supabase, p) },
+	'planner.delete_block': { agent: 'planner', risk: 'in_app', describe: 'Delete one day’s work block, as you asked and confirmed (it can be brought back)', run: (p, { supabase }) => life.deleteBlockById(supabase, p) },
+	'invoices.mark_paid': { agent: 'invoices', risk: 'in_app', describe: 'Record that a sent invoice was paid, as you said and confirmed (records only: no money moves; undoable)', run: (p, { supabase }) => life.markInvoicePaid(supabase, p) },
+	'invoices.add_payment': { agent: 'invoices', risk: 'in_app', describe: 'Record a part-payment on a sent invoice, as you said and confirmed (records only: no money moves; undoable)', run: (p, { supabase }) => life.addInvoicePayment(supabase, p) }
 });
 
 /** Looks up an action. Only the action's own listed names count (no tricks like "toString"). */

@@ -322,7 +322,8 @@ describe('Ask changes tasks (pretend AI, Test Alice)', () => {
 		const edits = r.body.edits as { id: string; lines: string[] }[];
 		expect(edits[0]).toMatchObject({ id: dentist, lines: expect.arrayContaining(['Delete (you can bring it back)']) });
 		expect(ai.calls[0].user).toContain('Move the dentist to Friday');
-		expect((await usageRows(alice)).map((u) => u.feature)).toEqual(['ask_change']);
+		// From batch M-0 the same words are also checked against food, habits, calendar and invoices.
+		expect((await usageRows(alice)).map((u) => u.feature).sort()).toEqual(['ask_change', 'ask_change_life']);
 		expect((await alice.from('tasks').select('due_date, deleted_at').eq('id', dentist).single()).data).toEqual({ due_date: null, deleted_at: null });
 	});
 
@@ -331,7 +332,7 @@ describe('Ask changes tasks (pretend AI, Test Alice)', () => {
 		const ai = pretendAi(answer([], { contained_instructions: true }));
 		const r = await voiceRequest(alice, true, 'application/json', json({ job: 'edit', changes: ['tidy my tasks'] }), ai.send);
 		expect(r.body).toMatchObject({ edits: [], containedInstructions: true });
-		expect(ai.calls[0].user).toContain('<open_tasks>');
+		expect(ai.calls.some((c) => c.user.includes('<open_tasks>'))).toBe(true);
 		expect((await alice.from('tasks').select('id').is('deleted_at', null)).data).toHaveLength(1);
 		await alice.from('tasks').update({ title: 'L2 dentist' }).eq('id', dentist);
 	});

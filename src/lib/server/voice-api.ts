@@ -20,6 +20,8 @@ import { askAnything, fillField, readField, MAX_WORDS } from './ai/voice.ts';
 import { validateSorted } from './ai/dump-sorter.ts';
 import { applyEdits, applySuggestions, editsMessage, readEditUndo, readTickedEdits, undoEdits, undoMessage } from './ai/apply.ts';
 import { suggestEdits } from './ai/task-editor.ts';
+import { suggestLifeEdits } from './ai/life-editor.ts';
+import { applyLife, lifeMessage, readLifeUndo, readTickedLife, undoLife } from './ai/life-apply.ts';
 import { saveIdeas } from './app-ideas.ts';
 import type { Sender } from './ai/claude.ts';
 
@@ -71,28 +73,49 @@ export async function voiceRequest(
 			return { status: 200, body: { message: n ? `Added ${n} to your Dump.` : 'Nothing could be added.', added } };
 		}
 		case 'edit': {
-			// Only task changes for now (other areas would each need Dave's OK first).
+			// Tasks (L-2) and, from batch M-0, food, habits, the in-app calendar and invoices:
+			// both asked at once; only suggestions come back.
 			const changes = (Array.isArray(body.changes) ? body.changes : []).filter((c): c is string => typeof c === 'string').map((c) => c.trim().slice(0, 300)).filter(Boolean).slice(0, 20);
 			if (!changes.length) return refuse(400, 'Nothing to change.');
 			const [today, categories] = await Promise.all([todayFor(db), loadCategories(db)]);
-			const r = await suggestEdits(
-				db,
-				{ text: changes.join('\n'), today, weekday: DAY_NAMES[weekday(today) - 1], categories: categories.filter((c) => !c.hidden).map((c) => ({ id: c.id, name: c.name })), feature: 'ask_change' },
-				send
-			);
-			if (!r.ok) return refuse(r.blocked ? 403 : 400, r.reason);
+			const text = changes.join('\n');
+			const day = DAY_NAMES[weekday(today) - 1];
+			const [r, l] = await Promise.all([
+				suggestEdits(db, { text, today, weekday: day, categories: categories.filter((c) => !c.hidden).map((c) => ({ id: c.id, name: c.name })), feature: 'ask_change' }, send),
+				body.tasksOnly === true ? null : suggestLifeEdits(db, { text, today, weekday: day }, send)
+			]);
+			// "You have no open tasks" isn't a problem when the change is about something else.
+			const tasksOk = r.ok ? r : null;
+			const lifeOk = l?.ok ? l : null;
+			if (!tasksOk && !lifeOk) {
+				const bad = !r.ok ? r : l && !l.ok ? l : null;
+				return refuse(bad?.blocked ? 403 : 400, bad?.reason ?? 'Nothing to change.');
+			}
 			// New things it noticed are not added here: Ask's "Things to do" list covers those.
-			return { status: 200, body: { edits: r.edits, questions: r.questions, containedInstructions: r.containedInstructions, leftOut: r.leftOut } };
+			return {
+				status: 200,
+				body: {
+					edits: tasksOk?.edits ?? [],
+					life: lifeOk?.changes ?? [],
+					questions: [...(tasksOk?.questions ?? []), ...(lifeOk?.questions ?? [])],
+					containedInstructions: !!(tasksOk?.containedInstructions || lifeOk?.containedInstructions),
+					leftOut: tasksOk?.leftOut ?? 0
+				}
+			};
 		}
 		case 'applyEdits': {
 			const ticked = readTickedEdits(body.edits);
-			if (!ticked.length) return refuse(400, 'Nothing ticked, so nothing changed.');
-			const r = await applyEdits(db, ticked);
-			return { status: 200, body: { message: editsMessage(r), changed: r.changed, undo: r.undo } };
+			const tickedLife = readTickedLife(body.life);
+			if (!ticked.length && !tickedLife.length) return refuse(400, 'Nothing ticked, so nothing changed.');
+			const r = ticked.length ? await applyEdits(db, ticked) : null;
+			const l = tickedLife.length ? await applyLife(db, tickedLife) : null;
+			const message = [r ? editsMessage(r) : '', l ? lifeMessage(l) : ''].filter(Boolean).join(' ');
+			return { status: 200, body: { message, changed: (r?.changed ?? 0) + (l?.changed ?? 0), undo: r?.undo ?? [], lifeUndo: l?.undo ?? [] } };
 		}
 		case 'undoEdits': {
 			const r = await undoEdits(db, readEditUndo(body.undo));
-			return { status: 200, body: { message: undoMessage(r) } };
+			const l = await undoLife(db, readLifeUndo(body.lifeUndo));
+			return { status: 200, body: { message: undoMessage({ undone: r.undone + l.undone, failed: r.failed + l.failed }) } };
 		}
 		case 'ideas': {
 			const r = await saveIdeas(db, Array.isArray(body.ideas) ? body.ideas : [], screen);

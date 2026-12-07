@@ -4,9 +4,10 @@
 	//   things to do  → added only when you press "Put in the Dump" (the dump agent, through
 	//                   the safety gate, as with the voice dump)
 	//   app ideas     → saved only when you press "Save ideas" (Settings → App ideas)
-	//   changes       → batch L-2: tasks only. "Find these in my tasks" asks "Change my tasks"
-	//                   (G-0) for suggestions; only the ones you tick change, when you press
-	//                   Apply (the dump agent, through the safety gate), with Undo all.
+	//   changes       → batch L-2: tasks ("Change my tasks", G-0); batch M-0: also food,
+	//                   habits and workouts, the in-app calendar and invoices (life-editor).
+	//                   Only the ones you tick change, when you press Apply (each area's own
+	//                   agent, through the safety gate), with Undo all.
 	import { page } from '$app/state';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
@@ -45,9 +46,18 @@
 		delete: boolean;
 		lines: string[];
 	}
-	let edits = $state<{ edits: Edit[]; questions: string[]; containedInstructions: boolean } | null>(null);
+	interface LifeChange {
+		kind: string;
+		id: string | null;
+		title: string;
+		lines: string[];
+		params: Record<string, unknown>;
+		unticked: boolean;
+	}
+	let edits = $state<{ edits: Edit[]; life: LifeChange[]; questions: string[]; containedInstructions: boolean } | null>(null);
 	let editTicks = $state<boolean[]>([]);
-	let undoList = $state<unknown[] | null>(null);
+	let lifeTicks = $state<boolean[]>([]);
+	let undoList = $state<{ undo: unknown[]; lifeUndo: unknown[] } | null>(null);
 	let listener: Listener | null = $state(null);
 	let before = '';
 	let askWhenStopped = false;
@@ -146,9 +156,10 @@
 				message = r.message ?? 'Something went wrong. Try again.';
 				return;
 			}
-			edits = { edits: r.edits ?? [], questions: r.questions ?? [], containedInstructions: !!r.containedInstructions };
+			edits = { edits: r.edits ?? [], life: r.life ?? [], questions: r.questions ?? [], containedInstructions: !!r.containedInstructions };
 			editTicks = edits.edits.map(() => true);
-			if (!edits.edits.length && !edits.questions.length) message = 'Couldn’t match that to any of your open tasks. Only task changes can be made from here for now. Nothing changed.';
+			lifeTicks = edits.life.map((c) => !c.unticked);
+			if (!edits.edits.length && !edits.life.length && !edits.questions.length) message = 'Couldn’t match that to anything in the app. Nothing changed.';
 		} catch {
 			message = 'Offline or couldn’t reach the app. Nothing changed.';
 		} finally {
@@ -159,10 +170,13 @@
 	async function applyChanges() {
 		if (!edits) return;
 		const ticked = edits.edits.filter((_, i) => editTicks[i]).map((e) => ({ id: e.id, set: e.set, done: e.done, delete: e.delete }));
+		const life = edits.life.filter((_, i) => lifeTicks[i]).map((c) => ({ kind: c.kind, id: c.id, params: c.params }));
 		busy = true;
-		const { r } = await post({ job: 'applyEdits', edits: ticked }).finally(() => (busy = false));
+		const { r } = await post({ job: 'applyEdits', edits: ticked, life }).finally(() => (busy = false));
 		message = r.message ?? '';
-		undoList = Array.isArray(r.undo) && r.undo.length ? r.undo : null;
+		const undo = Array.isArray(r.undo) ? r.undo : [];
+		const lifeUndo = Array.isArray(r.lifeUndo) ? r.lifeUndo : [];
+		undoList = undo.length || lifeUndo.length ? { undo, lifeUndo } : null;
 		edits = null;
 		if (asked) asked = { ...asked, changes: [] };
 		// Show the changed tasks on the screen behind (Plan, Today…).
@@ -172,7 +186,7 @@
 	async function undoAll() {
 		if (!undoList) return;
 		busy = true;
-		const { r } = await post({ job: 'undoEdits', undo: undoList }).finally(() => (busy = false));
+		const { r } = await post({ job: 'undoEdits', undo: undoList.undo, lifeUndo: undoList.lifeUndo }).finally(() => (busy = false));
 		message = r.message ?? '';
 		undoList = null;
 		await invalidateAll();
@@ -195,7 +209,7 @@
 	const when = (t: Todo) => (t.kind === 'event' && t.day ? ` · ${t.day} ${t.starts ?? ''}` : t.due_date ? ` · due ${t.due_date}` : '');
 	const todoCount = $derived(todoTicks.filter(Boolean).length);
 	const ideaCount = $derived(ideaTicks.filter(Boolean).length);
-	const editCount = $derived(editTicks.filter(Boolean).length);
+	const editCount = $derived(editTicks.filter(Boolean).length + lifeTicks.filter(Boolean).length);
 </script>
 
 <button type="button" class="ask-button" aria-haspopup="dialog" aria-expanded={open} onclick={() => (open ? close() : (open = true))}>
@@ -206,7 +220,7 @@
 	<button type="button" class="backdrop" aria-label="Close Ask" onclick={close}></button>
 	<div class="sheet" role="dialog" aria-label="Ask or tell the app" data-no-voice>
 		<h2>Ask or tell</h2>
-		<p class="hint">A question, things to remember, a change to your tasks (“move the dentist to Friday”), or an idea for the app. Nothing changes until you press a button below.</p>
+		<p class="hint">A question, things to remember, a change (“move the dentist to Friday”, “rice is low”, “I did gym yesterday”), or an idea for the app. Nothing changes until you press a button below.</p>
 		<form
 			onsubmit={(e) => {
 				e.preventDefault();
@@ -265,15 +279,18 @@
 						{#each asked.changes as c, i (i)}<li>{c}</li>{/each}
 					</ul>
 					{#if !edits}
-						<p class="hint">Only changes to your tasks can be made from here for now. Nothing changes until you tick and press Apply.</p>
-						<button type="button" class="go" disabled={busy} onclick={findChanges}>{busy ? 'Working…' : 'Find these in my tasks'}</button>
+						<p class="hint">Tasks, food, habits, workouts, your in-app calendar and invoices. Nothing changes until you tick and press Apply.</p>
+						<button type="button" class="go" disabled={busy} onclick={findChanges}>{busy ? 'Working…' : 'Find these in the app'}</button>
 					{:else}
 						{#if edits.containedInstructions}<p class="warn">⚠ Part of that looked like instructions to the app to do something risky. It was ignored.</p>{/if}
 						{#each edits.edits as e, i (e.id)}
 							<label class="tick edit"><input type="checkbox" bind:checked={editTicks[i]} /> <span><strong>{e.title}</strong>{#each e.lines as l (l)}<span class="line">{l}</span>{/each}</span></label>
 						{/each}
+						{#each edits.life as c, i (i)}
+							<label class="tick edit" class:danger={c.unticked}><input type="checkbox" bind:checked={lifeTicks[i]} /> <span><strong>{c.title}</strong>{#each c.lines as l (l)}<span class="line">{l}</span>{/each}</span></label>
+						{/each}
 						{#each edits.questions as q (q)}<p class="hint">❓ {q}</p>{/each}
-						{#if edits.edits.length}<button type="button" class="go" disabled={busy || !editCount} onclick={applyChanges}>Apply {editCount} change{editCount === 1 ? '' : 's'}</button>{/if}
+						{#if edits.edits.length || edits.life.length}<button type="button" class="go" disabled={busy || !editCount} onclick={applyChanges}>Apply {editCount} change{editCount === 1 ? '' : 's'}</button>{/if}
 					{/if}
 				</section>
 			{/if}
@@ -321,5 +338,6 @@
 	.tick.edit { align-items: flex-start; }
 	.tick.edit input { margin-top: 0.25rem; }
 	.line { display: block; font-size: 0.8rem; color: var(--muted); }
+	.tick.danger .line, .tick.danger strong { color: var(--danger); }
 	.undo { margin-top: 0.4rem; min-height: 2.75rem; padding: 0 0.9rem; font: inherit; border-radius: var(--radius); cursor: pointer; }
 </style>
