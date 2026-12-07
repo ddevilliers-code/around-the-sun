@@ -9,7 +9,9 @@
 	import { SECTIONS, sectionOf } from '#lib/sections.ts';
 	import SectionIcon from './SectionIcon.svelte';
 
-	let { toSortCount = 0 }: { toSortCount?: number } = $props();
+	let { toSortCount = 0, favourites = [] }: { toSortCount?: number; favourites?: string[] } = $props();
+	// Batch M-0: up to 3 favourite sections sit beside the button (not the one you're in).
+	const favs = $derived(SECTIONS.filter((s) => favourites.includes(s.href) && s.href !== here.href));
 
 	const ROW = 48; // px, one row
 	const here = $derived(sectionOf(page.url.pathname));
@@ -66,18 +68,24 @@
 {/if}
 
 <nav class="bar" aria-label="Main">
+	{#each favs.slice(0, Math.ceil(favs.length / 2)) as f (f.href)}
+		<a class="fav" href={f.href} aria-label={f.label} title={f.label}><SectionIcon icon={f.icon} size={20} /></a>
+	{/each}
 	<button type="button" class="current" aria-haspopup="dialog" aria-expanded={open} onclick={() => (open ? close() : show())}>
 		<SectionIcon icon={here.icon} />
 		<span>{here.label}</span>
 		<svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8 L6 4 L10 8" /></svg>
 		{#if here.icon !== 'plan' && toSortCount > 0}<span class="badge" aria-label="{toSortCount} to sort">{toSortCount}</span>{/if}
 	</button>
+	{#each favs.slice(Math.ceil(favs.length / 2)) as f (f.href)}
+		<a class="fav" href={f.href} aria-label={f.label} title={f.label}><SectionIcon icon={f.icon} size={20} /></a>
+	{/each}
 </nav>
 
 <style>
 	.bar {
 		position: fixed; left: 0; right: 0; bottom: 0; z-index: 4;
-		display: flex; justify-content: center;
+		display: flex; justify-content: center; align-items: center; gap: 0.5rem;
 		background: var(--nav-bg); border-top: 1px solid var(--line);
 		padding: 0.45rem 0 max(0.45rem, env(safe-area-inset-bottom));
 	}
@@ -87,6 +95,12 @@
 		font: inherit; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
 	}
 	.chev { opacity: 0.8; }
+	.fav {
+		display: grid; place-items: center; width: 2.9rem; height: 2.9rem; flex: none;
+		border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); background: var(--panel);
+	}
+	.fav:hover, .fav:focus-visible { color: var(--text); border-color: var(--accent); }
+	@media (max-width: 360px) { .current { min-width: 0; } }
 	.backdrop { position: fixed; inset: 0; z-index: 6; border: none; padding: 0; background: var(--backdrop, rgba(0, 0, 0, 0.45)); cursor: default; }
 	.sheet {
 		position: fixed; left: 50%; bottom: 0; z-index: 7; transform: translateX(-50%);

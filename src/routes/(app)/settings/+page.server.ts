@@ -14,7 +14,8 @@ import { createGate } from '#lib/server/safety/gate.ts';
 import { confirmProposal, rejectProposal } from '#lib/server/safety/user-controls.ts';
 import { DATE } from '#lib/checks.ts';
 import { habitTimesOf } from '#lib/load-check.ts';
-import { DAY_END_CHOICES, dayEndLabel, DEFAULT_DAY_END } from '#lib/days.ts';
+import { DAY_END_CHOICES, dayEndLabel, DEFAULT_DAY_END, DEFAULT_TIME_ZONE, isTimeZoneChoice, timeNowIn, timeZoneLabel } from '#lib/days.ts';
+import { SECTIONS } from '#lib/sections.ts';
 import { deleteIdea, loadIdeas } from '#lib/server/app-ideas.ts';
 import { formAction, formId } from '#lib/server/form-action.ts';
 import { pinOff, serverPepper, setPin } from '#lib/server/login.ts';
@@ -27,7 +28,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
 	const [profile, safety, ai, usage, info, backup, categories, gconf, gconn, gprops, ideas] = await Promise.all([
-		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at, water_goal, morning_habits_at, midday_habits_at, night_habits_at, pin_set_at').maybeSingle(),
+		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at, time_zone, wheel_favourites, water_goal, morning_habits_at, midday_habits_at, night_habits_at, pin_set_at').maybeSingle(),
 		db.from('safety_settings').select('ai_paused').maybeSingle(),
 		budget(db),
 		db.from('ai_usage').select('feature, input_tokens, output_tokens, cost_usd').gte('at', monthStartIso()),
@@ -82,7 +83,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			food_likes: profile.data?.food_likes ?? '',
 			food_dislikes: profile.data?.food_dislikes ?? '',
 			water_goal: Number(profile.data?.water_goal ?? 8),
-			day_ends_at: String(profile.data?.day_ends_at ?? DEFAULT_DAY_END).slice(0, 5)
+			day_ends_at: String(profile.data?.day_ends_at ?? DEFAULT_DAY_END).slice(0, 5),
+			// Batch M-0: your time zone, and the sections beside the section button.
+			time_zone: (profile.data?.time_zone as string | undefined) ?? DEFAULT_TIME_ZONE,
+			wheel_favourites: ((profile.data?.wheel_favourites as string[] | undefined) ?? []).filter((h) => SECTIONS.some((s) => s.href === h))
 		},
 		// Batch L-2: when the morning / midday / night habit blocks start (empty = no set time).
 		habitTimes: habitTimesOf(profile.data),
@@ -214,6 +218,24 @@ export const actions: Actions = {
 		if (!DAY_END_CHOICES.includes(end)) return fail(400, { message: 'Pick a time from midnight to 5 am.' });
 		if (!(await saveProfile(locals, { day_ends_at: end }))) return fail(500, { message: 'Could not save that.' });
 		return { message: `Your day now ends at ${dayEndLabel(end)}.` };
+	},
+
+	// Batch M-0: where you live, so "today", the review and reminders follow your clock.
+	timeZone: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const tz = String((await request.formData()).get('time_zone') ?? '');
+		if (!isTimeZoneChoice(tz)) return fail(400, { message: 'Pick a time zone from the list.' });
+		if (!(await saveProfile(locals, { time_zone: tz }))) return fail(500, { message: 'Could not save that.' });
+		return { message: `Time zone: ${timeZoneLabel(tz)} (it’s ${timeNowIn(tz)} there now).` };
+	},
+
+	// Batch M-0: up to 3 sections beside the section button, for one tap.
+	wheelFavourites: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const picked = [...new Set((await request.formData()).getAll('fav').map(String))].filter((h) => SECTIONS.some((s) => s.href === h));
+		if (picked.length > 3) return fail(400, { message: 'Pick up to 3.' });
+		if (!(await saveProfile(locals, { wheel_favourites: picked }))) return fail(500, { message: 'Could not save that.' });
+		return { message: picked.length ? 'Favourites saved: they sit beside the section button.' : 'No favourites: just the section button.' };
 	},
 
 	work: async ({ locals, request }) => {

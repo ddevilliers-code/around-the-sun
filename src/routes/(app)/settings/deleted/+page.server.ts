@@ -4,10 +4,13 @@ import { redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { loadDeleted, restoreDeleted } from '#lib/server/deleted.ts';
 import { formAction } from '#lib/server/form-action.ts';
+import { DEFAULT_TIME_ZONE } from '#lib/days.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
-	return { items: await loadDeleted(locals.supabase) };
+	// Batch M-0: dates in your own time zone.
+	const [items, prof] = await Promise.all([loadDeleted(locals.supabase), locals.supabase.from('profiles').select('time_zone').maybeSingle()]);
+	return { items, timeZone: (prof.data?.time_zone as string | undefined) ?? DEFAULT_TIME_ZONE };
 };
 
 export const actions: Actions = {

@@ -14,11 +14,18 @@
 			if (opts.result.type === 'success') input.formElement.reset();
 		};
 	};
-	import { DAY_END_CHOICES, dayEndLabel, shortDate } from '#lib/days.ts';
+	import { DAY_END_CHOICES, dayEndLabel, shortDate, TIME_ZONE_CHOICES } from '#lib/days.ts';
+	import { SECTIONS } from '#lib/sections.ts';
 	import { GLASS_ML, WATER_GUIDE } from '#lib/food.ts';
 	import { EXPORT_AREAS } from '#lib/export.ts';
 
 	let { data, form }: PageProps = $props();
+
+	// Batch M-0: at most 3 favourites: a 4th tick is undone straight away.
+	function limitFavs(e: Event) {
+		const box = e.currentTarget as HTMLInputElement;
+		if (box.checked && (box.form?.querySelectorAll('input[name="fav"]:checked').length ?? 0) > 3) box.checked = false;
+	}
 
 	// Switching the look applies straight away on this device, then saves.
 	let picked = $state<string | null>(null);
@@ -103,6 +110,23 @@
 			<div><button>Save</button></div>
 		</form>
 		<p class="small">Up late? Until then it still counts as the day before: ticks, the nightly review and “tomorrow” all stay with the day you haven’t slept on yet.</p>
+		<!-- Batch M-0: your time zone. -->
+		<form method="POST" action="?/timeZone" use:enhance={saveForm} class="grid day-end">
+			<div class="field"><span>My time zone</span><WheelSelect name="time_zone" label="My time zone" value={data.settings.time_zone} options={TIME_ZONE_CHOICES.map((z) => ({ value: z.value, label: z.label }))} /></div>
+			<div><button>Save</button></div>
+		</form>
+		<p class="small">“Today”, the nightly review and reminders follow this clock. Daylight saving is handled for you. Travelling? Change it while you’re away.</p>
+	</Fold>
+
+	<!-- Batch M-0: up to 3 sections beside the section button. -->
+	<Fold key="settings-wheel-favourites" open={false} title="Section button favourites">
+		<form method="POST" action="?/wheelFavourites" use:enhance={saveForm} class="favs">
+			{#each SECTIONS as s (s.href)}
+				<label class="fav"><input type="checkbox" name="fav" value={s.href} checked={data.settings.wheel_favourites.includes(s.href)} onchange={limitFavs} /> {s.label}</label>
+			{/each}
+			<div><button>Save</button></div>
+		</form>
+		<p class="small">Pick up to 3. They sit beside the section button so one tap takes you there.</p>
 	</Fold>
 
 	<Fold key="settings-work-and-pay" open={false} title="Work and pay">
@@ -350,6 +374,8 @@
 
 
 <style>
+	.favs { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+	.fav { display: flex; gap: 0.35rem; align-items: center; }
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
 	section { margin-top: 1.5rem; }
 	h2 { margin: 0 0 0.5rem; }

@@ -5,6 +5,7 @@ import { backupStatus } from '#lib/server/backup/status.ts';
 import { checkDbVersion } from '#lib/server/load.ts';
 import { isDeveloper } from '#lib/server/dev-board.ts';
 import { isTestVersion } from '#lib/server/where.ts';
+import { SECTIONS } from '#lib/sections.ts';
 
 // Every screen inside the menu needs a logged-in person.
 // (Each page's own load and actions also check, so nothing relies on this alone.)
@@ -13,7 +14,7 @@ import { isTestVersion } from '#lib/server/where.ts';
 export const load: LayoutServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const { VERCEL_ENV } = await import('$app/env/private');
-	const [timer, toSort, backup, db, developer] = await Promise.all([
+	const [timer, toSort, backup, db, developer, prof] = await Promise.all([
 		runningTimer(locals.supabase),
 		locals.supabase
 			.from('tasks')
@@ -25,7 +26,10 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		// Batch E-0: has the database had every update this app needs?
 		checkDbVersion(locals.supabase),
 		// Batch K-0: the Dev link shows only for people on the developer list.
-		isDeveloper(locals.supabase)
+		isDeveloper(locals.supabase),
+		// Batch M-0: the sections you put beside the section button.
+		locals.supabase.from('profiles').select('wheel_favourites').maybeSingle()
 	]);
-	return { timer, toSortCount: toSort.count ?? 0, backup, db, developer, testVersion: isTestVersion(VERCEL_ENV) };
+	const favs = ((prof.data?.wheel_favourites as string[] | undefined) ?? []).filter((h) => SECTIONS.some((s) => s.href === h)).slice(0, 3);
+	return { timer, toSortCount: toSort.count ?? 0, backup, db, developer, wheelFavourites: favs, testVersion: isTestVersion(VERCEL_ENV) };
 };

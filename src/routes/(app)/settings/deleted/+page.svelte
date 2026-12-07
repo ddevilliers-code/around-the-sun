@@ -6,7 +6,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	const when = (iso: string) => shortDate(localDate(iso));
+	const when = (iso: string) => shortDate(localDate(iso, data.timeZone));
 </script>
 
 <main>
@@ -27,7 +27,7 @@
 				<li>
 					<div class="grow">
 						<span>{it.title}</span>
-						<span class="mono">{it.kind === 'event' ? `EVENT${it.day ? ` · ${shortDate(it.day).toUpperCase()}` : ''}` : 'TASK'} · DELETED {when(it.deleted_at).toUpperCase()} · GONE FROM {shortDate(goneFrom(it.deleted_at)).toUpperCase()}</span>
+						<span class="mono">{it.kind === 'event' ? `EVENT${it.day ? ` · ${shortDate(it.day).toUpperCase()}` : ''}` : 'TASK'} · DELETED {when(it.deleted_at).toUpperCase()} · GONE FROM {shortDate(goneFrom(it.deleted_at, data.timeZone)).toUpperCase()}</span>
 					</div>
 					<form method="POST" action="?/restore" use:enhance={keepForm}>
 						<input type="hidden" name="id" value={it.id} />

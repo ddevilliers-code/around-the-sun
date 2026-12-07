@@ -47,7 +47,7 @@
 	<SafePart what="this screen">{@render children()}</SafePart>
 </div>
 
-<SectionWheel toSortCount={data.toSortCount} />
+<SectionWheel toSortCount={data.toSortCount} favourites={data.wheelFavourites} />
 <!-- Batch J-0: voice anywhere. A 🎤 beside any text box, and Ask on every screen. -->
 <AskPanel />
 <VoiceAnywhere />

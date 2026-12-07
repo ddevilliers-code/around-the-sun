@@ -12,6 +12,38 @@ export function isValidTimeZone(tz: string): boolean {
 	}
 }
 
+/**
+ * Time zones offered in Settings (batch M-0): every Australian one, then nearby and big ones.
+ * Daylight saving is handled by the zone itself (Adelaide is +9:30 or +10:30).
+ */
+export const TIME_ZONE_CHOICES: readonly { value: string; label: string }[] = Object.freeze([
+	{ value: 'Australia/Adelaide', label: 'Adelaide' },
+	{ value: 'Australia/Darwin', label: 'Darwin' },
+	{ value: 'Australia/Brisbane', label: 'Brisbane' },
+	{ value: 'Australia/Sydney', label: 'Sydney, Canberra' },
+	{ value: 'Australia/Melbourne', label: 'Melbourne' },
+	{ value: 'Australia/Hobart', label: 'Hobart' },
+	{ value: 'Australia/Perth', label: 'Perth' },
+	{ value: 'Australia/Broken_Hill', label: 'Broken Hill' },
+	{ value: 'Australia/Lord_Howe', label: 'Lord Howe Island' },
+	{ value: 'Pacific/Auckland', label: 'Auckland' },
+	{ value: 'Asia/Singapore', label: 'Singapore' },
+	{ value: 'Asia/Makassar', label: 'Bali' },
+	{ value: 'Asia/Tokyo', label: 'Tokyo' },
+	{ value: 'Asia/Dubai', label: 'Dubai' },
+	{ value: 'Europe/London', label: 'London' },
+	{ value: 'Europe/Paris', label: 'Paris, Berlin, Rome' },
+	{ value: 'America/New_York', label: 'New York' },
+	{ value: 'America/Los_Angeles', label: 'Los Angeles' },
+	{ value: 'UTC', label: 'UTC' }
+]);
+export const isTimeZoneChoice = (v: unknown) => TIME_ZONE_CHOICES.some((z) => z.value === v) && isValidTimeZone(String(v));
+export const timeZoneLabel = (v: string) => TIME_ZONE_CHOICES.find((z) => z.value === v)?.label ?? v;
+
+/** The time now in a zone, like "9:30 pm". */
+export const timeNowIn = (tz: string, now = new Date()) =>
+	new Intl.DateTimeFormat('en-AU', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).format(now);
+
 /** The day ends at 3 am unless you change it in Settings (batch I-0, Dave's pick). */
 /** Full weekday names, Monday first (1 = Monday, as in recurrence.ts). */
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

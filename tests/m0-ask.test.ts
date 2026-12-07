@@ -193,7 +193,7 @@ describe('Ask changes food, habits, the calendar and invoices (pretend AI, Test 
 		const one = async (t: string, cols: string, id: string) => (await alice.from(t).select(cols).eq('id', id).single()).data;
 		expect(await one('pantry_items', 'level', seeded.rice)).toEqual({ level: 'low' });
 		expect((await alice.from('shopping_items').select('name').eq('name', 'Eggs')).data).toHaveLength(1);
-		expect(((await one('shopping_items', 'bought_at', seeded.milk)) as { bought_at: string | null }).bought_at).not.toBeNull();
+		expect(((await one('shopping_items', 'bought_at', seeded.milk)) as unknown as { bought_at: string | null }).bought_at).not.toBeNull();
 		expect((await alice.from('meals').select('score, note').eq('day', today).eq('slot', 'dinner').single()).data).toEqual({ score: 80, note: 'Salmon' });
 		expect((await alice.from('habit_ticks').select('day').eq('habit_id', seeded.gym).order('day')).data).toEqual([{ day: addDays(today, -1) }, { day: today }]);
 		expect((await alice.from('workouts').select('type, minutes')).data).toEqual([{ type: 'strength', minutes: 45 }]);
