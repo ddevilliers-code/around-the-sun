@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { testEnv } from '../tests/test-supabase.ts';
 
-const { url, publishable } = testEnv(); // refuses if .env.test points at the real project
+const { url, publishable, pinPepper } = testEnv(); // refuses if .env.test points at the real project
 const port = process.env.PORT ?? '5174';
 if (!/^\d{2,5}$/.test(port)) throw new Error(`PORT must be a number, got "${port}".`);
 
@@ -15,6 +15,6 @@ const child = spawn(`npx vite dev --port ${port} --strictPort --bypass-lock`, {
 	cwd: resolve(import.meta.dirname, '..'),
 	shell: true,
 	stdio: 'inherit',
-	env: { ...process.env, PUBLIC_SUPABASE_URL: url, PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable }
+	env: { ...process.env, PUBLIC_SUPABASE_URL: url, PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable, PIN_PEPPER: pinPepper }
 });
 child.on('exit', (code) => process.exit(code ?? 0));

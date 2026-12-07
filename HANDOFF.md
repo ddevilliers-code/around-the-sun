@@ -137,6 +137,19 @@ As of 3 Dec 2026, late evening Adelaide time (after batch J-0, built in the "Bui
 - **Checks:** `tests/l2.test.ts` (22, plus local-date checks); full suite **550 passed, 1 skipped** (the live AI test), about 17 min; type check 0 errors; build OK, click-through at phone and iPad size (habit blocks on Today/Plan, habit times save, convert to task, Recently deleted + Restore, who owes me, set-aside).
 - **Fixed during the click-through:** strip labels cut off ("MORNING HA"), the converted task landing in To sort, a raw date in the convert message, habit times always refused (a regex lost its backslashes), Recently deleted dates in UTC (showed Sunday on a Monday).
 
+### Batch L-3: PIN login and "paste your login link" (7 Dec 2026)
+
+- **BUILT, waiting for "ship it".** After L-2 went live Dave was logged out of the installed iPhone app: tapping the emailed link opens Chrome, and because the app asks for links with a one-time PKCE code, a link only works in the browser/app that asked for it. Dave: "a 4-digit PIN, and if it's typed wrong 3 times, a paste-login-link." Plan approved 7 Dec (security trade-off spelled out: 3 in 10,000 per lock; anyone with the email can lock it).
+- Branch `dev/pin` (from `dev/l2`). `0029_pin.sql` run on **TEST only** (plus its `service_role` grant line).
+- **How it works:** `src/lib/server/login.ts`.
+  - `pinPassword()` = "Aa1!" + HMAC-SHA256(`PIN_PEPPER`, email + PIN), used as the Supabase password (`signInWithPassword`). No admin key in the app.
+  - `pin_try(email)` counts a try **before** checking (3, then -1 = locked); `pin_locked(email)`; `pin_clear()` after every good login (link, paste or PIN), own count only. `pin_locks` holds sha256(email), no direct access, not backed up.
+  - Paste: `readPastedLink()` accepts only this project's `/auth/v1/verify` link or the app's `/auth/callback`. A `pkce_` link is fetched without following (`redirect: 'manual'`) and the code from its Location is swapped with this device's code-verifier cookie, so it must be pasted into the same app that asked for the link.
+  - Settings → Account → Login PIN: set/change (typed twice), turn off (random password). Both logged (`pin_set`, `pin_off`); PIN logins log `login_pin`. Email remembered in an httpOnly cookie on `/login`.
+- **Secret:** `PIN_PEPPER` (Vercel; Production and a different Preview value, both added by Dave). Missing = no PIN box, links only. Locally: `TEST_PIN_PEPPER` in `.env.test` (test only), passed in by `scripts/dev-test.ts`.
+- **Supabase settings checked (look only, both projects, 7 Dec):** email provider on, "Secure password change" off, no current password needed, minimum length 6. Nothing changed.
+- **Checks:** `tests/pin.test.ts` 13 passed; full suite 560 passed, 1 skipped, 3 failed (the old callback test's stand-in Supabase had no `rpc`; fixed, and that file plus pin re-run: 20 passed), so 563 + 1 skipped in all; build OK; type check 0 errors; click-through at phone and iPad size on the local test copy (set PIN, wrong PIN "2 tries left", right PIN → Today, 3 wrong → locked screen, pasted Supabase link → logged in and unlocked, PIN works again). The real-email `pkce_` path is tested with a stand-in for Supabase only; Dave's own login after ship it is the first real check (fallback: ask for the link in Chrome and tap it there).
+
 ### Done locally, not pushed yet
 
 - Nothing beyond the `dev/…` branches above (test versions; `main` waits for "ship it").
@@ -233,7 +246,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 ## 2. What to do next, in order
 
-**Now (7 Dec 2026):** batch L-2 is live (`0028` on both projects, 17 Dev board cards marked live, `main` at `7dad7fd`). Ask Dave to set his habit times and tap "Make it a repeating task" on Gym, and how the habit blocks look on his iPhone. Still waiting on Dave: time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
+**Now (7 Dec 2026):** batch L-3 (PIN login, paste your login link) is built on `dev/pin` and waits for Dave's `PIN_PEPPER` values in Vercel and "ship it" (`0029` on test only). Batch L-2 is live (`0028` on both projects, 17 Dev board cards marked live, `main` at `7dad7fd`). Ask Dave to set his habit times and tap "Make it a repeating task" on Gym, and how the habit blocks look on his iPhone. Still waiting on Dave: time zone, Face ID, GitHub checks, reminders (a or b), and the set-up items (Google, Gmail, money/BankSync).
 
 Each item needs its own short plan (Plan Mode) and Dave's OK before code. Guardrail work, new vendors and costs always need Dave explicitly, even inside a batch.
 
@@ -580,6 +593,7 @@ All of this comes from `CLAUDE.md`. This is how it has actually worked.
 | `BACKUP_ENCRYPTION_KEY` | Vercel (+ `.env.test` for restores) | 32 random bytes, base64. **Without it, backups can't be opened.** |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Vercel | Cloudflare R2. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` | Vercel (after the Gate) | Missing = the Google button says it isn't set up. |
+| `PIN_PEPPER` | Vercel (Production, and a different value for Preview) | Batch L-3: mixes the 4-digit PIN into the Supabase password. Missing = PIN login off. Changing it breaks every PIN until set again. Locally `TEST_PIN_PEPPER` in `.env.test` (test only). |
 | `RUN_LIVE_AI=1` | your shell, one-off | Switches on the optional real-AI test (costs well under 1 US cent; ask Dave first). |
 
 - **Local files:** the local `.env` holds the real project's two public values plus `ANTHROPIC_API_KEY`. `.env.test` holds the three `TEST_SUPABASE_*` values.
@@ -801,6 +815,7 @@ Dave reported running all of them on both projects. 0014–0017 were run on 30 N
 | 0026_db_updates | `db_updates` (the list of updates run; logged-in users read only), filled for 18–25 by checking what each made; `app_db_version()` → 26 (batch L-0). Run on **test** and **real** 6 Dec 2026 |
 | 0027_big_catch_up | Batch L-1 columns and tables (energy, waiting on, Someday, water, meal plan, invoice payments, PayID); version 27. Run on **test** and **real** 7 Dec 2026 |
 | 0028_l2 | Set-aside %, habit block times, `purged_on`, the 90-day delete policies on tasks and events; version 28 (batch L-2). Run on **test** and **real** 7 Dec 2026 |
+| 0029_pin | `pin_locks` (sha256 of email, try count; no direct access), `pin_try` / `pin_locked` / `pin_clear`, `profiles.pin_set_at`; version 29 (batch L-3). Run on **test** 7 Dec 2026 |
 
 ### 9.3 Rules for a new migration
 
@@ -1083,6 +1098,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 6 Dec | **Batch L-0: fix what you use every day** (Claude picked, plan approved by Dave): "Saved ✓" beside Save, the 🎤 inside its box, the skipped-update check (`0026`), wheels only move on purpose, Settings and weekly review tidy, 12 px text, error boundaries, an offline page. Clean-up pass 7. Live 6 Dec after Dave's "ship it" (`4099347`; `0026` run on real). |
 | 7 Dec | **Batch L-1: the big catch-up** (Dave: "as big as you possibly can"; plan approved): no jump to the top, 🎤 follows its box, four meal grades, water, energy tags, focus mode, waiting on, Someday and "still want this?", frog glow, Break it down, show repeats early, monthly check, download my data, calendar week, part-payments and PayID, meal plan. `0027` on both projects; live 7 Dec (`main` at `951b927`). |
 | 7 Dec | **Batch L-2** (plan approved, then Dave's voice note): habit blocks at set times, habit → repeating task (no workout log: Grow State does that), Ask changes tasks, set-aside % and who owes me, Recently deleted (90 days, removal after a checked backup). Clean-up pass 9. `0028` on both projects and 17 Dev board cards marked live; live 7 Dec after Dave's "ship it" (`main` at `7dad7fd`). |
+| 7 Dec | **Batch L-3: PIN login** (Dave was logged out of the iPhone app; plan approved): 4-digit PIN (peppered into a Supabase password), 3 tries then locked until a link login, "paste your login link" for the installed app, Login PIN in Settings. `0029` on test. Clean-up pass 10. Built on `dev/pin`, waiting for "ship it". |
 
 ---
 

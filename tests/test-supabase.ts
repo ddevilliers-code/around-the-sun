@@ -30,7 +30,9 @@ export function testEnv() {
 	if (app.PUBLIC_SUPABASE_URL && app.PUBLIC_SUPABASE_URL === url) {
 		throw new Error('Refusing to run: .env.test points at the REAL project. Use around-the-sun-test.');
 	}
-	return { url, publishable, secret };
+	// Batch L-3: a TEST-ONLY pepper for PIN logins (made locally; the real one lives only in Vercel).
+	const pinPepper = test.TEST_PIN_PEPPER ?? '';
+	return { url, publishable, secret, pinPepper };
 }
 
 const noSession = { auth: { persistSession: false, autoRefreshToken: false } };

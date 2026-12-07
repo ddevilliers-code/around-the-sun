@@ -43,6 +43,12 @@ export const variables = defineEnvVars({
 		description: 'Which Vercel environment this is (set by Vercel). Missing = not on Vercel.',
 		schema: (value) => (value ? value : undefined)
 	},
+	// Batch L-3: mixes a 4-digit PIN into a long password, so PINs can only be tried through
+	// the app (3 tries, then locked). Missing = no PIN box; email links work as before.
+	PIN_PEPPER: {
+		description: 'Secret for PIN logins: 32 random bytes (secret, server only). Missing = PIN login off.',
+		schema: (value) => (value && value.length >= 32 ? value : undefined)
+	},
 	TOKEN_ENCRYPTION_KEY: {
 		description: 'Encrypts stored Google keys: 32 random bytes, base64 (secret, server only).',
 		schema: (value) => (value ? value : undefined)

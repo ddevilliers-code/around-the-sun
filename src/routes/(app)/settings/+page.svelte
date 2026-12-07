@@ -6,6 +6,14 @@
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 	import { keepForm, saveForm } from '#lib/forms.ts';
+	// Batch L-3: like saveForm, and the PIN boxes are emptied once it's saved.
+	const pinForm: SubmitFunction = (input) => {
+		const after = saveForm(input);
+		return async (opts) => {
+			if (typeof after === 'function') await after(opts);
+			if (opts.result.type === 'success') input.formElement.reset();
+		};
+	};
 	import { DAY_END_CHOICES, dayEndLabel, shortDate } from '#lib/days.ts';
 	import { GLASS_ML, WATER_GUIDE } from '#lib/food.ts';
 	import { EXPORT_AREAS } from '#lib/export.ts';
@@ -289,10 +297,28 @@
 
 	<Fold key="settings-account" open={false} title="Account">
 		<p class="small">Logged in as {data.email}. Passkeys (Face ID / fingerprint) come in a later section; the email link stays as a backup.</p>
+		{#if data.pin.on}
+			<!-- Batch L-3: a 4-digit login PIN. 3 wrong tries lock it until you log in with an email link. -->
+			<h3 class="pin-head">Login PIN</h3>
+			<p class="small">
+				{data.pin.setAt ? `PIN set on ${new Date(data.pin.setAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}.` : 'No PIN yet: you log in with an email link.'}
+				Log in with your email and 4 digits. 3 wrong tries lock it until you log in with an email link.
+			</p>
+			<form method="POST" action="?/setPin" use:enhance={pinForm} class="row">
+				<label>{data.pin.setAt ? 'New PIN' : 'PIN'} <input class="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{'{'}4{'}'}" minlength="4" maxlength="4" autocomplete="new-password" required /></label>
+				<label>Again <input class="pin" name="again" type="password" inputmode="numeric" pattern="[0-9]{'{'}4{'}'}" minlength="4" maxlength="4" autocomplete="new-password" required /></label>
+				<button>{data.pin.setAt ? 'Change PIN' : 'Set PIN'}</button>
+			</form>
+			{#if data.pin.setAt}
+				<form method="POST" action="?/pinOff" use:enhance={saveForm}>
+					<button class="plain" onclick={(e) => { if (!confirm('Turn the PIN off? You’ll log in with an email link instead.')) e.preventDefault(); }}>Turn PIN off</button>
+				</form>
+			{/if}
+		{/if}
 		<p class="small"><a href="/safety">Safety: activity log and actions waiting for your OK →</a></p>
 		{#if askLogOut}
 			<div class="ask-out log-out" role="group" aria-label="Log out">
-				<p>Log out of Around the Sun on this device? You’ll need a new email link to get back in.</p>
+				<p>Log out of Around the Sun on this device? You’ll need your PIN or a new email link to get back in.</p>
 				<div class="row">
 					<form method="POST" action="/logout"><button>Yes, log out</button></form>
 					<button type="button" class="plain" onclick={() => (askLogOut = false)}>Cancel</button>
@@ -324,6 +350,8 @@
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
 	section { margin-top: 1.5rem; }
 	h2 { margin: 0 0 0.5rem; }
+	.pin-head { margin: 1rem 0 0.25rem; font-size: 1rem; }
+	input.pin { width: 5.5rem; letter-spacing: 0.4em; }
 	.panel { background: var(--panel); border: 1px solid var(--line); padding: 0.75rem 1rem; }
 	.switch.paused { border-color: var(--hot); }
 	.cats { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0 1rem; }

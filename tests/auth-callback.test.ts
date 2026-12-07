@@ -7,7 +7,8 @@ import { GET } from '../src/routes/auth/callback/+server.ts';
 
 function fakeSupabase(linkIsValid: boolean) {
 	const reply = async () => ({ error: linkIsValid ? null : { message: 'invalid' } });
-	return { auth: { exchangeCodeForSession: reply, verifyOtp: reply } };
+	// Batch L-3: a good login also clears the PIN try count (pin_clear).
+	return { auth: { exchangeCodeForSession: reply, verifyOtp: reply }, rpc: async () => ({ data: null, error: null }) };
 }
 
 async function landingPage(query: string, linkIsValid = true): Promise<string> {

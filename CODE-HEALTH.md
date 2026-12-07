@@ -245,3 +245,15 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 ### Noticed, not changed (your call)
 - **Recently deleted covers tasks and calendar events.** Other things you delete (habits, recipes, clients and so on) are removed straight away, as before, after their own "Delete?" check.
 - **The 90-day removal runs from Today**, at most once a day, rather than from the nightly backup job. The nightly job only has a read-only database login, so this keeps it that way (see the L-2 report).
+
+## Pass 10: 7 Dec 2026 (after batch L-3: PIN login and paste your login link)
+
+### Found
+- The login link's rules lived only in `/auth/callback`. They now live once in `src/lib/server/login.ts` (`LINK_TYPES`, `loginWithLink`), used by the callback, the paste box and the tests, so a tapped link and a pasted link are checked the same way.
+- Every good login clears the PIN try count in one place (`afterLogin`).
+- The login page's replies are read through one loose shape (`Reply`) instead of one per action.
+- The Log out question now says you need your PIN or a new email link (it said only the link).
+
+### Checks
+- See the batch L-3 report.
+

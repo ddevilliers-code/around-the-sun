@@ -1,20 +1,34 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { fail, redirect, type Cookies } from '@sveltejs/kit';
+import { PUBLIC_SUPABASE_URL } from '$app/env/public';
 import type { Actions, PageServerLoad } from './$types';
+import { cleanEmail, loginWithLink, pinLocked, pinLogin, readPastedLink } from '#lib/server/login.ts';
 
-export const load: PageServerLoad = ({ locals, url }) => {
+const pepper = async () => (await import('$app/env/private')).PIN_PEPPER;
+
+// Batch L-3: the email is remembered on this device so the PIN is all you type.
+const EMAIL_COOKIE = 'login_email';
+const rememberEmail = (cookies: Cookies, email: string, secure: boolean) =>
+	cookies.set(EMAIL_COOKIE, email, { path: '/login', httpOnly: true, secure, sameSite: 'lax', maxAge: 60 * 60 * 24 * 400 });
+
+export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	if (locals.user) redirect(303, '/');
-	return { linkFailed: url.searchParams.has('error') };
+	const email = cookies.get(EMAIL_COOKIE) ?? '';
+	const pinOn = !!(await pepper());
+	return {
+		linkFailed: url.searchParams.has('error'),
+		pinOn,
+		email,
+		locked: pinOn && email ? await pinLocked(locals.supabase, email) : false
+	};
 };
 
 export const actions: Actions = {
 	// Emails a one-time login link (Supabase's standard magic link email).
 	// Never creates new accounts: only people added by the owner (or the test
 	// script) can log in.
-	sendLink: async ({ request, locals, url }) => {
-		const email = String((await request.formData()).get('email') ?? '')
-			.trim()
-			.toLowerCase();
-		if (!email.includes('@')) return fail(400, { email, error: 'Please enter an email address.' });
+	sendLink: async ({ request, locals, url, cookies }) => {
+		const email = cleanEmail((await request.formData()).get('email'));
+		if (!email.includes('@')) return fail(400, { email, error: 'Please enter an email address.', locked: false });
 
 		const { error } = await locals.supabase.auth.signInWithOtp({
 			email,
@@ -25,13 +39,36 @@ export const actions: Actions = {
 			}
 		});
 		if (error?.status === 429) {
-			return fail(429, { email, error: 'Too many links asked for. Wait a few minutes, then try again.' });
+			return fail(429, { email, error: 'Too many links asked for. Wait a few minutes, then try again.', locked: false });
 		}
 		if (error && (error.status ?? 500) >= 500) {
-			return fail(500, { email, error: 'Could not send a link right now. Try again in a few minutes.' });
+			return fail(500, { email, error: 'Could not send a link right now. Try again in a few minutes.', locked: false });
 		}
+		rememberEmail(cookies, email, url.protocol === 'https:');
 		// Same reply whether or not the account exists, so the page can't be used
 		// to find out who has an account.
 		return { email, linkSent: true };
+	},
+
+	// Batch L-3: email + 4-digit PIN. 3 wrong tries lock it until an email link login.
+	pin: async ({ request, locals, url, cookies }) => {
+		const f = await request.formData();
+		const email = cleanEmail(f.get('email'));
+		const key = await pepper();
+		if (!key) return fail(400, { email, error: 'PIN login isn’t set up yet. Use an email link.', locked: false });
+		const r = await pinLogin(locals.supabase, key, email, f.get('pin'));
+		if (!r.ok) return fail(400, { email, error: r.message, locked: r.locked });
+		rememberEmail(cookies, email, url.protocol === 'https:');
+		redirect(303, '/');
+	},
+
+	// Batch L-3: paste the link from the email, so the installed app logs in (not the browser).
+	paste: async ({ request, locals, url }) => {
+		const link = readPastedLink((await request.formData()).get('link'), PUBLIC_SUPABASE_URL, url.origin);
+		if (!link) return fail(400, { pasteError: 'That doesn’t look like a login link from Around the Sun’s email. Copy the whole link and try again.' });
+		if (!(await loginWithLink(locals.supabase, link))) {
+			return fail(400, { pasteError: 'That link didn’t work. It may be used already or over an hour old. Ask for a new link from this app, then paste it here.' });
+		}
+		redirect(303, '/');
 	}
 };

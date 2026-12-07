@@ -71,7 +71,9 @@ export const BACKUP_LEFT_OUT: Readonly<Record<string, string>> = Object.freeze({
 	sync_links: 'Which items were written to Google: cleared on every disconnect, rebuilt after reconnecting.',
 	backup_runs: "The backup job's own log: restoring it would rewrite history.",
 	// Batch K-0 (Dave, 4 Dec 2026).
-	developers: 'Who sees the Dev tab: set by hand in Supabase, never restored from a file.'
+	developers: 'Who sees the Dev tab: set by hand in Supabase, never restored from a file.',
+	// Batch L-3 (Dave, 7 Dec 2026).
+	pin_locks: 'Counts wrong PIN tries by email fingerprint: a restore must never undo a lock.'
 });
 
 export interface Backup {
