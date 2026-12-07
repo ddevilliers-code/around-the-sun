@@ -41,6 +41,7 @@
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
 
 	<p class="health"><span class="mono">HEALTH</span> {data.health}</p>
+	{#if data.vitamins.line}<p class="health"><span class="mono">FOOD</span> {data.vitamins.line} <span class="small">Not medical advice; based only on what was logged or planned.</span></p>{/if}
 	{#if data.overdueInvoices.count}
 		<p class="health"><span class="mono">INVOICES</span> <a href="/invoices">{data.overdueInvoices.count} invoice{data.overdueInvoices.count === 1 ? '' : 's'} overdue: {formatMoney(data.overdueInvoices.cents)}</a></p>
 	{/if}

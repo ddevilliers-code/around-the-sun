@@ -12,6 +12,7 @@ import { listInvoices } from './invoices.ts';
 import { overdueDays, owingOn } from '../invoices.ts';
 import { DATE, UUID } from '../checks.ts';
 import { no, ok, type Result } from './result.ts';
+import { weekVitaminNote } from '#lib/nutrients.ts';
 
 const rating = (v: unknown) => {
 	const n = Number(v);
@@ -38,6 +39,16 @@ export async function todaysCheckin(supabase: SupabaseClient) {
 	const day = await todayFor(supabase);
 	const { data } = await supabase.from('checkins').select('mood, energy, sleep_hours, sleep_quality').eq('day', day).maybeSingle();
 	return data;
+}
+
+/** The words of the week's meals: logged meal notes, and the planned recipes' titles and ingredients. */
+export async function weekMealTexts(supabase: SupabaseClient, start: string, end: string): Promise<string[]> {
+	const [meals, plan] = await Promise.all([
+		supabase.from('meals').select('note').gte('day', start).lte('day', end),
+		supabase.from('meal_plan').select('recipe:recipes(title, ingredients:recipe_ingredients(name))').gte('day', start).lte('day', end)
+	]);
+	const recipes = (plan.data ?? []).map((p) => p.recipe as unknown as { title: string; ingredients: { name: string }[] } | null).filter((r) => !!r);
+	return [...(meals.data ?? []).map((m) => m.note as string), ...recipes.flatMap((r) => [r.title, ...r.ingredients.map((i) => i.name)])].filter((t) => t.trim());
 }
 
 export async function loadWeeklyReview(supabase: SupabaseClient) {
@@ -88,6 +99,8 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 	);
 
 	const backup = await backupStatus(supabase);
+	// Batch M-0: one light line if the week's meals had nothing rich in B1 or B12 (AFCD figures).
+	const vitamins = weekVitaminNote(await weekMealTexts(supabase, week.start, week.end));
 	// Batch F-1: one quiet line about overdue invoices (no alerts: the silent-app rule).
 	const late = (await listInvoices(supabase)).filter((i) => overdueDays(i, today) > 0);
 	const overdueInvoices = { count: late.length, cents: late.reduce((a, i) => a + owingOn(i), 0) };
@@ -128,6 +141,7 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 		checkins: checkins.data ?? [],
 		health: backup.detail + googleLine,
 		overdueInvoices,
+		vitamins,
 		duplicates: findDuplicates(open.data ?? [], dis('duplicate')),
 		patterns: findHabitPatterns(doneRecent.data ?? [], (habits.data ?? []).map((h) => h.name), dis('habit_pattern')),
 		missed: missedWhy
