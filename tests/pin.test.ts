@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient, anonClient, ensureTestUsers, signInAs, testEnv, TEST_USERS } from './test-supabase.ts';
 import { logRows } from './ai-helpers.ts';
-import { derivePepper, LOCKED_MESSAGE, loginWithLink, pinLocked, pinLogin, pinOff, pinPassword, readPastedLink, setPin } from '../src/lib/server/login.ts';
+import { derivePepper, LOCKED_MESSAGE, sendLoginLink, loginWithLink, pinLocked, pinLogin, pinOff, pinPassword, readPastedLink, setPin } from '../src/lib/server/login.ts';
 
 const SUPA = 'https://abcdefghijklmnop.supabase.co';
 const APP = 'https://around-the-sun-tau.vercel.app';
@@ -52,6 +52,21 @@ describe('PIN rules (no database)', () => {
 		expect(readPastedLink(`${SUPA}/auth/v1/verify?token=abc%27%3Bdrop&type=magiclink`, SUPA, APP)).toBeNull();
 		expect(readPastedLink('hello', SUPA, APP)).toBeNull();
 		expect(readPastedLink(null, SUPA, APP)).toBeNull();
+	});
+
+	it('the emailed link is not tied to the device that asked (so it can be pasted into the iPhone app), and never makes accounts', async () => {
+		const sent: { url: string; body: Record<string, unknown> }[] = [];
+		const fakeFetch = (async (url: string, init?: RequestInit) => {
+			sent.push({ url: String(url), body: JSON.parse(String(init?.body ?? '{}')) });
+			return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+		}) as unknown as typeof fetch;
+		const { error } = await sendLoginLink(SUPA, 'sb_publishable_test', 'dave@example.com', `${APP}/auth/callback`, fakeFetch);
+		expect(error).toBeNull();
+		expect(sent).toHaveLength(1);
+		expect(sent[0].url).toContain(`${SUPA}/auth/v1/otp`);
+		expect(sent[0].url).toContain(encodeURIComponent(`${APP}/auth/callback`));
+		expect(sent[0].body).toMatchObject({ email: 'dave@example.com', create_user: false });
+		expect(sent[0].body.code_challenge ?? null).toBeNull(); // no PKCE: not tied to one device
 	});
 
 	it('a pasted app link swaps the code from where Supabase sends it', async () => {

@@ -1,7 +1,7 @@
 import { fail, redirect, type Cookies } from '@sveltejs/kit';
-import { PUBLIC_SUPABASE_URL } from '$app/env/public';
+import { PUBLIC_SUPABASE_PUBLISHABLE_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
 import type { Actions, PageServerLoad } from './$types';
-import { cleanEmail, loginWithLink, pinLocked, pinLogin, readPastedLink, serverPepper as pepper } from '#lib/server/login.ts';
+import { cleanEmail, loginWithLink, sendLoginLink, pinLocked, pinLogin, readPastedLink, serverPepper as pepper } from '#lib/server/login.ts';
 
 // Batch L-3: the email is remembered on this device so the PIN is all you type.
 const EMAIL_COOKIE = 'login_email';
@@ -28,16 +28,12 @@ export const actions: Actions = {
 		const email = cleanEmail((await request.formData()).get('email'));
 		if (!email.includes('@')) return fail(400, { email, error: 'Please enter an email address.', locked: false });
 
-		const { error } = await locals.supabase.auth.signInWithOtp({
-			email,
-			options: {
-				shouldCreateUser: false,
-				// Always this app's own callback page, never an address from the request.
-				emailRedirectTo: `${url.origin}/auth/callback`
-			}
-		});
+		// A link that can be pasted into the installed app (see sendLoginLink). Always this
+		// app's own callback page, never an address from the request.
+		const { error } = await sendLoginLink(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_PUBLISHABLE_KEY, email, `${url.origin}/auth/callback`);
 		if (error?.status === 429) {
-			return fail(429, { email, error: 'Too many links asked for. Wait a few minutes, then try again.', locked: false });
+			// Supabase's free email sending allows only a few emails an hour: nothing was sent.
+			return fail(429, { email, error: 'No email sent: too many login emails in the last hour (Supabase’s limit). Paste the link from your newest login email, or try again in an hour.', locked: false });
 		}
 		if (error && (error.status ?? 500) >= 500) {
 			return fail(500, { email, error: 'Could not send a link right now. Try again in a few minutes.', locked: false });

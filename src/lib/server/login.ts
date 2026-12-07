@@ -10,7 +10,7 @@
 // you can copy the link from the email and paste it into the app instead. Only links for this
 // app's own Supabase project, or this app's own /auth/callback, are accepted.
 import { createHmac, randomBytes } from 'node:crypto';
-import type { EmailOtpType, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type EmailOtpType, type SupabaseClient } from '@supabase/supabase-js';
 import { no, ok, type Result } from './result.ts';
 import { writeLog } from './safety/shared.ts';
 
@@ -80,6 +80,21 @@ export async function pinLogin(db: SupabaseClient, pepper: string, emailIn: unkn
 	await afterLogin(db);
 	await writeLog(db, { agent: 'app', action: 'login_pin', result: 'done', detail: 'Logged in with your PIN.' }).catch(() => {});
 	return { ok: true };
+}
+
+/**
+ * Emails a login link that isn't tied to the browser or app that asked for it (Dave,
+ * 7 Dec 2026). The normal (PKCE) link only works where it was requested, and on an iPhone
+ * the email opens Chrome, not the home-screen app. This link can be pasted into the app (or
+ * any copy of it) and works once, within an hour, like any emailed login link. Never creates
+ * accounts.
+ */
+export async function sendLoginLink(supabaseUrl: string, publicKey: string, email: string, redirectTo: string, fetcher?: typeof fetch) {
+	const sender = createClient(supabaseUrl, publicKey, {
+		auth: { flowType: 'implicit', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+		...(fetcher ? { global: { fetch: fetcher } } : {})
+	});
+	return sender.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirectTo } });
 }
 
 /** Is this email's PIN locked? (For the login screen.) */
