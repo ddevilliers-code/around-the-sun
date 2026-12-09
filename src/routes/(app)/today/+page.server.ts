@@ -118,7 +118,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		isSunday: new Date(`${today}T00:00:00Z`).getUTCDay() === 0,
 		plannedLastNight: !!plan?.confirmed_at,
 		// Batch D-1: one quiet line, only once a spending balance is set.
-		safeCents: money?.safeCents ?? null
+		safeCents: money?.safeCents ?? null,
+		// A stopped bank feed shows here until it's fixed (a quiet line, no alert).
+		feedProblem: money?.feedProblem ?? null,
+		bankSyncDue: money?.syncDue ?? false
 	};
 };
 

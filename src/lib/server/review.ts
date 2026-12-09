@@ -2,6 +2,7 @@
 // The person's own data and clicks; row-level security limits everything to their rows.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays } from '../recurrence.ts';
+import { feedProblem } from '../money.ts';
 import { balance, findDuplicates, findHabitPatterns, isMonthlyCheckWeek, monthlyCheck, reviewWeek } from '../review.ts';
 import { budget } from './ai/claude.ts';
 import { goalStatus } from '../goals.ts';
@@ -104,6 +105,10 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 	// Batch F-1: one quiet line about overdue invoices (no alerts: the silent-app rule).
 	const late = (await listInvoices(supabase)).filter((i) => overdueDays(i, today) > 0);
 	const overdueInvoices = { count: late.length, cents: late.reduce((a, i) => a + owingOn(i), 0) };
+	// Batch D-1: one quiet line for the bank feed, only if it's approved.
+	const { data: bc } = await supabase.from('bank_connections').select('approved_at, last_sync_at, last_result').maybeSingle();
+	const feedIssue = feedProblem(bc as { approved_at: string | null; last_sync_at: string | null; last_result: string } | null, Date.now());
+	const bankLine = !bc?.approved_at ? '' : feedIssue ? ` · Bank feed: stopped (${feedIssue})` : ` · Bank feed: last read ${String(bc.last_sync_at ?? '').slice(0, 10)}`;
 	// One quiet line for Google Calendar, only if it's connected.
 	const { data: gc } = await supabase.from('connections').select('approved_at, last_sync_at, last_error').eq('provider', 'google').maybeSingle();
 	const googleLine = !gc
@@ -139,7 +144,7 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 		}),
 		review: review.data ?? null,
 		checkins: checkins.data ?? [],
-		health: backup.detail + googleLine,
+		health: backup.detail + googleLine + bankLine,
 		overdueInvoices,
 		vitamins,
 		duplicates: findDuplicates(open.data ?? [], dis('duplicate')),

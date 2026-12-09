@@ -283,6 +283,7 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 - Today and the evening review use one small read-only helper (`moneyGlance`) instead of loading the whole Money screen.
 - Bugs caught by the new database tests and fixed: a transfer whose "out" side was a day before the imported "in" side was missed (matching now looks back 3 days); a rule made from a payee ("woolworths adelaide") didn't match other branches ("WOOLWORTHS 9999 ADELAIDE"), so rules now also match the cleaned payee; "Refresh brackets" failed to save because its source note was longer than the database allows.
 - Found in the click-through (phone and iPad size, Test Alice, pretend bank): the bank-account link boxes always showed "Link to…" even when linked (now show the linked account); spotted bills only showed on the Overview, not in Bills (one shared piece now shows in both); an accepted spotted bill had no due date (it now gets the next date after its last payment, shown as "next due …"); a round status dot broke the "no circles" look rule (now square).
+- Added after Dave asked ("what if I forget?"): the feed-stopped check lives once (`feedProblem`) and is used by Today and the weekly review. The weekly review's health line now reads the bank feed like it reads Google Calendar.
 - The money load uses `satisfies PageServerLoad` so tests can see its types (no behaviour change).
 
 ### Checks

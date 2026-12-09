@@ -11,9 +11,15 @@
 	import { duration } from '#lib/load-check.ts';
 	import type { PageProps } from './$types';
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import { keepForm } from '#lib/forms.ts';
 
 	let { data, form }: PageProps = $props();
+	// The daily bank read can start from Today too, quietly in the background (batch D-1).
+	onMount(() => {
+		if (data.bankSyncDue) fetch('/money/sync', { method: 'POST' }).then((r) => r.json()).then((j) => j.ran && invalidateAll()).catch(() => {});
+	});
 </script>
 
 <main>
@@ -25,6 +31,7 @@
 	{#if data.plannedLastNight}<p class="planned">PLANNED LAST NIGHT ✓</p>{/if}
 	{#if data.isSunday}<a class="weekly attention" href="/review">It’s Sunday: your weekly review →</a>{/if}
 	{#if data.safeCents !== null}<a class="safe" class:low={data.safeCents < 0} href="/money">Safe to spend till payday: {formatMoney(data.safeCents)}</a>{/if}
+	{#if data.feedProblem}<a class="weekly attention" href="/money">Bank feed stopped ({data.feedProblem}): tap to fix →</a>{/if}
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 

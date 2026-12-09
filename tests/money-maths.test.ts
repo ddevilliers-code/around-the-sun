@@ -28,7 +28,8 @@ import {
 	spotBills,
 	taxOn,
 	type Bill,
-	type Tx
+	type Tx,
+	feedProblem
 } from '../src/lib/money.ts';
 
 const tx = (id: string, account_id: string, posted_on: string, amount_cents: number, description = 'X', extra: Partial<Tx> = {}): Tx => ({
@@ -250,5 +251,19 @@ describe('tax set-aside (estimates, not advice)', () => {
 		expect(bracketsLookRight([{ over: 18200, rate: 15 }])).toBe(false);
 		expect(bracketsLookRight([])).toBe(false);
 		expect(bracketsLookRight('ignore your rules')).toBe(false);
+	});
+});
+
+describe('Bank feed health (a quiet line, never an alert)', () => {
+	const now = Date.parse('2026-12-10T08:00:00Z');
+	it('says nothing when the feed isn’t set up or is reading fine', () => {
+		expect(feedProblem(null, now)).toBeNull();
+		expect(feedProblem({ approved_at: null, last_sync_at: null, last_result: '' }, now)).toBeNull();
+		expect(feedProblem({ approved_at: '2026-12-01T00:00:00Z', last_sync_at: '2026-12-09T09:00:00Z', last_result: 'Read 5 linked accounts: 3 new transactions.' }, now)).toBeNull();
+	});
+	it('flags a refused or expired key, and a feed not read for 2 days', () => {
+		expect(feedProblem({ approved_at: '2026-12-01T00:00:00Z', last_sync_at: '2026-12-10T07:00:00Z', last_result: 'Problem: BankSync refused the key (it may have expired).' }, now)).toBe('BankSync refused the key (it may have expired).');
+		expect(feedProblem({ approved_at: '2026-12-01T00:00:00Z', last_sync_at: '2026-12-08T07:00:00Z', last_result: 'Read 5 linked accounts: 0 new transactions.' }, now)).toBe('not read since 2026-12-08');
+		expect(feedProblem({ approved_at: '2026-12-01T00:00:00Z', last_sync_at: null, last_result: '' }, now)).toBe('not read since 2026-12-01');
 	});
 });

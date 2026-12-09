@@ -605,3 +605,20 @@ export const COMMON_CATEGORIES = [
 	'Income', 'Housing', 'Utilities', 'Subscriptions', 'Fitness', 'Health & Fitness', 'Vehicle', 'Food', 'Lifestyle',
 	'Bank Fees', 'Music', 'Software', 'Hosting', 'Communications', 'Fees & Licences', 'E-commerce', 'Services', 'Savings', 'Other'
 ] as const;
+
+// ---- bank feed health --------------------------------------------------------------
+
+/** After this long without a good read, the feed counts as stopped (it normally reads once a day). */
+export const FEED_STALE_HOURS = 48;
+
+/**
+ * Is the approved bank feed in trouble? Returns a short reason (shown on Today and in the
+ * weekly review) or null when it's fine or not set up. Never a push alert: a quiet line.
+ */
+export function feedProblem(c: { approved_at: string | null; last_sync_at: string | null; last_result: string } | null, now: number): string | null {
+	if (!c?.approved_at) return null;
+	if (c.last_result.startsWith('Problem')) return c.last_result.replace(/^Problem:\s*/, '');
+	const since = c.last_sync_at ?? c.approved_at;
+	if (now - Date.parse(since) > FEED_STALE_HOURS * 3_600_000) return `not read since ${since.slice(0, 10)}`;
+	return null;
+}

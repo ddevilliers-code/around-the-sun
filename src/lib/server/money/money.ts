@@ -7,6 +7,7 @@ import {
 	PRESET_BRACKETS,
 	STARTER_ACCOUNTS,
 	billsDue,
+	feedProblem,
 	nextPayday,
 	safeToSpend,
 	type Bill,
@@ -132,12 +133,25 @@ export async function loadRules(db: Db): Promise<(Rule & { id: string })[]> {
  * A quick look for Today and the evening review: safe to spend (only once a spending
  * balance exists) and the bills due tomorrow. Reads only; quietly empty if anything fails.
  */
-export async function moneyGlance(db: Db, today: string): Promise<{ safeCents: number | null; payday: string | null; billsTomorrow: { name: string; cents: number }[] }> {
-	const [accounts, bills, settings, pay] = await Promise.all([loadAccounts(db), loadBills(db), loadSettings(db), db.from('profiles').select('pay_cycle, pay_anchor').maybeSingle()]);
+export async function moneyGlance(
+	db: Db,
+	today: string,
+	now = Date.now()
+): Promise<{ safeCents: number | null; payday: string | null; billsTomorrow: { name: string; cents: number }[]; feedProblem: string | null; syncDue: boolean }> {
+	const [accounts, bills, settings, pay, conn] = await Promise.all([
+		loadAccounts(db),
+		loadBills(db),
+		loadSettings(db),
+		db.from('profiles').select('pay_cycle, pay_anchor').maybeSingle(),
+		db.from('bank_connections').select('approved_at, last_sync_at, last_result').maybeSingle()
+	]);
+	const c = conn.data as { approved_at: string | null; last_sync_at: string | null; last_result: string } | null;
+	// The daily read is also started from Today, so a feed that's quietly stopped gets noticed.
+	const syncDue = Boolean(c?.approved_at && (!c.last_sync_at || now - Date.parse(c.last_sync_at) > 20 * 3_600_000));
 	const payday = nextPayday(pay.data?.pay_cycle ?? 'fortnightly', pay.data?.pay_anchor ?? null, today);
 	const safe = safeToSpend(accounts.find((a) => a.job === 'spending') ?? null, bills as Bill[], payday, today, settings.set_aside_cents);
 	const tomorrow = addDays(today, 1);
-	return { safeCents: safe.cents, payday, billsTomorrow: billsDue(bills as Bill[], tomorrow, tomorrow).map((d) => ({ name: d.bill.name, cents: d.bill.amount_cents })) };
+	return { safeCents: safe.cents, payday, billsTomorrow: billsDue(bills as Bill[], tomorrow, tomorrow).map((d) => ({ name: d.bill.name, cents: d.bill.amount_cents })), feedProblem: feedProblem(c, now), syncDue };
 }
 
 /** Transactions since `from`, each with its splits. Descriptions that look like instructions are flagged (never obeyed). */
