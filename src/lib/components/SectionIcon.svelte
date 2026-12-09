@@ -16,8 +16,8 @@
 		<rect x="3" y="3" width="6" height="6" /><rect x="13" y="3" width="6" height="6" fill="currentColor" /><rect x="3" y="13" width="6" height="6" fill="currentColor" /><rect x="13" y="13" width="6" height="6" />
 	{:else if icon === 'food'}
 		<path d="M3 11 H19 C19 15.5 15.5 18.5 11 18.5 C6.5 18.5 3 15.5 3 11 Z" /><path d="M8 7 C8 5.5 9 5.5 9 4 M12 7 C12 5.5 13 5.5 13 4" />
-	{:else if icon === 'invoices'}
-		<path d="M5 2 H14 L18 6 V20 H5 Z M14 2 V6 H18" /><path d="M8 10 H15 M8 13 H15 M8 16 H12" />
+	{:else if icon === 'money'}
+		<rect x="2" y="5" width="18" height="12" /><circle cx="11" cy="11" r="3" /><path d="M5 8 V8.5 M17 13.5 V14" />
 	{:else}
 		<rect x="3" y="3" width="16" height="16" /><rect x="7" y="7" width="8" height="8" /><rect x="10" y="10" width="2" height="2" fill="currentColor" />
 	{/if}

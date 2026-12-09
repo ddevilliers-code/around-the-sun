@@ -7,6 +7,7 @@
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import DayBlocks from '#lib/components/DayBlocks.svelte';
 	import { shortDate } from '#lib/days.ts';
+	import { formatMoney } from '#lib/money.ts';
 	import { duration } from '#lib/load-check.ts';
 	import type { PageProps } from './$types';
 	import { enhance } from '$app/forms';
@@ -23,6 +24,7 @@
 	<DayBlocks wake={data.wake} sleep={data.sleep} events={data.events} timeZone={data.timeZone} />
 	{#if data.plannedLastNight}<p class="planned">PLANNED LAST NIGHT ✓</p>{/if}
 	{#if data.isSunday}<a class="weekly attention" href="/review">It’s Sunday: your weekly review →</a>{/if}
+	{#if data.safeCents !== null}<a class="safe" class:low={data.safeCents < 0} href="/money">Safe to spend till payday: {formatMoney(data.safeCents)}</a>{/if}
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
@@ -149,6 +151,8 @@
 	.manage { font-size: 0.8rem; color: var(--muted); }
 	.towards { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); margin: 0.5rem 0 0; }
 	.weekly { display: block; margin: 0 0 0.75rem; padding: 0.55rem 0.75rem; background: var(--panel); color: var(--hot-text); text-decoration: none; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; }
+	.safe { display: block; margin: 0 0 0.75rem; color: var(--muted); text-decoration: none; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.06em; }
+	.safe.low { color: var(--hot-text); }
 	.planned { color: var(--accent-text); font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.1em; margin: 0 0 0.5rem; }
 	.timeline li { list-style: none; display: flex; gap: 0.75rem; padding: 0.35rem 0; font-size: 0.9rem; }
 	.timeline .when { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 6.5rem; }

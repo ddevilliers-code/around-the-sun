@@ -102,8 +102,8 @@ describe('Section button favourites (Test Alice)', () => {
 			expect((await alice.from('profiles').update({ wheel_favourites: bad }).eq('id', ids.alice)).error, bad.join()).not.toBeNull();
 	});
 	it('the database list matches the app sections', () => {
-		// 0030 allows exactly these: if a section is added, the migration needs a new list.
-		expect(SECTIONS.map((s) => s.href)).toEqual(['/today', '/plan', '/calendar', '/habits', '/goals', '/food', '/invoices']);
+		// 0031 allows these (plus /invoices, kept so older saved favourites stay valid).
+		expect(SECTIONS.map((s) => s.href)).toEqual(['/today', '/plan', '/calendar', '/habits', '/goals', '/food', '/money']);
 	});
 	it("Bob can't change Alice's", async () => {
 		await bob.from('profiles').update({ wheel_favourites: ['/food'] }).eq('id', ids.alice);

@@ -1,0 +1,206 @@
+// The Money section (batch D-1, Dave's plan v2, 9 Dec 2026): overview, budget, bills,
+// transactions, income and tax, accounts and the bank feed. Personal / Business switch.
+// Nothing here moves money: the app records, sorts and shows it.
+import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
+import { loadTracker } from '#lib/server/load.ts';
+import { todayFor } from '#lib/server/tasks.ts';
+import { formAction } from '#lib/server/form-action.ts';
+import { createGate } from '#lib/server/safety/gate.ts';
+import { confirmProposal, rejectProposal } from '#lib/server/safety/user-controls.ts';
+import * as m from '#lib/server/money/money.ts';
+import * as bank from '#lib/server/money/bank.ts';
+import * as inv from '#lib/server/invoices.ts';
+import { addDays } from '#lib/recurrence.ts';
+import { UUID } from '#lib/checks.ts';
+import {
+	billsDue,
+	financialYear,
+	incomeWithSetAside,
+	latestRise,
+	nextOccurrence,
+	nextPayday,
+	projections,
+	quarterTotals,
+	safeToSpend,
+	spotBills,
+	weekFrom,
+	type Bill
+} from '#lib/money.ts';
+
+/** BankSync allows 10 requests a minute, so reading 5 accounts takes about a minute and a half. */
+export const config = { maxDuration: 150 };
+
+export const load = (async ({ locals }) => {
+	if (!locals.user) redirect(303, '/login');
+	const db = locals.supabase;
+	const track = loadTracker();
+	await m.ensureStarter(db);
+	const today = await todayFor(db);
+	const [accounts, lines, bills, txs, rules, settings, brackets, connection, hidden, pay, business, invoices, proposals] = await Promise.all([
+		m.loadAccounts(db, track),
+		m.loadLines(db, track),
+		m.loadBills(db, track),
+		m.loadTransactions(db, addDays(today, -m.HISTORY_DAYS), track),
+		m.loadRules(db),
+		m.loadSettings(db),
+		m.loadBrackets(db, today),
+		bank.getBankConnection(db),
+		m.hiddenBillKeys(db),
+		db.from('profiles').select('pay_cycle, pay_anchor').maybeSingle(),
+		inv.loadProfile(db),
+		inv.listInvoices(db),
+		db.from('proposals').select('id, action, params, confirmations_needed, confirmations_given').eq('agent', 'money').eq('status', 'pending').order('created_at', { ascending: false })
+	]);
+
+	const payday = nextPayday(pay.data?.pay_cycle ?? 'fortnightly', pay.data?.pay_anchor ?? null, today);
+	const spending = accounts.find((a) => a.job === 'spending') ?? null;
+	const billList = bills as Bill[];
+	const fy = financialYear(today);
+	const income = incomeWithSetAside(txs, fy, brackets.active.rows, settings.medicare, settings.tax_buffer_pct);
+	const env = process.env;
+	const providers = bank.availableProviders(env);
+
+	return {
+		today,
+		fy,
+		accounts,
+		lines,
+		bills: bills.map((b) => ({ ...b, rise: latestRise(b, txs), quarters: b.variable ? quarterTotals(b, txs).slice(0, 5) : [] })),
+		txs: txs.slice(0, 1500),
+		rules,
+		settings,
+		brackets,
+		payday,
+		safe: safeToSpend(spending, billList, payday, today, settings.set_aside_cents),
+		weekStart: weekFrom(today),
+		due7: billsDue(billList, today, addDays(today, 7)).map((d) => ({ id: d.bill.id, name: d.bill.name, on: d.on, cents: d.bill.amount_cents, account_id: d.bill.account_id })),
+		// Each spotted bill comes with its next due date, worked out from the last payment.
+		suggestions: spotBills(txs, bills, hidden).slice(0, 8).map((x) => ({ ...x, next_due: nextOccurrence(x.last_on, x.frequency, addDays(today, 1)) })),
+		projections: projections(txs, today),
+		income: income.map((i) => ({ id: i.tx.id, on: i.tx.posted_on, cents: i.tx.amount_cents, description: i.tx.description, type: i.tx.income_type, setAside: i.setAside, runningAfter: i.runningAfter })),
+		untagged: txs.filter((t) => t.amount_cents > 0 && t.kind !== 'transfer' && !t.income_type).slice(0, 50).map((t) => ({ id: t.id, on: t.posted_on, cents: t.amount_cents, description: t.description, account_id: t.account_id })),
+		business: { name: business?.name ?? '', setAsidePct: business?.set_aside_pct ?? 0, gst: business?.gst_registered ?? false, owed: inv.owedCents(invoices), overdue: invoices.filter((i) => i.status === 'sent' && i.due_date < today).length },
+		bank: {
+			connection,
+			providers,
+			syncDue: Boolean(connection?.approved_at && (!connection.last_sync_at || Date.now() - Date.parse(connection.last_sync_at) > bank.SYNC_EVERY_HOURS * 3_600_000)),
+			pendingConnect: (proposals.data ?? []).find((p) => p.action === 'money.connect') ?? null,
+			pendingDisconnect: (proposals.data ?? []).find((p) => p.action === 'money.disconnect') ?? null
+		},
+		couldNotLoad: track.list
+	};
+}) satisfies PageServerLoad;
+
+const gate = (e: RequestEvent) => createGate(e.locals.supabase, 'money');
+
+/** Runs one money-agent action from a form, answering like every other form in the app. */
+function agentAction(action: string, params: (f: FormData) => Record<string, unknown>) {
+	return async (e: RequestEvent) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const r = await gate(e).run(action, params(await e.request.formData()));
+		if (r.status === 'done') return { message: r.message, undo: null };
+		if (r.status === 'proposed') return { message: 'Check it below, then press Yes.', undo: null };
+		return fail(400, { message: r.reason, undo: null });
+	};
+}
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? '');
+const json = (f: FormData, k: string) => {
+	try {
+		return JSON.parse(str(f, k));
+	} catch {
+		return null;
+	}
+};
+
+export const actions: Actions = {
+	saveAccount: formAction(m.saveAccount),
+	deleteAccount: formAction(m.deleteAccount),
+	saveLine: formAction(m.saveLine),
+	deleteLine: formAction(m.deleteLine),
+	saveBill: formAction(m.saveBill),
+	deleteBill: formAction(m.deleteBill),
+	hideBill: formAction(m.hideBillSuggestion),
+	deleteRule: formAction(m.deleteRule),
+	deleteTx: formAction(m.deleteTransaction),
+	settings: formAction(m.saveSettings),
+	decideBrackets: formAction(m.decideBrackets),
+
+	// ---- money agent: in-app, undoable, logged ----
+	acceptBill: agentAction('money.add_bill', (f) => Object.fromEntries(['name', 'payee', 'match', 'frequency', 'amount', 'account_id', 'next_due'].map((k) => [k, str(f, k)]))),
+	categorise: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const f = await e.request.formData();
+		const r = await gate(e).run('money.categorise', { id: str(f, 'id'), category: str(f, 'category') });
+		if (r.status !== 'done') return fail(400, { message: r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.', undo: null });
+		// "Always put WOOLWORTHS in Food?" — only when you ticked it.
+		if (f.get('rule') === 'on' && str(f, 'match') && str(f, 'category')) {
+			const rr = await gate(e).run('money.add_rule', { match: str(f, 'match'), category: str(f, 'category') });
+			return rr.status === 'done' ? { message: rr.message, undo: null } : fail(400, { message: rr.status === 'blocked' || rr.status === 'failed' ? rr.reason : 'Not done.', undo: null });
+		}
+		return { message: r.message, undo: null };
+	},
+	transfer: agentAction('money.set_transfer', (f) => ({ id: str(f, 'id'), on: f.get('on') === 'yes' })),
+	incomeType: agentAction('money.set_income_type', (f) => ({ id: str(f, 'id'), type: str(f, 'type') })),
+	split: agentAction('money.split', (f) => ({ id: str(f, 'id'), parts: json(f, 'parts') ?? [] })),
+	addRule: agentAction('money.add_rule', (f) => ({ match: str(f, 'match'), category: str(f, 'category'), income_type: str(f, 'income_type') || null })),
+	importRows: agentAction('money.import', (f) => ({ account_id: str(f, 'account_id'), rows: json(f, 'rows') ?? [], source: str(f, 'source') === 'typed' ? 'typed' : 'csv' })),
+	addTx: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const f = await e.request.formData();
+		const { parseMoney } = await import('#lib/money.ts');
+		const cents = parseMoney(str(f, 'amount'));
+		if (!cents) return fail(400, { message: 'The amount doesn’t look right.', undo: null });
+		const row = { posted_on: str(f, 'posted_on'), amount_cents: f.get('direction') === 'in' ? cents : -cents, description: str(f, 'description').slice(0, 300) };
+		const r = await gate(e).run('money.import', { account_id: str(f, 'account_id'), rows: [row], source: 'typed' });
+		return r.status === 'done' ? { message: r.message.includes('Imported 0') ? 'That one is already there.' : 'Added.', undo: null } : fail(400, { message: r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.', undo: null });
+	},
+	refreshBrackets: agentAction('money.refresh_brackets', () => ({})),
+
+	// ---- the bank feed ----
+	connect: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const provider = str(await e.request.formData(), 'provider');
+		const avail = bank.availableProviders(process.env);
+		if (provider === 'banksync' && !avail.banksync) return fail(400, { message: 'Not set up yet: BankSync needs its read-only key added in Vercel first.', undo: null });
+		if (provider === 'pretend' && !avail.pretend) return fail(400, { message: 'The pretend bank only runs on test versions.', undo: null });
+		for (const p of (await e.locals.supabase.from('proposals').select('id').eq('agent', 'money').eq('action', 'money.connect').eq('status', 'pending')).data ?? []) await rejectProposal(e.locals.supabase, p.id);
+		const r = await gate(e).run('money.connect', { provider });
+		return r.status === 'proposed' ? { message: 'Check what it will do, then press “Yes, start reading”.', undo: null } : fail(400, { message: r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.', undo: null });
+	},
+	confirm: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const f = await e.request.formData();
+		const r = await confirmProposal(e.locals.supabase, str(f, 'id'), Number(f.get('step') ?? 1));
+		if (r.ok && f.get('then') === 'sync') await bank.syncIfDue(e.locals.supabase, gate(e), true);
+		return r.ok ? { message: r.message, undo: null } : fail(400, { message: r.message, undo: null });
+	},
+	cancel: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const r = await rejectProposal(e.locals.supabase, str(await e.request.formData(), 'id'));
+		return r.ok ? { message: 'Cancelled. Nothing was done.', undo: null } : fail(400, { message: r.message, undo: null });
+	},
+	syncNow: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const r = await bank.syncIfDue(e.locals.supabase, gate(e), true);
+		const c = await bank.getBankConnection(e.locals.supabase);
+		return c?.last_result.startsWith('Problem') ? fail(400, { message: c.last_result, undo: null }) : { message: r ?? 'Nothing to read: approve the bank feed first.', undo: null };
+	},
+	disconnect: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const r = await gate(e).run('money.disconnect');
+		return r.status === 'proposed' ? { message: 'Disconnecting needs two OKs: press both buttons below.', undo: null } : fail(400, { message: r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.', undo: null });
+	},
+	link: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const f = await e.request.formData();
+		const id = str(f, 'account_id');
+		if (!UUID.test(id)) return fail(400, { message: 'Pick one of your accounts.', undo: null });
+		try {
+			return { message: await bank.linkAccount(e.locals.supabase, id, str(f, 'ref')), undo: null };
+		} catch (err) {
+			return fail(400, { message: err instanceof Error ? err.message : 'Could not link that.', undo: null });
+		}
+	}
+};

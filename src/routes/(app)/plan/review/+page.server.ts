@@ -11,6 +11,7 @@ import { saveCheckin, todaysCheckin } from '#lib/server/review.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { formAction } from '#lib/server/form-action.ts';
 import { changeWater, clearMeal, loadWater, saveMeal } from '#lib/server/food.ts';
+import { moneyGlance } from '#lib/server/money/money.ts';
 
 // Nightly review, step 1: today's leftovers (unfinished tasks on today).
 export const load: PageServerLoad = async ({ locals }) => {
@@ -18,7 +19,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
 	const track = loadTracker();
-	const [categories, leftovers, open, checkin, used, habits, ticks, goals, meals, water] = await Promise.all([
+	const [categories, leftovers, open, checkin, used, habits, ticks, goals, meals, water, money] = await Promise.all([
 		loadCategories(db, track),
 		db
 			.from('tasks')
@@ -34,7 +35,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		loadTicks(db, weekStart(today), today, track),
 		linkableGoals(db),
 		db.from('meals').select('day, slot, score, note').eq('day', today),
-		loadWater(db, today)
+		loadWater(db, today),
+		moneyGlance(db, today).catch(() => null)
 	]);
 	// Step 1: anything still unsorted (no category or rank), oldest first.
 	const unsorted = track.rows(open, 'Dump').filter(needsSorting).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -52,6 +54,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		// Batch L-1: water today, against your goal.
 		water,
 		leftovers: track.rows(leftovers, 'leftovers').filter((t) => !needsSorting(t)).sort(compareDump),
+		// Batch D-1: bills due tomorrow, so nothing surprises you.
+		billsTomorrow: money?.billsTomorrow ?? [],
 		couldNotLoad: track.list
 	};
 };

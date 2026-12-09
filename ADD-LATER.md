@@ -238,7 +238,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
       - **Backups:** the new money tables go into the nightly backup.
       - **Cost:** about A$10 a month on top of the app's other costs, checked at sign-up and in the monthly cost check.
       - **First step of the money plan:** Dave's old budget spreadsheet (business and personal).
-57. **Budget features** that good budget apps have:
+57. **✅ (a)–(e) built in batch D-1, 10 Dec 2026; (f) is budget lines following your spreadsheet.** **Budget features** that good budget apps have:
     - **(a)** transfers between your own accounts aren't counted as spending
     - **(b)** split one transaction across categories
     - **(c)** rules ("Woolworths → Food")
@@ -355,7 +355,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 
 77. ✅ *Tasks part built in batch L-2 (7 Dec 2026): Ask → "Find these in my tasks" → tick → Apply → Undo all, with the dump agent's existing permissions. Other sections still need their own OK.* **Voice anywhere, part 2 (J-1).** Changing things in any section from Ask ("move the dentist to Friday", "mark rice as low"), shown as a tick list with Undo all, one section at a time, each with new permissions for Dave to approve. Part 1 is live (batch J-0).
 78. **Connect Dave's real Google Calendar.** The Gate is passed (3 Dec 2026) and the code is built (batch C part 2). Needs Dave's Google Cloud setup first (HANDOFF §2 item 3).
-79. **The money section (batch D).** First ask Dave for his old budget spreadsheet (business and personal); bank feed through BankSync, signed up only now the Gate is passed, built against a pretend BankSync first (HANDOFF §2 item 4, ADD-LATER 56).
+79. **✅ Built 10 Dec 2026 (batch D-1, waiting for "ship it").** **The money section (batch D).** First ask Dave for his old budget spreadsheet (business and personal); bank feed through BankSync, signed up only now the Gate is passed, built against a pretend BankSync first (HANDOFF §2 item 4, ADD-LATER 56).
 
 
 ## Save buttons and the food scale, 4 Dec 2026 (Dave)

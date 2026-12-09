@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.13 · 30 Nov 2026
+# Life Planner – Spec v0.15 · 10 Dec 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -215,11 +215,10 @@ Personal budget
 - Allocate income into broad buckets, with optional nested detail categories and source/destination tags.
 - Log recurring direct debits and scheduled payments, plus variable weekly, fortnightly and quarterly expenses.
 - **Bank feed (decided 30 Nov 2026).**
-  - It comes through Basiq: a read-only feed of accounts and transactions only, through Basiq's own consent screen. It's built in from the start, using Basiq's free sandbox while building.
+  - It comes through **BankSync** (decided 1 Dec 2026, built in batch D-1, 10 Dec 2026): a read-only feed of accounts and transactions only. You connect your banks on BankSync's own site (Open Banking consent on each bank's own screen); the app only reads, with a read-only key (`banks:read`) kept in Vercel's encrypted settings. Built and tested against a pretend BankSync with made-up data. (Basiq was the earlier choice; replaced on price.)
   - CSV import is the backup.
   - Both go through one duplicate check, so the same transaction never lands twice.
-  - Live use starts only after the Gate, and once Dave has confirmed the Basiq price.
-  - Dave (30 Nov 2026): a different bank-sync service might replace Basiq. The choice is made in the batch D plan by comparing price and read-only access.
+  - Live use starts after "ship it", once Dave has signed up to BankSync (about A$10 a month) and added the key in Vercel himself.
 - **Before building the budget:** ask Dave for his old budget spreadsheet first. Its layout shows how he has kept his money data, and the budget follows it.
 - Categorisation rules: a repeat payer/payee is auto-categorised after the first time. On opening the budget, a "to sort" prompt shows only uncategorised items. A detail tab drills into nested categories.
 
@@ -379,7 +378,7 @@ Ideas not yet placed stay in ADD-LATER.md until Dave decides where they go.
 Cost principle: the app must stay cheap; it exists to make life more efficient and cheaper. Run on free tiers wherever possible (Supabase, Vercel hobby, Google APIs, Maps free allowance), use small Claude models with a spending cap, and start banking manual. Target: about $5/month, mostly Claude API usage.
 
 - Xero API: since 2 March 2026, five tiers (Starter, Core, Plus, Advanced, Enterprise) based on connected organisations and data pulled; Starter is $0, so a single business connection should fit. ([source](https://www.accountingtoday.com/news/xero-shifts-to-tiered-pricing-model-for-developers))
-- Bank feeds (Basiq): free sandbox for building; live use is billed per user per month at a negotiated price, aimed at businesses. Only add if it proves worth it. ([source](https://www.basiq.io/pricing.html))
+- Bank feed (BankSync): Standard plan about A$10 a month, read-only, daily sync (BankSync's own pages, 1 Dec 2026; see ADD-LATER 56). Dave signs up; the app spends nothing itself.
 
 ## Change log
 
@@ -443,3 +442,15 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
 
   Reason: Dave's dated items weren't showing on the calendar, and he plans on an iPad Pro.
 - **v0.14 — 4 Dec 2026:** Batch K-0: the Dev tab (requests and a progress board, developer only), private test versions on Vercel using the test database, and the release routine: Claude may put a change live only after Dave sends "ship it" in chat, one release at a time (RELEASES.md; CLAUDE.md v0.3). Reason: Dave's request, to improve the app from his phone; approved with the K-0 plan.
+- **v0.15 — 10 Dec 2026:** Batch D-1, the Money section (Dave's revised plan v2, 9 Dec 2026):
+  - **Money** replaces Invoices in the section wheel; Invoices open from Money → Business. Personal / Business switch.
+  - **Accounts** with a job each (business, bills, tax "can't touch", spending, savings), a minimum buffer and a balance (typed, or from the bank).
+  - **Budget lines** built in the app (the columns of Dave's Budget tab), with weekly / monthly / yearly totals and budget vs actual. Dave's own budget is loaded once on the live app only, from a private file (never in the code or the test database).
+  - **Bills:** spotted from 3+ regular payments and added only with your OK ("Not a bill" hides it); price rises of 5%+ flagged; quarterly comparison for variable bills; due tomorrow shows in the evening review.
+  - **Transactions:** BankSync, statement CSV or typed; one duplicate check; transfers between your own accounts matched within 3 days (switch by hand); category rules and a To sort list; splits. Transaction text is untrusted data, never instructions.
+  - **Income & tax:** each payment in is tagged employee or sole trader; set-aside estimate from the ATO resident brackets (source and date shown) plus a 5 / 10 / 20% buffer and the Medicare levy. "Refresh brackets" reads the ATO page; new brackets apply only after you approve them. Labelled "estimates, not tax advice". GST left out (Dave isn't registered).
+  - **Safe to spend till payday** = spending balance − bills from it before payday − buffer − set-aside, with the working shown; also a line on Today.
+  - **Bank feed:** BankSync replaces Basiq. Reading starts only after your OK; it runs once a day when you open Money (no master database key needed); the pause switch stops it; disconnect needs two OKs.
+  - **Money agent:** in-app actions only; no action that moves, pays or sends money (tested).
+
+  Reason: Dave's plan v2; approved by Dave, 9 Dec 2026.

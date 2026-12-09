@@ -1,0 +1,826 @@
+<script lang="ts">
+	// The Money section (batch D-1, Dave's plan v2, 9 Dec 2026). Everything is kept in the
+	// app; the bank feed fills in transactions and balances. Nothing here moves money.
+	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
+	import { onMount } from 'svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import LoadProblem from '#lib/components/LoadProblem.svelte';
+	import { remember, remembered } from '#lib/device.ts';
+	import { shortDate } from '#lib/days.ts';
+	import {
+		ACCOUNT_JOBS,
+		COMMON_CATEGORIES,
+		FREQUENCIES,
+		budgetSummary,
+		formatMoney,
+		fyLabel,
+		guessColumns,
+		parseCsv,
+		parseMoney,
+		partsOf,
+		perPeriod,
+		rowsFromCsv,
+		ruleWordsFor,
+		type CsvColumns,
+		type CsvRow
+	} from '#lib/money.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	// ---- which view ----
+	const TABS = [
+		{ id: 'overview', label: 'Overview' },
+		{ id: 'tx', label: 'Transactions' },
+		{ id: 'budget', label: 'Budget' },
+		{ id: 'bills', label: 'Bills' },
+		{ id: 'income', label: 'Income & tax' },
+		{ id: 'accounts', label: 'Accounts' }
+	] as const;
+	let tab = $state<string>('overview');
+	let area = $state<'personal' | 'business'>('personal');
+	onMount(() => {
+		tab = remembered('ats-money-tab') ?? 'overview';
+		area = remembered('ats-money-area') === 'business' ? 'business' : 'personal';
+		// The daily bank read, quietly in the background when it's due.
+		if (data.bank.syncDue) fetch('/money/sync', { method: 'POST' }).then((r) => r.json()).then((j) => j.ran && invalidateAll()).catch(() => {});
+	});
+	const pickTab = (id: string) => {
+		tab = id;
+		remember('ats-money-tab', id);
+	};
+	const pickArea = (a: 'personal' | 'business') => {
+		area = a;
+		remember('ats-money-area', a);
+	};
+
+	const money = formatMoney;
+	const day = (d: string) => shortDate(d);
+	const keep = () => async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => update({ reset: false });
+
+	// ---- lookups ----
+	const accountById = $derived(new Map(data.accounts.map((a) => [a.id, a])));
+	const accName = (id: string | null) => (id ? (accountById.get(id)?.name ?? '?') : '—');
+	const inArea = (accountId: string | null) => (accountId ? (accountById.get(accountId)?.area ?? 'personal') === area : area === 'personal');
+	const categories = $derived([...new Set([...COMMON_CATEGORIES, ...data.lines.map((l) => l.category), ...data.rules.map((r) => r.category), ...data.txs.map((t) => t.category)].filter((c) => c && c !== 'Split'))].sort());
+
+	// ---- overview ----
+	const areaTxs = $derived(data.txs.filter((t) => inArea(t.account_id)));
+	const toSort = $derived(areaTxs.filter((t) => !t.category && t.kind !== 'transfer'));
+	const spendingAcc = $derived(data.accounts.find((a) => a.job === 'spending'));
+	const weekSpent = $derived(
+		data.txs.filter((t) => t.account_id === spendingAcc?.id && t.posted_on >= data.weekStart && t.amount_cents < 0 && t.kind !== 'transfer').reduce((a, t) => a - t.amount_cents, 0)
+	);
+	const areaBillsDue = $derived(data.due7.filter((d) => inArea(d.account_id)));
+	const areaAccounts = $derived(data.accounts.filter((a) => a.area === area));
+	const areaSuggestions = $derived(data.suggestions.filter((s) => inArea(s.account_id)));
+	const fySetAside = $derived(data.income.reduce((a, i) => a + i.setAside, 0));
+
+	// ---- transactions ----
+	let onlyToSort = $state(false);
+	let search = $state('');
+	let shownCount = $state(60);
+	const listed = $derived(
+		areaTxs.filter((t) => {
+			if (onlyToSort && (t.category || t.kind === 'transfer')) return false;
+			const q = search.trim().toLowerCase();
+			return !q || t.description.toLowerCase().includes(q) || t.category.toLowerCase().includes(q);
+		})
+	);
+
+	// Statement import: read in the browser, previewed, then sent as rows.
+	let fileRows = $state<string[][]>([]);
+	let cols = $state<CsvColumns | null>(null);
+	let manual = $state({ date: 0, description: 1, amount: 2, debit: -1, credit: -1, noHeader: false });
+	let importAccount = $state('');
+	let fileNote = $state('');
+	function readFile(e: Event) {
+		const file = (e.currentTarget as HTMLInputElement).files?.[0];
+		fileNote = '';
+		fileRows = [];
+		if (!file) return;
+		if (file.size > 3_000_000) {
+			fileNote = 'That file is over 3 MB. Export a shorter date range.';
+			return;
+		}
+		const reader = new FileReader();
+		reader.onload = () => {
+			fileRows = parseCsv(String(reader.result)).slice(0, 5001);
+			cols = fileRows.length ? guessColumns(fileRows[0]) : null;
+			if (!fileRows.length) fileNote = 'That file has no rows.';
+			else if (!cols) fileNote = 'The columns weren’t recognised: match them below.';
+		};
+		reader.readAsText(file);
+	}
+	const usedCols = $derived<CsvColumns | null>(
+		cols ?? (fileRows.length ? { date: manual.date, description: manual.description, amount: manual.amount >= 0 ? manual.amount : null, debit: manual.amount >= 0 ? null : manual.debit, credit: manual.amount >= 0 ? null : manual.credit, noHeader: manual.noHeader } : null)
+	);
+	const preview = $derived<{ rows: CsvRow[]; skipped: number }>(usedCols ? rowsFromCsv(fileRows, usedCols) : { rows: [], skipped: 0 });
+	const afterImport = () => async ({ result, update }: { result: { type: string }; update: (o?: { reset?: boolean }) => Promise<void> }) => {
+		await update({ reset: false });
+		if (result.type === 'success') {
+			fileRows = [];
+			cols = null;
+		}
+	};
+
+	// Split editor: one open at a time.
+	let splitting = $state<string | null>(null);
+	let parts = $state<{ category: string; amount: string }[]>([]);
+	function openSplit(id: string) {
+		splitting = id;
+		parts = [{ category: '', amount: '' }, { category: '', amount: '' }];
+	}
+	const partsJson = $derived(JSON.stringify(parts.map((p) => ({ category: p.category, amount_cents: parseMoney(p.amount) ?? 0 }))));
+
+	// ---- budget ----
+	let period = $state<'weekly' | 'monthly' | 'yearly'>('monthly');
+	const areaLines = $derived(data.lines.filter((l) => l.area === area));
+	const summary = $derived(budgetSummary(data.lines, period));
+	const monthStart = $derived(data.today.slice(0, 8) + '01');
+	const actualByCategory = $derived.by(() => {
+		const m = new Map<string, number>();
+		for (const t of areaTxs) {
+			if (t.kind === 'transfer' || t.posted_on < monthStart) continue;
+			for (const p of partsOf(t)) if (p.amount_cents < 0) m.set(p.category || 'To sort', (m.get(p.category || 'To sort') ?? 0) - p.amount_cents);
+		}
+		return m;
+	});
+	const budgetByCategory = $derived.by(() => {
+		const m = new Map<string, number>();
+		for (const l of areaLines) if (l.flow === 'expense') m.set(l.category || 'Other', (m.get(l.category || 'Other') ?? 0) + perPeriod(l.amount_cents, l.frequency, 'monthly'));
+		return m;
+	});
+	const vsRows = $derived([...new Set([...budgetByCategory.keys(), ...actualByCategory.keys()])].sort().map((c) => ({ category: c, budget: budgetByCategory.get(c) ?? 0, actual: actualByCategory.get(c) ?? 0 })));
+
+	// ---- bills ----
+	const areaBills = $derived(data.bills.filter((b) => inArea(b.account_id)));
+	const proposalProvider = (p: { params: unknown }) => ((p.params as { provider?: string } | null)?.provider === 'banksync' ? 'BankSync' : 'the pretend bank (test only)');
+	const freqLabel = (f: string) => FREQUENCIES.find((x) => x.value === f)?.label ?? f;
+</script>
+
+<main>
+	<h1>Money</h1>
+	<LoadProblem items={data.couldNotLoad} />
+	<Notice {form} />
+
+	<div class="switch" role="group" aria-label="Personal or business">
+		<button type="button" class:on={area === 'personal'} onclick={() => pickArea('personal')}>Personal</button>
+		<button type="button" class:on={area === 'business'} onclick={() => pickArea('business')}>{data.business.name || 'Business'}</button>
+	</div>
+	<nav class="tabs" aria-label="Money views">
+		{#each TABS as t (t.id)}
+			<button type="button" class:on={tab === t.id} onclick={() => pickTab(t.id)}>
+				{t.label}{#if t.id === 'tx' && toSort.length}<span class="count">{toSort.length}</span>{/if}
+			</button>
+		{/each}
+	</nav>
+
+	{#if data.bank.connection?.last_result?.startsWith('Problem')}
+		<p class="status-dot" title={data.bank.connection.last_result}><span class="dot"></span> Bank feed: {data.bank.connection.last_result}</p>
+	{/if}
+
+	{#snippet spotted()}
+		{#if areaSuggestions.length}
+			<section class="card">
+				<h2>Looks like regular bills</h2>
+				<ul class="plain-list">
+					{#each areaSuggestions as s (s.key)}
+						<li class="wrap">
+							<span class="grow">Looks like a {freqLabel(s.frequency).toLowerCase()} bill: <strong>{s.name} {money(s.amount_cents)}</strong> <span class="small">({s.times} times, next due {day(s.next_due)})</span></span>
+							<form method="POST" action="?/acceptBill" use:enhance={keep}>
+								<input type="hidden" name="name" value={s.name} />
+								<input type="hidden" name="match" value={s.key} />
+								<input type="hidden" name="frequency" value={s.frequency} />
+								<input type="hidden" name="amount" value={(s.amount_cents / 100).toFixed(2)} />
+								<input type="hidden" name="account_id" value={s.account_id} />
+								<input type="hidden" name="next_due" value={s.next_due} />
+								<button>Add it</button>
+							</form>
+							<form method="POST" action="?/hideBill" use:enhance={keep}><input type="hidden" name="key" value={s.key} /><button class="quiet">Not a bill</button></form>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+	{/snippet}
+
+	<!-- ================= OVERVIEW ================= -->
+	{#if tab === 'overview'}
+		{#if area === 'personal'}
+			<section class="card safe">
+				<h2>Safe to spend till payday</h2>
+				{#if data.safe.cents === null}
+					<p class="small">{data.safe.why}</p>
+				{:else}
+					<p class="big" class:neg={data.safe.cents < 0}>{money(data.safe.cents)}</p>
+					<details>
+						<summary>How it’s worked out</summary>
+						<dl class="sum">
+							<dt>{spendingAcc?.name} balance</dt><dd>{money(data.safe.balance ?? 0)}</dd>
+							<dt>Bills due from it before payday</dt><dd>−{money(data.safe.billsCents)}</dd>
+							<dt>Minimum buffer</dt><dd>−{money(data.safe.buffer)}</dd>
+							<dt>Set aside</dt><dd>−{money(data.safe.setAside)}</dd>
+						</dl>
+					</details>
+					<p class="small">
+						{data.safe.payday ? `Next payday ${day(data.safe.payday)}.` : data.safe.why}
+						{data.safe.typed ? `Based on the balance you entered${data.safe.balanceAt ? ` on ${day(data.safe.balanceAt.slice(0, 10))}` : ''}.` : `Balance from the bank${data.safe.balanceAt ? `, ${day(data.safe.balanceAt.slice(0, 10))}` : ''}.`}
+					</p>
+				{/if}
+			</section>
+			<section class="card">
+				<h2>This week</h2>
+				<p>
+					Spent <strong>{money(weekSpent)}</strong>{#if data.settings.allowance_cents} of your {money(data.settings.allowance_cents)} allowance{/if}.
+					{#if data.settings.allowance_cents}<span class="small">{weekSpent > data.settings.allowance_cents ? `${money(weekSpent - data.settings.allowance_cents)} over.` : `${money(data.settings.allowance_cents - weekSpent)} left.`}</span>{/if}
+				</p>
+				{#if !data.settings.allowance_cents}<p class="small">Set your weekly allowance in Accounts.</p>{/if}
+			</section>
+		{:else}
+			<section class="card">
+				<h2>{data.business.name || 'Business'}</h2>
+				<dl class="sum">
+					<dt>Owed to you (invoices sent, not paid)</dt><dd>{money(data.business.owed)}</dd>
+					<dt>Overdue invoices</dt><dd>{data.business.overdue}</dd>
+					<dt>Tax to set aside this year (estimate)</dt><dd>{money(fySetAside)}</dd>
+				</dl>
+				<p><a href="/invoices">Open Invoices →</a></p>
+			</section>
+		{/if}
+
+		<section class="card">
+			<h2>Bills due in the next 7 days</h2>
+			{#if areaBillsDue.length}
+				<ul class="plain-list">{#each areaBillsDue as b (b.id + b.on)}<li><span>{day(b.on)}</span><span class="grow">{b.name}</span><span class="amt">{money(b.cents)}</span></li>{/each}</ul>
+			{:else}<p class="small">None.</p>{/if}
+		</section>
+
+		<section class="card">
+			<h2>Balances</h2>
+			<ul class="plain-list">
+				{#each areaAccounts as a (a.id)}
+					<li>
+						<span class="grow">{a.name}{#if a.job === 'tax'} <span class="badge">can’t touch</span>{/if}</span>
+						<span class="amt">{a.balance_cents === null ? '—' : money(a.balance_cents)}</span>
+						<span class="small">{a.balance_at ? `${a.balance_from === 'bank' ? 'bank' : 'typed'}, ${day(a.balance_at.slice(0, 10))}` : ''}</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+
+		{#if toSort.length}
+			<p><button type="button" class="quiet" onclick={() => { onlyToSort = true; pickTab('tx'); }}>{toSort.length} transaction{toSort.length === 1 ? '' : 's'} to sort →</button></p>
+		{/if}
+
+		<section class="card">
+			<h2>Projections</h2>
+			{#if !data.projections.spend}
+				<p class="small">Not enough transactions yet. Projections come from what you actually spend and earn, so they fill in once a few weeks are in.</p>
+			{:else}
+				{#if data.projections.thin}<p class="small">Only {data.projections.weeks} week{data.projections.weeks === 1 ? '' : 's'} of data so far: these will settle as more comes in.</p>{/if}
+				<table class="proj">
+					<thead><tr><th></th><th>Week</th><th>Month</th><th>Quarter</th><th>Year</th></tr></thead>
+					<tbody>
+						<tr><th>Spend</th><td>{money(data.projections.spend.week)}</td><td>{money(data.projections.spend.month)}</td><td>{money(data.projections.spend.quarter)}</td><td>{money(data.projections.spend.year)}</td></tr>
+						{#if data.projections.earn}<tr><th>Earn</th><td>{money(data.projections.earn.week)}</td><td>{money(data.projections.earn.month)}</td><td>{money(data.projections.earn.quarter)}</td><td>{money(data.projections.earn.year)}</td></tr>{/if}
+					</tbody>
+				</table>
+				<p class="small">All accounts, transfers left out, from the last {data.projections.weeks} full week{data.projections.weeks === 1 ? '' : 's'}.</p>
+			{/if}
+		</section>
+
+		{@render spotted()}
+	{/if}
+
+	<!-- ================= TRANSACTIONS ================= -->
+	{#if tab === 'tx'}
+		<div class="row tools">
+			<label class="grow"><span class="label">Search</span><input bind:value={search} placeholder="e.g. woolworths" /></label>
+			<label class="check"><input type="checkbox" bind:checked={onlyToSort} /> Only To sort ({toSort.length})</label>
+		</div>
+
+		<details class="add">
+			<summary>Add a transaction by hand</summary>
+			<form method="POST" action="?/addTx" use:enhance={keep} class="grid">
+				<label><span class="label">Account</span><select name="account_id" required>{#each data.accounts as a (a.id)}<option value={a.id}>{a.name}</option>{/each}</select></label>
+				<label><span class="label">Date</span><input type="date" name="posted_on" value={data.today} required /></label>
+				<label><span class="label">Money</span><select name="direction"><option value="out">Out (spent)</option><option value="in">In (received)</option></select></label>
+				<label><span class="label">Amount</span><input name="amount" inputmode="decimal" placeholder="12.50" required /></label>
+				<label class="wide"><span class="label">What</span><input name="description" maxlength="300" required /></label>
+				<div class="wide"><button class="primary">Add</button></div>
+			</form>
+		</details>
+
+		<details class="add">
+			<summary>Import a bank statement (CSV)</summary>
+			<p class="small">In Westpac or ING online banking, export transactions as a CSV file, then pick it here. Anything already in the app is skipped.</p>
+			<div class="grid">
+				<label><span class="label">Into account</span><select bind:value={importAccount}><option value="">Pick…</option>{#each data.accounts as a (a.id)}<option value={a.id}>{a.name}</option>{/each}</select></label>
+				<label><span class="label">CSV file</span><input type="file" accept=".csv,text/csv" onchange={readFile} /></label>
+			</div>
+			{#if fileNote}<p class="warn">{fileNote}</p>{/if}
+			{#if fileRows.length && !cols}
+				<div class="grid match">
+					<p class="wide small">First row: {fileRows[0].map((c, i) => `${i + 1}: ${c}`).join(' · ')}</p>
+					<label><span class="label">Date column</span><input type="number" min="1" max={fileRows[0].length} value={manual.date + 1} oninput={(e) => (manual.date = Number(e.currentTarget.value) - 1)} /></label>
+					<label><span class="label">Description column</span><input type="number" min="1" max={fileRows[0].length} value={manual.description + 1} oninput={(e) => (manual.description = Number(e.currentTarget.value) - 1)} /></label>
+					<label><span class="label">Amount column (or 0 if debit and credit are separate)</span><input type="number" min="0" max={fileRows[0].length} value={manual.amount + 1} oninput={(e) => (manual.amount = Number(e.currentTarget.value) - 1)} /></label>
+					{#if manual.amount < 0}
+						<label><span class="label">Debit column</span><input type="number" min="1" max={fileRows[0].length} value={manual.debit + 1} oninput={(e) => (manual.debit = Number(e.currentTarget.value) - 1)} /></label>
+						<label><span class="label">Credit column</span><input type="number" min="1" max={fileRows[0].length} value={manual.credit + 1} oninput={(e) => (manual.credit = Number(e.currentTarget.value) - 1)} /></label>
+					{/if}
+					<label class="check"><input type="checkbox" bind:checked={manual.noHeader} /> The first row is a transaction (no headings)</label>
+				</div>
+			{/if}
+			{#if preview.rows.length}
+				<p>{preview.rows.length} transaction{preview.rows.length === 1 ? '' : 's'} ready{#if preview.skipped} ({preview.skipped} row{preview.skipped === 1 ? '' : 's'} couldn’t be read and will be left out){/if}. First few:</p>
+				<ul class="plain-list">{#each preview.rows.slice(0, 5) as r, i (i)}<li><span>{day(r.posted_on)}</span><span class="grow">{r.description}</span><span class="amt">{money(r.amount_cents)}</span></li>{/each}</ul>
+				<form method="POST" action="?/importRows" use:enhance={afterImport}>
+					<input type="hidden" name="account_id" value={importAccount} />
+					<input type="hidden" name="rows" value={JSON.stringify(preview.rows)} />
+					<button class="primary" disabled={!importAccount}>Import into {importAccount ? accName(importAccount) : '…'}</button>
+				</form>
+			{/if}
+		</details>
+
+		<datalist id="cats">{#each categories as c (c)}<option value={c}></option>{/each}</datalist>
+		<ul class="txs">
+			{#each listed.slice(0, shownCount) as t (t.id)}
+				<li class:transfer={t.kind === 'transfer'}>
+					<div class="line">
+						<span class="when">{day(t.posted_on)}</span>
+						<span class="what">{#if t.flagged}<span class="flag" title="This text contained instructions. They were ignored: it’s just a description.">⚠</span>{/if}{t.description || '(no description)'}<span class="small"> · {accName(t.account_id)}</span></span>
+						<span class="amt" class:in={t.amount_cents > 0}>{money(t.amount_cents)}</span>
+					</div>
+					{#if t.kind === 'transfer'}
+						<div class="row acts small">Transfer between your accounts (not spending).
+							<form method="POST" action="?/transfer" use:enhance={keep} class="inline"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="on" value="no" /><button class="link">Not a transfer</button></form>
+						</div>
+					{:else}
+						<div class="row acts">
+							{#if t.splits?.length}
+								<span class="small">Split: {t.splits.map((s) => `${s.category} ${money(Math.abs(s.amount_cents))}`).join(' · ')}</span>
+							{:else}
+								<form method="POST" action="?/categorise" use:enhance={keep} class="row cat">
+									<input type="hidden" name="id" value={t.id} />
+									<input type="hidden" name="match" value={ruleWordsFor(t.description)} />
+									<input name="category" list="cats" value={t.category} placeholder="To sort" maxlength="40" aria-label="Category" />
+									{#if !t.category && ruleWordsFor(t.description)}<label class="check small"><input type="checkbox" name="rule" /> Always for “{ruleWordsFor(t.description)}”</label>{/if}
+									<button>Save</button>
+								</form>
+							{/if}
+							{#if t.amount_cents > 0}
+								<form method="POST" action="?/incomeType" use:enhance={keep} class="row">
+									<input type="hidden" name="id" value={t.id} />
+									<select name="type" value={t.income_type ?? ''} onchange={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Income type">
+										<option value="">Income type…</option>
+										<option value="employee">Employee wages</option>
+										<option value="sole_trader">Sole trader</option>
+									</select>
+								</form>
+							{/if}
+							<form method="POST" action="?/transfer" use:enhance={keep}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="on" value="yes" /><button class="link">It’s a transfer</button></form>
+							<button type="button" class="link" onclick={() => (splitting === t.id ? (splitting = null) : openSplit(t.id))}>Split</button>
+							{#if t.source === 'typed' || t.source === 'csv'}
+								<form method="POST" action="?/deleteTx" use:enhance={keep}><input type="hidden" name="id" value={t.id} /><button class="link danger">Remove</button></form>
+							{/if}
+						</div>
+						{#if splitting === t.id}
+							<form method="POST" action="?/split" use:enhance={keep} class="split">
+								<input type="hidden" name="id" value={t.id} />
+								<input type="hidden" name="parts" value={partsJson} />
+								{#each parts as part, i (i)}
+									<div class="row">
+										<input list="cats" bind:value={part.category} placeholder="Category" aria-label="Category {i + 1}" />
+										<input bind:value={part.amount} inputmode="decimal" placeholder="0.00" aria-label="Amount {i + 1}" />
+									</div>
+								{/each}
+								<p class="small">The parts must add up to {money(Math.abs(t.amount_cents))}.</p>
+								<div class="row">
+									<button type="button" class="quiet" onclick={() => parts.push({ category: '', amount: '' })} disabled={parts.length >= 10}>Add a part</button>
+									<button class="primary">Save split</button>
+								</div>
+							</form>
+						{/if}
+					{/if}
+				</li>
+			{:else}
+				<li class="small">No transactions{onlyToSort ? ' to sort' : ''} here yet.</li>
+			{/each}
+		</ul>
+		{#if listed.length > shownCount}<button type="button" class="quiet" onclick={() => (shownCount += 100)}>Show more ({listed.length - shownCount} left)</button>{/if}
+	{/if}
+
+	<!-- ================= BUDGET ================= -->
+	{#if tab === 'budget'}
+		<div class="switch small-switch" role="group" aria-label="Period">
+			{#each ['weekly', 'monthly', 'yearly'] as const as p (p)}<button type="button" class:on={period === p} onclick={() => (period = p)}>{p[0].toUpperCase() + p.slice(1)}</button>{/each}
+		</div>
+		<section class="card">
+			<h2>Summary (both areas)</h2>
+			<dl class="sum">
+				<dt>Income</dt><dd>{money(summary.income)}</dd>
+				<dt>Personal costs</dt><dd>{money(summary.personal)}</dd>
+				<dt>{data.business.name || 'Business'} costs</dt><dd>{money(summary.business)}</dd>
+				<dt>Net</dt><dd class:neg={summary.net < 0}>{money(summary.net)}</dd>
+				<dt>Essential</dt><dd>{money(summary.essential)}</dd>
+				<dt>Optional</dt><dd>{money(summary.optional)}</dd>
+			</dl>
+		</section>
+
+		<section class="card">
+			<h2>Budget vs actual (this month)</h2>
+			{#if vsRows.length}
+				<table class="proj">
+					<thead><tr><th>Category</th><th>Budget</th><th>Actual</th></tr></thead>
+					<tbody>{#each vsRows as r (r.category)}<tr class:over={r.budget && r.actual > r.budget}><th>{r.category}</th><td>{money(r.budget)}</td><td>{money(r.actual)}</td></tr>{/each}</tbody>
+				</table>
+			{:else}<p class="small">Add budget lines and transactions to compare.</p>{/if}
+		</section>
+
+		<datalist id="cats-b">{#each categories as c (c)}<option value={c}></option>{/each}</datalist>
+		{#snippet lineFields(l: (typeof data.lines)[number] | null)}
+			<label><span class="label">Item</span><input name="item" value={l?.item ?? ''} maxlength="80" required /></label>
+			<label><span class="label">Category</span><input name="category" list="cats-b" value={l?.category ?? ''} maxlength="40" /></label>
+			<label><span class="label">Amount</span><input name="amount" inputmode="decimal" value={l ? (l.amount_cents / 100).toFixed(2) : ''} required /></label>
+			<label><span class="label">How often</span><select name="frequency" value={l?.frequency ?? 'monthly'}>{#each FREQUENCIES as f (f.value)}<option value={f.value}>{f.label}</option>{/each}</select></label>
+			<label><span class="label">Income or expense</span><select name="flow" value={l?.flow ?? 'expense'}><option value="expense">Expense</option><option value="income">Income</option><option value="transfer">Transfer</option></select></label>
+			<label><span class="label">Personal or business</span><select name="area" value={l?.area ?? area}><option value="personal">Personal</option><option value="business">{data.business.name || 'Business'}</option></select></label>
+			<label><span class="label">Account</span><select name="account_id" value={l?.account_id ?? ''}><option value="">—</option>{#each data.accounts as a (a.id)}<option value={a.id}>{a.name}</option>{/each}</select></label>
+			<label class="check"><input type="checkbox" name="essential" checked={l?.essential ?? false} /> Essential</label>
+			<label class="wide"><span class="label">Notes</span><input name="notes" value={l?.notes ?? ''} maxlength="200" /></label>
+		{/snippet}
+
+		<section class="card">
+			<h2>{area === 'personal' ? 'Personal' : data.business.name || 'Business'} budget lines</h2>
+			<ul class="lines">
+				{#each areaLines as l (l.id)}
+					<li>
+						<details>
+							<summary>
+								<span class="grow">{l.item} <span class="small">{l.category}{l.essential ? ' · essential' : ''}</span></span>
+								<span class="amt" class:in={l.flow === 'income'}>{money(l.amount_cents)} <span class="small">{freqLabel(l.frequency).toLowerCase()}</span></span>
+								<span class="amt small">{money(perPeriod(l.amount_cents, l.frequency, period))}/{period.replace('ly', '')}</span>
+							</summary>
+							<form method="POST" action="?/saveLine" use:enhance={keep} class="grid">
+								<input type="hidden" name="id" value={l.id} />
+								{@render lineFields(l)}
+								<div class="wide row"><button class="primary">Save</button><button formaction="?/deleteLine" class="quiet danger">Remove</button></div>
+							</form>
+						</details>
+					</li>
+				{:else}
+					<li class="small">No lines yet.</li>
+				{/each}
+			</ul>
+			<details class="add">
+				<summary>Add a budget line</summary>
+				<form method="POST" action="?/saveLine" use:enhance={keep} class="grid">
+					{@render lineFields(null)}
+					<div class="wide"><button class="primary">Add</button></div>
+				</form>
+			</details>
+		</section>
+	{/if}
+
+	<!-- ================= BILLS ================= -->
+	{#if tab === 'bills'}
+		{@render spotted()}
+		{#snippet billFields(b: (typeof data.bills)[number] | null)}
+			<label><span class="label">Bill</span><input name="name" value={b?.name ?? ''} maxlength="80" required /></label>
+			<label><span class="label">Paid to</span><input name="payee" value={b?.payee ?? ''} maxlength="80" /></label>
+			<label><span class="label">Amount</span><input name="amount" inputmode="decimal" value={b ? (b.amount_cents / 100).toFixed(2) : ''} required /></label>
+			<label><span class="label">How often</span><select name="frequency" value={b?.frequency ?? 'monthly'}>{#each FREQUENCIES as f (f.value)}<option value={f.value}>{f.label}</option>{/each}</select></label>
+			<label><span class="label">Next due</span><input type="date" name="next_due" value={b?.next_due ?? ''} /></label>
+			<label><span class="label">Account</span><select name="account_id" value={b?.account_id ?? ''}><option value="">—</option>{#each data.accounts as a (a.id)}<option value={a.id}>{a.name}</option>{/each}</select></label>
+			<label><span class="label">Words on the bank statement (to find its payments)</span><input name="match" value={b?.match ?? ''} maxlength="80" placeholder="e.g. netflix" /></label>
+			<label><span class="label">Budget line</span><select name="budget_line_id" value={b?.budget_line_id ?? ''}><option value="">—</option>{#each data.lines.filter((l) => l.flow === 'expense') as l (l.id)}<option value={l.id}>{l.item}</option>{/each}</select></label>
+			<label class="check"><input type="checkbox" name="variable" checked={b?.variable ?? false} /> Changes each time (e.g. power): compare quarters</label>
+			<label class="check"><input type="checkbox" name="active" value="off" checked={b ? !b.active : false} /> Stopped</label>
+		{/snippet}
+		<section class="card">
+			<h2>Bills and direct debits</h2>
+			<ul class="lines">
+				{#each areaBills as b (b.id)}
+					{@const line = data.lines.find((l) => l.id === b.budget_line_id)}
+					<li class:stopped={!b.active}>
+						<details>
+							<summary>
+								<span class="grow">{b.name}{#if b.rise}<span class="badge hot" title="Up from {money(b.rise.from)} on {day(b.rise.on)}">price up {Math.round((b.rise.to / b.rise.from - 1) * 100)}%</span>{/if}
+									<span class="small">{b.next_due ? `next ${day(b.next_due)}` : 'no due date'} · {accName(b.account_id)}</span></span>
+								<span class="amt">{money(b.amount_cents)} <span class="small">{freqLabel(b.frequency).toLowerCase()}</span></span>
+							</summary>
+							{#if line && line.amount_cents !== b.amount_cents}<p class="small">Budget allows {money(line.amount_cents)} ({line.item}): {b.amount_cents > line.amount_cents ? `${money(b.amount_cents - line.amount_cents)} more` : `${money(line.amount_cents - b.amount_cents)} less`}.</p>{/if}
+							{#if b.rise}<p class="small hot-text">Went up from {money(b.rise.from)} to {money(b.rise.to)} on {day(b.rise.on)}.</p>{/if}
+							{#if b.variable}
+								<h3>By quarter</h3>
+								{#if b.quarters.length}
+									<table class="proj"><tbody>{#each b.quarters as q, i (q.quarter)}<tr><th>{q.quarter}</th><td>{money(q.cents)}</td><td class="small">{i + 1 < b.quarters.length ? `${q.cents >= b.quarters[i + 1].cents ? '+' : ''}${money(q.cents - b.quarters[i + 1].cents)} on the quarter before` : ''}</td></tr>{/each}</tbody></table>
+								{:else}<p class="small">No payments found yet (check the statement words).</p>{/if}
+							{/if}
+							<form method="POST" action="?/saveBill" use:enhance={keep} class="grid">
+								<input type="hidden" name="id" value={b.id} />
+								{@render billFields(b)}
+								<div class="wide row"><button class="primary">Save</button><button formaction="?/deleteBill" class="quiet danger">Remove</button></div>
+							</form>
+						</details>
+					</li>
+				{:else}
+					<li class="small">No bills yet. Add them below, or say yes when one is spotted.</li>
+				{/each}
+			</ul>
+			<details class="add">
+				<summary>Add a bill</summary>
+				<form method="POST" action="?/saveBill" use:enhance={keep} class="grid">
+					{@render billFields(null)}
+					<div class="wide"><button class="primary">Add</button></div>
+				</form>
+			</details>
+		</section>
+	{/if}
+
+	<!-- ================= INCOME & TAX ================= -->
+	{#if tab === 'income'}
+		{@const employee = data.income.filter((i) => i.type === 'employee').reduce((a, i) => a + i.cents, 0)}
+		{@const sole = data.income.filter((i) => i.type === 'sole_trader').reduce((a, i) => a + i.cents, 0)}
+		<section class="card">
+			<h2>Income {fyLabel(data.fy)}</h2>
+			<dl class="sum">
+				<dt>Employee wages (tax already withheld)</dt><dd>{money(employee)}</dd>
+				<dt>Sole trader income (no tax withheld)</dt><dd>{money(sole)}</dd>
+				<dt>Total for the brackets</dt><dd>{money(employee + sole)}</dd>
+				<dt>Suggested to set aside so far</dt><dd><strong>{money(fySetAside)}</strong></dd>
+			</dl>
+			<p class="small">Move set-aside money to {data.accounts.find((a) => a.job === 'tax')?.name ?? 'your tax account'} yourself: the app never moves money. These are estimates, not tax advice: confirm with your accountant.</p>
+			{#if !data.business.gst}<p class="small">Not registered for GST, so GST isn’t part of the set-aside.</p>{/if}
+		</section>
+
+		{#if data.untagged.length}
+			<section class="card">
+				<h2>Money in, not tagged yet</h2>
+				<ul class="plain-list">
+					{#each data.untagged as u (u.id)}
+						<li class="wrap">
+							<span>{day(u.on)}</span><span class="grow">{u.description} <span class="small">· {accName(u.account_id)}</span></span><span class="amt in">{money(u.cents)}</span>
+							<form method="POST" action="?/incomeType" use:enhance={keep} class="row">
+								<input type="hidden" name="id" value={u.id} />
+								<button name="type" value="employee" class="quiet">Employee wages</button>
+								<button name="type" value="sole_trader" class="quiet">Sole trader</button>
+							</form>
+						</li>
+					{/each}
+				</ul>
+				<p class="small">Transfers and refunds can stay untagged: only tagged income counts.</p>
+			</section>
+		{/if}
+
+		<section class="card">
+			<h2>Income this year</h2>
+			{#if data.income.length}
+				<ul class="plain-list">
+					{#each [...data.income].reverse() as i (i.id)}
+						<li><span>{day(i.on)}</span><span class="grow">{i.description} <span class="small">{i.type === 'employee' ? 'wages' : 'sole trader'}</span></span><span class="amt in">{money(i.cents)}</span><span class="amt small">{i.type === 'sole_trader' ? `set aside ${money(i.setAside)}` : ''}</span></li>
+					{/each}
+				</ul>
+			{:else}<p class="small">No tagged income yet.</p>{/if}
+		</section>
+
+		<section class="card">
+			<h2>Tax brackets {fyLabel(data.brackets.active.fy)}</h2>
+			<table class="proj">
+				<tbody>
+					<tr><th>Up to $18,200</th><td>Nil</td></tr>
+					{#each data.brackets.active.rows as r, i (r.over)}
+						<tr><th>Over ${r.over.toLocaleString('en-AU')}{i + 1 < data.brackets.active.rows.length ? ` to $${data.brackets.active.rows[i + 1].over.toLocaleString('en-AU')}` : ''}</th><td>{Math.round(r.rate * 1000) / 10}c per $1</td></tr>
+					{/each}
+				</tbody>
+			</table>
+			<p class="small">Source: <a href={data.brackets.active.source_url} target="_blank" rel="noopener noreferrer">ATO: tax rates for Australian residents</a> ({data.brackets.active.source_date}). Plus the Medicare levy of 2% if ticked below.</p>
+			{#if data.brackets.pending}
+				<div class="ask" role="group" aria-label="New brackets">
+					<p><strong>New brackets read from the ATO page (AI-read: check against the link):</strong></p>
+					<ul>{#each data.brackets.pending.rows as r (r.over)}<li>Over ${r.over.toLocaleString('en-AU')}: {Math.round(r.rate * 1000) / 10}c per $1</li>{/each}</ul>
+					<form method="POST" action="?/decideBrackets" use:enhance={keep} class="row">
+						<input type="hidden" name="id" value={data.brackets.pending.id} />
+						<button name="decision" value="approve" class="primary">Use these</button>
+						<button name="decision" value="reject" class="quiet">No, keep mine</button>
+					</form>
+				</div>
+			{:else}
+				<form method="POST" action="?/refreshBrackets" use:enhance={keep}><button class="quiet">Refresh brackets</button></form>
+				<p class="small">Reads the ATO page and shows you the new brackets. They’re only used once you approve them. Uses a little AI (a cent or so).</p>
+			{/if}
+		</section>
+	{/if}
+
+	<!-- ================= ACCOUNTS ================= -->
+	{#if tab === 'accounts'}
+		<section class="card">
+			<h2>Your accounts</h2>
+			<ul class="lines">
+				{#each data.accounts as a (a.id)}
+					<li>
+						<details>
+							<summary><span class="grow">{a.name} <span class="small">{ACCOUNT_JOBS.find((j) => j.value === a.job)?.label}</span></span><span class="amt">{a.balance_cents === null ? '—' : money(a.balance_cents)}</span></summary>
+							<form method="POST" action="?/saveAccount" use:enhance={keep} class="grid">
+								<input type="hidden" name="id" value={a.id} />
+								<label><span class="label">Name</span><input name="name" value={a.name} maxlength="60" required /></label>
+								<label><span class="label">Bank</span><input name="bank" value={a.bank} maxlength="40" /></label>
+								<label><span class="label">Job</span><select name="job" value={a.job}>{#each ACCOUNT_JOBS as j (j.value)}<option value={j.value}>{j.label}</option>{/each}</select></label>
+								<label><span class="label">Personal or business</span><select name="area" value={a.area}><option value="personal">Personal</option><option value="business">Business</option></select></label>
+								<label><span class="label">Minimum buffer (never count this as free)</span><input name="buffer" inputmode="decimal" value={(a.buffer_cents / 100).toFixed(2)} /></label>
+								{#if a.balance_from !== 'bank' || !a.source_ref}
+									<label><span class="label">Balance now</span><input name="balance" inputmode="decimal" value={a.balance_cents === null ? '' : (a.balance_cents / 100).toFixed(2)} placeholder="e.g. 1234.56" /></label>
+								{:else}
+									<p class="small">Balance comes from the bank.</p>
+								{/if}
+								<div class="wide"><button class="primary">Save</button></div>
+							</form>
+							<form method="POST" action="?/deleteAccount" use:enhance={keep} class="row remove">
+								<input type="hidden" name="id" value={a.id} />
+								<label class="grow"><span class="label">To remove this account and its transactions, type its name</span><input name="confirm" autocomplete="off" /></label>
+								<button class="quiet danger">Remove</button>
+							</form>
+						</details>
+					</li>
+				{/each}
+			</ul>
+			<details class="add">
+				<summary>Add an account</summary>
+				<form method="POST" action="?/saveAccount" use:enhance={keep} class="grid">
+					<label><span class="label">Name</span><input name="name" maxlength="60" required /></label>
+					<label><span class="label">Bank</span><input name="bank" maxlength="40" /></label>
+					<label><span class="label">Job</span><select name="job">{#each ACCOUNT_JOBS as j (j.value)}<option value={j.value}>{j.label}</option>{/each}</select></label>
+					<label><span class="label">Personal or business</span><select name="area"><option value="personal">Personal</option><option value="business">Business</option></select></label>
+					<div class="wide"><button class="primary">Add</button></div>
+				</form>
+			</details>
+		</section>
+
+		<section class="card">
+			<h2>Allowance and set-aside</h2>
+			<form method="POST" action="?/settings" use:enhance={keep} class="grid">
+				<label><span class="label">Weekly allowance</span><input name="allowance" inputmode="decimal" value={(data.settings.allowance_cents / 100).toFixed(2)} /></label>
+				<label><span class="label">Set aside (taken off Safe to spend)</span><input name="set_aside" inputmode="decimal" value={(data.settings.set_aside_cents / 100).toFixed(2)} /></label>
+				<label><span class="label">Tax safety buffer</span><select name="tax_buffer_pct" value={String(data.settings.tax_buffer_pct)}><option value="5">5%</option><option value="10">10%</option><option value="20">20%</option></select></label>
+				<label class="check"><input type="checkbox" name="medicare" checked={data.settings.medicare} /> Include the 2% Medicare levy</label>
+				<div class="wide"><button class="primary">Save</button></div>
+			</form>
+		</section>
+
+		<section class="card">
+			<h2>Category rules</h2>
+			{#if data.rules.length}
+				<ul class="plain-list">
+					{#each data.rules as r (r.id)}
+						<li><span class="grow">“{r.match}” → {r.category || (r.income_type === 'employee' ? 'employee wages' : 'sole trader income')}</span>
+							<form method="POST" action="?/deleteRule" use:enhance={keep}><input type="hidden" name="id" value={r.id} /><button class="link danger">Remove</button></form></li>
+					{/each}
+				</ul>
+			{:else}<p class="small">None yet. When you sort a transaction, tick “Always for …” to make one.</p>{/if}
+			<details class="add">
+				<summary>Add a rule</summary>
+				<form method="POST" action="?/addRule" use:enhance={keep} class="grid">
+					<label><span class="label">When the description contains</span><input name="match" maxlength="80" required placeholder="e.g. woolworths" /></label>
+					<label><span class="label">Put it in</span><input name="category" list="cats-r" maxlength="40" /></label>
+					<label><span class="label">Or tag income as</span><select name="income_type"><option value="">—</option><option value="employee">Employee wages</option><option value="sole_trader">Sole trader</option></select></label>
+					<datalist id="cats-r">{#each categories as c (c)}<option value={c}></option>{/each}</datalist>
+					<div class="wide"><button class="primary">Add rule</button></div>
+				</form>
+			</details>
+		</section>
+
+		<section class="card">
+			<h2>Bank feed</h2>
+			{#if data.bank.pendingDisconnect}
+				{@const p = data.bank.pendingDisconnect}
+				<div class="ask danger-box" role="group" aria-label="Disconnect the bank feed">
+					<p>Disconnect the bank feed? The app stops reading and forgets which bank accounts are linked. Transactions already here stay. (OK {p.confirmations_given + 1} of 2)</p>
+					<form method="POST" action="?/confirm" use:enhance={keep} class="row">
+						<input type="hidden" name="id" value={p.id} />
+						<input type="hidden" name="step" value={p.confirmations_given + 1} />
+						<button class="danger-fill">{p.confirmations_given === 0 ? 'Yes, disconnect' : 'Really disconnect'}</button>
+						<button formaction="?/cancel" class="quiet">Cancel</button>
+					</form>
+				</div>
+			{:else if data.bank.pendingConnect}
+				{@const p = data.bank.pendingConnect}
+				<div class="ask" role="group" aria-label="Approve the bank feed">
+					<p><strong>Start reading from {proposalProvider(p)}?</strong> Once a day the app reads your accounts’ balances and transactions. Read only: it can’t move money or change anything at the bank. The pause switch stops it.</p>
+					<form method="POST" action="?/confirm" use:enhance={keep} class="row">
+						<input type="hidden" name="id" value={p.id} />
+						<input type="hidden" name="step" value="1" />
+						<input type="hidden" name="then" value="sync" />
+						<button class="primary">Yes, start reading</button>
+						<button formaction="?/cancel" class="quiet">Cancel</button>
+					</form>
+				</div>
+			{:else if !data.bank.connection?.approved_at}
+				<p class="small">Connect your banks inside BankSync’s own site first. The app then only reads from BankSync, once a day.</p>
+				<form method="POST" action="?/connect" use:enhance={keep} class="row">
+					{#if data.bank.providers.banksync}<button name="provider" value="banksync" class="primary">Read from BankSync</button>{:else}<button type="button" disabled>BankSync: not set up yet</button>{/if}
+					{#if data.bank.providers.pretend}<button name="provider" value="pretend" class="quiet">Use the pretend bank (test only)</button>{/if}
+				</form>
+			{/if}
+			{#if data.bank.connection?.approved_at}
+				{@const c = data.bank.connection}
+				<p class="small">Reading from {c.provider === 'banksync' ? 'BankSync' : 'the pretend bank'} once a day. Last read: {c.last_sync_at ? new Date(c.last_sync_at).toLocaleString('en-AU') : 'not yet'}. {c.last_result}</p>
+				{#if c.found.length}
+					<h3>Link the bank’s accounts to yours</h3>
+					<ul class="plain-list">
+						{#each c.found as f (f.ref)}
+							{@const mine = data.accounts.find((a) => a.source_ref === f.ref)}
+							<li class="wrap">
+								<span class="grow">{f.name}</span>
+								<form method="POST" action="?/link" use:enhance={keep} class="row">
+									<input type="hidden" name="ref" value={f.ref} />
+									<select name="account_id" onchange={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Link {f.name}">
+										<option value="" disabled selected={!mine}>Link to…</option>
+										{#each data.accounts as a (a.id)}<option value={a.id} selected={a.id === mine?.id}>{a.name}</option>{/each}
+									</select>
+								</form>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				<div class="row">
+					<form method="POST" action="?/syncNow" use:enhance={keep}><button class="quiet">Read now</button></form>
+					{#if !data.bank.pendingDisconnect}<form method="POST" action="?/disconnect" use:enhance={keep}><button class="quiet danger">Disconnect…</button></form>{/if}
+				</div>
+			{/if}
+		</section>
+	{/if}
+</main>
+
+<style>
+	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem 3rem; }
+	h2 { font-size: 1rem; margin: 0 0 0.5rem; }
+	h3 { font-size: 0.9rem; margin: 0.8rem 0 0.3rem; }
+	.small { font-size: 0.85rem; color: var(--muted); }
+	.label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.2rem; }
+	.row { display: flex; gap: 0.5rem; align-items: end; flex-wrap: wrap; }
+	.grow { flex: 1 1 10rem; min-width: 0; }
+	select, input:not([type='checkbox']):not([type='file']) {
+		width: 100%; box-sizing: border-box; font: inherit; padding: 0.45rem; border: 1px solid var(--line); border-radius: var(--radius);
+	}
+	button { font: inherit; cursor: pointer; border-radius: var(--radius); padding: 0.45rem 0.85rem; min-height: 2.5rem; }
+	.primary { border: none; background: var(--accent); color: var(--on-accent); }
+	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
+	.link { background: none; border: none; color: var(--accent); padding: 0.2rem 0.3rem; min-height: 2rem; }
+	.danger { color: var(--danger); }
+	.danger-fill { background: var(--danger); color: #fff; border: none; }
+	.warn { color: var(--danger); font-size: 0.85rem; }
+	.switch { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin: 0.25rem 0 0.75rem; }
+	.switch button { border: none; border-radius: 0; background: none; color: var(--text); min-height: 2.25rem; }
+	.switch button.on { background: var(--accent); color: var(--on-accent); }
+	.tabs { display: flex; gap: 0.25rem; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 1rem; scrollbar-width: none; }
+	.tabs button { border: none; background: none; color: var(--muted); border-bottom: 2px solid transparent; border-radius: 0; white-space: nowrap; }
+	.tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+	.count { margin-left: 0.35rem; font-size: 0.75rem; background: var(--accent); color: var(--on-accent); border-radius: 0.6rem; padding: 0 0.4rem; }
+	.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.9rem 1rem; margin-bottom: 0.9rem; }
+	.big { font-size: 2.2rem; font-weight: 700; margin: 0.2rem 0; font-variant-numeric: tabular-nums; }
+	.neg { color: var(--danger); }
+	.sum { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 1rem; margin: 0.4rem 0; }
+	.sum dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+	.plain-list, .lines, .txs { list-style: none; padding: 0; margin: 0; }
+	.plain-list li { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
+	.plain-list li.wrap { flex-wrap: wrap; align-items: center; }
+	.amt { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+	.amt.in { color: var(--rank-lo); }
+	.badge { font-size: 0.7rem; border: 1px solid var(--line); border-radius: 0.3rem; padding: 0 0.3rem; margin-left: 0.3rem; color: var(--muted); }
+	.badge.hot, .hot-text { color: var(--hot-text); border-color: var(--hot-text); }
+	.status-dot { font-size: 0.85rem; color: var(--muted); display: flex; gap: 0.4rem; align-items: center; }
+	.dot { width: 0.5rem; height: 0.5rem; border-radius: 0.1rem; background: var(--hot-text); display: inline-block; }
+	.proj { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+	.proj th, .proj td { text-align: right; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+	.proj th:first-child { text-align: left; font-weight: 500; }
+	.proj tr.over td:last-child { color: var(--danger); }
+	.lines li { border-bottom: 1px solid var(--line); }
+	.lines summary { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.5rem 0; cursor: pointer; flex-wrap: wrap; }
+	.lines li.stopped { opacity: 0.6; }
+	.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 0.5rem 0 0.8rem; }
+	.wide { grid-column: 1 / -1; }
+	@media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+	.check { display: flex; gap: 0.45rem; align-items: center; }
+	.check input { width: 1.15rem; height: 1.15rem; }
+	.add { margin: 0.6rem 0; }
+	.add summary { cursor: pointer; font-weight: 600; padding: 0.3rem 0; }
+	.tools { margin-bottom: 0.5rem; }
+	.txs li { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
+	.txs li.transfer { opacity: 0.75; }
+	.txs .line { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; align-items: baseline; }
+	.when { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+	.what { overflow-wrap: anywhere; }
+	.flag { color: var(--hot-text); margin-right: 0.3rem; }
+	.acts { margin-top: 0.35rem; align-items: center; }
+	.cat input[name='category'] { width: 10rem; }
+	.cat { align-items: center; }
+	.inline { display: inline; }
+	.split { margin-top: 0.4rem; display: grid; gap: 0.4rem; max-width: 26rem; }
+	.ask { border: 1px solid var(--accent); border-radius: var(--radius); padding: 0.7rem 0.9rem; margin: 0.5rem 0; }
+	.danger-box { border-color: var(--danger); }
+	.remove { margin: 0 0 0.8rem; }
+	.match { background: var(--bg, transparent); }
+</style>

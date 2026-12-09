@@ -16,6 +16,7 @@ import { habitBlocks, habitTimesOf, timeline } from '#lib/load-check.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { purgeOldDeleted } from '#lib/server/deleted.ts';
 import { energyFirst, energyToday, headsUp } from '#lib/focus-helpers.ts';
+import { moneyGlance } from '#lib/server/money/money.ts';
 
 function utcWindow(now = Date.now()): [string, string] {
 	const day = (offset: number) => new Date(now + offset * 86_400_000).toISOString().slice(0, 10);
@@ -54,7 +55,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	]);
 	// Batch L-2: once a day, items deleted 90+ days ago are removed for good (after a checked
 	// backup, never while paused, logged; the database refuses anything newer).
-	const [blocks, google] = await Promise.all([loadBlocks(db, today, today, today, track), googleEventsFor(db, today, today), purgeOldDeleted(db, today)]);
+	const [blocks, google, , money] = await Promise.all([loadBlocks(db, today, today, today, track), googleEventsFor(db, today, today), purgeOldDeleted(db, today), moneyGlance(db, today).catch(() => null)]);
 	// A failed read is noted (shown as "Couldn't load… nothing is lost"), never just empty.
 	const nearby = track.rows(nearbyRead, 'tasks');
 	const habitRows = track.rows(habitsRead, 'habits');
@@ -115,7 +116,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		timeZone: profile.data?.time_zone ?? DEFAULT_TIME_ZONE,
 		// Sunday: the weekly review is waiting (a gentle glow, no alert).
 		isSunday: new Date(`${today}T00:00:00Z`).getUTCDay() === 0,
-		plannedLastNight: !!plan?.confirmed_at
+		plannedLastNight: !!plan?.confirmed_at,
+		// Batch D-1: one quiet line, only once a spending balance is set.
+		safeCents: money?.safeCents ?? null
 	};
 };
 

@@ -18,6 +18,8 @@ import { UUID } from '../../checks.ts';
 import { googleConfig } from '../google/client.ts';
 import * as gsync from '../google/sync.ts';
 import * as life from '../life-actions.ts';
+import * as money from '../money/money.ts';
+import * as bank from '../money/bank.ts';
 
 async function needGoogle() {
 	const c = await googleConfig();
@@ -68,7 +70,7 @@ function deepFreeze<T>(obj: T): T {
 // calendar and Invoices. Each area has its own agent that can only touch its own area; every
 // action is in_app (your own data, undoable, logged) and runs only for a change you ticked
 // and confirmed with Apply. None of them reach outside the app or move money.
-export const AGENTS = deepFreeze(['practice', 'practice_neighbour', 'dump', 'calendar', 'food', 'habits', 'planner', 'invoices'] as const);
+export const AGENTS = deepFreeze(['practice', 'practice_neighbour', 'dump', 'calendar', 'food', 'habits', 'planner', 'invoices', 'money'] as const);
 export type AgentId = (typeof AGENTS)[number];
 
 export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze({
@@ -251,7 +253,28 @@ export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze
 	'planner.change_block': { agent: 'planner', risk: 'in_app', describe: 'Move or rename one work block, as you asked and confirmed (undoable)', run: (p, { supabase }) => life.changeBlock(supabase, p) },
 	'planner.delete_block': { agent: 'planner', risk: 'in_app', describe: 'Delete one day’s work block, as you asked and confirmed (it can be brought back)', run: (p, { supabase }) => life.deleteBlockById(supabase, p) },
 	'invoices.mark_paid': { agent: 'invoices', risk: 'in_app', describe: 'Record that a sent invoice was paid, as you said and confirmed (records only: no money moves; undoable)', run: (p, { supabase }) => life.markInvoicePaid(supabase, p) },
-	'invoices.add_payment': { agent: 'invoices', risk: 'in_app', describe: 'Record a part-payment on a sent invoice, as you said and confirmed (records only: no money moves; undoable)', run: (p, { supabase }) => life.addInvoicePayment(supabase, p) }
+	'invoices.add_payment': { agent: 'invoices', risk: 'in_app', describe: 'Record a part-payment on a sent invoice, as you said and confirmed (records only: no money moves; undoable)', run: (p, { supabase }) => life.addInvoicePayment(supabase, p) },
+	// ---- Batch D-1 (Dave's plan v2, 9 Dec 2026): the money agent ----
+	// It RECORDS and SORTS your money inside the app. It has NO action that moves money, pays,
+	// transfers or buys anything (AUD 0 autonomous spending): tests/money-agent.test.ts checks
+	// every action on this list. Reading the bank is read-only (a banks:read key).
+	'money.categorise': { agent: 'money', risk: 'in_app', describe: 'Put a transaction in a category (records only: no money moves; undoable)', run: (p, { supabase }) => money.categorise(supabase, p) },
+	'money.set_transfer': { agent: 'money', risk: 'in_app', describe: 'Mark a transaction as a transfer between your own accounts, or not (records only; undoable)', run: (p, { supabase }) => money.setTransfer(supabase, p) },
+	'money.set_income_type': { agent: 'money', risk: 'in_app', describe: 'Tag income as employee wages or sole trader income (records only; undoable)', run: (p, { supabase }) => money.setIncomeType(supabase, p) },
+	'money.split': { agent: 'money', risk: 'in_app', describe: 'Split a transaction across categories (records only; undoable)', run: (p, { supabase }) => money.splitTransaction(supabase, p) },
+	'money.add_rule': { agent: 'money', risk: 'in_app', describe: 'Save a category rule and sort waiting transactions it matches (records only; undoable)', run: (p, { supabase }) => money.addRule(supabase, p) },
+	'money.import': { agent: 'money', risk: 'in_app', describe: 'Add transactions from a statement file or typed in, skipping any already there (records only)', run: (p, { supabase }) => money.importAction(supabase, p) },
+	'money.add_bill': { agent: 'money', risk: 'in_app', describe: 'Add a bill you said yes to (records only: it pays nothing; undoable)', run: (p, { supabase }) => money.addBillAction(supabase, p) },
+	'money.refresh_brackets': { agent: 'money', risk: 'in_app', describe: 'Read this year’s tax brackets from the ATO page; they wait for your OK before they’re used', run: (_p, { supabase }) => bank.refreshBrackets(supabase) },
+	'money.connect': { agent: 'money', risk: 'change', describe: 'Start reading your bank accounts and transactions once a day (read only: it can’t move money or change anything at the bank)', run: (p, { supabase }) => bank.approveConnection(supabase, p) },
+	'money.sync': {
+		agent: 'money',
+		risk: 'standing',
+		describe: 'Read your bank accounts and transactions (the daily read you approved; read only)',
+		standing: (p, { supabase }) => bank.standingApproval(supabase, p),
+		run: (_p, { supabase }) => bank.syncAction(supabase, process.env)
+	},
+	'money.disconnect': { agent: 'money', risk: 'destructive', describe: 'Disconnect the bank feed: stop reading and forget which bank accounts are linked (transactions already here stay)', run: (_p, { supabase }) => bank.disconnect(supabase) }
 });
 
 /** Looks up an action. Only the action's own listed names count (no tricks like "toString"). */

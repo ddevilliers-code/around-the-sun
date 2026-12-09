@@ -57,7 +57,18 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	// Batch L-1: water per day, the meal plan (after recipes), part-payments (after invoices).
 	{ name: 'water_days', owner: 'user_id', key: ['user_id', 'day'] },
 	{ name: 'meal_plan', owner: 'user_id' },
-	{ name: 'invoice_payments', owner: 'user_id' }
+	{ name: 'invoice_payments', owner: 'user_id' },
+	// Batch D-1: money. Accounts before the lines, bills and transactions that point at them;
+	// a budget line before the bill that points at it; a transaction before its splits.
+	{ name: 'money_accounts', owner: 'user_id' },
+	{ name: 'budget_lines', owner: 'user_id' },
+	{ name: 'bills', owner: 'user_id' },
+	{ name: 'transactions', owner: 'user_id' },
+	{ name: 'transaction_splits', owner: 'user_id' },
+	{ name: 'money_rules', owner: 'user_id' },
+	{ name: 'money_settings', owner: 'user_id', key: ['user_id'] },
+	{ name: 'tax_brackets', owner: 'user_id' },
+	{ name: 'bank_connections', owner: 'user_id', key: ['user_id'] }
 ]);
 
 /**

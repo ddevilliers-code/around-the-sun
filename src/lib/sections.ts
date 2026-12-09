@@ -9,13 +9,15 @@ export const SECTIONS = [
 	{ href: '/habits', label: 'Habits', icon: 'habits' },
 	{ href: '/goals', label: 'Goals', icon: 'goals' },
 	{ href: '/food', label: 'Food', icon: 'food' },
-	// Batch F-0: its own section for now; later it moves inside "Business finances".
-	{ href: '/invoices', label: 'Invoices', icon: 'invoices' }
+	// Batch D-1 (9 Dec 2026): Money. Invoices moved inside it (Money → Business); the
+	// /invoices pages stay where they are and count as part of Money.
+	{ href: '/money', label: 'Money', icon: 'money' }
 ] as const;
 export type Section = (typeof SECTIONS)[number];
 
 /** The section a page belongs to ("/food/recipes/…" → Food). Anything else counts as Today. */
 export function sectionOf(pathname: string): Section {
+	if (pathname === '/invoices' || pathname.startsWith('/invoices/')) pathname = '/money';
 	return SECTIONS.find((s) => pathname === s.href || pathname.startsWith(`${s.href}/`)) ?? SECTIONS[0];
 }
 

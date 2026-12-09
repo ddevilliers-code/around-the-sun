@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatMoney } from '#lib/money.ts';
 	import MealLog from '#lib/components/MealLog.svelte';
 	import WaterLog from '#lib/components/WaterLog.svelte';
 	import { foodSummary } from '#lib/food.ts';
@@ -44,6 +45,9 @@
 	</ol>
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
+	{#if data.billsTomorrow.length}
+		<p class="bills"><a href="/money">Bills due tomorrow:</a> {data.billsTomorrow.map((b) => `${b.name} ${formatMoney(b.cents)}`).join(', ')}</p>
+	{/if}
 
 	<div class="cols">
 	<div class="col">
@@ -181,4 +185,6 @@
 	.date input { font: inherit; padding: 0.3rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); }
 	section { margin-top: 1.25rem; }
 	.next { display: block; margin-top: 1.5rem; text-align: center; padding: 0.7rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); text-decoration: none; font-weight: 600; }
+	.bills { font-family: var(--font-mono); font-size: 0.8rem; color: var(--hot-text); margin: 0 0 0.75rem; }
+	.bills a { color: inherit; }
 </style>

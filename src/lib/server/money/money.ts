@@ -1,0 +1,537 @@
+// The Money section on the server (batch D-1, Dave's plan v2, 9 Dec 2026).
+// Every read and write uses the signed-in person's own Supabase client, so row-level
+// security keeps each person to their own rows. Nothing here moves money: the app only
+// records and shows it (AUD 0 autonomous spending, CLAUDE.md §5).
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+	PRESET_BRACKETS,
+	STARTER_ACCOUNTS,
+	billsDue,
+	nextPayday,
+	safeToSpend,
+	type Bill,
+	TRANSFER_DAYS,
+	bracketsLookRight,
+	findTransfers,
+	financialYear,
+	isAccountJob,
+	isArea,
+	isFlow,
+	isFrequency,
+	keysForImport,
+	parseMoney,
+	ruleFor,
+	splitsAddUp,
+	type Bracket,
+	type Rule,
+	type Tx
+} from '../../money.ts';
+import { UUID, isIsoDate } from '../../checks.ts';
+import { addDays } from '../../recurrence.ts';
+import { formId, formText } from '../form-action.ts';
+import { no, ok, type Result } from '../result.ts';
+import type { Tracker } from '../load.ts';
+import { writeLog } from '../safety/shared.ts';
+import { looksLikeInstructions } from '../ai/dump-sorter.ts';
+
+type Db = SupabaseClient;
+
+export interface AccountRow {
+	id: string;
+	name: string;
+	bank: string;
+	job: string;
+	area: 'personal' | 'business';
+	buffer_cents: number;
+	balance_cents: number | null;
+	balance_at: string | null;
+	balance_from: string;
+	source_ref: string | null;
+	position: number;
+}
+export interface LineRow {
+	id: string;
+	area: 'personal' | 'business';
+	flow: 'income' | 'expense' | 'transfer';
+	category: string;
+	item: string;
+	amount_cents: number;
+	frequency: 'weekly' | 'fortnightly' | 'monthly' | 'quarterly' | 'yearly';
+	essential: boolean;
+	account_id: string | null;
+	notes: string;
+	position: number;
+}
+export interface BillRow {
+	id: string;
+	name: string;
+	payee: string;
+	match: string;
+	account_id: string | null;
+	frequency: LineRow['frequency'];
+	amount_cents: number;
+	next_due: string | null;
+	active: boolean;
+	variable: boolean;
+	budget_line_id: string | null;
+}
+export interface TxRow extends Tx {
+	source: string;
+	pending: boolean;
+	flagged: boolean;
+}
+export interface MoneySettings {
+	allowance_cents: number;
+	set_aside_cents: number;
+	tax_buffer_pct: number;
+	medicare: boolean;
+}
+export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_cents: 0, tax_buffer_pct: 10, medicare: true };
+
+const ACCOUNT_COLS = 'id, name, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position';
+const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position';
+const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id';
+const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, source, pending';
+
+/** How far back the Money screens read transactions (a little over a year, for the quarterly comparison). */
+export const HISTORY_DAYS = 400;
+
+// ---- loading ------------------------------------------------------------------------------
+
+/** First visit: your five accounts as editable suggestions (no balances), and default settings. */
+export async function ensureStarter(db: Db): Promise<void> {
+	const { count, error } = await db.from('money_accounts').select('id', { count: 'exact', head: true });
+	if (!error && count === 0) {
+		await db.from('money_accounts').insert(STARTER_ACCOUNTS.map((a, i) => ({ ...a, position: i })));
+	}
+	await db.from('money_settings').upsert({}, { onConflict: 'user_id', ignoreDuplicates: true });
+}
+
+export async function loadAccounts(db: Db, track?: Tracker): Promise<AccountRow[]> {
+	const r = await db.from('money_accounts').select(ACCOUNT_COLS).order('position').order('created_at');
+	return (track ? track.rows(r, 'accounts') : (r.data ?? [])) as AccountRow[];
+}
+export async function loadLines(db: Db, track?: Tracker): Promise<LineRow[]> {
+	const r = await db.from('budget_lines').select(LINE_COLS).order('area').order('flow').order('position').order('created_at');
+	return (track ? track.rows(r, 'budget lines') : (r.data ?? [])) as LineRow[];
+}
+export async function loadBills(db: Db, track?: Tracker): Promise<BillRow[]> {
+	const r = await db.from('bills').select(BILL_COLS).order('name');
+	return (track ? track.rows(r, 'bills') : (r.data ?? [])) as BillRow[];
+}
+export async function loadSettings(db: Db): Promise<MoneySettings> {
+	const { data } = await db.from('money_settings').select('allowance_cents, set_aside_cents, tax_buffer_pct, medicare').maybeSingle();
+	return { ...DEFAULT_SETTINGS, ...(data ?? {}) };
+}
+export async function loadRules(db: Db): Promise<(Rule & { id: string })[]> {
+	const { data } = await db.from('money_rules').select('id, match, category, income_type').order('match');
+	return (data ?? []) as (Rule & { id: string })[];
+}
+
+/**
+ * A quick look for Today and the evening review: safe to spend (only once a spending
+ * balance exists) and the bills due tomorrow. Reads only; quietly empty if anything fails.
+ */
+export async function moneyGlance(db: Db, today: string): Promise<{ safeCents: number | null; payday: string | null; billsTomorrow: { name: string; cents: number }[] }> {
+	const [accounts, bills, settings, pay] = await Promise.all([loadAccounts(db), loadBills(db), loadSettings(db), db.from('profiles').select('pay_cycle, pay_anchor').maybeSingle()]);
+	const payday = nextPayday(pay.data?.pay_cycle ?? 'fortnightly', pay.data?.pay_anchor ?? null, today);
+	const safe = safeToSpend(accounts.find((a) => a.job === 'spending') ?? null, bills as Bill[], payday, today, settings.set_aside_cents);
+	const tomorrow = addDays(today, 1);
+	return { safeCents: safe.cents, payday, billsTomorrow: billsDue(bills as Bill[], tomorrow, tomorrow).map((d) => ({ name: d.bill.name, cents: d.bill.amount_cents })) };
+}
+
+/** Transactions since `from`, each with its splits. Descriptions that look like instructions are flagged (never obeyed). */
+export async function loadTransactions(db: Db, from: string, track?: Tracker): Promise<TxRow[]> {
+	const out: TxRow[] = [];
+	for (let page = 0; page < 10; page++) {
+		const r = await db.from('transactions').select(TX_COLS).gte('posted_on', from).order('posted_on', { ascending: false }).order('id').range(page * 1000, page * 1000 + 999);
+		const rows = (track ? track.rows(r, 'transactions') : (r.data ?? [])) as TxRow[];
+		out.push(...rows);
+		if (rows.length < 1000) break;
+	}
+	const splits = await db.from('transaction_splits').select('transaction_id, category, amount_cents');
+	const by = new Map<string, { category: string; amount_cents: number }[]>();
+	for (const s of splits.data ?? []) by.set(s.transaction_id, [...(by.get(s.transaction_id) ?? []), { category: s.category, amount_cents: Number(s.amount_cents) }]);
+	return out.map((t) => ({ ...t, amount_cents: Number(t.amount_cents), splits: by.get(t.id) ?? [], flagged: looksLikeInstructions(t.description) }));
+}
+
+export interface BracketSet {
+	id: string | null;
+	fy: number;
+	rows: Bracket[];
+	source_url: string;
+	source_date: string;
+	origin: 'preset' | 'ai';
+}
+
+/** This financial year's brackets: the ones you approved, otherwise the preset from the ATO page. */
+export async function loadBrackets(db: Db, today: string): Promise<{ active: BracketSet; pending: BracketSet | null }> {
+	const fy = financialYear(today);
+	const { data } = await db.from('tax_brackets').select('id, fy, rows, source_url, source_date, origin, status').eq('fy', fy).in('status', ['active', 'pending']).order('created_at', { ascending: false });
+	const pick = (s: string) => (data ?? []).find((r) => r.status === s && bracketsLookRight(r.rows)) as BracketSet | undefined;
+	const preset: BracketSet | null = PRESET_BRACKETS.fy === fy ? { id: null, fy, rows: [...PRESET_BRACKETS.rows], source_url: PRESET_BRACKETS.source_url, source_date: PRESET_BRACKETS.source_date, origin: 'preset' } : null;
+	const active = pick('active') ?? preset ?? { id: null, fy, rows: [...PRESET_BRACKETS.rows], source_url: PRESET_BRACKETS.source_url, source_date: `${PRESET_BRACKETS.source_date} (for an earlier year: tap “Refresh brackets”)`, origin: 'preset' as const };
+	return { active, pending: pick('pending') ?? null };
+}
+
+// ---- accounts -----------------------------------------------------------------------------
+
+/** Typed money that may be blank ("" → null). */
+const optMoney = (raw: FormDataEntryValue | null): number | null | 'bad' => {
+	const s = String(raw ?? '').trim();
+	if (!s) return null;
+	const neg = s.startsWith('-');
+	const c = parseMoney(neg ? s.slice(1) : s);
+	return c === null ? 'bad' : neg ? -c : c;
+};
+
+export async function saveAccount(db: Db, f: FormData): Promise<Result> {
+	const id = formId(f);
+	const name = formText(f, 'name', 60);
+	const job = String(f.get('job') ?? 'other');
+	const area = String(f.get('area') ?? 'personal');
+	if (!name) return no('Give the account a name.');
+	if (!isAccountJob(job) || !isArea(area)) return no('Pick the account’s job.');
+	const buffer = optMoney(f.get('buffer'));
+	if (buffer === 'bad' || (buffer !== null && buffer < 0)) return no('The minimum buffer doesn’t look like an amount.');
+	const row: Record<string, unknown> = { name, bank: formText(f, 'bank', 40), job, area, buffer_cents: buffer ?? 0 };
+	if (f.has('balance')) {
+		const bal = optMoney(f.get('balance'));
+		if (bal === 'bad') return no('The balance doesn’t look like an amount.');
+		row.balance_cents = bal;
+		row.balance_at = bal === null ? null : new Date().toISOString();
+		row.balance_from = 'typed';
+	}
+	if (id) {
+		if (!UUID.test(id)) return no('That account wasn’t found.');
+		const { data, error } = await db.from('money_accounts').update(row).eq('id', id).select('id');
+		if (error || !data?.length) return no('Could not save that account.');
+		return ok(`Saved ${name}.`);
+	}
+	const { error } = await db.from('money_accounts').insert(row);
+	return error ? no('Could not add that account.') : ok(`Added ${name}.`);
+}
+
+/** Removing an account removes its transactions too, so it needs typing its name (a second step). */
+export async function deleteAccount(db: Db, f: FormData): Promise<Result> {
+	const id = formId(f);
+	if (!UUID.test(id)) return no('That account wasn’t found.');
+	const { data: acc } = await db.from('money_accounts').select('name').eq('id', id).maybeSingle();
+	if (!acc) return no('That account wasn’t found.');
+	if (formText(f, 'confirm', 60).toLowerCase() !== acc.name.toLowerCase()) return no(`To remove it and its transactions, type “${acc.name}” in the box.`);
+	const { error } = await db.from('money_accounts').delete().eq('id', id);
+	if (error) return no('Could not remove that account.');
+	await writeLog(db, { agent: 'you', action: 'money.remove_account', result: 'done', detail: `Removed the account “${acc.name}” and its transactions.` });
+	return ok(`Removed ${acc.name}.`);
+}
+
+// ---- budget lines ---------------------------------------------------------------------------
+
+export async function saveLine(db: Db, f: FormData): Promise<Result> {
+	const id = formId(f);
+	const item = formText(f, 'item', 80);
+	const area = String(f.get('area') ?? '');
+	const flow = String(f.get('flow') ?? '');
+	const frequency = String(f.get('frequency') ?? '');
+	const amount = parseMoney(f.get('amount'));
+	const account = String(f.get('account_id') ?? '');
+	if (!item) return no('What is it? (e.g. Rent)');
+	if (!isArea(area) || !isFlow(flow) || !isFrequency(frequency)) return no('Pick personal or business, income or expense, and how often.');
+	if (!amount) return no('The amount doesn’t look right.');
+	if (account && !UUID.test(account)) return no('Pick one of your accounts.');
+	const row = {
+		item,
+		area,
+		flow,
+		frequency,
+		amount_cents: amount,
+		category: formText(f, 'category', 40),
+		essential: f.get('essential') === 'on',
+		account_id: account || null,
+		notes: formText(f, 'notes', 200)
+	};
+	if (id) {
+		if (!UUID.test(id)) return no('That line wasn’t found.');
+		const { data, error } = await db.from('budget_lines').update(row).eq('id', id).select('id');
+		return error || !data?.length ? no('Could not save that line.') : ok(`Saved ${item}.`);
+	}
+	const { error } = await db.from('budget_lines').insert(row);
+	return error ? no('Could not add that line.') : ok(`Added ${item}.`);
+}
+
+export async function deleteLine(db: Db, f: FormData): Promise<Result> {
+	const id = formId(f);
+	if (!UUID.test(id)) return no('That line wasn’t found.');
+	const { data, error } = await db.from('budget_lines').delete().eq('id', id).select('item');
+	return error || !data?.length ? no('Could not remove that line.') : ok(`Removed ${data[0].item}.`);
+}
+
+// ---- bills ------------------------------------------------------------------------------------
+
+function billRow(f: FormData): { row: Record<string, unknown> } | { problem: string } {
+	const name = formText(f, 'name', 80);
+	const frequency = String(f.get('frequency') ?? '');
+	const amount = parseMoney(f.get('amount'));
+	const account = String(f.get('account_id') ?? '');
+	const line = String(f.get('budget_line_id') ?? '');
+	const due = String(f.get('next_due') ?? '');
+	if (!name) return { problem: 'Give the bill a name.' };
+	if (!isFrequency(frequency)) return { problem: 'Pick how often it comes out.' };
+	if (!amount) return { problem: 'The amount doesn’t look right.' };
+	if ((account && !UUID.test(account)) || (line && !UUID.test(line))) return { problem: 'Pick from the lists.' };
+	if (due && !isIsoDate(due)) return { problem: 'The next due date doesn’t look right.' };
+	return {
+		row: {
+			name,
+			payee: formText(f, 'payee', 80),
+			match: formText(f, 'match', 80).toLowerCase(),
+			frequency,
+			amount_cents: amount,
+			account_id: account || null,
+			budget_line_id: line || null,
+			next_due: due || null,
+			active: f.get('active') !== 'off',
+			variable: f.get('variable') === 'on'
+		}
+	};
+}
+
+export async function saveBill(db: Db, f: FormData): Promise<Result> {
+	const r = billRow(f);
+	if ('problem' in r) return no(r.problem);
+	const id = formId(f);
+	if (id) {
+		if (!UUID.test(id)) return no('That bill wasn’t found.');
+		const { data, error } = await db.from('bills').update(r.row).eq('id', id).select('id');
+		return error || !data?.length ? no('Could not save that bill.') : ok(`Saved ${r.row.name}.`);
+	}
+	const { error } = await db.from('bills').insert(r.row);
+	return error ? no('Could not add that bill.') : ok(`Added ${r.row.name}.`);
+}
+
+export async function deleteBill(db: Db, f: FormData): Promise<Result> {
+	const id = formId(f);
+	if (!UUID.test(id)) return no('That bill wasn’t found.');
+	const { data, error } = await db.from('bills').delete().eq('id', id).select('name');
+	return error || !data?.length ? no('Could not remove that bill.') : ok(`Removed ${data[0].name}.`);
+}
+
+/** "Not a bill": hides a spotted bill for good. */
+export async function hideBillSuggestion(db: Db, f: FormData): Promise<Result> {
+	const key = formText(f, 'key', 120);
+	if (!key) return no('Nothing to hide.');
+	const { error } = await db.from('suggestion_dismissals').upsert({ kind: 'bill', key }, { onConflict: 'user_id,kind,key', ignoreDuplicates: true });
+	return error ? no('Could not hide that.') : ok('Hidden. It won’t be suggested again.');
+}
+
+export async function hiddenBillKeys(db: Db): Promise<string[]> {
+	const { data } = await db.from('suggestion_dismissals').select('key').eq('kind', 'bill');
+	return (data ?? []).map((r) => r.key);
+}
+
+// ---- money agent actions (registered in safety/registry.ts; all in-app and undoable) -----------
+
+const p = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+
+/** Put one transaction in a category (empty = back to "To sort"). */
+export async function categorise(db: Db, params: Record<string, unknown>): Promise<string> {
+	const id = String(params.id ?? '');
+	if (!UUID.test(id)) throw new Error('That transaction wasn’t found.');
+	const category = p(params.category, 40);
+	const { data, error } = await db.from('transactions').update({ category }).eq('id', id).select('id');
+	if (error || !data?.length) throw new Error('Could not sort that transaction.');
+	await db.from('transaction_splits').delete().eq('transaction_id', id);
+	return category ? `Put a transaction in ${category}.` : 'Put a transaction back in To sort.';
+}
+
+/** Mark (or unmark) a transaction as a transfer between your own accounts, by hand. */
+export async function setTransfer(db: Db, params: Record<string, unknown>): Promise<string> {
+	const id = String(params.id ?? '');
+	if (!UUID.test(id)) throw new Error('That transaction wasn’t found.');
+	const on = params.on === true;
+	const { data, error } = await db.from('transactions').update({ kind: on ? 'transfer' : 'normal', kind_by_hand: true, transfer_pair: null }).eq('id', id).select('id');
+	if (error || !data?.length) throw new Error('Could not change that transaction.');
+	return on ? 'Marked a transaction as a transfer (not spending).' : 'Marked a transaction as not a transfer.';
+}
+
+/** Tag income as employee wages (tax already withheld) or sole trader (set some aside). */
+export async function setIncomeType(db: Db, params: Record<string, unknown>): Promise<string> {
+	const id = String(params.id ?? '');
+	const type = params.type === 'employee' || params.type === 'sole_trader' ? params.type : null;
+	if (!UUID.test(id)) throw new Error('That transaction wasn’t found.');
+	const { data, error } = await db.from('transactions').update({ income_type: type }).eq('id', id).gt('amount_cents', 0).select('id');
+	if (error || !data?.length) throw new Error('Only money coming in can be tagged as income.');
+	return type === 'employee' ? 'Tagged income as employee wages.' : type === 'sole_trader' ? 'Tagged income as sole trader income.' : 'Removed an income tag.';
+}
+
+/** Split one transaction across categories. The parts must add up exactly. */
+export async function splitTransaction(db: Db, params: Record<string, unknown>): Promise<string> {
+	const id = String(params.id ?? '');
+	if (!UUID.test(id)) throw new Error('That transaction wasn’t found.');
+	const { data: t } = await db.from('transactions').select('amount_cents').eq('id', id).maybeSingle();
+	if (!t) throw new Error('That transaction wasn’t found.');
+	const total = Number(t.amount_cents);
+	const parts = (Array.isArray(params.parts) ? params.parts : [])
+		.slice(0, 10)
+		.map((x) => ({ category: p((x as Record<string, unknown>)?.category, 40), amount_cents: Number((x as Record<string, unknown>)?.amount_cents) }))
+		.filter((x) => x.category && Number.isInteger(x.amount_cents) && x.amount_cents !== 0)
+		.map((x) => ({ ...x, amount_cents: Math.sign(total) * Math.abs(x.amount_cents) }));
+	if (!splitsAddUp(total, parts)) throw new Error('The parts need to add up to the whole amount, across 2 or more categories.');
+	await db.from('transaction_splits').delete().eq('transaction_id', id);
+	const { error } = await db.from('transaction_splits').insert(parts.map((x) => ({ ...x, transaction_id: id })));
+	if (error) throw new Error('Could not save the split.');
+	await db.from('transactions').update({ category: 'Split' }).eq('id', id);
+	return `Split a transaction across ${parts.length} categories.`;
+}
+
+/** Save a category rule ("woolworths" → Food) and sort everything still in To sort that it matches. */
+export async function addRule(db: Db, params: Record<string, unknown>): Promise<string> {
+	const match = p(params.match, 80).toLowerCase();
+	const category = p(params.category, 40);
+	const income_type = params.income_type === 'employee' || params.income_type === 'sole_trader' ? params.income_type : null;
+	if (match.length < 2 || (!category && !income_type)) throw new Error('A rule needs some words to match and a category.');
+	const { error } = await db.from('money_rules').upsert({ match, category, income_type }, { onConflict: 'user_id,match' });
+	if (error) throw new Error('Could not save that rule.');
+	const n = await applyRules(db);
+	return `Rule saved: “${match}” → ${category || (income_type === 'employee' ? 'employee income' : 'sole trader income')}.${n ? ` Sorted ${n} waiting transaction${n === 1 ? '' : 's'}.` : ''}`;
+}
+
+export async function deleteRule(db: Db, f: FormData): Promise<Result> {
+	const id = formId(f);
+	if (!UUID.test(id)) return no('That rule wasn’t found.');
+	const { data, error } = await db.from('money_rules').delete().eq('id', id).select('match');
+	return error || !data?.length ? no('Could not remove that rule.') : ok(`Removed the rule for “${data[0].match}”.`);
+}
+
+/** Sorts To sort transactions (and untagged income) that a rule matches. Never overwrites your own sorting. */
+export async function applyRules(db: Db): Promise<number> {
+	const rules = await loadRules(db);
+	if (!rules.length) return 0;
+	const { data } = await db.from('transactions').select('id, description, category, income_type, amount_cents').or('category.eq.,income_type.is.null').limit(2000);
+	let n = 0;
+	for (const t of data ?? []) {
+		const r = ruleFor(t.description, rules);
+		if (!r) continue;
+		const change: Record<string, unknown> = {};
+		if (!t.category && r.category) change.category = r.category;
+		if (!t.income_type && r.income_type && Number(t.amount_cents) > 0) change.income_type = r.income_type;
+		if (!Object.keys(change).length) continue;
+		const { error } = await db.from('transactions').update(change).eq('id', t.id);
+		if (!error) n++;
+	}
+	return n;
+}
+
+/** Finds transfers between your own accounts among recent transactions and marks both sides. */
+export async function linkTransfers(db: Db, from: string): Promise<number> {
+	const { data } = await db.from('transactions').select('id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand').gte('posted_on', from).eq('kind', 'normal').eq('kind_by_hand', false).limit(5000);
+	const pairs = findTransfers(((data ?? []) as Tx[]).map((t) => ({ ...t, amount_cents: Number(t.amount_cents) })));
+	for (const [a, b] of pairs) {
+		await db.from('transactions').update({ kind: 'transfer', transfer_pair: b }).eq('id', a);
+		await db.from('transactions').update({ kind: 'transfer', transfer_pair: a }).eq('id', b);
+	}
+	return pairs.length;
+}
+
+export interface ImportRow {
+	posted_on: string;
+	amount_cents: number;
+	description: string;
+	bank_id?: string | null;
+	pending?: boolean;
+}
+
+/**
+ * Adds transactions to one of your accounts. One duplicate check for every source:
+ * anything already there (same bank id, or same day + amount + description) is skipped.
+ * Then rules sort what they can and transfers are matched.
+ */
+export async function importRows(db: Db, accountId: string, rows: ImportRow[], source: 'typed' | 'csv' | 'banksync' | 'pretend'): Promise<{ added: number; skipped: number }> {
+	if (!UUID.test(accountId)) throw new Error('Pick one of your accounts.');
+	const { data: acc } = await db.from('money_accounts').select('id').eq('id', accountId).maybeSingle();
+	if (!acc) throw new Error('Pick one of your accounts.');
+	const clean = rows
+		.filter((r) => isIsoDate(r.posted_on) && Number.isInteger(r.amount_cents) && r.amount_cents !== 0 && Math.abs(r.amount_cents) <= 100_000_000_000)
+		.slice(0, 5000)
+		.map((r) => ({ ...r, description: String(r.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 300), bank_id: r.bank_id ? String(r.bank_id).slice(0, 120) : null }));
+	const keyed = keysForImport(clean);
+	let added = 0;
+	for (let i = 0; i < keyed.length; i += 500) {
+		const chunk = keyed.slice(i, i + 500).map((r) => ({
+			account_id: accountId,
+			posted_on: r.posted_on,
+			amount_cents: r.amount_cents,
+			description: r.description,
+			bank_id: r.bank_id,
+			dedupe_key: r.dedupe_key,
+			pending: r.pending === true,
+			source
+		}));
+		const { data, error } = await db.from('transactions').upsert(chunk, { onConflict: 'user_id,account_id,dedupe_key', ignoreDuplicates: true }).select('id');
+		if (error) throw new Error('Could not save the transactions.');
+		added += data?.length ?? 0;
+	}
+	if (added) {
+		await applyRules(db);
+		// The other side of a transfer can be up to 3 days earlier than anything in this import.
+		const earliest = keyed.reduce((m, r) => (r.posted_on < m ? r.posted_on : m), '9999-12-31');
+		await linkTransfers(db, addDays(earliest, -TRANSFER_DAYS));
+	}
+	return { added, skipped: rows.length - added };
+}
+
+/** The money agent's import action: rows already read from a statement file or typed in. */
+export async function importAction(db: Db, params: Record<string, unknown>): Promise<string> {
+	const rows = (Array.isArray(params.rows) ? params.rows : []) as ImportRow[];
+	const source = params.source === 'typed' ? 'typed' : 'csv';
+	const r = await importRows(db, String(params.account_id ?? ''), rows, source);
+	return `Imported ${r.added} transaction${r.added === 1 ? '' : 's'}${r.skipped ? ` (${r.skipped} already there or unreadable, skipped)` : ''}.`;
+}
+
+/** Add a bill you said yes to (from a spotted bill or typed in). */
+export async function addBillAction(db: Db, params: Record<string, unknown>): Promise<{ note: string; id?: string }> {
+	const f = new FormData();
+	for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) f.set(k, String(v));
+	const r = billRow(f);
+	if ('problem' in r) throw new Error(r.problem);
+	const { data, error } = await db.from('bills').insert(r.row).select('id').single();
+	if (error || !data) throw new Error('Could not add that bill.');
+	return { note: `Added the bill “${r.row.name}”.`, id: data.id };
+}
+
+/** Delete a transaction you typed or imported from a file (bank-feed ones come back on the next sync, so they stay). */
+export async function deleteTransaction(db: Db, f: FormData): Promise<Result> {
+	const id = formId(f);
+	if (!UUID.test(id)) return no('That transaction wasn’t found.');
+	const { data, error } = await db.from('transactions').delete().eq('id', id).in('source', ['typed', 'csv']).select('id');
+	return error || !data?.length ? no('Only transactions you typed or imported from a file can be removed.') : ok('Removed.');
+}
+
+// ---- settings ------------------------------------------------------------------------------------
+
+export async function saveSettings(db: Db, f: FormData): Promise<Result> {
+	const allowance = optMoney(f.get('allowance'));
+	const setAside = optMoney(f.get('set_aside'));
+	const buffer = Number(f.get('tax_buffer_pct'));
+	if (allowance === 'bad' || setAside === 'bad' || (allowance ?? 0) < 0 || (setAside ?? 0) < 0) return no('Those amounts don’t look right.');
+	if (![5, 10, 20].includes(buffer)) return no('Pick a safety buffer of 5, 10 or 20%.');
+	const { error } = await db.from('money_settings').upsert({ allowance_cents: allowance ?? 0, set_aside_cents: setAside ?? 0, tax_buffer_pct: buffer, medicare: f.get('medicare') === 'on' }, { onConflict: 'user_id' });
+	return error ? no('Could not save those settings.') : ok('Saved.');
+}
+
+// ---- tax brackets ---------------------------------------------------------------------------------
+
+/** Your OK on fetched brackets: they become this year's, and the old ones are kept as "replaced". */
+export async function decideBrackets(db: Db, f: FormData): Promise<Result> {
+	const id = formId(f);
+	const yes = f.get('decision') === 'approve';
+	if (!UUID.test(id)) return no('Those brackets weren’t found.');
+	const { data: b } = await db.from('tax_brackets').select('id, fy, rows, status').eq('id', id).maybeSingle();
+	if (!b || b.status !== 'pending') return no('Those brackets aren’t waiting for an answer.');
+	if (yes && !bracketsLookRight(b.rows)) return no('Those brackets don’t look right, so they can’t be used.');
+	if (yes) await db.from('tax_brackets').update({ status: 'replaced', decided_at: new Date().toISOString() }).eq('fy', b.fy).eq('status', 'active');
+	const { error } = await db.from('tax_brackets').update({ status: yes ? 'active' : 'rejected', decided_at: new Date().toISOString() }).eq('id', id);
+	if (error) return no('Could not save your answer.');
+	await writeLog(db, { agent: 'you', action: 'money.brackets', result: yes ? 'confirmed' : 'rejected', detail: yes ? 'You approved new tax brackets. Estimates now use them.' : 'You said no to the fetched tax brackets.' });
+	return ok(yes ? 'New brackets in use. Every estimate has been worked out again.' : 'Kept the brackets you had.');
+}

@@ -274,3 +274,21 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 ### Noticed, not changed (your call)
 - **Cooking times for rice, pasta and vegetables aren't in the library.** No Australian food-safety body publishes them; they depend on the packet. The library shows temperatures only and says so.
 - **The cooking and B1/B12 lists each have their own small word matcher.** They differ slightly (B1/B12 matches two-word foods like "brown rice"). Merging them would be a small saving with some risk, so they were left as they are.
+
+## Pass 12: 10 Dec 2026 (after batch D-1: the Money section)
+
+### Found
+- All the money maths (per-period totals, transfers, rules, bill spotting, price rises, safe to spend, projections, tax, CSV reading) lives once in `src/lib/money.ts` as plain functions with no database, so it is tested directly (`tests/money-maths.test.ts`). The server (`src/lib/server/money/*`) only loads and saves.
+- Money formatting and the financial year come from `invoices.ts` (re-exported), not a second copy.
+- Today and the evening review use one small read-only helper (`moneyGlance`) instead of loading the whole Money screen.
+- Bugs caught by the new database tests and fixed: a transfer whose "out" side was a day before the imported "in" side was missed (matching now looks back 3 days); a rule made from a payee ("woolworths adelaide") didn't match other branches ("WOOLWORTHS 9999 ADELAIDE"), so rules now also match the cleaned payee; "Refresh brackets" failed to save because its source note was longer than the database allows.
+- Found in the click-through (phone and iPad size, Test Alice, pretend bank): the bank-account link boxes always showed "Link to…" even when linked (now show the linked account); spotted bills only showed on the Overview, not in Bills (one shared piece now shows in both); an accepted spotted bill had no due date (it now gets the next date after its last payment, shown as "next due …"); a round status dot broke the "no circles" look rule (now square).
+- The money load uses `satisfies PageServerLoad` so tests can see its types (no behaviour change).
+
+### Checks
+- See the batch D-1 report.
+
+### Noticed, not changed (your call)
+- **Medicare levy for low incomes:** the set-aside adds the 2% levy on every dollar. Below the ATO's low-income threshold the real levy is less or none, so the estimate is on the safe side (sets aside a little too much). Easy to add later if you want it exact.
+- **Projections on the Business view** count all accounts (it says so under the table), not just the business ones.
+- The bank read runs when you open Money (if 20+ hours since the last one), not on the nightly schedule: a scheduled read would need the master database key, which the app deliberately doesn't hold. Same approach as the Google Calendar sync.
