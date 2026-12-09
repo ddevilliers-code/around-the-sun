@@ -408,3 +408,13 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
    - (b) Face ID / passkeys (63) so the PIN is only a backup.
    - (c) think about a 6-digit PIN, and an email to you when the PIN locks.
    - (d) changing the backup key also breaks the PIN until (a) is done: set it again after a link login.
+
+86. **Invoices: "Open in Gmail" should open the Gmail app with the PDF attached** (Dave, 10 Dec 2026). After saving an invoice, "Open in Gmail" should make the PDF, open the Gmail **app** on the phone, and start a draft with the invoice attached. On the PC it should attach the PDF too. Today:
+    - **Phone:** it opens Gmail in the browser, not the app, and there's no PDF attached.
+    - **PC:** Gmail opens with the email text filled in, but no PDF.
+    - **Why:** "Open in Gmail" is a web link (`mail.google.com`), and email links can only carry the address, subject and text, never a file. The app also doesn't make the PDF itself: "Save as PDF" goes through the browser's print screen.
+    - **Ways to fix it** (each needs a plan and Dave's OK):
+      - **(a) Phone: a "Share invoice" button.** The app makes the PDF file itself, then opens the phone's share sheet. You pick Gmail, and the Gmail app opens a draft with the PDF attached and the email text in it. You check the "To" address (the share sheet usually can't fill it in) and press Send. Free, and no Google permissions. It needs a small PDF-making add-on (a new dependency, Dave's OK first).
+      - **(b) PC: download, then Gmail.** One button saves the PDF to Downloads and opens the Gmail draft with the text. You drag the PDF in. The Windows share sheet can attach files, but it offers Outlook or Mail, not the Gmail website.
+      - **(c) Both devices, fully automatic: a real Gmail draft.** With a Gmail connection that can create drafts, the app puts a draft with the PDF attached straight into Gmail. It shows in the Gmail app and on the website, and you only press Send. This needs the Google setup (item 78), the draft shown as a proposal you confirm each time (CLAUDE.md §3), and Google's checks if other people ever use the app (items 40, 59). It's the same work as item 72's "send from the app".
+    - **Q:** (a) and (b) now, and (c) later with the Gmail connection? Or wait and do (c) only?
