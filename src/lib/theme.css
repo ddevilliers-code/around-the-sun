@@ -397,12 +397,9 @@ form[data-said][data-said-bad]::after {
 	to { opacity: 1; }
 }
 
-/* Batch L-0: the box being typed in keeps room on its right for the 🎤 (VoiceAnywhere). */
-input[data-mic],
-textarea[data-mic] {
-	padding-right: 42px !important;
-}
-/* Batch N-1: a box with a drop-down list also has its arrow on the right: room for both. */
-input[data-mic][list] {
-	padding-right: 68px !important;
+/* Batch N-2: the one 🎤 types into the box you tapped last; that box shows a soft outline.
+   Nothing is drawn over a box and no box changes size any more (VoiceAnywhere). */
+[data-voice-target] {
+	outline: 1px dashed var(--accent);
+	outline-offset: 2px;
 }

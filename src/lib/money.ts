@@ -638,7 +638,7 @@ export const weekFrom = (today: string) => weekStart(today);
 
 /** The category list from Dave's spreadsheet ("Lists & Settings"), offered in every category box. You can type new ones. */
 export const COMMON_CATEGORIES = [
-	'Income', 'Housing', 'Utilities', 'Subscriptions', 'Fitness', 'Health & Fitness', 'Vehicle', 'Food', 'Lifestyle',
+	'Income', 'Housing', 'Utilities', 'Subscriptions', 'Health & Fitness', 'Vehicle', 'Food', 'Lifestyle',
 	// Batch N-1 (Dave): friends and loans, and the bits of Lifestyle he wanted apart.
 	'Friends & family', 'Loan out', 'Loan in', 'Booze', 'Events', 'Restaurants & bars', 'Clothes & grooming',
 	'Bank Fees', 'Music', 'Software', 'Hosting', 'Communications', 'Fees & Licences', 'E-commerce', 'Services', 'Savings', 'Other'

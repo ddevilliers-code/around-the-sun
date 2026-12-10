@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import { keepForm, saidAfter } from '#lib/forms.ts';
+	import CategoryBox from '#lib/components/CategoryBox.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import Notice from '#lib/components/Notice.svelte';
@@ -499,7 +500,6 @@
 			{/if}
 		</details>
 
-		<datalist id="cats">{#each categories as c (c)}<option value={c}></option>{/each}</datalist>
 		<ul class="txs">
 			{#each listed.slice(0, shownCount) as t (t.id)}
 				<li class:transfer={t.kind === 'transfer'}>
@@ -520,7 +520,7 @@
 								<form method="POST" action="?/categorise" use:enhance={keep} class="row cat">
 									<input type="hidden" name="id" value={t.id} />
 									<input type="hidden" name="match" value={ruleWordsFor(t.description)} />
-									<input name="category" list="cats" value={t.category} placeholder="To sort" maxlength="40" aria-label="Category" />
+									<CategoryBox name="category" value={t.category} {categories} label="Category for {t.description || 'this transaction'}" empty="To sort" />
 									{#if !t.category && ruleWordsFor(t.description)}<label class="check small"><input type="checkbox" name="rule" /> Always for “{ruleWordsFor(t.description)}”</label>{/if}
 									<button>Save</button>
 								</form>
@@ -546,7 +546,7 @@
 								<input type="hidden" name="parts" value={partsJson} />
 								{#each parts as part, i (i)}
 									<div class="row">
-										<input list="cats" bind:value={part.category} placeholder="Category" aria-label="Category {i + 1}" />
+										<CategoryBox bind:value={part.category} {categories} label="Category {i + 1}" empty="Category…" />
 										<input bind:value={part.amount} inputmode="decimal" placeholder="0.00" aria-label="Amount {i + 1}" />
 									</div>
 								{/each}
@@ -638,10 +638,9 @@
 			{:else}<p class="small">Add budget lines and transactions to compare.</p>{/if}
 		</Fold>
 
-		<datalist id="cats-b">{#each categories as c (c)}<option value={c}></option>{/each}</datalist>
 		{#snippet lineFields(l: (typeof data.lines)[number] | null)}
 			<label><span class="label">Item</span><input name="item" value={l?.item ?? ''} maxlength="80" required /></label>
-			<label><span class="label">Category</span><input name="category" list="cats-b" value={l?.category ?? ''} maxlength="40" /></label>
+			<div class="field"><span class="label">Category</span><CategoryBox name="category" value={l?.category ?? ''} {categories} label="Category" /></div>
 			<label><span class="label">Amount</span><input name="amount" inputmode="decimal" value={l ? (l.amount_cents / 100).toFixed(2) : ''} required /></label>
 			<label><span class="label">How often</span><select name="frequency" value={l?.frequency ?? 'monthly'}>{#each FREQUENCIES as f (f.value)}<option value={f.value}>{f.label}</option>{/each}</select></label>
 			<label><span class="label">Income or expense</span><select name="flow" value={l?.flow ?? 'expense'}><option value="expense">Expense</option><option value="income">Income</option><option value="transfer">Transfer</option></select></label>
@@ -915,7 +914,7 @@
 								<summary>Change</summary>
 								<form method="POST" action="?/editRule" use:enhance={keep} class="row">
 									<input type="hidden" name="id" value={r.id} />
-									<input name="category" list="cats-r" value={r.category} maxlength="40" aria-label="Category for {r.match}" />
+									<CategoryBox name="category" value={r.category} {categories} label="Category for {r.match}" />
 									<select name="income_type" aria-label="Income type for {r.match}"><option value="">No income tag</option>{#each INCOME_TYPES as it (it.value)}<option value={it.value} selected={it.value === r.income_type}>{it.label}</option>{/each}</select>
 									<button>Save</button>
 								</form>
@@ -930,9 +929,8 @@
 				<summary>Add a rule</summary>
 				<form method="POST" action="?/addRule" use:enhance={keep} class="grid">
 					<label><span class="label">When the description contains</span><input name="match" maxlength="80" required placeholder="e.g. woolworths" /></label>
-					<label><span class="label">Put it in</span><input name="category" list="cats-r" maxlength="40" /></label>
+					<div class="field"><span class="label">Put it in</span><CategoryBox name="category" {categories} label="Category for the new rule" /></div>
 					<label><span class="label">Or tag income as</span><select name="income_type"><option value="">—</option>{#each INCOME_TYPES as it (it.value)}<option value={it.value}>{it.label}</option>{/each}</select></label>
-					<datalist id="cats-r">{#each categories as c (c)}<option value={c}></option>{/each}</datalist>
 					<div class="wide"><button class="primary">Add rule</button></div>
 				</form>
 			</details>
@@ -1071,7 +1069,6 @@
 	.what { overflow-wrap: anywhere; }
 	.flag { color: var(--hot-text); margin-right: 0.3rem; }
 	.acts { margin-top: 0.35rem; align-items: center; }
-	.cat input[name='category'] { width: 10rem; }
 	.cat { align-items: center; }
 	.inline { display: inline; }
 	.split { margin-top: 0.4rem; display: grid; gap: 0.4rem; max-width: 26rem; }

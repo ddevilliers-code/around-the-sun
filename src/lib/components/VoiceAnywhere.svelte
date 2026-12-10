@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	/** Which boxes get a 🎤: text and note boxes only. Never passwords, emails, numbers, dates. */
+	/** Which boxes the 🎤 can type into: text and note boxes only. Never passwords, emails, numbers-only, dates. */
 	export function wantsVoice(el: Element | null): el is HTMLInputElement | HTMLTextAreaElement {
 		if (!el) return false;
 		const box = el as HTMLInputElement | HTMLTextAreaElement;
@@ -10,60 +10,31 @@
 </script>
 
 <script lang="ts">
-	// Voice anywhere, part 1 (batch J-0): a small 🎤 beside whichever text box you're in.
-	// Tap it, talk, tap again: your words go to the AI, which either tidies them for the box
-	// ("tomatoes") or answers your question. The text goes into the box at the cursor; nothing
-	// is saved until you press that box's own Save or Add. If the AI is paused or over the cap,
-	// your words go in as said. Added once in the app layout, so every screen has it.
-	import { onMount } from 'svelte';
+	// Voice anywhere (batch J-0; rebuilt in batch N-2, Dave: "one mic icon … really visible on
+	// each page. If you click on anything that's typable, it goes there").
+	// ONE 🎤, always in the same place: the right edge, just above Ask. Tap a box you can type or
+	// search in (it gets a soft outline), tap the 🎤, talk, tap again: your words go to the AI,
+	// which tidies them for that box or answers your question, and the text goes in at the cursor.
+	// Nothing is drawn over any box any more. Nothing is saved until you press that box's own
+	// Save or Add. If the AI is paused or over the cap, your words go in as said.
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { makeListener, type Listener } from '#lib/speech.ts';
 
+	/** The box your words will go into: the last one you tapped that can take typing. */
 	let box = $state<HTMLInputElement | HTMLTextAreaElement | null>(null);
-	let pos = $state({ top: 0, right: 0 });
+	let ready = $state(false);
 	let listening = $state(false);
 	let busy = $state(false);
 	let heard = $state('');
 	let note = $state<{ text: string; warn: boolean } | null>(null);
+	/** How far the phone keyboard covers the bottom of the screen, so the 🎤 sits above it. */
+	let keyboard = $state(0);
 	let listener: Listener | null = null;
-	// The box and cursor when listening started (focus may move while you talk).
+	// The box and cursor when listening started (you may tap elsewhere while you talk).
 	let target: HTMLInputElement | HTMLTextAreaElement | null = null;
 	let sel = { start: 0, end: 0 };
 	let noteTimer: ReturnType<typeof setTimeout> | null = null;
-	let hideTimer: ReturnType<typeof setTimeout> | null = null;
-
-	// Set for a moment when your finger lands on the 🎤, so nothing moves it under your finger.
-	let pressing = false;
-	let pressTimer: ReturnType<typeof setTimeout> | null = null;
-	function press() {
-		pressing = true;
-		if (pressTimer) clearTimeout(pressTimer);
-		pressTimer = setTimeout(() => {
-			pressing = false;
-			place();
-		}, 700);
-	}
-
-	/** Room the drop-down arrow takes at the right end of a box with a list. */
-	const ARROW_PX = 26;
-
-	function place() {
-		// While it listens or works, the 🎤 keeps the spot it had when you tapped it (batch L-1,
-		// Dave: "if I click on it, it just bounces to the outside of the box"). On a phone the
-		// keyboard closing and the page settling used to move it mid-tap.
-		if (!box || listening || busy || pressing) return;
-		const r = box.getBoundingClientRect();
-		const size = 36;
-		// Always inside the right end of the box (batch L-0): just outside it, the 🎤 covered the
-		// next control at iPad width (the meal Save, a shift's "Ends", Invoices' unit). The box
-		// gets room on the right while it has the 🎤 (data-mic, theme.css), so words don't run under it.
-		// A box with a drop-down list (category boxes) shows an arrow at its right end on a PC: the
-		// 🎤 sits just left of it, not on top of it (batch N-1, Dave).
-		const arrow = box.hasAttribute('list') ? ARROW_PX : 0;
-		const left = r.right - size - 2 - arrow;
-		// Anchored on the right, so the note under the 🎤 opens leftwards with room to read.
-		pos = { top: Math.max(4, r.top + Math.min(r.height, 44) / 2 - size / 2), right: Math.max(0, window.innerWidth - left - size) };
-	}
 
 	function labelOf(el: HTMLInputElement | HTMLTextAreaElement): string {
 		const own = el.labels?.[0]?.innerText ?? el.getAttribute('aria-label') ?? el.closest('label')?.innerText ?? '';
@@ -77,11 +48,15 @@
 	}
 
 	function insert(el: HTMLInputElement | HTMLTextAreaElement, text: string) {
+		if (!el.isConnected) {
+			showNote('That box has gone. Tap a box, then the mic.', true);
+			return;
+		}
 		const { start, end } = sel;
 		const before = el.value.slice(0, start);
 		const spaced = before && !/\s$/.test(before) ? ` ${text}` : text;
 		el.focus();
-		el.setRangeText(spaced, start, end, 'end');
+		el.setRangeText(spaced, Math.min(start, el.value.length), Math.min(end, el.value.length), 'end');
 		// The screen sees it exactly as if it were typed (bound boxes update too).
 		el.dispatchEvent(new Event('input', { bubbles: true }));
 	}
@@ -125,7 +100,6 @@
 			showNote('Offline or couldn’t reach the AI. Typed as said.');
 		} finally {
 			busy = false;
-			place(); // catch up with the box now it may move again
 		}
 	}
 
@@ -135,7 +109,12 @@
 			listener?.stop();
 			return;
 		}
-		if (!box) return;
+		// Never guesses a box: you pick it by tapping it.
+		if (!box || !box.isConnected) {
+			box = null;
+			showNote('Tap a box first, then the mic.');
+			return;
+		}
 		target = box;
 		sel = { start: box.selectionStart ?? box.value.length, end: box.selectionEnd ?? box.value.length };
 		heard = '';
@@ -143,22 +122,23 @@
 		listening = listener?.start() ?? false;
 	}
 
-	// The box with the 🎤 keeps room on its right for it; taken off when the 🎤 moves on.
+	// The chosen box shows a soft outline (theme.css), so you can see where your words will go.
 	$effect(() => {
 		const el = box;
 		if (!el) return;
-		el.dataset.mic = '';
-		// Batch L-1: some forms open up when you tap into them, so the box grows or moves after
-		// it gets focus. Follow it (the 🎤 used to stay where the box had been, outside it).
-		const follow = new ResizeObserver(() => place());
-		follow.observe(el);
-		follow.observe(document.body);
-		const frame = requestAnimationFrame(() => place());
+		el.dataset.voiceTarget = '';
 		return () => {
-			follow.disconnect();
-			cancelAnimationFrame(frame);
-			delete el.dataset.mic;
+			delete el.dataset.voiceTarget;
 		};
+	});
+
+	// A new screen: the old screen's box is gone.
+	$effect(() => {
+		void page.url.pathname;
+		// Only a change of screen runs this (not the mic starting or stopping).
+		untrack(() => {
+			if (!listening && !busy) box = null;
+		});
 	});
 
 	onMount(() => {
@@ -175,74 +155,68 @@
 			}
 		});
 		if (!listener) return;
+		ready = true;
 
+		// Tapping a box you can type in picks it. Tapping a button or anything else keeps your pick.
 		const focusIn = (e: FocusEvent) => {
-			if (hideTimer) clearTimeout(hideTimer);
-			if (wantsVoice(e.target as Element)) {
-				box = e.target as HTMLInputElement | HTMLTextAreaElement;
-				place();
-			} else if (!listening && !busy) box = null;
+			if (wantsVoice(e.target as Element)) box = e.target as HTMLInputElement | HTMLTextAreaElement;
 		};
-		const focusOut = () => {
-			// Hide a moment later unless focus came straight back (or you're talking).
-			hideTimer = setTimeout(() => {
-				if (!listening && !busy && !wantsVoice(document.activeElement)) box = null;
-			}, 200);
+		// The phone keyboard covers the bottom of the screen without a window resize.
+		const vv = window.visualViewport;
+		const lift = () => {
+			keyboard = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
 		};
-		const move = () => place();
 		document.addEventListener('focusin', focusIn);
-		document.addEventListener('focusout', focusOut);
-		window.addEventListener('scroll', move, true);
-		window.addEventListener('resize', move);
-		// The phone keyboard opening or closing moves what you see without a window resize.
-		window.visualViewport?.addEventListener('resize', move);
+		vv?.addEventListener('resize', lift);
+		vv?.addEventListener('scroll', lift);
 		return () => {
-			window.visualViewport?.removeEventListener('resize', move);
 			document.removeEventListener('focusin', focusIn);
-			document.removeEventListener('focusout', focusOut);
-			window.removeEventListener('scroll', move, true);
-			window.removeEventListener('resize', move);
+			vv?.removeEventListener('resize', lift);
+			vv?.removeEventListener('scroll', lift);
 		};
 	});
 </script>
 
-{#if box || note}
-	<div class="voice-anywhere" style:top="{pos.top}px" style:right="{pos.right}px">
-		{#if box}
-			<!-- pointerdown is cancelled so the box keeps focus (and the phone keeps its keyboard). -->
-			<button
-				type="button"
-				class="mic"
-				class:on={listening}
-				class:busy
-				aria-label={listening ? 'Stop and fill in' : busy ? 'Working…' : 'Say it (voice to this box)'}
-				title={listening ? 'Tap to stop' : 'Say it'}
-				onpointerdown={(e) => {
-					e.preventDefault();
-					press();
-				}}
-				ontouchend={(e) => {
-					// On a phone, handle the tap here and cancel the click that follows: the box keeps
-					// focus, so the keyboard doesn't close and shift the page under the 🎤.
-					e.preventDefault();
-					toggle();
-				}}
-				onclick={toggle}>{busy ? '…' : listening ? '■' : '🎤'}</button>
-		{/if}
+{#if ready}
+	<div class="voice-anywhere" style:--keyboard="{keyboard}px">
 		{#if listening && heard}
 			<p class="bubble" aria-live="polite">{heard}</p>
 		{:else if note}
 			<p class="bubble" class:warn={note.warn} role="status">{note.text}</p>
 		{/if}
+		<!-- pointerdown is cancelled so the box you picked keeps the cursor (and the phone keeps its keyboard). -->
+		<button
+			type="button"
+			class="mic"
+			class:on={listening}
+			class:busy
+			class:idle={!box}
+			aria-label={listening ? 'Stop and fill in' : busy ? 'Working…' : box ? `Say it: your words go into “${labelOf(box) || 'the box you tapped'}”` : 'Voice: tap a box first, then this'}
+			title={listening ? 'Tap to stop' : box ? 'Say it' : 'Tap a box first'}
+			onpointerdown={(e) => e.preventDefault()}
+			ontouchend={(e) => {
+				// On a phone, handle the tap here and cancel the click that follows: the box keeps
+				// focus, so the keyboard doesn't close.
+				e.preventDefault();
+				toggle();
+			}}
+			onclick={toggle}>{busy ? '…' : listening ? '■' : '🎤'}</button>
 	</div>
 {/if}
 
 <style>
-	.voice-anywhere { position: fixed; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; pointer-events: none; }
-	.mic {
-		pointer-events: auto; width: 36px; height: 36px; border-radius: var(--radius); border: 1px solid var(--line);
-		background: var(--panel); color: var(--text); font-size: 1rem; cursor: pointer; display: grid; place-items: center; padding: 0;
+	/* One fixed spot on every screen: the right edge, just above Ask (which is 2.9rem tall). Below
+	   the Ask and section sheets (their backdrops are z-index 6), so it never covers them. */
+	.voice-anywhere {
+		position: fixed; z-index: 5; right: 0.75rem;
+		bottom: calc(max(0.45rem, env(safe-area-inset-bottom)) + 2.9rem + 0.5rem + var(--keyboard, 0px));
+		display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; pointer-events: none;
 	}
+	.mic {
+		pointer-events: auto; width: 44px; height: 44px; border-radius: var(--radius); border: 1px solid var(--accent);
+		background: var(--panel); color: var(--text); font-size: 1.15rem; cursor: pointer; display: grid; place-items: center; padding: 0;
+	}
+	.mic.idle { border-color: var(--line); opacity: 0.75; }
 	.mic.on { border-color: var(--hot); color: var(--hot); box-shadow: 0 0 0 3px var(--danger-soft); }
 	.mic.busy { opacity: 0.7; cursor: progress; }
 	.bubble {

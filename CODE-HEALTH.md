@@ -315,3 +315,10 @@ Changed on purpose (part of the approved plan):
 Noticed, not changed:
 - About 30 forms still have their own after-save code (ticks, drags, forms that close). They now get the top-of-screen line; folding them into `forms.ts` would be a tidy-up for later.
 - GitHub's check on the TEST database took 24 minutes once tonight (usually about 10) while a database update ran alongside it. If it happens again, look at the slowest test files.
+
+## Pass 15: 10 Dec 2026 (after batch N-2: one mic button, category drop-downs)
+- **Removed:** the mic's per-box placement code (`place()`, press guard, hide timer, scroll/resize listeners, `ARROW_PX`), the `input[data-mic]` padding rules, three `<datalist>` blocks and an unused style on Money. `VoiceAnywhere.svelte` is about 50 lines shorter.
+- **Shared:** five hand-written category inputs became one `CategoryBox.svelte`.
+- **Fixed while testing:** the mic forgot its box when it stopped listening (an effect re-ran on `listening`; now `untrack`); the Week reviewed button sat under the fixed buttons on a phone (bottom padding 5.5rem to 7.5rem).
+- **Left alone:** `wantsVoice` safety list (unchanged on purpose); the voice API and listener.
+- **Tests:** tests/n2.test.ts (7); N-1's mic-nudge test retired with the nudge.

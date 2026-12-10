@@ -431,3 +431,8 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
 91. **Sub-categories under Lifestyle? (Dave, N-1.)** Dave floated "maybe sub-categories under Lifestyle". N-1 made them separate flat categories (Booze, Events, Restaurants & bars, Clothes & grooming) so rules, budget lines and totals keep working. If he wants a real two-level menu with roll-up totals, that's its own batch.
 92. **"Other" income and tax (N-1 assumption).** "Other" income is never taxed and never counted for the brackets. If some "Other" income should count (e.g. interest), add a fourth type rather than changing this one.
 93. **The top-of-screen "Saved ✓" line (N-1).** It appears for every action that couldn't confirm beside its own button, including quick ticks. If it feels chatty, limit it to forms with a Save button.
+
+## From batch N-2, 10 Dec 2026
+94. **Where the one 🎤 sits (N-2 assumption).** It's bottom-right, just above Ask, not a full toolbar strip. If Dave wants it elsewhere (top bar, left side, bigger), it's one style block in `VoiceAnywhere.svelte`.
+95. **Old 'Fitness' category (N-2).** Dropped from the offered list; anything already filed under it keeps it. A one-tap "move everything from Fitness to Health & Fitness" could be added if Dave wants them merged.
+96. **Voice into amount boxes (N-2).** The mic types into amount boxes too (the AI tidies "forty" to 40). If that misfires, mark amount boxes `data-no-voice`.

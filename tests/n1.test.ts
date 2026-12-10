@@ -187,9 +187,4 @@ describe('Every save says so', () => {
 	});
 });
 
-describe('The 🎤 and the drop-down arrow', () => {
-	it('a box with a list keeps room for both', () => {
-		expect(readFileSync('src/lib/theme.css', 'utf8')).toMatch(/input\[data-mic\]\[list\]\s*\{\s*padding-right: 68px/);
-		expect(readFileSync('src/lib/components/VoiceAnywhere.svelte', 'utf8')).toMatch(/hasAttribute\('list'\) \? ARROW_PX : 0/);
-	});
-});
+// The 🎤 nudge beside the drop-down arrow was replaced by one fixed mic button in batch N-2 (tests/n2.test.ts).

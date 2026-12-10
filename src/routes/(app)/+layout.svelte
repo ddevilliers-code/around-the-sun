@@ -68,7 +68,8 @@
 	/* Easy to hit with a thumb: at least 36px tall (batch I-0). */
 	.small-links a { color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 0.5rem; }
 	.small-links a[aria-current='page'] { color: var(--accent-text); }
-	.content { padding-bottom: 5.5rem; }
+	/* Room below the last control for Ask and the 🎤 above it (batch N-2). */
+	.content { padding-bottom: 7.5rem; }
 	.strip {
 		display: block; box-sizing: border-box; width: calc(100% - 2.5rem); max-width: 69.5rem; margin: 0 auto 0.5rem;
 		padding: 0.6rem 0.9rem; border-radius: var(--radius); font: inherit; font-size: 0.9rem; text-align: left;
