@@ -92,7 +92,7 @@
 	{#if !data.profile}
 		<p class="intro">Start with your business details below (name, ABN, logo, how to get paid). You fill them in once; every invoice uses them.</p>
 	{:else}
-		<section class="new">
+		<Fold key="invoice-new" title="New invoice" class="new" keep>
 			{#if data.clients.length}
 				<form method="POST" action="?/create" class="row">
 					<label class="grow">
@@ -106,7 +106,7 @@
 			{:else}
 				<p class="small">Add a client below, then you can start your first invoice.</p>
 			{/if}
-		</section>
+		</Fold>
 
 		{#if data.owed > 0}
 			<p class="owed">
@@ -133,6 +133,7 @@
 		{/if}
 
 		{#if data.invoices.length}
+			<Fold key="invoice-list" title="Your invoices" note={`// ${data.invoices.length}`} keep>
 			{#if data.invoices.length > 3}
 				<div class="row find">
 					<label class="grow"><span class="label">Find</span><input type="search" bind:value={search} placeholder="Number or client" /></label>
@@ -168,6 +169,7 @@
 					<li class="small">Nothing matches.</li>
 				{/each}
 			</ul>
+			</Fold>
 		{:else if data.clients.length}
 			<p class="small">No invoices yet.</p>
 		{/if}

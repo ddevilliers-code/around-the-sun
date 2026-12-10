@@ -3,6 +3,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
+	import Fold from '#lib/components/Fold.svelte';
 	import {
 		DEFAULT_EMAIL_TEMPLATE,
 		MAIL_WAYS,
@@ -283,8 +284,7 @@
 
 			{#if inv.status === 'sent' || inv.status === 'paid'}
 				<!-- Batch L-1: part-payments (a record only: the app never moves money). -->
-				<section class="do">
-					<h2>Payments</h2>
+				<Fold key="invoice-payments" title="Payments" class="do" keep>
 					{#if data.payments.length}
 						<ul class="view">
 							{#each data.payments as p (p.id)}
@@ -310,11 +310,10 @@
 							<button class="primary">Add payment</button>
 						</form>
 					{/if}
-				</section>
+				</Fold>
 			{/if}
 
-		<section class="do">
-			<h2>Export and status</h2>
+		<Fold key="invoice-export" title="Export and status" class="do" keep>
 			{#if dirty}<p class="warn">Save your changes first.</p>{/if}
 			<div class="actions wrap">
 				<a class="button quiet" class:disabled={dirty} href="/invoices/{inv.id}/print">Save as PDF / print</a>
@@ -342,11 +341,10 @@
 					<button class="quiet" disabled={dirty} onclick={confirmIt(`Start a new draft copied from ${inv.number}? It gets the next number and today's date.`)}>Bill again</button>
 				</form>
 			</div>
-		</section>
+		</Fold>
 
 		{#if inv.status !== 'cancelled'}
-			<section class="do">
-				<h2>Email it</h2>
+			<Fold key="invoice-email" title="Email it" class="do" keep>
 				<p class="small">Opens a ready-written email in your own Gmail, Outlook or mail app. Attach the PDF there and press Send. The app never sends anything by itself.</p>
 				<label><span class="label">To</span><input type="email" bind:value={to} /></label>
 				<label><span class="label">Subject</span><input bind:value={subject} /></label>
@@ -388,7 +386,7 @@
 						<button class="quiet">Save as my usual message</button>
 					</form>
 				</details>
-			</section>
+			</Fold>
 		{/if}
 	{/if}
 </main>
@@ -397,7 +395,7 @@
 	main { max-width: 56rem; margin: 0 auto; padding: 0 1.5rem; }
 	.back a { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
 	h1 { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-	h2 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.5rem; border-bottom: 2px solid var(--line); padding-bottom: 0.25rem; }
+	main :global(.fold.do > .head h2) { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.5rem; border-bottom: 2px solid var(--line); padding-bottom: 0.25rem; }
 	.status { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--line); padding: 0.15rem 0.45rem; border-radius: var(--radius); }
 	.s-sent { color: var(--hot-text); }
 	.s-paid { color: var(--rank-lo); }
@@ -438,7 +436,7 @@
 	.totals .big { font-weight: 700; font-size: 1.1rem; }
 	.view { list-style: none; padding: 0; }
 	.view li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
-	.do { margin-top: 1.5rem; }
+	main :global(.fold.do) { margin-top: 1.5rem; }
 	.shifts summary { cursor: pointer; font-weight: 600; }
 	.picks { list-style: none; padding: 0; margin: 0.6rem 0; }
 	.picks li { border-bottom: 1px solid var(--line); padding: 0.2rem 0; }

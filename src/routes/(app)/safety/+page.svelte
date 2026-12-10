@@ -18,8 +18,7 @@
 		The pause switch and AI spending are in <a href="/settings">Settings</a>.
 	</p>
 
-	<section>
-		<h2>Waiting for your OK</h2>
+	<Fold key="safety-waiting" title="Waiting for your OK" note={data.proposals.length ? `// ${data.proposals.length} waiting` : ''} class="wide" keep>
 		{#if data.proposals.length === 0}
 			<p class="small">Nothing waiting.</p>
 		{/if}
@@ -59,7 +58,7 @@
 				{/if}
 			</article>
 		{/each}
-	</section>
+	</Fold>
 
 	<!-- Folded away until wanted (batch I-0): they're for testing the safety rules, not daily use. -->
 	<Fold key="safety-practice" title="Practice (for testing)" open={false}>
@@ -71,8 +70,7 @@
 		</form>
 	</Fold>
 
-	<section>
-		<h2>Activity log</h2>
+	<Fold key="safety-log" title="Activity log" class="wide">
 		<p class="small">Everything agents did or tried to do. Entries can't be edited or deleted.</p>
 		{#if data.log.length === 0}<p class="small">Nothing yet.</p>{/if}
 		<ul>
@@ -84,12 +82,12 @@
 				</li>
 			{/each}
 		</ul>
-	</section>
+	</Fold>
 </main>
 
 <style>
 	main { max-width: 40rem; margin: 2rem auto 4rem; padding: 0 1.5rem; }
-	section { margin-top: 2rem; }
+	main > :global(.fold.wide) { margin-top: 2rem; }
 	article { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
 	.switch { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem 1rem 1rem; }
 	.switch.paused { border-color: var(--danger); }

@@ -13,6 +13,7 @@
 	import SortChips from '#lib/components/SortChips.svelte';
 	import HabitGrid from '#lib/components/HabitGrid.svelte';
 	import TaskEdit from '#lib/components/TaskEdit.svelte';
+	import Fold from '#lib/components/Fold.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -51,8 +52,7 @@
 
 	<div class="cols">
 	<div class="col">
-	<section>
-		<h2>Check in</h2>
+	<Fold key="nightly-checkin" title="Check in" keep>
 		<form method="POST" action="?/checkin" use:enhance={saveForm} class="checkin">
 			{#each [['mood', 'Mood'], ['energy', 'Energy'], ['sleep_quality', 'Sleep quality']] as [field, text] (field)}
 				<div class="scale" role="group" aria-label={text}>
@@ -65,28 +65,25 @@
 			<label class="hours">Sleep last night (hours) <input type="number" name="sleep_hours" step="0.5" min="0" max="24" value={data.checkin?.sleep_hours ?? ''} /></label>
 			<div><button>{data.checkin ? 'Update check-in' : 'Save check-in'}</button></div>
 		</form>
-	</section>
+	</Fold>
 
 	{#if data.habits.length}
-		<section>
-			<h2>Habits</h2>
+		<Fold key="nightly-habits" title="Habits">
 			<p class="small">Tap a box to tick it done; tap again to untick.</p>
 			<HabitGrid routines={data.habits} />
-		</section>
+		</Fold>
 	{/if}
 
 	</div>
 	<div class="col">
-	<section>
-		<h2>Food today</h2>
+	<Fold key="nightly-food" title="Food today" keep>
 		<!-- Batch L-1: the food side of the day in one line (meals by grade, and water). -->
 		<p class="small food-line">{foodLine}</p>
 		<MealLog day={data.today} meals={data.meals} />
 		<WaterLog glasses={data.water.glasses} goal={data.water.goal} />
-	</section>
+	</Fold>
 
-	<section>
-		<h2>Sort new items</h2>
+	<Fold key="nightly-sort" title="Sort new items" keep>
 		{#if current}
 			<p class="small">{toSort.length} to go. Pick a category and a rank (the AI’s guess is already picked when it had one). A due date is optional.</p>
 			{#key current.id}
@@ -105,10 +102,9 @@
 		{:else}
 			<p>{data.unsorted.length ? 'Done for tonight.' : 'Nothing new to sort. 🎉'}</p>
 		{/if}
-	</section>
+	</Fold>
 
-	<section>
-		<h2>Today’s leftovers</h2>
+	<Fold key="nightly-leftovers" title="Today’s leftovers" keep>
 		{#if left.length === 0}
 			<p>Nothing left over from today. 🎉</p>
 		{:else}
@@ -144,7 +140,7 @@
 				{/each}
 			</ul>
 		{/if}
-	</section>
+	</Fold>
 	</div>
 	</div>
 
@@ -183,7 +179,6 @@
 	.q { font-size: 0.85rem; font-style: italic; color: var(--text); }
 	.date { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); max-width: 12rem; }
 	.date input { font: inherit; padding: 0.3rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); }
-	section { margin-top: 1.25rem; }
 	.next { display: block; margin-top: 1.5rem; text-align: center; padding: 0.7rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); text-decoration: none; font-weight: 600; }
 	.bills { font-family: var(--font-mono); font-size: 0.8rem; color: var(--hot-text); margin: 0 0 0.75rem; }
 	.bills a { color: inherit; }

@@ -13,6 +13,7 @@
 	import { dragHandle } from '#lib/drag-order.ts';
 	import TaskEdit from '#lib/components/TaskEdit.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Fold from '#lib/components/Fold.svelte';
 	import VoiceDump, { type AppliedResult, type EditsResult, type VoiceResult } from '#lib/components/VoiceDump.svelte';
 	import { applyFrozenOrder, DEFAULT_DUMP_SORT, DUMP_SORTS, DUMP_SORT_KEY, duplicateOf, isDumpSort, moveItem, sortDump, splitDated, type DumpSort } from '#lib/dump-sort.ts';
 	import { page } from '$app/state';
@@ -304,6 +305,7 @@
 	<div class="columns" data-side={side}>
 		<!-- LEFT: the day -->
 		<section class="day" aria-label="The day">
+			<Fold key="plan-day" title={data.which === 'tomorrow' ? 'Tomorrow' : 'Today'} keep>
 			<details class="awake" bind:open={awakeOpen}>
 				<summary>Awake {data.info.wake}–{data.info.sleep}{data.info.changed ? ' (changed)' : ''} · change</summary>
 				<form method="POST" action={act('awake')} use:enhance={closeOnSave(() => (awakeOpen = false))} class="mini">
@@ -467,12 +469,13 @@
 					</form>
 				{/if}
 			{/if}
+			</Fold>
 		</section>
 
 		<!-- RIGHT: the Dump -->
 		<section class="dump" aria-label="The Dump" onsubmitcapture={freeze}>
-			<div class="dump-head">
-				<h2>Dump</h2>
+			<Fold key="plan-dump" title="Dump" keep>
+			{#snippet aside()}
 				<div class="toolbar" role="toolbar" aria-label="Dump tools">
 					<button type="button" title="Voice dump" aria-label="Voice dump" aria-expanded={panel === 'voice'} onclick={() => openPanel('voice')}><Icon name="mic" /></button>
 					<button type="button" title="Paste in an email or message" aria-label="Paste in" aria-expanded={panel === 'paste'} onclick={() => openPanel('paste')}><Icon name="paste" /></button>
@@ -480,7 +483,7 @@
 					<button type="button" title="Sort: {sortLabel}" aria-label="Sort (now: {sortLabel})" aria-expanded={panel === 'sort'} onclick={() => openPanel('sort')} class:sorted={sortBy !== DEFAULT_DUMP_SORT}><Icon name="sort" /></button>
 					<button type="button" class="resort" class:attention={outOfOrder} disabled={!outOfOrder} title={outOfOrder ? 'Re-sort: put everything back in order' : 'In order'} aria-label="Re-sort the Dump" onclick={() => (frozen = null)}><Icon name="resort" /></button>
 				</div>
-			</div>
+			{/snippet}
 			{#if sortBy !== DEFAULT_DUMP_SORT}<p class="small sorted-by">Sorted: {sortLabel}</p>{/if}
 
 			{#if data.unsorted.some((t) => t.ai_suggestion?.category_id && t.ai_suggestion?.rank)}
@@ -500,10 +503,11 @@
 				{#each rankedList as t (t.id)}{@render dumpRow(t)}{/each}
 			</ul>
 			{#if datedList.length}
-				<h3 class="group">Has a date</h3>
-				<ul class="tasks">
-					{#each datedList as t (t.id)}{@render dumpRow(t)}{/each}
-				</ul>
+				<Fold key="plan-dump-dated" title="Has a date" level="h3" class="group" keep>
+					<ul class="tasks">
+						{#each datedList as t (t.id)}{@render dumpRow(t)}{/each}
+					</ul>
+				</Fold>
 			{/if}
 			{#if dumpList.length === 0 && data.unsorted.length === 0}<p class="small">The Dump is empty.</p>{/if}
 
@@ -547,6 +551,7 @@
 					</ul>
 				</details>
 			{/if}
+			</Fold>
 		</section>
 	</div>
 </main>
@@ -591,9 +596,11 @@
 	.tasks li { padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--line); background: var(--bg); }
 	.tasks li.frog { background: var(--hot-soft); border-radius: var(--radius); }
 	.tasks li.little { background: var(--hot-soft); border-radius: var(--radius); }
-	.dump-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.25rem; margin-bottom: 0.4rem; min-width: 0; }
-	@media (max-width: 480px) { .toolbar button { width: 1.55rem !important; } .dump-head h2 { letter-spacing: 0.06em; } }
-	.dump-head h2 { margin: 0; }
+	/* Day and Dump fold (batch N-0): the heading line keeps the old look (Fold's own parts need :global). */
+	.columns > section > :global(.fold) { margin-top: 0; }
+	.columns > section > :global(.fold > .head) { flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-bottom: 0.4rem; min-width: 0; }
+	.columns > section > :global(.fold > .head h2) { margin: 0; font-size: 1.1rem; }
+	@media (max-width: 480px) { .toolbar button { width: 1.55rem !important; } .dump > :global(.fold > .head h2) { letter-spacing: 0.06em; } }
 	.toolbar { display: flex; }
 	.toolbar button {
 		display: grid; place-items: center; width: 1.9rem; height: 1.9rem; padding: 0;
@@ -618,7 +625,7 @@
 	button.plain.icon.tuck { font-size: 1rem; }
 	.toolbar button.resort:disabled { opacity: 0.35; cursor: default; }
 	.toolbar button.resort.attention { color: var(--hot-text); }
-	h3.group { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.8rem 0 0.2rem; font-weight: 600; }
+	.dump :global(.fold.group > .head h3) { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.8rem 0 0.2rem; font-weight: 600; }
 	.date { display: inline-flex; gap: 0.2rem; align-items: center; font-size: 0.75rem; color: var(--accent-text); }
 	.dup { font-weight: 700; color: var(--hot-text); }
 	/* Sorted Dump rows: one line where it fits; the icons drop under the title only when there's no room. */

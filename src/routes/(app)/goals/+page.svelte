@@ -5,6 +5,7 @@
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import GoalCard from '#lib/components/GoalCard.svelte';
 	import GoalForm from '#lib/components/GoalForm.svelte';
+	import Fold from '#lib/components/Fold.svelte';
 	import { shortDate } from '#lib/days.ts';
 	import { levelLabel } from '#lib/goals.ts';
 	import type { PageProps } from './$types';
@@ -51,14 +52,13 @@
 
 	<!-- The ladder: big goals at the top, tomorrow at the bottom. You build upward. -->
 	{#each filled as l (l.value)}
-		<section>
-			<h2>{l.label}</h2>
+		<Fold key={`goals-${l.value}`} title={l.label} keep>
 			<ul>
 				{#each l.goals as g (g.id)}
 					<GoalCard goal={g} today={data.today} categories={data.categories} levels={data.levels} parents={data.parents} onreach={celebrate} />
 				{/each}
 			</ul>
-		</section>
+		</Fold>
 	{/each}
 
 	{#if data.achievements.length}
@@ -85,8 +85,7 @@
 
 <style>
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
-	section { margin-top: 1.25rem; }
-	h2 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.25rem; border-bottom: 2px solid var(--line); padding-bottom: 0.25rem; }
+	main :global(.fold > .head h2) { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.25rem; border-bottom: 2px solid var(--line); padding-bottom: 0.25rem; }
 	ul { padding: 0; margin: 0; }
 	.small { font-size: 0.85rem; color: var(--muted); }
 	.add { margin: 0.5rem 0 1rem; }

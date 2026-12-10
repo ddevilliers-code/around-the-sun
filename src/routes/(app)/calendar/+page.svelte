@@ -10,6 +10,7 @@
 	import EventForm from '#lib/components/EventForm.svelte';
 	import RankFlag from '#lib/components/RankFlag.svelte';
 	import TaskEdit from '#lib/components/TaskEdit.svelte';
+	import Fold from '#lib/components/Fold.svelte';
 	import { addDays, WEEKDAYS } from '#lib/recurrence.ts';
 	import { shortDate } from '#lib/days.ts';
 	import type { PageProps } from './$types';
@@ -112,8 +113,7 @@
 	</div>
 	{/if}
 
-	<section class="picked-day">
-		<h2>{shortDate(data.picked)}</h2>
+	<Fold key="calendar-picked-day" title={shortDate(data.picked)} class="picked-day" keep>
 		<div class="adds">
 			<button type="button" aria-expanded={adding === 'work'} onclick={() => (adding = adding === 'work' ? '' : 'work')}>+ Work</button>
 			<button type="button" aria-expanded={adding === 'event'} onclick={() => (adding = adding === 'event' ? '' : 'event')}>+ Event</button>
@@ -160,7 +160,7 @@
 			</ul>
 		{/if}
 		{#if tasksOn(data.picked).length}
-			<h3 class="sub">Due / planned</h3>
+			<Fold key="calendar-due" title="Due / planned" level="h3" class="sub" keep>
 			<ul class="tasks">
 				{#each tasksOn(data.picked) as x (x.task.id + x.kind)}
 					<li class:done={!!x.task.done_at} class:ghost={x.kind === 'repeat'}>
@@ -181,12 +181,13 @@
 					</li>
 				{/each}
 			</ul>
+			</Fold>
 		{/if}
 		{#if !blocksOn(data.picked).length && !eventsOn(data.picked).length && !googleOn(data.picked).length && !tasksOn(data.picked).length}
 			<p class="small">Nothing on this day yet.</p>
 		{/if}
 		<p class="small">{data.google.length ? 'G = from Google Calendar (read-only here; change it in Google).' : 'Google Calendar: connect a test account in Settings → Connected accounts.'}</p>
-	</section>
+	</Fold>
 </main>
 
 <style>
@@ -235,7 +236,7 @@
 	.bar.task.repeat { opacity: 0.55; }
 	.bar.task.done { text-decoration: line-through; opacity: 0.5; }
 	.more { font-size: 0.75rem; color: var(--muted); }
-	h3.sub { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.8rem 0 0.2rem; }
+	main :global(.fold.sub > .head h3) { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.8rem 0 0.2rem; }
 	.tasks { list-style: none; padding: 0; margin: 0; }
 	.tasks li { padding: 0.3rem 0; border-bottom: 1px dashed var(--line); }
 	.tasks li.ghost { opacity: 0.6; }
@@ -253,8 +254,8 @@
 	.bar.google { border-left: 2px dashed var(--muted); color: var(--muted); }
 	.events li.g { color: var(--muted); }
 	.tag { font-size: 0.75rem; border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
-	.picked-day { margin-top: 1rem; }
-	h2 { margin: 0 0 0.4rem; font-size: 1.1rem; }
+	main > :global(.picked-day) { margin-top: 1rem; }
+	main :global(.picked-day > .head h2) { margin: 0 0 0.4rem; font-size: 1.1rem; }
 	.adds { display: flex; gap: 0.5rem; margin-bottom: 0.4rem; }
 	.adds button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; border-radius: var(--radius); border: 1px solid var(--line); background: none; color: inherit; cursor: pointer; }
 	.adds button[aria-expanded='true'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
