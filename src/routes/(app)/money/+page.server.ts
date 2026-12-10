@@ -17,7 +17,10 @@ import { sortBudgetDump, MAX_BUDGET_LINES } from '#lib/server/ai/budget-dump.ts'
 import { budget as aiBudget } from '#lib/server/ai/claude.ts';
 import { isPaused } from '#lib/server/safety/shared.ts';
 import {
+	billCheck,
 	billsDue,
+	findPocketMoves,
+	projectionParts,
 	financialYear,
 	incomeWithSetAside,
 	latestRise,
@@ -75,7 +78,8 @@ export const load = (async ({ locals }) => {
 		fy,
 		accounts,
 		lines,
-		bills: bills.map((b) => ({ ...b, rise: latestRise(b, audTxs), quarters: b.variable ? quarterTotals(b, audTxs).slice(0, 5) : [] })),
+		// Each bill against its real payments (batch P-2): the app only tells you, it never changes a bill itself.
+		bills: bills.map((b) => ({ ...b, rise: latestRise(b, audTxs), check: billCheck(b, audTxs, today), quarters: b.variable ? quarterTotals(b, audTxs).slice(0, 5) : [] })),
 		txs: txs.slice(0, 1500),
 		rules,
 		settings,
@@ -89,7 +93,19 @@ export const load = (async ({ locals }) => {
 		ai: await aiState(db),
 		// Each spotted bill comes with its next due date, worked out from the last payment.
 		suggestions: spotBills(audTxs, bills, hidden).slice(0, 8).map((x) => ({ ...x, next_due: nextOccurrence(x.last_on, x.frequency, addDays(today, 1)) })),
-		projections: projections(audTxs, today),
+		// Personal and business apart (batch P-2), each with "what's in this number".
+		projections: Object.fromEntries(
+			(['personal', 'business'] as const).map((area) => {
+				const ids = new Set(accounts.filter((a) => a.area === area).map((a) => a.id));
+				const rows = audTxs.filter((t) => ids.has(t.account_id));
+				return [area, { ...projections(rows, today), parts: projectionParts(rows, today) }];
+			})
+		) as Record<'personal' | 'business', ReturnType<typeof projections> & { parts: ReturnType<typeof projectionParts> }>,
+		// Money that looks like it changed currency inside one card: only asked about, never assumed.
+		pocketMoves: findPocketMoves(txs, accounts)
+			.slice(0, 6)
+			.map(([o, i]) => ({ out: txs.find((t) => t.id === o)!, into: txs.find((t) => t.id === i)! }))
+			.map(({ out, into }) => ({ out: { id: out.id, on: out.posted_on, cents: out.amount_cents, description: out.description, account_id: out.account_id }, into: { id: into.id, on: into.posted_on, cents: into.amount_cents, description: into.description, account_id: into.account_id } })),
 		income: income.map((i) => ({ id: i.tx.id, on: i.tx.posted_on, cents: i.tx.amount_cents, description: i.tx.description, type: i.tx.income_type, setAside: i.setAside, runningAfter: i.runningAfter })),
 		untagged: audTxs.filter((t) => t.amount_cents > 0 && t.kind !== 'transfer' && !t.income_type).slice(0, 50).map((t) => ({ id: t.id, on: t.posted_on, cents: t.amount_cents, description: t.description, account_id: t.account_id })),
 		business: { name: business?.name ?? '', setAsidePct: business?.set_aside_pct ?? 0, gst: business?.gst_registered ?? false, owed: inv.owedCents(invoices), overdue: invoices.filter((i) => i.status === 'sent' && i.due_date < today).length },
@@ -141,6 +157,8 @@ export const actions: Actions = {
 	saveBill: formAction(m.saveBill),
 	deleteBill: formAction(m.deleteBill),
 	hideBill: formAction(m.hideBillSuggestion),
+	billAmount: formAction(m.setBillAmount),
+	billKeep: formAction(m.keepBillAmount),
 	deleteRule: formAction(m.deleteRule),
 	deleteTx: formAction(m.deleteTransaction),
 	settings: formAction(m.saveSettings),
@@ -161,6 +179,24 @@ export const actions: Actions = {
 		return { message: r.message, undo: null };
 	},
 	transfer: agentAction('money.set_transfer', (f) => ({ id: str(f, 'id'), on: f.get('on') === 'yes' })),
+	// "That's a transfer, don't count it" from the projection breakdown: a rule, with Undo.
+	transferRule: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const f = await e.request.formData();
+		const r = await gate(e).run('money.add_rule', { match: str(f, 'match'), as_transfer: true });
+		return r.status === 'done' ? { message: r.message, undo: null, ruleUndo: r.id ? { id: r.id, text: r.message } : null } : fail(400, { message: r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.', undo: null });
+	},
+	// A currency move inside one card: yes marks both sides as a transfer, no leaves both as they are for good.
+	pocketMove: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const f = await e.request.formData();
+		const on = f.get('on') === 'yes';
+		for (const id of [str(f, 'out'), str(f, 'into')]) {
+			const r = await gate(e).run('money.set_transfer', { id, on });
+			if (r.status !== 'done') return fail(400, { message: r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.', undo: null });
+		}
+		return { message: on ? 'Counted as a transfer between your own pockets (not spending, not income).' : 'Left as they are. It won’t be asked again.', undo: null };
+	},
 	incomeType: agentAction('money.set_income_type', (f) => ({ id: str(f, 'id'), type: str(f, 'type') })),
 	split: agentAction('money.split', (f) => ({ id: str(f, 'id'), parts: json(f, 'parts') ?? [] })),
 	// Rules (batch N-1): the answer carries the rule's id so the screen can offer Undo.

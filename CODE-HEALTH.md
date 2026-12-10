@@ -359,3 +359,9 @@ Noticed, not changed:
 - **Kept small:** no types package for `web-push` (a 20-line description of the three things used, `web-push.d.ts`); the public alert key is worked out from the private one, so there is one secret fewer to set and nothing to keep in step.
 - **Left alone:** the alerts address reads its settings from `process.env` like the backup address does, not through `src/env.ts`; moving both together is a tidy-up for another day.
 - **Noticed, not changed:** the build now prints one harmless warning ("supports-color" not found, an optional extra of a part `web-push` brings in); `npm audit` still lists the same older items for the monthly maintenance pass.
+
+## Pass 22: 11 Dec 2026 (after batch P-2: money that adds up)
+- **Shared, not copied:** the projection and its breakdown read the same weeks through one helper (`projectionWindow`), so the parts can't drift from the total; rule matching by words lives once (`ruleMatches`), used by transfer rules and their undo.
+- **Kept small:** "that's a transfer" is the existing add-rule action with one extra flag, not a new action; "keep mine" is one column on the bill.
+- **Left alone:** `ruleFor` still does its own matching (same logic as `ruleMatches`); folding the two together touches the sorting rules and can wait.
+- **Noticed, not changed:** the Money screen file is now about 1,200 lines; splitting it into parts per tab is the next tidy-up worth doing there.

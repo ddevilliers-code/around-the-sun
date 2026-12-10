@@ -22,6 +22,10 @@ import {
 	keysForImport,
 	parseMoney,
 	ruleFor,
+	ruleMatches,
+	sortingRules,
+	transferByRule,
+	formatIn,
 	isIncomeType,
 	splitsAddUp,
 	type Bracket,
@@ -81,6 +85,8 @@ export interface BillRow {
 	active: boolean;
 	variable: boolean;
 	budget_line_id: string | null;
+	/** "Keep mine": the real payment amount you've already seen and chosen not to copy (batch P-2). */
+	kept_amount_cents: number | null;
 }
 export interface TxRow extends Tx {
 	/** The rule that sorted it (null: sorted by hand, or not sorted). */
@@ -103,7 +109,7 @@ export const SUPER_MONTHLY_MAX_CENTS = 1_000_000;
 
 const ACCOUNT_COLS = 'id, name, nickname, currency, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position, parent_id';
 const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position';
-const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id';
+const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id, kept_amount_cents';
 const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, rule_id, source, pending';
 
 /** How far back the Money screens read transactions (a little over a year, for the quarterly comparison). */
@@ -137,7 +143,7 @@ export async function loadSettings(db: Db): Promise<MoneySettings> {
 	return { ...DEFAULT_SETTINGS, ...(data ?? {}) };
 }
 export async function loadRules(db: Db): Promise<(Rule & { id: string })[]> {
-	const { data } = await db.from('money_rules').select('id, match, category, income_type').order('match');
+	const { data } = await db.from('money_rules').select('id, match, category, income_type, as_transfer').order('match');
 	return (data ?? []) as (Rule & { id: string })[];
 }
 
@@ -438,6 +444,24 @@ export async function deleteBill(db: Db, f: FormData): Promise<Result> {
 	return error || !data?.length ? no('Could not remove that bill.') : ok(`Removed ${data[0].name}.`);
 }
 
+/** "Update the bill to $89.99": you pressed it, so the bill takes the real payment's amount (batch P-2). */
+export async function setBillAmount(db: Db, f: FormData): Promise<Result> {
+	const id = formId(f);
+	const cents = Number(f.get('cents'));
+	if (!UUID.test(id) || !Number.isInteger(cents) || cents < 1 || cents > 100_000_000_000) return no('That bill wasn’t found.');
+	const { data, error } = await db.from('bills').update({ amount_cents: cents, kept_amount_cents: null }).eq('id', id).select('name');
+	return error || !data?.length ? no('Could not update that bill.') : ok(`Updated ${data[0].name} to ${formatIn(cents)}.`);
+}
+
+/** "Keep mine": remembers the payment amount you've seen, so it isn't mentioned again until a different one arrives. */
+export async function keepBillAmount(db: Db, f: FormData): Promise<Result> {
+	const id = formId(f);
+	const cents = Number(f.get('cents'));
+	if (!UUID.test(id) || !Number.isInteger(cents) || cents < 1 || cents > 100_000_000_000) return no('That bill wasn’t found.');
+	const { data, error } = await db.from('bills').update({ kept_amount_cents: cents }).eq('id', id).select('name');
+	return error || !data?.length ? no('Could not save that.') : ok(`Kept your amount for ${data[0].name}.`);
+}
+
 /** "Not a bill": hides a spotted bill for good. */
 export async function hideBillSuggestion(db: Db, f: FormData): Promise<Result> {
 	const key = formText(f, 'key', 120);
@@ -520,6 +544,7 @@ export async function addRule(db: Db, params: Record<string, unknown>): Promise<
 	const match = p(params.match, 80).toLowerCase();
 	const category = p(params.category, 40);
 	const income_type = isIncomeType(params.income_type) ? params.income_type : null;
+	if (params.as_transfer === true) return addTransferRule(db, match);
 	if (match.length < 2 || (!category && !income_type)) throw new Error('A rule needs some words to match and a category.');
 	const { data: old } = await db.from('money_rules').select('id, category, income_type').eq('match', match).maybeSingle();
 	if (old) {
@@ -534,6 +559,48 @@ export async function addRule(db: Db, params: Record<string, unknown>): Promise<
 	if (UUID.test(txId) && category) await db.from('transactions').update({ rule_id: data.id }).eq('id', txId).eq('category', category);
 	const n = await applyRules(db);
 	return { id: data.id, note: `Rule saved: “${match}” → ${category || incomeWords(income_type)}.${n ? ` Sorted ${plural(n, 'waiting transaction')}.` : ''}` };
+}
+
+/**
+ * "That's a transfer, don't count it" (batch P-2): anything with these words is money moving
+ * between your own accounts, not spending. Marks what matches now and what arrives later.
+ * Never touches a transaction you set by hand. Undo puts them back.
+ */
+async function addTransferRule(db: Db, match: string): Promise<{ note: string; id: string }> {
+	if (match.length < 2) throw new Error('A rule needs some words to match.');
+	const { data: old } = await db.from('money_rules').select('id').eq('match', match).maybeSingle();
+	const saved = old
+		? await db.from('money_rules').update({ as_transfer: true }).eq('id', old.id).select('id').single()
+		: await db.from('money_rules').insert({ match, category: '', income_type: null, as_transfer: true }).select('id').single();
+	if (saved.error || !saved.data) throw new Error('Could not save that rule.');
+	const n = await applyTransferRules(db);
+	return { id: saved.data.id, note: `“${match}” now counts as a transfer, not spending.${n ? ` ${plural(n, 'transaction')} changed.` : ''}` };
+}
+
+/** Marks what your "counts as a transfer" rules match. Only transactions not set by hand. */
+export async function applyTransferRules(db: Db): Promise<number> {
+	const rules = (await loadRules(db)).filter((r) => r.as_transfer);
+	if (!rules.length) return 0;
+	const { data } = await db.from('transactions').select('id, description').eq('kind', 'normal').eq('kind_by_hand', false).order('posted_on', { ascending: false }).limit(5000);
+	const ids = (data ?? []).filter((t) => transferByRule(t.description, rules)).map((t) => t.id);
+	let n = 0;
+	for (let i = 0; i < ids.length; i += 200) {
+		const { data: done } = await db.from('transactions').update({ kind: 'transfer' }).in('id', ids.slice(i, i + 200)).eq('kind_by_hand', false).select('id');
+		n += done?.length ?? 0;
+	}
+	return n;
+}
+
+/** Puts back what a "counts as a transfer" rule marked: transfers not set by hand, not one of a matched pair, that its words match. */
+async function undoTransferRule(db: Db, match: string): Promise<number> {
+	const { data } = await db.from('transactions').select('id, description').eq('kind', 'transfer').eq('kind_by_hand', false).is('transfer_pair', null).limit(5000);
+	const ids = (data ?? []).filter((t) => ruleMatches(t.description, match)).map((t) => t.id);
+	let n = 0;
+	for (let i = 0; i < ids.length; i += 200) {
+		const { data: done } = await db.from('transactions').update({ kind: 'normal' }).in('id', ids.slice(i, i + 200)).select('id');
+		n += done?.length ?? 0;
+	}
+	return n;
 }
 
 /** Moves what a rule sorted to its new category / income type. Only what that rule sorted: hand-sorted ones are never touched. */
@@ -556,7 +623,7 @@ async function changeRule(db: Db, id: string, oldCat: string, oldInc: string | n
 
 /** Money in that carries this rule's income tag and that this rule is the one to match (longest match wins). */
 async function taggedBy(db: Db, ruleId: string, incomeType: string): Promise<string[]> {
-	const rules = await loadRules(db);
+	const rules = sortingRules(await loadRules(db));
 	const { data } = await db.from('transactions').select('id, description').eq('income_type', incomeType).gt('amount_cents', 0).limit(5000);
 	return (data ?? []).filter((t) => (ruleFor(t.description, rules) as (Rule & { id: string }) | null)?.id === ruleId).map((t) => t.id);
 }
@@ -579,20 +646,21 @@ export async function editRule(db: Db, params: Record<string, unknown>): Promise
 export async function undoRule(db: Db, params: Record<string, unknown>): Promise<string> {
 	const id = String(params.id ?? '');
 	if (!UUID.test(id)) throw new Error('That rule wasn’t found.');
-	const { data: rule } = await db.from('money_rules').select('match, income_type').eq('id', id).maybeSingle();
+	const { data: rule } = await db.from('money_rules').select('match, income_type, as_transfer').eq('id', id).maybeSingle();
 	if (!rule) throw new Error('That rule wasn’t found.');
+	const unmarked = rule.as_transfer ? await undoTransferRule(db, rule.match) : 0;
 	const tagged = rule.income_type ? await taggedBy(db, id, rule.income_type) : [];
 	const { data: back } = await db.from('transactions').update({ category: '', rule_id: null }).eq('rule_id', id).select('id');
 	if (tagged.length) await db.from('transactions').update({ income_type: null }).in('id', tagged);
 	const { error } = await db.from('money_rules').delete().eq('id', id);
 	if (error) throw new Error('Could not undo that rule.');
-	const bits = [back?.length ? `${plural(back.length, 'transaction')} back in To sort` : '', tagged.length ? `${plural(tagged.length, 'income tag')} taken off` : ''].filter(Boolean);
+	const bits = [back?.length ? `${plural(back.length, 'transaction')} back in To sort` : '', tagged.length ? `${plural(tagged.length, 'income tag')} taken off` : '', unmarked ? `${plural(unmarked, 'transaction')} counted as spending again` : ''].filter(Boolean);
 	return `Took back the rule for “${rule.match}”.${bits.length ? ` ${bits.join(', ')}.` : ''}`;
 }
 
 /** "Tidy up": runs every rule over everything not sorted by hand. */
 export async function tidyUp(db: Db): Promise<string> {
-	const n = await applyRules(db);
+	const n = (await applyRules(db)) + (await applyTransferRules(db));
 	return n ? `Tidied up: sorted ${plural(n, 'transaction')} with your rules.` : 'Nothing new to sort: every transaction your rules match is already sorted.';
 }
 
@@ -631,7 +699,7 @@ export async function deleteRule(db: Db, f: FormData): Promise<Result> {
  * (more exact) rule now matches it.
  */
 export async function applyRules(db: Db): Promise<number> {
-	const rules = await loadRules(db);
+	const rules = sortingRules(await loadRules(db));
 	if (!rules.length) return 0;
 	// Only what a rule may touch: not sorted yet, sorted by a rule, or money in with no income tag.
 	const { data } = await db
@@ -711,6 +779,7 @@ export async function importRows(db: Db, accountId: string, rows: ImportRow[], s
 	}
 	if (added) {
 		await applyRules(db);
+		await applyTransferRules(db);
 		// The other side of a transfer can be up to 3 days earlier than anything in this import.
 		const earliest = keyed.reduce((m, r) => (r.posted_on < m ? r.posted_on : m), '9999-12-31');
 		await linkTransfers(db, addDays(earliest, -TRANSFER_DAYS));

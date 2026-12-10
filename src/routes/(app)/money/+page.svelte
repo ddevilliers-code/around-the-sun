@@ -65,6 +65,8 @@
 
 	const money = formatMoney;
 	const day = (d: string) => shortDate(d);
+	/** An amount in its own account's currency (pockets aren't always dollars). */
+	const moneyIn = (cents: number, accountId: string) => formatIn(Math.abs(cents), data.accounts.find((a) => a.id === accountId)?.currency ?? 'AUD');
 	const keep = keepForm;
 	// "Read now" shows it's working, then says what it did beside the button (batch N-1).
 	let reading = $state(false);
@@ -155,6 +157,7 @@
 	// ---- overview ----
 	const areaTxs = $derived(data.txs.filter((t) => inArea(t.account_id)));
 	const toSort = $derived(areaTxs.filter((t) => !t.category && t.kind !== 'transfer'));
+	const pocketMoves = $derived(data.pocketMoves.filter((mv) => inArea(mv.out.account_id)));
 	const spendingAcc = $derived(data.accounts.find((a) => a.job === 'spending'));
 	const taxAcc = $derived(data.accounts.find((a) => a.job === 'tax'));
 	const weekSpent = $derived(
@@ -176,6 +179,8 @@
 	const dueTotal = $derived(areaBillsDue.reduce((a, d) => a + d.cents, 0));
 	const areaAccounts = $derived(data.accounts.filter((a) => isMain(a) && a.area === area));
 	const areaSuggestions = $derived(data.suggestions.filter((s) => inArea(s.account_id)));
+	// Projections follow the Personal / Business switch (batch P-2).
+	const proj = $derived(data.projections[area]);
 	const fySetAside = $derived(data.income.reduce((a, i) => a + i.setAside, 0));
 
 	// ---- transactions ----
@@ -307,7 +312,7 @@
 		<form method="POST" action="?/undoRule" use:enhance={keep} class="row rule-undo">
 			<input type="hidden" name="id" value={form.ruleUndo.id} />
 			<button>Undo this rule</button>
-			<span class="small">Removes the rule and puts what it sorted back in To sort.</span>
+			<span class="small">Removes the rule and puts back what it sorted or marked.</span>
 		</form>
 	{/if}
 
@@ -438,18 +443,48 @@
 		{/if}
 
 		<Fold key="money-overview-projections" title={'Projections'} class="card">
-			{#if !data.projections.spend}
+			{#if !proj.spend}
 				<p class="small">Not enough transactions yet. Projections come from what you actually spend and earn, so they fill in once a few weeks are in.</p>
 			{:else}
-				{#if data.projections.thin}<p class="small">Only {data.projections.weeks} week{data.projections.weeks === 1 ? '' : 's'} of data so far: these will settle as more comes in.</p>{/if}
+				{#if proj.thin}<p class="small">Only {proj.weeks} week{proj.weeks === 1 ? '' : 's'} of data so far: these will settle as more comes in.</p>{/if}
 				<table class="proj">
 					<thead><tr><th></th><th>Week</th><th>Month</th><th>Quarter</th><th>Year</th></tr></thead>
 					<tbody>
-						<tr><th>Spend</th><td>{money(data.projections.spend.week)}</td><td>{money(data.projections.spend.month)}</td><td>{money(data.projections.spend.quarter)}</td><td>{money(data.projections.spend.year)}</td></tr>
-						{#if data.projections.earn}<tr><th>Earn</th><td>{money(data.projections.earn.week)}</td><td>{money(data.projections.earn.month)}</td><td>{money(data.projections.earn.quarter)}</td><td>{money(data.projections.earn.year)}</td></tr>{/if}
+						<tr><th>Spend</th><td>{money(proj.spend.week)}</td><td>{money(proj.spend.month)}</td><td>{money(proj.spend.quarter)}</td><td>{money(proj.spend.year)}</td></tr>
+						{#if proj.earn}<tr><th>Earn</th><td>{money(proj.earn.week)}</td><td>{money(proj.earn.month)}</td><td>{money(proj.earn.quarter)}</td><td>{money(proj.earn.year)}</td></tr>{/if}
 					</tbody>
 				</table>
-				<p class="small">All accounts, transfers left out, from the last {data.projections.weeks} full week{data.projections.weeks === 1 ? '' : 's'}.</p>
+				<p class="small">An estimate: the weekly average of your own {area === 'personal' ? 'personal' : 'business'} accounts’ transactions over the last {proj.weeks} full week{proj.weeks === 1 ? '' : 's'}, transfers left out. Not a budget.</p>
+				{#if proj.parts.length}
+					<Fold key="money-overview-projection-parts" title="What’s in the spend figure" level="h3" open={false}>
+						<p class="small">Biggest first, per week. If one of these is money moving between your own accounts (a card repayment, a top-up, savings), say so and it stops counting as spending.</p>
+						<ul class="lines parts">
+							{#each proj.parts as part (part.key || part.name)}
+								<li class="wrap">
+									<span class="grow">{part.name} <span class="small">{part.count} payment{part.count === 1 ? '' : 's'}, biggest {money(part.biggest)}</span></span>
+									<span class="amt">{money(part.perWeek)} <span class="small">a week</span></span>
+									{#if part.key}
+										<form method="POST" action="?/transferRule" use:enhance={keep}><input type="hidden" name="match" value={part.key} /><button class="link" title="Anything with “{part.key}” in its description counts as a transfer from now on. You can undo it.">That’s a transfer, don’t count it</button></form>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					</Fold>
+				{/if}
+			{/if}
+			{#if pocketMoves.length}
+				<Fold key="money-overview-pocket-moves" title="Moved between your own pockets?" level="h3">
+					<p class="small">These look like money changing currency inside one card. The amounts can’t be compared (no exchange rates), so nothing is assumed: you say.</p>
+					<ul class="lines parts">
+						{#each pocketMoves as mv (mv.out.id)}
+							<li class="wrap">
+								<span class="grow">{day(mv.out.on)}: {moneyIn(mv.out.cents, mv.out.account_id)} out of {accName(mv.out.account_id)}, {moneyIn(mv.into.cents, mv.into.account_id)} into {accName(mv.into.account_id)}</span>
+								<form method="POST" action="?/pocketMove" use:enhance={keep} class="row"><input type="hidden" name="out" value={mv.out.id} /><input type="hidden" name="into" value={mv.into.id} />
+									<button name="on" value="yes" class="link">Yes, a transfer</button><button name="on" value="no" class="link">No</button></form>
+							</li>
+						{/each}
+					</ul>
+				</Fold>
 			{/if}
 		</Fold>
 
@@ -731,12 +766,21 @@
 					<li class:stopped={!b.active}>
 						<details>
 							<summary>
-								<span class="grow">{b.name}{#if b.rise}<span class="badge hot" title="Up from {money(b.rise.from)} on {day(b.rise.on)}">price up {Math.round((b.rise.to / b.rise.from - 1) * 100)}%</span>{/if}
+								<span class="grow">{b.name}{#if b.check.differs}<span class="badge" title="The last real payment isn’t the amount you entered">amount differs</span>{/if}{#if b.rise}<span class="badge hot" title="Up from {money(b.rise.from)} on {day(b.rise.on)}">price up {Math.round((b.rise.to / b.rise.from - 1) * 100)}%</span>{/if}
 									<span class="small">{b.next_due ? `next ${day(b.next_due)}` : 'no due date'} · {accName(b.account_id)}</span></span>
 								<span class="amt">{money(b.amount_cents)} <span class="small">{freqLabel(b.frequency).toLowerCase()}</span></span>
 							</summary>
 							{#if line && line.amount_cents !== b.amount_cents}<p class="small">Budget allows {money(line.amount_cents)} ({line.item}): {b.amount_cents > line.amount_cents ? `${money(b.amount_cents - line.amount_cents)} more` : `${money(line.amount_cents - b.amount_cents)} less`}.</p>{/if}
 							{#if b.rise}<p class="small hot-text">Went up from {money(b.rise.from)} to {money(b.rise.to)} on {day(b.rise.on)}.</p>{/if}
+							{#if b.check.differs && b.check.last}
+								<div class="bill-check">
+									<p class="small">You entered {money(b.amount_cents)}. The last payment was {money(b.check.last.cents)} on {day(b.check.last.on)}.</p>
+									<form method="POST" action="?/billAmount" use:enhance={keep} class="row"><input type="hidden" name="id" value={b.id} /><input type="hidden" name="cents" value={b.check.last.cents} />
+										<button>Update the bill to {money(b.check.last.cents)}</button><button formaction="?/billKeep" class="quiet">Keep mine</button></form>
+								</div>
+							{:else if b.check.last}<p class="small">Last payment: {money(b.check.last.cents)} on {day(b.check.last.on)}{b.variable ? '' : ', as entered'}.</p>
+							{:else if b.match}<p class="small">No payment found yet for “{b.match}” (check the statement words).</p>{/if}
+							{#if b.check.missing}<p class="small">Not seen yet: the payment due {day(b.check.missing)}.</p>{/if}
 							{#if b.variable}
 								<Fold key={`money-bill-quarters-${b.id}`} title="By quarter" level="h3">
 									{#if b.quarters.length}
@@ -937,7 +981,7 @@
 			{#if data.rules.length}
 				<ul class="plain-list">
 					{#each data.rules as r (r.id)}
-						<li class="wrap"><span class="grow">“{r.match}” → {r.category || INCOME_TYPES.find((it) => it.value === r.income_type)?.label || ''}</span>
+						<li class="wrap"><span class="grow">“{r.match}” → {[r.category || INCOME_TYPES.find((it) => it.value === r.income_type)?.label || '', r.as_transfer ? 'counts as a transfer (not spending)' : ''].filter(Boolean).join(' · ')}</span>
 							<details class="rule-edit">
 								<summary>Change</summary>
 								<form method="POST" action="?/editRule" use:enhance={keep} class="row">
@@ -1071,7 +1115,7 @@
 	.plain-list li.wrap { flex-wrap: wrap; align-items: center; }
 	.amt { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 	.amt.in { color: var(--rank-lo); }
-	.badge { font-size: 0.7rem; border: 1px solid var(--line); border-radius: 0.3rem; padding: 0 0.3rem; margin-left: 0.3rem; color: var(--muted); }
+	.badge { font-size: 0.7rem; border: 1px solid var(--line); border-radius: 0.3rem; padding: 0 0.3rem; margin-left: 0.3rem; color: var(--muted); white-space: nowrap; }
 	.badge.hot, .hot-text { color: var(--hot-text); border-color: var(--hot-text); }
 	.status-dot { font-size: 0.85rem; color: var(--muted); display: flex; gap: 0.4rem; align-items: center; }
 	.dot { width: 0.5rem; height: 0.5rem; border-radius: 0.1rem; background: var(--hot-text); display: inline-block; }
@@ -1082,6 +1126,9 @@
 	.lines li { border-bottom: 1px solid var(--line); }
 	.lines summary { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.5rem 0; cursor: pointer; flex-wrap: wrap; }
 	.lines li.stopped { opacity: 0.6; }
+	.parts li { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.45rem 0; flex-wrap: wrap; }
+	.bill-check { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem 0.6rem; margin: 0.4rem 0; display: grid; gap: 0.4rem; }
+	.bill-check p { margin: 0; }
 	.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 0.5rem 0 0.8rem; }
 	.wide { grid-column: 1 / -1; }
 	@media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }

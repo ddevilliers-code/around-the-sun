@@ -322,7 +322,7 @@ describe('alerts (Test Alice and Test Bob, real test database)', () => {
 	}, 60_000);
 
 	it('the database is on update 39', async () => {
-		expect(DB_VERSION).toBe(39);
+		expect(DB_VERSION).toBeGreaterThanOrEqual(39);
 		expect((await alice.rpc('app_db_version')).data).toBe(DB_VERSION);
 	});
 

@@ -174,6 +174,34 @@ export function findTransfers(txs: Tx[]): [string, string][] {
 	return pairs;
 }
 
+/**
+ * Money changing currency inside one card (batch P-2): out of one pocket and into another
+ * pocket of the SAME card (Wise, Revolut) within a day, in different currencies. The amounts
+ * can't be compared (no exchange rates), so this is only ever a SUGGESTION the screen asks
+ * about, and only when there is exactly one candidate each way. Rows set by hand are left alone.
+ */
+export const POCKET_MOVE_DAYS = 1;
+export function findPocketMoves(txs: Tx[], accounts: { id: string; currency: string; parent_id?: string | null }[]): [string, string][] {
+	const card = new Map(accounts.map((a) => [a.id, a.parent_id ?? a.id]));
+	const currency = new Map(accounts.map((a) => [a.id, a.currency]));
+	const free = txs.filter((t) => !t.kind_by_hand && t.kind === 'normal' && card.has(t.account_id));
+	const outs = free.filter((t) => t.amount_cents < 0);
+	const ins = free.filter((t) => t.amount_cents > 0);
+	const fits = (o: Tx, i: Tx) =>
+		o.account_id !== i.account_id &&
+		card.get(o.account_id) === card.get(i.account_id) &&
+		currency.get(o.account_id) !== currency.get(i.account_id) &&
+		Math.abs(daysBetween(o.posted_on, i.posted_on)) <= POCKET_MOVE_DAYS;
+	const pairs: [string, string][] = [];
+	for (const o of outs) {
+		const candidates = ins.filter((i) => fits(o, i));
+		if (candidates.length !== 1) continue;
+		if (outs.filter((x) => fits(x, candidates[0])).length !== 1) continue;
+		pairs.push([o.id, candidates[0].id]);
+	}
+	return pairs;
+}
+
 /** The parts of a transaction that count, by category: its splits if it has any, otherwise itself. */
 export function partsOf(t: Tx): { category: string; amount_cents: number }[] {
 	return t.splits?.length ? t.splits : [{ category: t.category, amount_cents: t.amount_cents }];
@@ -219,7 +247,21 @@ export interface Rule {
 	match: string;
 	category: string;
 	income_type?: IncomeType | null;
+	/** "Anything with these words is a transfer between my own accounts, not spending" (batch P-2). */
+	as_transfer?: boolean;
 }
+
+/** Do a rule's words appear in a description (as written, or in its cleaned payee)? */
+export function ruleMatches(description: string, match: string): boolean {
+	const m = match.trim().toLowerCase();
+	return m.length >= 2 && (description.toLowerCase().includes(m) || cleanPayee(description).includes(m));
+}
+
+/** The rules that sort (a category or an income tag). A transfer-only rule never hides a shorter sorting rule. */
+export const sortingRules = <R extends Rule>(rules: R[]): R[] => rules.filter((r) => r.category || r.income_type);
+
+/** Is this transaction a transfer by one of your "counts as a transfer" rules? */
+export const transferByRule = (description: string, rules: Rule[]): boolean => rules.some((r) => r.as_transfer && ruleMatches(description, r.match));
 /** The rule for a description: the longest match wins ("woolworths metro" beats "woolworths"). */
 export function ruleFor(description: string, rules: Rule[]): Rule | null {
 	// Matches the description as written or its cleaned payee ("WOOLWORTHS 1234 ADELAIDE" → "woolworths adelaide").
@@ -304,6 +346,43 @@ export function latestRise(bill: { match: string }, txs: Tx[]): { from: number; 
 	if (p.length < 2) return null;
 	const [prev, last] = p.slice(-2);
 	return isPriceRise(-prev.amount_cents, -last.amount_cents) ? { from: -prev.amount_cents, to: -last.amount_cents, on: last.posted_on } : null;
+}
+
+/** A due date this many days old with no payment gets a quiet "not seen yet"; it stops being mentioned after BILL_LATE_UNTIL. */
+export const BILL_LATE_DAYS = 4;
+export const BILL_LATE_UNTIL = 45;
+/** A payment up to this many days before the due date still counts as that payment. */
+export const BILL_EARLY_DAYS = 5;
+
+export interface BillCheck {
+	/** The last real payment found for this bill. */
+	last: { cents: number; on: string } | null;
+	/** The last payment isn't what you entered (and you haven't said "keep mine" for that amount). */
+	differs: boolean;
+	/** A due date that has passed with no payment found: its date. */
+	missing: string | null;
+}
+
+/**
+ * A bill you entered against the real payments (batch P-2). Only tells you; the app never
+ * changes a bill itself. Bills marked "changes each time" are never called different.
+ */
+export function billCheck(
+	bill: { match: string; frequency: Frequency; amount_cents: number; next_due: string | null; active: boolean; variable?: boolean; kept_amount_cents?: number | null },
+	txs: Tx[],
+	today: string
+): BillCheck {
+	const payments = billPayments(bill, txs);
+	const lastTx = payments[payments.length - 1];
+	const last = lastTx ? { cents: -lastTx.amount_cents, on: lastTx.posted_on } : null;
+	const differs = !!last && !bill.variable && last.cents !== bill.amount_cents && last.cents !== (bill.kept_amount_cents ?? null);
+	let missing: string | null = null;
+	// Only when its payments have been found before, so a bill whose statement words are wrong isn't called late.
+	if (last && bill.active && bill.next_due) {
+		const due = dueDates({ id: '', name: '', account_id: null, frequency: bill.frequency, amount_cents: bill.amount_cents, next_due: bill.next_due, active: true }, addDays(today, -BILL_LATE_UNTIL), addDays(today, -BILL_LATE_DAYS)).pop();
+		if (due && !payments.some((p) => p.posted_on >= addDays(due, -BILL_EARLY_DAYS))) missing = due;
+	}
+	return { last, differs, missing };
 }
 
 /** "2026 Q3" style label for a date, by calendar quarter. */
@@ -406,17 +485,75 @@ export function safeToSpend(
  * average over the full weeks of data (up to 13), scaled to a week, month, quarter, year.
  * Fewer than 3 full weeks of data → `thin` (the screen says so).
  */
-export function projections(txs: Tx[], today: string) {
+/** The full weeks the projections read: up to 13, ending last week. */
+function projectionWindow(txs: Tx[], today: string): { weeks: number; rows: Tx[] } {
 	const thisWeek = weekStart(today);
 	const dated = txs.filter((t) => t.kind !== 'transfer' && t.posted_on < thisWeek);
 	const first = dated.reduce((m, t) => (t.posted_on < m ? t.posted_on : m), thisWeek);
 	const weeks = Math.min(13, Math.floor(daysBetween(weekStart(first), thisWeek) / 7));
-	if (weeks < 1) return { weeks: 0, thin: true, spend: null, earn: null };
+	if (weeks < 1) return { weeks: 0, rows: [] };
 	const from = addDays(thisWeek, -7 * weeks);
-	const { spent, earned } = totals(dated.filter((t) => t.posted_on >= from));
+	return { weeks, rows: dated.filter((t) => t.posted_on >= from) };
+}
+
+export function projections(txs: Tx[], today: string) {
+	const { weeks, rows } = projectionWindow(txs, today);
+	if (weeks < 1) return { weeks: 0, thin: true, spend: null, earn: null };
+	const { spent, earned } = totals(rows);
 	const per = (cents: number, w: number) => Math.round((cents / weeks) * w);
 	const scale = (cents: number) => ({ week: per(cents, 1), month: per(cents, 52 / 12), quarter: per(cents, 13), year: per(cents, 52) });
 	return { weeks, thin: weeks < 3, spend: scale(spent), earn: scale(earned) };
+}
+
+/** Words that say how money moved, not who it went to. */
+const HOW_WORDS = new Set(['transfer', 'to', 'from', 'payment', 'pay', 'internet', 'online', 'osko', 'direct', 'bpay', 'banking', 'mobile', 'funds', 'tfr', 'anz', 'app']);
+/**
+ * The words a projection part is grouped by: the cleaned payee's first two words, plus one more
+ * for each of them that only says HOW ("transfer to cardco" rather than "transfer to"), so a
+ * "counts as a transfer" rule made from it can't sweep up every bank transfer you make.
+ */
+export function partWordsFor(description: string): string {
+	const words = cleanPayee(description).split(' ').filter((w) => w.length > 1);
+	const n = 2 + words.slice(0, 2).filter((w) => HOW_WORDS.has(w)).length;
+	return words.slice(0, n).join(' ');
+}
+
+export interface ProjectionPart {
+	/** The words a "counts as a transfer" rule would match (the cleaned payee's first two words). */
+	key: string;
+	name: string;
+	/** Total over the weeks read, and its share of the weekly figure. */
+	cents: number;
+	perWeek: number;
+	count: number;
+	/** Its biggest single payment, so one large one-off is easy to spot. */
+	biggest: number;
+}
+
+/**
+ * "What's in this number" (batch P-2): the spend side of the projection by payee, biggest
+ * first, over the very same weeks. The parts add up to the projection's spend exactly
+ * (everything past `top` is the last part, "Everything else", with no key).
+ */
+export function projectionParts(txs: Tx[], today: string, top = 8): ProjectionPart[] {
+	const { weeks, rows } = projectionWindow(txs, today);
+	if (weeks < 1) return [];
+	const groups = new Map<string, ProjectionPart>();
+	for (const t of rows) {
+		if (t.amount_cents >= 0) continue;
+		const key = partWordsFor(t.description);
+		const id = key.length >= 2 ? key : '';
+		const g = groups.get(id) ?? { key: id, name: id ? titleCase(id) : 'No name on the statement', cents: 0, perWeek: 0, count: 0, biggest: 0 };
+		g.cents -= t.amount_cents;
+		g.count++;
+		g.biggest = Math.max(g.biggest, -t.amount_cents);
+		groups.set(id, g);
+	}
+	const sorted = [...groups.values()].sort((a, b) => b.cents - a.cents);
+	const head = sorted.slice(0, top);
+	const tail = sorted.slice(top);
+	if (tail.length) head.push({ key: '', name: `Everything else (${tail.length} more)`, cents: tail.reduce((a, g) => a + g.cents, 0), perWeek: 0, count: tail.reduce((a, g) => a + g.count, 0), biggest: Math.max(...tail.map((g) => g.biggest)) });
+	return head.map((g) => ({ ...g, perWeek: Math.round(g.cents / weeks) }));
 }
 
 // ---- tax ----------------------------------------------------------------------------
