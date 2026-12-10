@@ -72,7 +72,7 @@
 			<button class="primary">Add</button>
 		</form>
 		{#each groupByAisle(toBuy) as g (g.aisle)}
-			<h3>{g.label}</h3>
+			<Fold key={`food-shopping-${g.aisle}`} title={g.label} note={`// ${g.items.length}`} level="h3">
 			<ul class="items">
 				{#each g.items as i (i.id)}
 					<li>
@@ -85,9 +85,10 @@
 					</li>
 				{/each}
 			</ul>
+			</Fold>
 		{/each}
 		{#if bought.length}
-			<h3>Bought</h3>
+			<Fold key="food-shopping-bought" title="Bought" note={`// ${bought.length}`} level="h3" open={false}>
 			<ul class="items done">
 				{#each bought as i (i.id)}
 					<li>
@@ -100,6 +101,7 @@
 				{/each}
 			</ul>
 			<form method="POST" action="?/clearBought" use:enhance={keepForm}><button class="quiet">Clear bought ({bought.length})</button></form>
+			</Fold>
 		{/if}
 	</Fold>
 
@@ -112,7 +114,7 @@
 			<button class="primary">Add</button>
 		</form>
 		{#each groupByAisle(data.pantry) as g (g.aisle)}
-			<h3>{g.label}</h3>
+			<Fold key={`food-pantry-${g.aisle}`} title={g.label} note={`// ${g.items.length}`} level="h3">
 			<ul class="items">
 				{#each g.items as p (p.id)}
 					<li>
@@ -130,6 +132,7 @@
 					</li>
 				{/each}
 			</ul>
+			</Fold>
 		{/each}
 	</Fold>
 
