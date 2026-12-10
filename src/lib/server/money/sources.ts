@@ -6,9 +6,11 @@
 // Everything a bank sends (names, descriptions) is DATA, never instructions.
 
 export interface SourceAccount {
-	/** The source's own id for the account (BankSync: "bankId:accountId"). */
+	/** The source's own id for the account (BankSync: "bankId:accountId"; the account id may itself hold a colon). */
 	ref: string;
 	name: string;
+	/** Three-letter currency code (AUD unless the bank says otherwise). The balance is in this currency. */
+	currency?: string;
 	balance_cents: number | null;
 	/** When the bank says the balance was true (ISO), if it says. */
 	as_of: string | null;
@@ -44,6 +46,24 @@ export function accountNameOf(acc: Record<string, unknown>): string {
 	const type = clip(acc.accountType ?? acc.type, 20);
 	return [type ? type[0].toUpperCase() + type.slice(1) : 'Bank', 'account', digits ? `…${digits}` : ''].filter(Boolean).join(' ');
 }
+/** "ZAR" from Wise → "Wise ZAR"; names that already say the bank stay as they are. */
+export function withBank(name: string, bank: string): string {
+	if (!bank || name.toLowerCase().includes(bank.toLowerCase())) return name;
+	return `${bank} ${name}`.slice(0, 60);
+}
+
+/** A three-letter currency code, or AUD when the bank sends none or something odd. */
+export const currencyOf = (v: unknown): string => (typeof v === 'string' && /^[A-Za-z]{3}$/.test(v.trim()) ? v.trim().toUpperCase() : 'AUD');
+
+/** "Wise (former Transferwise)" → "Wise"; "ING BANK (Australia) Ltd" → "ING". */
+export const bankShortName = (v: unknown): string => clip(v, 60).replace(/\(.*?\)/g, ' ').trim().split(/\s+/)[0] ?? '';
+
+/** Split "bankId:accountId" at the FIRST colon (Revolut's account ids contain colons). */
+export function splitRef(ref: string): [string, string] {
+	const i = ref.indexOf(':');
+	return i < 0 ? [ref, ''] : [ref.slice(0, i), ref.slice(i + 1)];
+}
+
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 // ---- pretend BankSync (made-up data only) ---------------------------------------------
@@ -105,27 +125,32 @@ export function banksyncSource(key: string, fetchImpl: Fetch = fetch as unknown 
 		return { data: body?.data, meta: body?.meta };
 	}
 	const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
-	// ING's account ids (via Fiskil) are 86 characters, so allow up to 120 (refs stay under the 200 limit).
-	const idOk = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(v);
+	// Bank ids never hold a colon (the ref splits at the first one). Account ids may: ING's (via Fiskil)
+	// are 86 characters and Revolut's look like "POCKET:uuid". Refs stay under the 200 limit.
+	const bankIdOk = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(v);
+	const idOk = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_.:-]{1,120}$/.test(v);
+	const enc = (v: string) => encodeURIComponent(v);
 
 	return Object.freeze({
 		name: 'banksync' as const,
 		async accounts() {
 			const out: SourceAccount[] = [];
 			for (const bank of list((await get('/banks')).data)) {
-				if (!idOk(bank.id)) continue;
+				if (!bankIdOk(bank.id)) continue;
+				const short = bankShortName(bank.name);
 				for (const acc of list((await get(`/banks/${bank.id}/accounts`)).data)) {
 					if (!idOk(acc.id)) continue;
 					// BankSync sends the balance with the account (seen 10 Dec 2026); ask separately only if it doesn't.
 					let b: Record<string, unknown> | undefined =
 						toCents(acc.balance ?? acc.availableBalance) !== null ? { current: acc.balance ?? acc.availableBalance, asOf: acc.balanceAsOf ?? acc.updatedAt } : undefined;
 					if (!b) {
-						const bal = (await get(`/banks/${bank.id}/accounts/${acc.id}/balances`)).data as Record<string, unknown> | undefined;
+						const bal = (await get(`/banks/${bank.id}/accounts/${enc(acc.id)}/balances`)).data as Record<string, unknown> | undefined;
 						b = Array.isArray(bal) ? (bal[0] as Record<string, unknown>) : bal;
 					}
 					out.push({
 						ref: `${bank.id}:${acc.id}`,
-						name: accountNameOf(acc),
+						name: withBank(accountNameOf(acc), short),
+						currency: currencyOf(acc.currency ?? b?.currency),
 						balance_cents: toCents(b?.current ?? b?.available),
 						as_of: typeof b?.asOf === 'string' ? b.asOf : null
 					});
@@ -134,14 +159,14 @@ export function banksyncSource(key: string, fetchImpl: Fetch = fetch as unknown 
 			return out;
 		},
 		async transactions(ref: string, from: string) {
-			const [bid, aid] = ref.split(':');
-			if (!idOk(bid) || !idOk(aid)) return [];
+			const [bid, aid] = splitRef(ref);
+			if (!bankIdOk(bid) || !idOk(aid)) return [];
 			const out: SourceTx[] = [];
 			let cursor: string | null = null;
 			for (let page = 0; page < 20; page++) {
 				const q = new URLSearchParams({ from });
 				if (cursor) q.set('cursor', cursor);
-				const r = await get(`/banks/${bid}/accounts/${aid}/transactions?${q}`);
+				const r = await get(`/banks/${bid}/accounts/${enc(aid)}/transactions?${q}`);
 				for (const t of list(r.data)) {
 					const cents = toCents(t.amount);
 					if (typeof t.id !== 'string' || !isDay(t.date) || !cents) continue;

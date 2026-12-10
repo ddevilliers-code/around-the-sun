@@ -57,7 +57,11 @@ export const load = (async ({ locals }) => {
 	const spending = accounts.find((a) => a.job === 'spending') ?? null;
 	const billList = bills as Bill[];
 	const fy = financialYear(today);
-	const income = incomeWithSetAside(txs, fy, brackets.active.rows, settings.medicare, settings.tax_buffer_pct);
+	// Totals, tax and projections are in Australian dollars, so money in other currencies
+	// (Wise and Revolut pockets) is shown but left out of them (no exchange rates: Dave, 10 Dec 2026).
+	const audIds = new Set(accounts.filter((a) => a.currency === 'AUD').map((a) => a.id));
+	const audTxs = txs.filter((t) => audIds.has(t.account_id));
+	const income = incomeWithSetAside(audTxs, fy, brackets.active.rows, settings.medicare, settings.tax_buffer_pct);
 	const env = process.env;
 	const providers = bank.availableProviders(env);
 
@@ -66,7 +70,7 @@ export const load = (async ({ locals }) => {
 		fy,
 		accounts,
 		lines,
-		bills: bills.map((b) => ({ ...b, rise: latestRise(b, txs), quarters: b.variable ? quarterTotals(b, txs).slice(0, 5) : [] })),
+		bills: bills.map((b) => ({ ...b, rise: latestRise(b, audTxs), quarters: b.variable ? quarterTotals(b, audTxs).slice(0, 5) : [] })),
 		txs: txs.slice(0, 1500),
 		rules,
 		settings,
@@ -76,15 +80,15 @@ export const load = (async ({ locals }) => {
 		weekStart: weekFrom(today),
 		due7: billsDue(billList, today, addDays(today, 7)).map((d) => ({ id: d.bill.id, name: d.bill.name, on: d.on, cents: d.bill.amount_cents, account_id: d.bill.account_id })),
 		// Each spotted bill comes with its next due date, worked out from the last payment.
-		suggestions: spotBills(txs, bills, hidden).slice(0, 8).map((x) => ({ ...x, next_due: nextOccurrence(x.last_on, x.frequency, addDays(today, 1)) })),
-		projections: projections(txs, today),
+		suggestions: spotBills(audTxs, bills, hidden).slice(0, 8).map((x) => ({ ...x, next_due: nextOccurrence(x.last_on, x.frequency, addDays(today, 1)) })),
+		projections: projections(audTxs, today),
 		income: income.map((i) => ({ id: i.tx.id, on: i.tx.posted_on, cents: i.tx.amount_cents, description: i.tx.description, type: i.tx.income_type, setAside: i.setAside, runningAfter: i.runningAfter })),
-		untagged: txs.filter((t) => t.amount_cents > 0 && t.kind !== 'transfer' && !t.income_type).slice(0, 50).map((t) => ({ id: t.id, on: t.posted_on, cents: t.amount_cents, description: t.description, account_id: t.account_id })),
+		untagged: audTxs.filter((t) => t.amount_cents > 0 && t.kind !== 'transfer' && !t.income_type).slice(0, 50).map((t) => ({ id: t.id, on: t.posted_on, cents: t.amount_cents, description: t.description, account_id: t.account_id })),
 		business: { name: business?.name ?? '', setAsidePct: business?.set_aside_pct ?? 0, gst: business?.gst_registered ?? false, owed: inv.owedCents(invoices), overdue: invoices.filter((i) => i.status === 'sent' && i.due_date < today).length },
 		bank: {
 			connection,
 			providers,
-			syncDue: Boolean(connection?.approved_at && (!connection.last_sync_at || Date.now() - Date.parse(connection.last_sync_at) > bank.SYNC_EVERY_HOURS * 3_600_000)),
+			syncDue: await bank.syncIsDue(db, connection),
 			pendingConnect: (proposals.data ?? []).find((p) => p.action === 'money.connect') ?? null,
 			pendingDisconnect: (proposals.data ?? []).find((p) => p.action === 'money.disconnect') ?? null
 		},
@@ -196,9 +200,17 @@ export const actions: Actions = {
 		if (!e.locals.user) redirect(303, '/login');
 		const f = await e.request.formData();
 		const id = str(f, 'account_id');
+		const ref = str(f, 'ref');
+		if (id === 'new') {
+			try {
+				return { message: await bank.linkAsNew(e.locals.supabase, ref), undo: null };
+			} catch (err) {
+				return fail(400, { message: err instanceof Error ? err.message : 'Could not add that.', undo: null });
+			}
+		}
 		if (!UUID.test(id)) return fail(400, { message: 'Pick one of your accounts.', undo: null });
 		try {
-			return { message: await bank.linkAccount(e.locals.supabase, id, str(f, 'ref')), undo: null };
+			return { message: await bank.linkAccount(e.locals.supabase, id, ref), undo: null };
 		} catch (err) {
 			return fail(400, { message: err instanceof Error ? err.message : 'Could not link that.', undo: null });
 		}

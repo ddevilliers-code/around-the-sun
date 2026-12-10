@@ -2,7 +2,7 @@
 // no database, no network, so every rule here is tested directly (tests/money-maths.test.ts).
 // Money is always whole cents. Outgoing transactions are negative, incoming positive.
 import { addDays, addMonths, daysBetween, weekStart } from './recurrence.ts';
-import { financialYear } from './invoices.ts';
+import { financialYear, formatMoney } from './invoices.ts';
 
 export { formatMoney, parseMoney, financialYear, fyLabel } from './invoices.ts';
 
@@ -17,6 +17,19 @@ export const ACCOUNT_JOBS: { value: AccountJob; label: string }[] = [
 	{ value: 'savings', label: 'Savings' },
 	{ value: 'other', label: 'Other' }
 ];
+/**
+ * Money in a given currency: Australian dollars as usual ($12.50), anything else with its code
+ * (ZAR 21.34, USD 5.00). Amounts are stored as hundredths of the currency, like cents.
+ */
+export function formatIn(cents: number, currency = 'AUD'): string {
+	if (!currency || currency === 'AUD') return formatMoney(cents);
+	try {
+		return new Intl.NumberFormat('en-AU', { style: 'currency', currency, currencyDisplay: 'code' }).format(cents / 100).replace(/ /g, ' ');
+	} catch {
+		return `${currency} ${(cents / 100).toFixed(2)}`;
+	}
+}
+
 /** What an account is called on screen: its nickname if it has one, else its real name. */
 export const accountLabel = (a: { name: string; nickname?: string | null }) => (a.nickname ?? '').trim() || a.name;
 

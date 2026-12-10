@@ -6,8 +6,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays } from '../../recurrence.ts';
 import { bracketsLookRight, financialYear, fyLabel } from '../../money.ts';
 import { isPaused } from '../safety/shared.ts';
-import { banksyncSource, pretendSource, type BankSource } from './sources.ts';
-import { importRows, linkTransfers } from './money.ts';
+import { banksyncSource, currencyOf, pretendSource, type BankSource } from './sources.ts';
+import { importRows, linkTransfers, syncIsDue } from './money.ts';
 import { todayFor } from '../tasks.ts';
 import { callClaude, type Sender } from '../ai/claude.ts';
 
@@ -19,7 +19,15 @@ export interface Connection {
 	approved_at: string | null;
 	last_sync_at: string | null;
 	last_result: string;
-	found: { ref: string; name: string }[];
+	found: FoundAccount[];
+}
+
+/** One of the bank's accounts from the last read (shown so you can link it). */
+export interface FoundAccount {
+	ref: string;
+	name: string;
+	currency?: string;
+	balance_cents?: number | null;
 }
 
 export async function getBankConnection(db: Db): Promise<Connection | null> {
@@ -66,45 +74,100 @@ export async function disconnect(db: Db): Promise<string> {
 		: 'Disconnected. Transactions already here stay.';
 }
 
-/** Link one of the bank's accounts to one of yours (or unlink it). */
+/** Link one of the bank's accounts to one of yours (or unlink it). Your account takes the bank account's currency. */
 export async function linkAccount(db: Db, accountId: string, ref: string): Promise<string> {
 	const c = await getBankConnection(db);
-	if (ref && !c?.found.some((f) => f.ref === ref)) throw new Error('That bank account isn’t in the last list from the bank.');
+	const f = ref ? c?.found.find((x) => x.ref === ref) : undefined;
+	if (ref && !f) throw new Error('That bank account isn’t in the last list from the bank.');
 	await db.from('money_accounts').update({ source_ref: null }).eq('source_ref', ref || '__none__');
-	const { data, error } = await db.from('money_accounts').update({ source_ref: ref || null }).eq('id', accountId).select('name, nickname');
+	const row: Record<string, unknown> = { source_ref: ref || null };
+	if (f) row.currency = currencyOf(f.currency);
+	const { data, error } = await db.from('money_accounts').update(row).eq('id', accountId).select('name, nickname');
 	if (error || !data?.length) throw new Error('That account wasn’t found.');
 	const label = data[0].nickname || data[0].name;
 	return ref ? `Linked ${label} to the bank.` : `Unlinked ${label}.`;
 }
 
-/** How often the feed is read: once a day. */
-export const SYNC_EVERY_HOURS = 20;
+/**
+ * Add one of the bank's accounts as a new account of yours, already linked (so 18 currency
+ * pockets don't need typing in by hand). It starts as Personal, job "Other": change it after.
+ */
+export async function linkAsNew(db: Db, ref: string): Promise<string> {
+	const c = await getBankConnection(db);
+	const f = c?.found.find((x) => x.ref === ref);
+	if (!f) throw new Error('That bank account isn’t in the last list from the bank.');
+	await db.from('money_accounts').update({ source_ref: null }).eq('source_ref', ref);
+	const { count } = await db.from('money_accounts').select('id', { count: 'exact', head: true });
+	const { error } = await db.from('money_accounts').insert({
+		name: (f.name || 'Bank account').slice(0, 60),
+		currency: currencyOf(f.currency),
+		job: 'other',
+		area: 'personal',
+		position: Math.min(count ?? 0, 32000),
+		source_ref: ref,
+		balance_cents: f.balance_cents ?? null,
+		balance_at: f.balance_cents === null || f.balance_cents === undefined ? null : new Date().toISOString(),
+		balance_from: f.balance_cents === null || f.balance_cents === undefined ? 'typed' : 'bank'
+	});
+	if (error) throw new Error('Could not add that account.');
+	return `Added ${f.name} and linked it to the bank.`;
+}
+
+/** How often the feed is read: once a day (kept in money.ts so Today's glance can use it). */
+export { SYNC_EVERY_HOURS, syncIsDue, readsWaiting } from './money.ts';
 
 /**
  * money.sync (standing): reads the bank's accounts, updates balances of linked accounts and
  * adds new transactions (the duplicate check skips anything already there). Read only:
  * nothing is sent to the bank except requests for data.
  */
-export async function sync(db: Db, source: BankSource, today: string): Promise<string> {
+/**
+ * How long one read may spend fetching transactions before it stops and leaves the rest for
+ * the next read (the page may run 150 seconds; BankSync allows 10 requests a minute).
+ */
+export const READ_BUDGET_MS = 90_000;
+
+export async function sync(db: Db, source: BankSource, today: string, budgetMs = READ_BUDGET_MS, clock: () => number = Date.now): Promise<string> {
+	const start = clock();
 	const found = await source.accounts();
-	const { data: mine } = await db.from('money_accounts').select('id, source_ref');
-	let added = 0;
-	let linked = 0;
-	const from = addDays(today, -90);
-	for (const f of found) {
+	const { data: mine } = await db.from('money_accounts').select('id, source_ref, bank_read_at');
+	const pairs = found.flatMap((f) => {
 		const acc = (mine ?? []).find((m) => m.source_ref === f.ref);
-		if (!acc) continue;
-		linked++;
+		return acc ? [{ f, acc }] : [];
+	});
+	// Balances come with the account list, so every linked account gets its balance on every read.
+	for (const { f, acc } of pairs) {
 		if (f.balance_cents !== null) await db.from('money_accounts').update({ balance_cents: f.balance_cents, balance_at: f.as_of ?? new Date().toISOString(), balance_from: 'bank' }).eq('id', acc.id);
+	}
+	// Transactions: the accounts read longest ago first, until the time runs out.
+	pairs.sort((a, b) => (a.acc.bank_read_at ?? '').localeCompare(b.acc.bank_read_at ?? ''));
+	let added = 0;
+	let read = 0;
+	const from = addDays(today, -90);
+	for (const { f, acc } of pairs) {
+		if (read > 0 && clock() - start > budgetMs) break;
 		const txs = (await source.transactions(f.ref, from)).filter((t) => !t.pending);
 		const r = await importRows(db, acc.id, txs, source.name === 'pretend' ? 'pretend' : 'banksync');
+		await db.from('money_accounts').update({ bank_read_at: new Date(clock()).toISOString() }).eq('id', acc.id);
 		added += r.added;
+		read++;
 	}
 	if (added) await linkTransfers(db, from);
-	const note = linked ? `Read ${linked} linked account${linked === 1 ? '' : 's'}: ${added} new transaction${added === 1 ? '' : 's'}.` : `Found ${found.length} bank account${found.length === 1 ? '' : 's'}: link them to yours in Money → Accounts.`;
-	await db.from('bank_connections').update({ last_sync_at: new Date().toISOString(), last_result: note, found: found.slice(0, 30).map((f) => ({ ref: f.ref, name: f.name })) }).not('user_id', 'is', null);
+	const left = pairs.length - read;
+	const tx = `${added} new transaction${added === 1 ? '' : 's'}`;
+	const note = !pairs.length
+		? `Found ${found.length} bank account${found.length === 1 ? '' : 's'}: link them to yours in Money → Accounts.`
+		: left
+			? `Read ${read} of ${pairs.length} linked accounts: ${tx}. The other ${left} are read next time (open the app again in a few minutes).`
+			: `Read ${read} linked account${read === 1 ? '' : 's'}: ${tx}.`;
+	await db
+		.from('bank_connections')
+		.update({ last_sync_at: new Date(clock()).toISOString(), last_result: note, found: found.slice(0, 60).map((f) => ({ ref: f.ref, name: f.name, currency: f.currency ?? 'AUD', balance_cents: f.balance_cents })) })
+		.not('user_id', 'is', null);
 	return note;
 }
+
+
 
 /**
  * Sync if it's due (quietly). Goes through the gate as the money agent, so the pause switch
@@ -114,7 +177,7 @@ export async function syncIfDue(db: Db, gate: { run: (a: string, p?: Record<stri
 	const c = await getBankConnection(db);
 	if (!c?.approved_at) return null;
 	if (await isPaused(db)) return null;
-	if (!force && c.last_sync_at && Date.now() - Date.parse(c.last_sync_at) < SYNC_EVERY_HOURS * 3_600_000) return null;
+	if (!force && !(await syncIsDue(db, c))) return null;
 	const r = await gate.run('money.sync', { provider: c.provider });
 	if (r.status !== 'done') {
 		await db.from('bank_connections').update({ last_sync_at: new Date().toISOString(), last_result: `Problem: ${(r.reason ?? 'sync failed').slice(0, 280)}` }).not('user_id', 'is', null);

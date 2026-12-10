@@ -13,6 +13,7 @@
 		COMMON_CATEGORIES,
 		FREQUENCIES,
 		accountLabel,
+		formatIn,
 		budgetSummary,
 		formatMoney,
 		fyLabel,
@@ -147,6 +148,7 @@
 	const actualByCategory = $derived.by(() => {
 		const m = new Map<string, number>();
 		for (const t of areaTxs) {
+			if (accountById.get(t.account_id ?? '')?.currency !== 'AUD' && t.account_id) continue;
 			if (t.kind === 'transfer' || t.posted_on < monthStart) continue;
 			for (const p of partsOf(t)) if (p.amount_cents < 0) m.set(p.category || 'To sort', (m.get(p.category || 'To sort') ?? 0) - p.amount_cents);
 		}
@@ -268,8 +270,8 @@
 				{#each areaAccounts as a (a.id)}
 					<li>
 						<span class="grow">{accountLabel(a)}{#if a.nickname} <span class="small real">{a.name}</span>{/if}{#if a.job === 'tax'} <span class="badge">can’t touch</span>{/if}</span>
-						<span class="amt">{a.balance_cents === null ? '—' : money(a.balance_cents)}</span>
-						<span class="small">{a.balance_at ? `${a.balance_from === 'bank' ? 'bank' : 'typed'}, ${day(a.balance_at.slice(0, 10))}` : ''}</span>
+						<span class="amt">{a.balance_cents === null ? '—' : formatIn(a.balance_cents, a.currency)}</span>
+						<span class="small">{a.currency !== 'AUD' ? 'not in the totals · ' : ''}{a.balance_at ? `${a.balance_from === 'bank' ? 'bank' : 'typed'}, ${day(a.balance_at.slice(0, 10))}` : ''}</span>
 					</li>
 				{/each}
 			</ul>
@@ -357,7 +359,7 @@
 					<div class="line">
 						<span class="when">{day(t.posted_on)}</span>
 						<span class="what">{#if t.flagged}<span class="flag" title="This text contained instructions. They were ignored: it’s just a description.">⚠</span>{/if}{t.description || '(no description)'}<span class="small"> · {accName(t.account_id)}</span></span>
-						<span class="amt" class:in={t.amount_cents > 0}>{money(t.amount_cents)}</span>
+						<span class="amt" class:in={t.amount_cents > 0}>{formatIn(t.amount_cents, accountById.get(t.account_id ?? '')?.currency)}</span>
 					</div>
 					{#if t.kind === 'transfer'}
 						<div class="row acts small">Transfer between your accounts (not spending).
@@ -628,12 +630,13 @@
 				{#each data.accounts as a (a.id)}
 					<li>
 						<details>
-							<summary><span class="grow">{accountLabel(a)} <span class="small">{#if a.nickname}{a.name} · {/if}{ACCOUNT_JOBS.find((j) => j.value === a.job)?.label}</span></span><span class="amt">{a.balance_cents === null ? '—' : money(a.balance_cents)}</span></summary>
+							<summary><span class="grow">{accountLabel(a)} <span class="small">{#if a.nickname}{a.name} · {/if}{ACCOUNT_JOBS.find((j) => j.value === a.job)?.label}</span></span><span class="amt">{a.balance_cents === null ? '—' : formatIn(a.balance_cents, a.currency)}</span></summary>
 							<form method="POST" action="?/saveAccount" use:enhance={keep} class="grid">
 								<input type="hidden" name="id" value={a.id} />
 								<label><span class="label">Account name (as the bank calls it)</span><input name="name" value={a.name} maxlength="60" required /></label>
 								<label><span class="label">Nickname (optional)</span><input name="nickname" value={a.nickname} maxlength="40" placeholder="e.g. Tax Withholding" /></label>
 								<label><span class="label">Bank</span><input name="bank" value={a.bank} maxlength="40" /></label>
+								<label><span class="label">Currency (AUD counts in the totals)</span><input name="currency" value={a.currency} maxlength="3" autocapitalize="characters" /></label>
 								<label><span class="label">Job</span><select name="job" value={a.job}>{#each ACCOUNT_JOBS as j (j.value)}<option value={j.value}>{j.label}</option>{/each}</select></label>
 								<label><span class="label">Personal or business</span><select name="area" value={a.area}><option value="personal">Personal</option><option value="business">Business</option></select></label>
 								<label><span class="label">Minimum buffer (never count this as free)</span><input name="buffer" inputmode="decimal" value={(a.buffer_cents / 100).toFixed(2)} /></label>
@@ -740,12 +743,13 @@
 						{#each c.found as f (f.ref)}
 							{@const mine = data.accounts.find((a) => a.source_ref === f.ref)}
 							<li class="wrap">
-								<span class="grow">{f.name}</span>
+								<span class="grow">{f.name}{#if f.balance_cents !== null && f.balance_cents !== undefined} <span class="small real">{formatIn(f.balance_cents, f.currency)}</span>{:else if f.currency && f.currency !== 'AUD'} <span class="small real">{f.currency}</span>{/if}</span>
 								<form method="POST" action="?/link" use:enhance={keep} class="row">
 									<input type="hidden" name="ref" value={f.ref} />
 									<select name="account_id" onchange={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Link {f.name}">
 										<option value="" disabled selected={!mine}>Link to…</option>
 										{#each data.accounts as a (a.id)}<option value={a.id} selected={a.id === mine?.id}>{accountLabel(a)}</option>{/each}
+										{#if !mine}<option value="new">+ Add as a new account</option>{/if}
 									</select>
 								</form>
 							</li>

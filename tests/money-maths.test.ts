@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	PRESET_BRACKETS,
 	accountLabel,
+	formatIn,
 	billsDue,
 	bracketsLookRight,
 	budgetSummary,
@@ -42,6 +43,16 @@ const tx = (id: string, account_id: string, posted_on: string, amount_cents: num
 	category: '',
 	kind: 'normal',
 	...extra
+});
+
+describe('currencies', () => {
+	it('Australian dollars as usual; other currencies with their code', () => {
+		expect(formatIn(1250)).toBe('$12.50');
+		expect(formatIn(1250, 'AUD')).toBe('$12.50');
+		expect(formatIn(213450, 'ZAR')).toBe('ZAR 2,134.50');
+		expect(formatIn(-500, 'USD')).toBe('-USD 5.00');
+		expect(formatIn(100, 'Z!1')).toBe('Z!1 1.00'); // never breaks the page on an odd code
+	});
 });
 
 describe('account nicknames', () => {

@@ -287,7 +287,7 @@ describe('The bank feed (pretend bank: made-up data)', () => {
 			return { ok: true, status: 200, json: async () => ({ data: [{ id: 't1', amount: -84.2, description: 'Made-up shop', date: '2026-12-08', pending: false }], meta: { hasMore: false } }) };
 		};
 		const src = banksyncSource('bsk_made_up_test_key', fake, async () => {}, 0);
-		expect(await src.accounts()).toEqual([{ ref: 'b1:a1', name: 'Made-up Everyday', balance_cents: 1234, as_of: '2026-12-09T00:00:00Z' }]);
+		expect(await src.accounts()).toEqual([{ ref: 'b1:a1', name: 'Made-up Everyday', currency: 'AUD', balance_cents: 1234, as_of: '2026-12-09T00:00:00Z' }]);
 		expect(await src.transactions('b1:a1', '2026-09-01')).toEqual([{ bank_id: 't1', posted_on: '2026-12-08', amount_cents: -8420, description: 'Made-up shop', pending: false }]);
 		expect(calls.every((c) => c.headers['X-API-Key'] === 'bsk_made_up_test_key' && c.url.startsWith('https://api.banksync.io/v1/'))).toBe(true);
 		// The shape BankSync really sends (10 Dec 2026): accountName, balance with the account, ids up to 86 characters.
@@ -299,12 +299,73 @@ describe('The bank feed (pretend bank: made-up data)', () => {
 			throw new Error(`unexpected call ${url}`);
 		};
 		expect(await banksyncSource('bsk_x', real, async () => {}, 0).accounts()).toEqual([
-			{ ref: 'fiskil_1:0000AAAA-1111-2222-3333-444455556666', name: 'Made-up Bills', balance_cents: 1250, as_of: '2026-12-10T02:01:54Z' },
-			{ ref: `fiskil_2:${longId}`, name: 'Made-up Saver', balance_cents: 0, as_of: null },
-			{ ref: 'fiskil_2:n1', name: 'Savings account …5678', balance_cents: 100, as_of: null }
+			{ ref: 'fiskil_1:0000AAAA-1111-2222-3333-444455556666', name: 'Made-up Bills', currency: 'AUD', balance_cents: 1250, as_of: '2026-12-10T02:01:54Z' },
+			{ ref: `fiskil_2:${longId}`, name: 'Made-up Saver', currency: 'AUD', balance_cents: 0, as_of: null },
+			{ ref: 'fiskil_2:n1', name: 'Savings account …5678', currency: 'AUD', balance_cents: 100, as_of: null }
 		]);
 		const refused = banksyncSource('bsk_x', async () => ({ ok: false, status: 401, json: async () => ({}) }), async () => {}, 0);
 		await expect(refused.accounts()).rejects.toThrow(/refused the key/);
+	});
+	it('Wise and Revolut pockets: their currency, the bank in the name, colon ids; foreign money is shown but left out of the totals', async () => {
+		// The shapes BankSync sends for Wise (one account per currency) and Revolut ("POCKET:…" ids). Made-up values.
+		const urls: string[] = [];
+		const src = banksyncSource('bsk_x', async (url: string) => {
+			urls.push(url);
+			if (url.endsWith('/banks')) return { ok: true, status: 200, json: async () => ({ data: [{ id: 'saltedge_1', name: 'Wize (made up)' }, { id: 'fiskil_9', name: 'Revolute' }] }) };
+			if (url.endsWith('/banks/saltedge_1/accounts')) return { ok: true, status: 200, json: async () => ({ data: [{ id: '111', accountName: 'ZAR', currency: 'ZAR', balance: 21.5 }] }) };
+			if (url.endsWith('/banks/fiskil_9/accounts')) return { ok: true, status: 200, json: async () => ({ data: [{ id: 'POCKET:abc-123', accountName: 'THB Transaction account', currency: 'AUD', balance: 3 }] }) };
+			if (url.includes('/accounts/111/transactions')) return { ok: true, status: 200, json: async () => ({ data: [{ id: 'z1', amount: 1000, description: 'Made-up rand income', date: today, pending: false }], meta: { hasMore: false } }) };
+			if (url.includes('/transactions')) return { ok: true, status: 200, json: async () => ({ data: [], meta: { hasMore: false } }) };
+			throw new Error(`unexpected call ${url}`);
+		}, async () => {}, 0);
+		expect(await src.accounts()).toEqual([
+			{ ref: 'saltedge_1:111', name: 'Wize ZAR', currency: 'ZAR', balance_cents: 2150, as_of: null },
+			{ ref: 'fiskil_9:POCKET:abc-123', name: 'Revolute THB Transaction account', currency: 'AUD', balance_cents: 300, as_of: null }
+		]);
+		await src.transactions('fiskil_9:POCKET:abc-123', '2026-09-01');
+		expect(urls.at(-1)).toContain('/banks/fiskil_9/accounts/POCKET%3Aabc-123/transactions');
+
+		// Found on a read; "Add as a new account" makes it yours, linked, in its own currency.
+		await bank.sync(alice, src, today);
+		expect((await bank.getBankConnection(alice))?.found).toContainEqual({ ref: 'saltedge_1:111', name: 'Wize ZAR', currency: 'ZAR', balance_cents: 2150 });
+		expect(failed(await actions.link(ev(bob, 'bob', form({ account_id: 'new', ref: 'saltedge_1:111' }))))).toBe(true); // Bob has no such bank account
+		expect(msg(await actions.link(ev(alice, 'alice', form({ account_id: 'new', ref: 'saltedge_1:111' }))))).toMatch(/Added Wize ZAR and linked it/);
+		const wize = (await alice.from('money_accounts').select('id, currency, source_ref, balance_cents, area, job').eq('name', 'Wize ZAR').single()).data!;
+		expect(wize).toMatchObject({ currency: 'ZAR', source_ref: 'saltedge_1:111', balance_cents: 2150, area: 'personal', job: 'other' });
+		expect((await adminClient().from('money_accounts').select('id').eq('user_id', ids.bob).eq('name', 'Wize ZAR')).data).toEqual([]);
+
+		// Reading it brings in the rand income: listed, but not in tax, projections or "untagged income".
+		await bank.sync(alice, src, today);
+		const d = await loadAs(alice, 'alice');
+		const rand = d.txs.find((t) => t.description === 'Made-up rand income')!;
+		expect(rand.amount_cents).toBe(100000);
+		expect(d.untagged.some((u) => u.id === rand.id)).toBe(false);
+		expect(d.accounts.find((a) => a.id === wize.id)?.currency).toBe('ZAR');
+		// Linking an existing account to a bank account takes its currency too.
+		const other = await accountId(alice, 'ING Savings');
+		await actions.link(ev(alice, 'alice', form({ account_id: other, ref: 'saltedge_1:111' })));
+		expect((await alice.from('money_accounts').select('currency').eq('id', other).single()).data!.currency).toBe('ZAR');
+		// Tidy up so later tests see Alice's usual accounts.
+		await adminClient().from('money_accounts').update({ currency: 'AUD', source_ref: null }).eq('id', other);
+		await adminClient().from('money_accounts').delete().eq('id', wize.id);
+		await actions.link(ev(alice, 'alice', form({ account_id: other, ref: '' })));
+	});
+	it('a read that runs out of time reads the oldest accounts first and carries on next time', async () => {
+		await bank.sync(alice, pretendSource(today), today);
+		await actions.link(ev(alice, 'alice', form({ account_id: await accountId(alice, 'Westpac Personal'), ref: 'pb:everyday' })));
+		await actions.link(ev(alice, 'alice', form({ account_id: await accountId(alice, 'ING Savings'), ref: 'pb:savings' })));
+		await adminClient().from('money_accounts').update({ bank_read_at: null }).eq('user_id', ids.alice);
+		const now = Date.now();
+		// No time at all: one account is read (never none), the other waits.
+		expect(await bank.sync(alice, pretendSource(today), today, 0)).toMatch(/Read 1 of 2 linked accounts: .*The other 1 are read next time/);
+		expect(await bank.readsWaiting(alice)).toBe(1);
+		const c = await bank.getBankConnection(alice);
+		expect(await bank.syncIsDue(alice, c, now)).toBe(false); // just ran
+		expect(await bank.syncIsDue(alice, c, now + 4 * 60_000)).toBe(true); // a few minutes later it carries on
+		expect(await bank.sync(alice, pretendSource(today), today, 0)).toMatch(/Read 1 of 2 linked accounts/);
+		expect(await bank.readsWaiting(alice)).toBe(0);
+		expect(await bank.syncIsDue(alice, await bank.getBankConnection(alice), now + 4 * 60_000)).toBe(false); // all read: next one tomorrow
+		expect(await bank.sync(alice, pretendSource(today), today)).toMatch(/^Read 2 linked accounts/);
 	});
 	it('disconnecting needs two OKs; transactions already in stay', async () => {
 		const n = (await alice.from('transactions').select('id')).data!.length;

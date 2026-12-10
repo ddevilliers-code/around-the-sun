@@ -41,6 +41,8 @@ export interface AccountRow {
 	id: string;
 	name: string;
 	nickname: string;
+	/** Three-letter code. Money in anything but AUD is shown in its own currency and left out of the totals. */
+	currency: string;
 	bank: string;
 	job: string;
 	area: 'personal' | 'business';
@@ -90,7 +92,7 @@ export interface MoneySettings {
 }
 export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_cents: 0, tax_buffer_pct: 10, medicare: true };
 
-const ACCOUNT_COLS = 'id, name, nickname, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position';
+const ACCOUNT_COLS = 'id, name, nickname, currency, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position';
 const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position';
 const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id';
 const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, source, pending';
@@ -130,6 +132,28 @@ export async function loadRules(db: Db): Promise<(Rule & { id: string })[]> {
 	return (data ?? []) as (Rule & { id: string })[];
 }
 
+/** How often the feed is read: once a day. */
+export const SYNC_EVERY_HOURS = 20;
+/** A read that left accounts unread may run again after this long (opening the app continues it). */
+export const CONTINUE_AFTER_MS = 3 * 60_000;
+
+/** Linked accounts whose transactions haven't been read in the last day (a read ran out of time). */
+export async function readsWaiting(db: Db, now = Date.now()): Promise<number> {
+	const since = new Date(now - SYNC_EVERY_HOURS * 3_600_000).toISOString();
+	const { count } = await db.from('money_accounts').select('id', { count: 'exact', head: true }).not('source_ref', 'is', null).or(`bank_read_at.is.null,bank_read_at.lt.${since}`);
+	return count ?? 0;
+}
+
+/** Due: a day since the last read, or a read left accounts unread and a few minutes have passed. */
+export async function syncIsDue(db: Db, c: { approved_at: string | null; last_sync_at: string | null; last_result?: string } | null, now = Date.now()): Promise<boolean> {
+	if (!c?.approved_at) return false;
+	if (!c.last_sync_at) return true;
+	const age = now - Date.parse(c.last_sync_at);
+	if (age > SYNC_EVERY_HOURS * 3_600_000) return true;
+	if (age < CONTINUE_AFTER_MS || c.last_result?.startsWith('Problem')) return false;
+	return (await readsWaiting(db, now)) > 0;
+}
+
 /**
  * A quick look for Today and the evening review: safe to spend (only once a spending
  * balance exists) and the bills due tomorrow. Reads only; quietly empty if anything fails.
@@ -147,8 +171,9 @@ export async function moneyGlance(
 		db.from('bank_connections').select('approved_at, last_sync_at, last_result').maybeSingle()
 	]);
 	const c = conn.data as { approved_at: string | null; last_sync_at: string | null; last_result: string } | null;
-	// The daily read is also started from Today, so a feed that's quietly stopped gets noticed.
-	const syncDue = Boolean(c?.approved_at && (!c.last_sync_at || now - Date.parse(c.last_sync_at) > 20 * 3_600_000));
+	// The daily read is also started from Today, so a feed that's quietly stopped gets noticed
+	// (and a read that ran out of time carries on).
+	const syncDue = await syncIsDue(db, c, now);
 	const payday = nextPayday(pay.data?.pay_cycle ?? 'fortnightly', pay.data?.pay_anchor ?? null, today);
 	const safe = safeToSpend(accounts.find((a) => a.job === 'spending') ?? null, bills as Bill[], payday, today, settings.set_aside_cents);
 	const tomorrow = addDays(today, 1);
@@ -210,7 +235,9 @@ export async function saveAccount(db: Db, f: FormData): Promise<Result> {
 	const buffer = optMoney(f.get('buffer'));
 	if (buffer === 'bad' || (buffer !== null && buffer < 0)) return no('The minimum buffer doesn’t look like an amount.');
 	const nickname = formText(f, 'nickname', 40);
-	const row: Record<string, unknown> = { name, nickname, bank: formText(f, 'bank', 40), job, area, buffer_cents: buffer ?? 0 };
+	const currency = formText(f, 'currency', 3).toUpperCase() || 'AUD';
+	if (!/^[A-Z]{3}$/.test(currency)) return no('The currency should be a three-letter code, like AUD or USD.');
+	const row: Record<string, unknown> = { name, nickname, currency, bank: formText(f, 'bank', 40), job, area, buffer_cents: buffer ?? 0 };
 	if (f.has('balance')) {
 		const bal = optMoney(f.get('balance'));
 		if (bal === 'bad') return no('The balance doesn’t look like an amount.');
