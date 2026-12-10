@@ -19,6 +19,7 @@ import { DAY_END_CHOICES, dayEndLabel, DEFAULT_DAY_END, DEFAULT_TIME_ZONE, isTim
 import { deleteIdea, loadIdeas } from '#lib/server/app-ideas.ts';
 import { formAction, formId } from '#lib/server/form-action.ts';
 import { pinOff, serverPepper, setPin } from '#lib/server/login.ts';
+import { alertActions, loadAlerts } from '#lib/server/alerts/actions.ts';
 
 const WORK_MODES = ['employee', 'self_employed', 'hybrid'] as const;
 const PAY_CYCLES = ['weekly', 'fortnightly', 'monthly'] as const;
@@ -28,7 +29,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
 	const [profile, safety, ai, usage, info, backup, categories, gconf, gconn, gprops, ideas] = await Promise.all([
-		db.from('profiles').select('theme, look_parts, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at, time_zone, water_goal, morning_habits_at, midday_habits_at, night_habits_at, pin_set_at').maybeSingle(),
+		db.from('profiles').select('theme, look_parts, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at, time_zone, water_goal, morning_habits_at, midday_habits_at, night_habits_at, pin_set_at, alert_settings').maybeSingle(),
 		db.from('safety_settings').select('ai_paused').maybeSingle(),
 		budget(db),
 		db.from('ai_usage').select('feature, input_tokens, output_tokens, cost_usd').gte('at', monthStartIso()),
@@ -92,6 +93,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		habitTimes: habitTimesOf(profile.data),
 		// Batch L-3: login PIN (only offered when the server has its PIN secret).
 		pin: { on: !!(await serverPepper()), setAt: (profile.data?.pin_set_at as string | null) ?? null },
+		// Batch O-4: your alert choices and the devices they go to.
+		alerts: await loadAlerts(db, profile.data?.alert_settings, info.usualWake),
 		usualWake: info.usualWake,
 		usualSleep: info.usualSleep,
 		// If the switch can't be read, show it as paused (agents treat it that way too).
@@ -127,6 +130,8 @@ export const actions: Actions = {
 	// Batch L-3: set, change or turn off the login PIN (your own press, logged in).
 	setPin: formAction(async (db, f) => setPin(db, await serverPepper(), f.get('pin'), f.get('again'))),
 	pinOff: formAction((db) => pinOff(db)),
+	// Batch O-4: alerts you choose (your choices, your devices, a test alert).
+	...alertActions,
 
 	// ---- Google Calendar (batch C part 2) ----
 	googleList: async ({ locals }) => {

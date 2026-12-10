@@ -1,6 +1,6 @@
 # Around the Sun — Claude Code instructions
 
-**Version:** 0.4 · 10 Dec 2026 · Owner: Dave
+**Version:** 0.5 · 11 Dec 2026 · Owner: Dave
 **Status:** Live and in daily use. The Gate passed on 3 Dec 2026 (all 7 tests in §9 signed off). Progress and what's next: HANDOFF.md.
 
 Around the Sun is a calm, all-in-one life planner (tasks, calendar, shifts, habits, goals, workouts, food, money, email) for ADHD, creative and entrepreneurial people. Full product spec: `SPEC.md` in this folder (the master copy). If this file and the spec disagree, stop and ask Dave.
@@ -72,7 +72,7 @@ The owner is a beginner. When explaining anything, explain step by step in plain
 - Keep an activity log of every agent action and attempted action (what, when, which agent, result), viewable by the user.
 - Automatic encrypted backups stored separately from the main database. Test a restore before real data goes in; a backup plan is not proof a backup exists.
 - Never report that something happened (a sync, a send, a backup) unless it actually did.
-- The app is silent: sync failures show as a quiet status indicator plus a one-line health check in the weekly review. No push alerts except calendar reminders and things due.
+- The app is silent: sync failures show as a quiet status indicator plus a one-line health check in the weekly review. The app sends only the alerts the user has switched on in Settings → Alerts. Everything is off until switched on. The kinds are fixed: morning check-in (one a day), things due today (one a day), calendar reminders. A new kind needs the user's OK. The pause-all switch stops alerts too. Sync failures stay a quiet status light.
 - Nutrition values, recommended intakes, prices and time estimates show their source and date. Label AI guesses as estimates. Never invent figures.
 - The app may suggest turning repeated tasks into habits or recurring tasks, but never creates one without the user's OK.
 
@@ -96,3 +96,4 @@ Maintenance: monthly, check costs, connected accounts and tokens, backups and de
 - **v0.2 — 26 Nov 2026:** Creating calendar events now needs confirmation (stricter rule, matches the spec). The spec pointer now points to local `SPEC.md` as the master copy. Approved by Dave.
 - **v0.3 — 4 Dec 2026:** Releases (batch K-0): Claude may push `dev/…` branches, and runs the real database update and pushes live only after Dave's "ship it" in chat, one release at a time; emergency rollback in Vercel allowed (Dave told straight after); the "ship it" catch. Status line brought up to date. Reason: Dave wants to improve the app from his phone. Approved by Dave with the K-0 plan.
 - **v0.4 — 10 Dec 2026:** The console build (SPEC v0.16): the look is built from parts, a console layout and the Capture → Plan → Do → Review loop, built in stages (batches O-1 to O-3). No guardrail text changes in this version. The "no push alerts" rule in section 8 stays as written until the alerts batch (O-4) ships with its own version, date and reason. Approved by Dave with the console build plan.
+- **v0.5 — 11 Dec 2026:** Alerts you choose (batch O-4, SPEC v0.17). Section 8's "no push alerts except calendar reminders and things due" is replaced: the app sends only the alerts switched on in Settings → Alerts, everything off until switched on, the kinds fixed (morning check-in, things due today, calendar reminders), and the pause-all switch stops alerts too. Reason: Dave asked for one morning check-in notification and alert settings he can adjust (10 Dec 2026). Enforced in the database and tested (`tests/o4.test.ts`, GUARDRAILS.md). Approved by Dave with the O-4 plan.

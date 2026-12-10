@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.16 · 10 Dec 2026
+# Life Planner – Spec v0.17 · 11 Dec 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -9,7 +9,7 @@ A calm, all-in-one life planner for ADHD, creative and entrepreneurial people. B
 ## Core principles
 
 - The day is the unit of focus. Days stack; progress is built bottom-up, not top-down.
-- The app is silent, never pushy. The only alerts are reminders for calendar items and things that are due.
+- The app is silent, never pushy. The only alerts are the ones you switch on yourself in Settings → Alerts (a morning check-in, things due today, calendar reminders); everything is off until you switch it on.
 - It keeps track of life; it is not a life-fixing coach.
 - A day's win = the frog (one primary task) + daily habits done.
 - Don't overfill days; leave room for yourself.
@@ -296,7 +296,7 @@ Adapted from Dave's earlier CEO-agent rules file, with the business and venture 
 - Activity log of every agent action and attempted action (what, when, which agent, result), viewable by the user.
 - Automatic encrypted backups stored separately from the main database. A restore is tested before real data goes in; a backup plan is not proof a backup exists.
 - The app never says something happened (a sync, a send, a backup) unless it actually did.
-- Fits the silent-app rule: sync failures show as a quiet status dot, plus a one-line health check in the weekly review. No push alerts except calendar reminders and things that are due.
+- Fits the silent-app rule: sync failures show as a quiet status dot, plus a one-line health check in the weekly review. The app sends only the alerts you switched on in Settings → Alerts (everything off until switched on; the pause-all switch stops them too).
 
 ### Facts and estimates
 
@@ -464,5 +464,11 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
   - **Alerts you switch on** (morning check-in, things due, calendar reminders; everything off until switched on) change the "no push alerts" rule; that change is made, with its own version and date, only when batch O-4 ships.
   - **Invoice PDF share:** the PDF is made on the device and shared through the phone's own share sheet; the app still never sends anything (batch N-4).
   - "Calm" stays as a behaviour rule (a silent app), not a visual style.
+- **v0.17 — 11 Dec 2026:** Alerts you choose (batch O-4, Dave's plan approved 11 Dec 2026):
+  - **Settings → Alerts**, everything off to start: this device (switch on, list, remove), morning check-in (time, days; one a day, skipped once the check-in is done), things due today (time; one a day, only when something is due), quiet hours, and "Send me a test alert". Calendar reminders are a named kind that arrives when reminders are built.
+  - An alert is a short fixed line with no task names or personal details. Tapping it opens Today.
+  - Timing is within about 5 minutes, on your own time zone; an alert is due for one hour from its time and is not sent late.
+  - The pause-all switch stops alerts, including test alerts. Every alert sent, failed or held back is in the activity log.
+  - On an iPhone, alerts need the app on the Home Screen.
 
   Reason: Dave wants "a strong modern console … a life CRM … robust and rigid", workflow first, with a look made of parts that all fit each other; approved by Dave, 10 Dec 2026.

@@ -142,7 +142,7 @@ describe('safety', () => {
 		// the tasks table only lets the app change named fields: the new ones are named
 		expect(live).toMatch(/grant update \(sprint_week, sprint_state\) on public\.tasks to authenticated;/);
 		expect(live).toMatch(/select 38;/);
-		expect(DB_VERSION).toBe(38);
+		expect(DB_VERSION).toBeGreaterThanOrEqual(38);
 	});
 });
 
@@ -173,7 +173,7 @@ describe('week board and check-in (Test Alice, real test database)', () => {
 	});
 
 	it('the database is on update 38', async () => {
-		expect((await alice.rpc('app_db_version')).data).toBe(38);
+		expect((await alice.rpc('app_db_version')).data).toBe(DB_VERSION);
 	});
 	it('Backlog → This week → Today → not today → Backlog', async () => {
 		const id = await add('O-3 board test');

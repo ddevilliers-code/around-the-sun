@@ -85,7 +85,11 @@ export const BACKUP_LEFT_OUT: Readonly<Record<string, string>> = Object.freeze({
 	// Batch K-0 (Dave, 4 Dec 2026).
 	developers: 'Who sees the Dev tab: set by hand in Supabase, never restored from a file.',
 	// Batch L-3 (Dave, 7 Dec 2026).
-	pin_locks: 'Counts wrong PIN tries by email fingerprint: a restore must never undo a lock.'
+	pin_locks: 'Counts wrong PIN tries by email fingerprint: a restore must never undo a lock.',
+	// Batch O-4 (Dave, 11 Dec 2026). Your alert choices are on your profile, so they ARE backed up.
+	push_devices: 'The devices alerts go to: a restored address is useless; switch alerts on again on each device.',
+	alert_sends: "The alerts job's own list of what went out each day: restoring it would rewrite history.",
+	alert_config: "The app's own address for the schedule: set by hand in Supabase, never restored from a file."
 });
 
 export interface Backup {

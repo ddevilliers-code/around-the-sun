@@ -73,6 +73,25 @@ Only Dave can change these rules.
 - The ship-it catch lets a `dev/…` push through only as a command on its own (`git push -u origin dev/<name>`), not chained after a commit.
 - For Dave to try one at the PC: `node scripts/test-login.ts --url https://<test-version>.vercel.app | Set-Clipboard` puts a one-time Test Alice login on his clipboard. On his phone: screenshots in the report.
 
+## Alerts: the two secret keys (batch O-4; Dave does this, Claude never sees them)
+
+Alerts need two secret values. Claude doesn't type, read or store them. Until both are in place alerts simply stay off; nothing breaks.
+
+1. **Make them.** In a terminal in the project folder run `node scripts/make-alert-keys.ts`. It shows two long values on your screen only: `ALERTS_SECRET` and `VAPID_PRIVATE_KEY`. Keep the window open. Don't paste them into a chat.
+2. **Vercel** (vercel.com → the around-the-sun project → Settings → Environment Variables), once for each value:
+   - Key: the name exactly as shown (`ALERTS_SECRET`, then `VAPID_PRIVATE_KEY`). Value: paste.
+   - Environment: tick **Production** only (untick Preview and Development), so test versions can never send.
+   - Switch on "Sensitive" if it's offered, then Save.
+3. **Supabase, the REAL project** (Around-The-Sun, not the -test one) → Integrations → Vault → Secrets → **Add new secret**:
+   - Name: `alerts_secret` (lower case, exactly). Secret value: paste the `ALERTS_SECRET` value (the same one as in Vercel). Save.
+4. Close the terminal window. Tell Claude "keys are in".
+
+New Vercel values only take effect on the next release, so add them before "ship it".
+
+- **To replace a key:** run the script again and repeat the steps (in Supabase, edit the existing secret). Replacing `VAPID_PRIVATE_KEY` means switching alerts on again on each device.
+- **To stop every alert at once:** Settings → pause-all in the app, or in Supabase's SQL editor on the real project: `select cron.unschedule('alerts-every-5-min');`
+- The schedule itself (`supabase/schedules/alerts_schedule.sql`) is created by Claude on the real project at ship time, as part of that release's "ship it".
+
 ## What Dave needs to have done (once)
 
 - Signed in to Vercel and Supabase, and logged in to the live app, in my browser pane. Claude never types passwords; if a sign-in has expired, Claude asks Dave to sign in again.

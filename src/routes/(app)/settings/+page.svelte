@@ -3,6 +3,7 @@
 	import Fold from '#lib/components/Fold.svelte';
 	import WheelSelect from '#lib/components/WheelSelect.svelte';
 	import LookBuilder from '#lib/components/LookBuilder.svelte';
+	import AlertSettings from '#lib/components/AlertSettings.svelte';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 	import { keepForm, saveForm } from '#lib/forms.ts';
@@ -91,6 +92,11 @@
 			<div><button>Save</button></div>
 		</form>
 		<p class="small">“Today”, the nightly review and reminders follow this clock. Daylight saving is handled for you. Travelling? Change it while you’re away.</p>
+	</Fold>
+
+	<!-- Batch O-4: alerts you choose. Everything is off until you switch it on. -->
+	<Fold key="settings-alerts" open={false} title="Alerts">
+		<AlertSettings settings={data.alerts.settings} devices={data.alerts.devices} publicKey={data.alerts.publicKey} paused={data.paused} />
 	</Fold>
 
 	<!-- Batch M-0: up to 3 sections beside the section button. -->

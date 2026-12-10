@@ -38,3 +38,42 @@ sw.addEventListener('fetch', (event) => {
 	if (url.origin !== sw.location.origin || !ASSETS.includes(url.pathname)) return;
 	event.respondWith(caches.match(event.request).then((cached) => cached ?? fetch(event.request)));
 });
+
+// Batch O-4: alerts you switched on in Settings → Alerts. The alert carries a short fixed
+// line (no task names, nothing personal). Tapping it opens the app on its own page: an
+// address anywhere else is never opened.
+sw.addEventListener('push', (event) => {
+	let data: { title?: unknown; body?: unknown; url?: unknown; tag?: unknown } = {};
+	try {
+		data = event.data?.json() ?? {};
+	} catch {
+		data = {};
+	}
+	const text = (v: unknown, fallback: string, max: number) => (typeof v === 'string' && v ? v.slice(0, max) : fallback);
+	event.waitUntil(
+		sw.registration.showNotification(text(data.title, 'Around the Sun', 60), {
+			body: text(data.body, '', 140),
+			icon: asset('/icon-192.png'),
+			badge: asset('/icon-192.png'),
+			tag: text(data.tag, 'alert', 20),
+			data: { url: text(data.url, '/today', 200) }
+		})
+	);
+});
+
+sw.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const target = new URL(String(event.notification.data?.url ?? '/today'), sw.location.origin);
+	if (target.origin !== sw.location.origin) return;
+	event.waitUntil(
+		sw.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (list) => {
+			for (const client of list) {
+				if ('focus' in client) {
+					await client.navigate(target.href).catch(() => null);
+					return client.focus();
+				}
+			}
+			return sw.clients.openWindow(target.href);
+		})
+	);
+});

@@ -353,3 +353,9 @@ Noticed, not changed:
 - **Removed:** an unused `SECTIONS` import in Settings; `PHONE_BAR` is now worked out from the stages instead of typed twice.
 - **Left alone:** the Plan screen's code (689 lines) is unchanged apart from its title and one link; it is now "Tasks". Splitting it is a job for when it next changes.
 - **Noticed, not changed:** GitHub runs a full 30-minute check on every push, including handoff-note-only commits, and a newer push cancels an older queued one. Batching handoff notes with code would save waiting.
+
+## Pass 21: 11 Dec 2026 (after batch O-4: alerts you choose)
+- **Shared, not copied:** the kinds, wording, time check and the "alert services only" check live once in `src/lib/alerts.ts` (Settings, the job, the Settings actions and the tests all use it); the job takes its database and its sender as inputs, the same shape as the backup job, so the tests run it with fakes; `alertsRefusal` reuses `liveOrLocal`.
+- **Kept small:** no types package for `web-push` (a 20-line description of the three things used, `web-push.d.ts`); the public alert key is worked out from the private one, so there is one secret fewer to set and nothing to keep in step.
+- **Left alone:** the alerts address reads its settings from `process.env` like the backup address does, not through `src/env.ts`; moving both together is a tidy-up for another day.
+- **Noticed, not changed:** the build now prints one harmless warning ("supports-color" not found, an optional extra of a part `web-push` brings in); `npm audit` still lists the same older items for the monthly maintenance pass.
