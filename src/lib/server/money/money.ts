@@ -362,11 +362,18 @@ export async function addLineAction(db: Db, params: Record<string, unknown>): Pr
 	return { note: `Added the budget line “${r.row.item}”.`, id: data.id };
 }
 
-/** Undo for the word dump: takes back one line it added (your own rows only). */
-export async function undoLineAction(db: Db, params: Record<string, unknown>): Promise<string> {
+/** How long the word dump's Undo works: after that, remove a line in Budget yourself. */
+export const UNDO_LINE_HOURS = 24;
+
+/**
+ * Undo for the word dump: takes back one line it added (your own rows only, and only one made
+ * in the last day, so Undo can't reach your older budget lines).
+ */
+export async function undoLineAction(db: Db, params: Record<string, unknown>, now = Date.now()): Promise<string> {
 	const id = String(params.id ?? '');
 	if (!UUID.test(id)) throw new Error('That line wasn’t found.');
-	const { data, error } = await db.from('budget_lines').delete().eq('id', id).select('item');
+	const since = new Date(now - UNDO_LINE_HOURS * 3_600_000).toISOString();
+	const { data, error } = await db.from('budget_lines').delete().eq('id', id).gte('created_at', since).select('item');
 	if (error || !data?.length) throw new Error('That line wasn’t found.');
 	return `Took back the budget line “${data[0].item}”.`;
 }

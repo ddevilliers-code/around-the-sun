@@ -3,6 +3,7 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import RecipeForm from '#lib/components/RecipeForm.svelte';
+	import Fold from '#lib/components/Fold.svelte';
 	import { aisleLabel, dislikedIn } from '#lib/food.ts';
 	import { shortDate } from '#lib/days.ts';
 	import type { PageProps } from './$types';
@@ -44,28 +45,32 @@
 		</form>
 
 		{#if r.ingredients.length}
-			<h2>Ingredients</h2>
-			<ul class="ings">
-				{#each r.ingredients as g (g.id)}
-					<li><span>{g.name}</span><span class="small">{g.amount}{g.amount ? ' · ' : ''}{aisleLabel(g.aisle)}</span></li>
-				{/each}
-			</ul>
+			<Fold key="recipe-ingredients" title="Ingredients" note={`// ${r.ingredients.length}`}>
+				<ul class="ings">
+					{#each r.ingredients as g (g.id)}
+						<li><span>{g.name}</span><span class="small">{g.amount}{g.amount ? ' · ' : ''}{aisleLabel(g.aisle)}</span></li>
+					{/each}
+				</ul>
+			</Fold>
 		{/if}
 		{#if steps.length}
-			<h2>Method</h2>
-			<ol class="steps">{#each steps as s, i (i)}<li>{s.replace(/^\d+[.)]\s*/, '')}</li>{/each}</ol>
+			<Fold key="recipe-method" title="Method" note={`// ${steps.length} steps`}>
+				<ol class="steps">{#each steps as s, i (i)}<li>{s.replace(/^\d+[.)]\s*/, '')}</li>{/each}</ol>
+			</Fold>
 		{/if}
 		{#if guides.length}
-			<h2>Safe cooking temperatures</h2>
-			<CookingGuides {guides} />
-			<p class="small">Check the thickest part with a food thermometer, away from any bone.</p>
+			<Fold key="recipe-safe-temps" title="Safe cooking temperatures">
+				<CookingGuides {guides} />
+				<p class="small">Check the thickest part with a food thermometer, away from any bone.</p>
+			</Fold>
 		{/if}
 		{#if hasNutrition}
-			<h2>Nutrition per serving <span class="small">(for reference{r.nutrition_estimate ? ', an estimate' : ''})</span></h2>
+			<Fold key="recipe-nutrition" title="Nutrition per serving" note={`// for reference${r.nutrition_estimate ? ', an estimate' : ''}`}>
 			<p>
 				{[r.serving_g ? `${r.serving_g} g` : '', r.kcal !== null ? `${r.kcal} kcal` : '', r.protein_g !== null ? `protein ${r.protein_g} g` : '', r.carbs_g !== null ? `carbs ${r.carbs_g} g` : '', r.fat_g !== null ? `fat ${r.fat_g} g` : ''].filter(Boolean).join(' · ')}
 			</p>
 			<p class="small">Source: {r.nutrition_source}{r.nutrition_date ? ` · ${shortDate(r.nutrition_date)}` : ''}</p>
+			</Fold>
 		{/if}
 
 		<details class="edit">
@@ -86,7 +91,6 @@
 	.small a { color: inherit; }
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
 	.back a { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
-	h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 1.2rem 0 0.4rem; }
 	.small { font-size: 0.85rem; color: var(--muted); }
 	.warn { color: var(--danger); }
 	button { font: inherit; border-radius: var(--radius); padding: 0.5rem 0.9rem; min-height: 2.5rem; cursor: pointer; }

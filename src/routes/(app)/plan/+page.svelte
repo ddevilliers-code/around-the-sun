@@ -579,7 +579,6 @@
 	}
 	section { min-width: 0; }
 	.day { border-right: 1px solid var(--line); padding-right: 0.75rem; }
-	h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
 	ul { padding: 0; margin: 0; }
 	li { list-style: none; }
 	/* Batch L-1: "Still want this?", Waiting on someone, Someday. */

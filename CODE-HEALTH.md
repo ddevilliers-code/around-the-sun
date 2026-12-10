@@ -293,3 +293,14 @@ The back end was about 4,600 lines, organised by feature, plus about 1,600 lines
 - **Medicare levy for low incomes:** the set-aside adds the 2% levy on every dollar. Below the ATO's low-income threshold the real levy is less or none, so the estimate is on the safe side (sets aside a little too much). Easy to add later if you want it exact.
 - **Projections on the Business view** count all accounts (it says so under the table), not just the business ones.
 - The bank read runs when you open Money (if 20+ hours since the last one), not on the nightly schedule: a scheduled read would need the master database key, which the app deliberately doesn't hold. Same approach as the Google Calendar sync.
+
+## Pass 13: 10 Dec 2026 (after batch N-0: money tweaks, folds, cooking guide, food list)
+Done automatically (behaviour unchanged):
+- Removed 5 unused heading/card styles that the folds made dead (Food, Money, Plan pages). The Money cards' style now reaches into the Fold component (`main :global(.fold.card)`), so the boxes keep their card look.
+- The old "Safe cooking temperatures" search on the Food page is replaced by the Cooking guide, which keeps the same temperatures in its own fold; its leftover search state and styles are gone.
+- `cooking.ts` header updated: times now live in `cooking-times.ts`, always labelled estimates with a source.
+Safety tightening (part of the approved plan):
+- The word dump's Undo (`money.undo_budget_line`) only reaches lines made in the last 24 hours, so it can't remove older budget lines. Tested.
+Noticed, not changed:
+- `dev/n0-wip` (local only) holds the paused session's work, now all in `dev/n0-money-food-folds-2`. Safe to delete once N-0 is live (needs Dave's OK).
+- The food list data (~1,600 foods) is bundled into the server code, about 0.33 MB. Fine for now; if it grows, move it to the database.

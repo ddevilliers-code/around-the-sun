@@ -934,8 +934,6 @@
 
 <style>
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem 3rem; }
-	h2 { font-size: 1rem; margin: 0 0 0.5rem; }
-	h3 { font-size: 0.9rem; margin: 0.8rem 0 0.3rem; }
 	.small { font-size: 0.85rem; color: var(--muted); }
 	.real { margin-left: 0.4em; }
 	.label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.2rem; }
@@ -958,7 +956,8 @@
 	.tabs button { border: none; background: none; color: var(--muted); border-bottom: 2px solid transparent; border-radius: 0; white-space: nowrap; }
 	.tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
 	.count { margin-left: 0.35rem; font-size: 0.75rem; background: var(--accent); color: var(--on-accent); border-radius: 0.6rem; padding: 0 0.4rem; }
-	.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.9rem 1rem; margin-bottom: 0.9rem; }
+	/* The cards are Fold sections (batch N-0): the style reaches into the component. */
+	main :global(.fold.card) { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.9rem 1rem; margin-bottom: 0.9rem; }
 	.big { font-size: 2.2rem; font-weight: 700; margin: 0.2rem 0; font-variant-numeric: tabular-nums; }
 	.neg { color: var(--danger); }
 	.sum { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 1rem; margin: 0.4rem 0; }

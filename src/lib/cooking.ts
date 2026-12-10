@@ -1,8 +1,9 @@
 // Safe cooking temperatures (batch M-0, ADD-LATER 75). Every figure is copied from an
 // Australian food-safety body, with the page and the date we read it. No AI guesses and no
 // figures from memory: if a food isn't here, the app says so rather than guessing.
-// Cooking TIMES for carbs and vegetables are not here: no Australian food-safety body
-// publishes them (they depend on the packet and the cut), so we don't invent them.
+// Cooking TIMES are not here: no Australian food-safety body publishes them. From batch N-0
+// they live in cooking-times.ts, each labelled an estimate with its (US government or appliance
+// maker's) source and date; these safe temperatures are shown beside them.
 // Tested in tests/m0-food.test.ts.
 
 export type Source = { name: string; url: string; pageDate: string; readOn: string };

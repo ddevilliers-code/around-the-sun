@@ -11,14 +11,12 @@
 	import { shortDate } from '#lib/days.ts';
 	import type { PageProps } from './$types';
 	import { keepForm } from '#lib/forms.ts';
-	import CookingGuides from '#lib/components/CookingGuides.svelte';
-	import { searchGuides } from '#lib/cooking.ts';
+	import CookingGuide from '#lib/components/CookingGuide.svelte';
+	import FoodList from '#lib/components/FoodList.svelte';
 	import { richIn } from '#lib/nutrients.ts';
 
 	let { data, form }: PageProps = $props();
 	// Batch M-0: the safe cooking temperatures library, searchable.
-	let cookQuery = $state('');
-	const cookFound = $derived(searchGuides(cookQuery));
 
 
 	// ---- meals ----
@@ -214,23 +212,17 @@
 			<RecipeForm action="?/createRecipe" submit="Save recipe" />
 		</details>
 	</Fold>
-	<Fold key="food-cooking-temps" title="Safe cooking temperatures" open={false} note="// sourced">
-		<label class="cook-search">Search <input type="search" bind:value={cookQuery} placeholder="chicken, steak, rice…" /></label>
-		{#if cookFound.length}
-			<CookingGuides guides={cookFound} />
-		{:else}
-			<p class="small">Nothing for “{cookQuery}” in the library. No figure is shown rather than a guess: check the packet or an Australian food-safety site.</p>
-		{/if}
-		<p class="small">Temperatures are for the centre of the thickest part, measured with a food thermometer. Cooking times aren’t listed: they depend on the cut and the packet.</p>
+	<Fold key="food-cooking-guide" title="Cooking guide" open={false} note="// estimates, sourced">
+		<CookingGuide />
+	</Fold>
+	<Fold key="food-list" title="Food list" open={false} note={`// ${data.foodList.total} foods, calories per 100 g`}>
+		<FoodList list={data.foodList} />
 	</Fold>
 </main>
 
 <style>
 	.vit { margin-left: 0.4rem; font-family: var(--font-mono); font-size: 0.7rem; color: var(--accent-text); border: 1px solid var(--line); padding: 0 0.3rem; }
-	.cook-search { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
-	.cook-search input { flex: 1; }
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
-	h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0.9rem 0 0.25rem; }
 	.small { font-size: 0.85rem; color: var(--muted); }
 	.warn { color: var(--danger); font-size: 0.85rem; }
 	input:not([type='range']), select, textarea { box-sizing: border-box; font: inherit; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); }
