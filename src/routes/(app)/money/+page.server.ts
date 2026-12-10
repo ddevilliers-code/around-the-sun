@@ -173,7 +173,7 @@ export const actions: Actions = {
 	editRule: agentAction('money.edit_rule', (f) => ({ id: str(f, 'id'), category: str(f, 'category'), income_type: str(f, 'income_type') || null })),
 	undoRule: agentAction('money.undo_rule', (f) => ({ id: str(f, 'id') })),
 	tidyUp: agentAction('money.tidy_up', () => ({})),
-	moveCategory: agentAction('money.move_category', (f) => ({ from: str(f, 'from'), to: str(f, 'category') })),
+	moveCategory: agentAction('money.merge_category', (f) => ({ from: str(f, 'from'), to: str(f, 'category') })),
 	importRows: agentAction('money.import', (f) => ({ account_id: str(f, 'account_id'), rows: json(f, 'rows') ?? [], source: str(f, 'source') === 'typed' ? 'typed' : 'csv' })),
 	addTx: async (e) => {
 		if (!e.locals.user) redirect(303, '/login');

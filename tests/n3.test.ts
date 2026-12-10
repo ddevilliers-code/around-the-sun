@@ -47,7 +47,7 @@ afterAll(tidy);
 
 describe('Move one category into another', () => {
 	it('is a registered money action: your own records only, in the app', () => {
-		expect(ACTIONS['money.move_category']).toMatchObject({ agent: 'money', risk: 'in_app' });
+		expect(ACTIONS['money.merge_category']).toMatchObject({ agent: 'money', risk: 'in_app' });
 	});
 	it('refuses a missing or identical pair', async () => {
 		expect(failed(await actions.moveCategory(ev(alice, 'alice', form({ from: '', category: 'ZZQ New' }))))).toBe(true);

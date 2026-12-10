@@ -266,7 +266,7 @@ export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze
 	'money.edit_rule': { agent: 'money', risk: 'in_app', describe: 'Change a category rule; what it sorted moves with it (records only; undoable)', run: (p, { supabase }) => money.editRule(supabase, p) },
 	'money.undo_rule': { agent: 'money', risk: 'in_app', describe: 'Take back a category rule and put what it sorted back in To sort (records only)', run: (p, { supabase }) => money.undoRule(supabase, p) },
 	'money.tidy_up': { agent: 'money', risk: 'in_app', describe: 'Run your category rules over everything not sorted by hand (records only)', run: (_p, { supabase }) => money.tidyUp(supabase) },
-	'money.move_category': { agent: 'money', risk: 'in_app', describe: 'Move everything filed under one category into another, after you confirm (records only)', run: (p, { supabase }) => money.moveCategory(supabase, p) },
+	'money.merge_category': { agent: 'money', risk: 'in_app', describe: 'Move everything filed under one category into another, after you confirm (records only)', run: (p, { supabase }) => money.moveCategory(supabase, p) },
 	'money.import': { agent: 'money', risk: 'in_app', describe: 'Add transactions from a statement file or typed in, skipping any already there (records only)', run: (p, { supabase }) => money.importAction(supabase, p) },
 	'money.add_bill': { agent: 'money', risk: 'in_app', describe: 'Add a bill you said yes to (records only: it pays nothing; undoable)', run: (p, { supabase }) => money.addBillAction(supabase, p) },
 	// Batch N-0 (Dave, 10 Dec 2026): the budget word dump. You tell the AI about income and costs,
