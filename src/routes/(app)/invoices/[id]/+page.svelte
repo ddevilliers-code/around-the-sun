@@ -6,6 +6,7 @@
 	import Fold from '#lib/components/Fold.svelte';
 	import {
 		DEFAULT_EMAIL_TEMPLATE,
+		EMPTY_PROFILE,
 		MAIL_WAYS,
 		STATUS_LABEL,
 		UNITS,
@@ -135,6 +136,89 @@
 		lastWay = way;
 		remember('ats-mail-way', way);
 		opened = true;
+	}
+
+	// ---- the PDF file (batch N-4, ADD-LATER 86) ----
+	// Made on this device from the SAVED invoice. The app never sends it: on a phone your
+	// own share sheet opens (pick Gmail and the PDF is attached); on a PC it's saved to
+	// Downloads and your email draft opens beside it.
+	let pdfBusy = $state(false);
+	let pdfNote = $state('');
+	async function makePdf(): Promise<File | null> {
+		if (!inv) return null;
+		const { invoicePdf, pdfFileName } = await import('#lib/invoice-pdf.ts');
+		const current = data.profile ?? EMPTY_PROFILE;
+		const biz = { ...current, ...(inv.snapshot?.business ?? {}) };
+		const bytes = await invoicePdf({
+			invoice: inv,
+			lines: data.lines,
+			business: biz,
+			client: { name: '', ...(inv.snapshot?.client ?? client ?? {}) },
+			logo: current.logo,
+			accent: current.accent
+		});
+		return new File([bytes as BlobPart], pdfFileName(inv.number, biz.name ?? ''), { type: 'application/pdf' });
+	}
+	function saveFile(file: File) {
+		const url = URL.createObjectURL(file);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = file.name;
+		document.body.append(a);
+		a.click();
+		a.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 10_000);
+	}
+	/** Can this device hand a PDF to another app (phones and tablets can; most PCs can't)? */
+	function canShareFiles(): boolean {
+		try {
+			return !!navigator.canShare?.({ files: [new File([''], 'invoice.pdf', { type: 'application/pdf' })] });
+		} catch {
+			return false;
+		}
+	}
+	async function downloadPdf() {
+		if (pdfBusy || dirty) return;
+		pdfBusy = true;
+		pdfNote = '';
+		try {
+			const file = await makePdf();
+			if (!file) return;
+			saveFile(file);
+			pdfNote = `Saved “${file.name}” to your downloads.`;
+		} catch {
+			pdfNote = 'Couldn’t make the PDF here. “Save as PDF / print” still works.';
+		} finally {
+			pdfBusy = false;
+		}
+	}
+	async function sharePdf() {
+		if (pdfBusy || dirty) return;
+		pdfBusy = true;
+		pdfNote = '';
+		const share = canShareFiles();
+		// On a PC the draft has to open straight from the click (browsers block it after a wait).
+		if (!share) {
+			window.open(mailLink(lastWay, to, subject, body), '_blank', 'noopener,noreferrer');
+			opened = true;
+		}
+		try {
+			const file = await makePdf();
+			if (!file) return;
+			if (share) {
+				await navigator.share({ files: [file], title: subject, text: body });
+				opened = true;
+				pdfNote = 'Shared. Check the address in your email, then press Send there.';
+			} else {
+				saveFile(file);
+				pdfNote = `Saved “${file.name}” to your downloads and opened your email draft. Drag the PDF into the draft, then press Send there.`;
+			}
+		} catch (e) {
+			// Closing the share sheet without picking anything isn't a problem.
+			pdfNote = e instanceof DOMException && e.name === 'AbortError' ? '' : 'Couldn’t make the PDF here. “Save as PDF / print” still works.';
+		} finally {
+			pdfBusy = false;
+		}
 	}
 
 	let copied = $state('');
@@ -317,6 +401,7 @@
 			{#if dirty}<p class="warn">Save your changes first.</p>{/if}
 			<div class="actions wrap">
 				<a class="button quiet" class:disabled={dirty} href="/invoices/{inv.id}/print">Save as PDF / print</a>
+				<button type="button" class="quiet" disabled={dirty || pdfBusy} onclick={downloadPdf}>Download PDF</button>
 				{#if inv.status === 'draft'}
 					<form method="POST" action="?/status" use:enhance={addForm} class="inline">
 						<button class="quiet" name="status" value="sent" disabled={dirty} onclick={confirmIt('Mark as sent? After that it can no longer be changed.')}>Mark as sent</button>
@@ -345,15 +430,20 @@
 
 		{#if inv.status !== 'cancelled'}
 			<Fold key="invoice-email" title="Email it" class="do" keep>
-				<p class="small">Opens a ready-written email in your own Gmail, Outlook or mail app. Attach the PDF there and press Send. The app never sends anything by itself.</p>
+				<p class="small">“Share invoice” makes the PDF on this device. On a phone, pick Gmail (or any app) and the PDF is attached. On a PC, the PDF is saved to your downloads and your draft opens: drag it in. You press Send; the app never sends anything by itself.</p>
 				<label><span class="label">To</span><input type="email" bind:value={to} /></label>
 				<label><span class="label">Subject</span><input bind:value={subject} /></label>
 				<label><span class="label">Message</span><textarea rows="7" bind:value={body}></textarea></label>
 				{#if dirty}<p class="warn">Save your changes first.</p>{/if}
 				<div class="actions wrap">
-					{#each ways as w, n (w.value)}
+					<button type="button" class="primary" disabled={dirty || pdfBusy} onclick={sharePdf}>{pdfBusy ? 'Making the PDF…' : 'Share invoice (PDF)'}</button>
+				</div>
+				{#if pdfNote}<p class="small" role="status">{pdfNote}</p>{/if}
+				<p class="small">Or open the email without the PDF:</p>
+				<div class="actions wrap">
+					{#each ways as w (w.value)}
 						<a
-							class="button {n === 0 ? 'primary' : 'quiet'}"
+							class="button quiet"
 							class:disabled={dirty}
 							href={mailLink(w.value, to, subject, body)}
 							target={w.value === 'app' ? undefined : '_blank'}

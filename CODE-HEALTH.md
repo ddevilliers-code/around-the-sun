@@ -327,3 +327,9 @@ Noticed, not changed:
 - **Removed:** one unused style in Settings (`.google h3`) after the sub-parts became folds.
 - **Checked, nothing to do:** ADD-LATER 30 (backup schedule) and 54 (time zone) were already built; marked done.
 - **Left alone:** the category merge reuses `CategoryBox` and the gate; no new helper needed.
+
+## Pass 17: 10 Dec 2026 (after batch N-4: invoice PDF share)
+- **New add-on:** `pdf-lib` 1.17.1 (MIT, approved by Dave). Loaded only when a PDF button is pressed, so it adds nothing to the app's normal load.
+- **Shared, not copied:** the PDF maker reuses the invoice helpers (`invoiceTotals`, `formatMoney`, `clientDisplay`, `payidLine`…) so the PDF and the printed page can't disagree on figures.
+- **Left alone:** the printable page stays (it's the fallback if a device can't make the PDF).
+- **Noticed, not changed:** `npm audit` reports 2 issues (1 high, in `tar`, and 1 low, in `minimatch`), both inside Vercel's build tooling, not in the app that runs. Not from `pdf-lib`. For the monthly maintenance check (`npm audit fix`).
