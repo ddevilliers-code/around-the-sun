@@ -91,8 +91,12 @@ export interface MoneySettings {
 	set_aside_cents: number;
 	tax_buffer_pct: number;
 	medicare: boolean;
+	/** Super you put aside each month, to pay in one go before 30 June (batch N-0). */
+	super_monthly_cents: number;
 }
-export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_cents: 0, tax_buffer_pct: 10, medicare: true };
+export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_cents: 0, tax_buffer_pct: 10, medicare: true, super_monthly_cents: 0 };
+/** Highest monthly super amount the app accepts ($10,000; matches the database check). */
+export const SUPER_MONTHLY_MAX_CENTS = 1_000_000;
 
 const ACCOUNT_COLS = 'id, name, nickname, currency, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position, parent_id';
 const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position';
@@ -126,7 +130,7 @@ export async function loadBills(db: Db, track?: Tracker): Promise<BillRow[]> {
 	return (track ? track.rows(r, 'bills') : (r.data ?? [])) as BillRow[];
 }
 export async function loadSettings(db: Db): Promise<MoneySettings> {
-	const { data } = await db.from('money_settings').select('allowance_cents, set_aside_cents, tax_buffer_pct, medicare').maybeSingle();
+	const { data } = await db.from('money_settings').select('allowance_cents, set_aside_cents, tax_buffer_pct, medicare, super_monthly_cents').maybeSingle();
 	return { ...DEFAULT_SETTINGS, ...(data ?? {}) };
 }
 export async function loadRules(db: Db): Promise<(Rule & { id: string })[]> {
@@ -305,36 +309,66 @@ export async function deleteAccount(db: Db, f: FormData): Promise<Result> {
 
 // ---- budget lines ---------------------------------------------------------------------------
 
-export async function saveLine(db: Db, f: FormData): Promise<Result> {
-	const id = formId(f);
+/** Checks a budget line from a form; shared by the form and the word dump (batch N-0). */
+function lineRow(f: FormData) {
 	const item = formText(f, 'item', 80);
 	const area = String(f.get('area') ?? '');
 	const flow = String(f.get('flow') ?? '');
 	const frequency = String(f.get('frequency') ?? '');
 	const amount = parseMoney(f.get('amount'));
 	const account = String(f.get('account_id') ?? '');
-	if (!item) return no('What is it? (e.g. Rent)');
-	if (!isArea(area) || !isFlow(flow) || !isFrequency(frequency)) return no('Pick personal or business, income or expense, and how often.');
-	if (!amount) return no('The amount doesn’t look right.');
-	if (account && !UUID.test(account)) return no('Pick one of your accounts.');
-	const row = {
-		item,
-		area,
-		flow,
-		frequency,
-		amount_cents: amount,
-		category: formText(f, 'category', 40),
-		essential: f.get('essential') === 'on',
-		account_id: account || null,
-		notes: formText(f, 'notes', 200)
+	if (!item) return { problem: 'What is it? (e.g. Rent)' };
+	if (!isArea(area) || !isFlow(flow) || !isFrequency(frequency)) return { problem: 'Pick personal or business, income or expense, and how often.' };
+	if (!amount) return { problem: 'The amount doesn’t look right.' };
+	if (account && !UUID.test(account)) return { problem: 'Pick one of your accounts.' };
+	return {
+		row: {
+			item,
+			area,
+			flow,
+			frequency,
+			amount_cents: amount,
+			category: formText(f, 'category', 40),
+			essential: f.get('essential') === 'on',
+			account_id: account || null,
+			notes: formText(f, 'notes', 200)
+		}
 	};
+}
+
+export async function saveLine(db: Db, f: FormData): Promise<Result> {
+	const id = formId(f);
+	const r = lineRow(f);
+	if ('problem' in r) return no(r.problem!);
+	const row = r.row;
 	if (id) {
 		if (!UUID.test(id)) return no('That line wasn’t found.');
 		const { data, error } = await db.from('budget_lines').update(row).eq('id', id).select('id');
-		return error || !data?.length ? no('Could not save that line.') : ok(`Saved ${item}.`);
+		return error || !data?.length ? no('Could not save that line.') : ok(`Saved ${row.item}.`);
 	}
 	const { error } = await db.from('budget_lines').insert(row);
-	return error ? no('Could not add that line.') : ok(`Added ${item}.`);
+	return error ? no('Could not add that line.') : ok(`Added ${row.item}.`);
+}
+
+/** The money agent adds a budget line you OK'd from the word dump (records only; undoable). */
+export async function addLineAction(db: Db, params: Record<string, unknown>): Promise<{ note: string; id: string }> {
+	const f = new FormData();
+	for (const k of ['item', 'area', 'flow', 'frequency', 'amount', 'category', 'notes']) if (params[k] !== undefined && params[k] !== null) f.set(k, String(params[k]));
+	if (params.essential === true) f.set('essential', 'on');
+	const r = lineRow(f);
+	if ('problem' in r) throw new Error(r.problem);
+	const { data, error } = await db.from('budget_lines').insert(r.row).select('id').single();
+	if (error || !data) throw new Error('Could not add that line.');
+	return { note: `Added the budget line “${r.row.item}”.`, id: data.id };
+}
+
+/** Undo for the word dump: takes back one line it added (your own rows only). */
+export async function undoLineAction(db: Db, params: Record<string, unknown>): Promise<string> {
+	const id = String(params.id ?? '');
+	if (!UUID.test(id)) throw new Error('That line wasn’t found.');
+	const { data, error } = await db.from('budget_lines').delete().eq('id', id).select('item');
+	if (error || !data?.length) throw new Error('That line wasn’t found.');
+	return `Took back the budget line “${data[0].item}”.`;
 }
 
 export async function deleteLine(db: Db, f: FormData): Promise<Result> {
@@ -590,10 +624,12 @@ export async function deleteTransaction(db: Db, f: FormData): Promise<Result> {
 export async function saveSettings(db: Db, f: FormData): Promise<Result> {
 	const allowance = optMoney(f.get('allowance'));
 	const setAside = optMoney(f.get('set_aside'));
+	const superMonthly = optMoney(f.get('super_monthly'));
 	const buffer = Number(f.get('tax_buffer_pct'));
 	if (allowance === 'bad' || setAside === 'bad' || (allowance ?? 0) < 0 || (setAside ?? 0) < 0) return no('Those amounts don’t look right.');
+	if (superMonthly === 'bad' || (superMonthly ?? 0) < 0 || (superMonthly ?? 0) > SUPER_MONTHLY_MAX_CENTS) return no('Super each month must be between $0 and $10,000.');
 	if (![5, 10, 20].includes(buffer)) return no('Pick a safety buffer of 5, 10 or 20%.');
-	const { error } = await db.from('money_settings').upsert({ allowance_cents: allowance ?? 0, set_aside_cents: setAside ?? 0, tax_buffer_pct: buffer, medicare: f.get('medicare') === 'on' }, { onConflict: 'user_id' });
+	const { error } = await db.from('money_settings').upsert({ allowance_cents: allowance ?? 0, set_aside_cents: setAside ?? 0, tax_buffer_pct: buffer, medicare: f.get('medicare') === 'on', super_monthly_cents: superMonthly ?? 0 }, { onConflict: 'user_id' });
 	return error ? no('Could not save those settings.') : ok('Saved.');
 }
 

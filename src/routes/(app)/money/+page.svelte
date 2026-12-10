@@ -5,9 +5,11 @@
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import Fold from '#lib/components/Fold.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import { remember, remembered } from '#lib/device.ts';
 	import { shortDate } from '#lib/days.ts';
+	import { addDays as addDaysIso } from '#lib/recurrence.ts';
 	import {
 		ACCOUNT_JOBS,
 		COMMON_CATEGORIES,
@@ -110,7 +112,20 @@
 	const weekSpent = $derived(
 		data.txs.filter((t) => t.account_id === spendingAcc?.id && t.posted_on >= data.weekStart && t.amount_cents < 0 && t.kind !== 'transfer').reduce((a, t) => a - t.amount_cents, 0)
 	);
-	const areaBillsDue = $derived(data.due7.filter((d) => inArea(d.account_id)));
+	// Bills due: 7, 30 or 90 days ahead (batch N-0), remembered on this device.
+	const DUE_RANGES = [7, 30, 90] as const;
+	let dueDays = $state<7 | 30 | 90>(7);
+	onMount(() => {
+		const saved = Number(remembered('ats-money-due-days'));
+		if (saved === 30 || saved === 90) dueDays = saved;
+	});
+	const pickDue = (n: 7 | 30 | 90) => {
+		dueDays = n;
+		remember('ats-money-due-days', String(n));
+	};
+	const dueUntil = $derived(addDaysIso(data.today, dueDays));
+	const areaBillsDue = $derived(data.due.filter((d) => inArea(d.account_id) && d.on <= dueUntil));
+	const dueTotal = $derived(areaBillsDue.reduce((a, d) => a + d.cents, 0));
 	const areaAccounts = $derived(data.accounts.filter((a) => isMain(a) && a.area === area));
 	const areaSuggestions = $derived(data.suggestions.filter((s) => inArea(s.account_id)));
 	const fySetAside = $derived(data.income.reduce((a, i) => a + i.setAside, 0));
@@ -193,6 +208,43 @@
 	});
 	const vsRows = $derived([...new Set([...budgetByCategory.keys(), ...actualByCategory.keys()])].sort().map((c) => ({ category: c, budget: budgetByCategory.get(c) ?? 0, actual: actualByCategory.get(c) ?? 0 })));
 
+	// ---- budget word dump (batch N-0): the AI suggests lines, you OK each one ----
+	type Suggestion = { key: string; area: string; flow: string; category: string; item: string; amount: string; frequency: string; essential: boolean; id: string | null };
+	let dumpText = $state('');
+	let suggestions = $state<Suggestion[]>([]);
+	let dumpFlagged = $state(false);
+	let lastAdded = $state<string[]>([]);
+	type Done = { result: { type: string; data?: Record<string, unknown> }; update: (o?: { reset?: boolean }) => Promise<void> };
+	const afterDump = () => async ({ result, update }: Done) => {
+		await update({ reset: false });
+		const d = result.type === 'success' ? (result.data?.dump as { lines: { area: string; flow: string; category: string; item: string; amount_cents: number | null; frequency: string; essential: boolean }[]; containedInstructions: boolean } | null) : null;
+		if (!d) return;
+		suggestions = d.lines.map((l, i) => ({ ...l, key: `${Date.now()}-${i}`, amount: l.amount_cents === null ? '' : (l.amount_cents / 100).toFixed(2), id: null }));
+		dumpFlagged = d.containedInstructions;
+		lastAdded = [];
+		dumpText = '';
+	};
+	const afterApply = () => async ({ result, update }: Done) => {
+		await update({ reset: false });
+		const added = result.type === 'success' ? (result.data?.added as { key: string; id: string }[] | null) : null;
+		if (!added) return;
+		for (const a of added) {
+			const sg = suggestions.find((x) => x.key === a.key);
+			if (sg) sg.id = a.id;
+		}
+		lastAdded = added.map((a) => a.id);
+	};
+	const afterUndo = () => async ({ result, update }: Done) => {
+		await update({ reset: false });
+		const undone = result.type === 'success' ? (result.data?.undone as string[] | null) : null;
+		if (!undone) return;
+		for (const sg of suggestions) if (sg.id && undone.includes(sg.id)) sg.id = null;
+		lastAdded = [];
+	};
+	const ready = (sg: Suggestion) => !sg.id && !!sg.item.trim() && (parseMoney(sg.amount) ?? 0) > 0;
+	const asJson = (list: Suggestion[]) => JSON.stringify(list.map((sg) => ({ key: sg.key, item: sg.item, area: sg.area, flow: sg.flow, frequency: sg.frequency, amount: sg.amount, category: sg.category, essential: sg.essential })));
+	const waiting = $derived(suggestions.filter(ready));
+
 	// ---- bills ----
 	const areaBills = $derived(data.bills.filter((b) => inArea(b.account_id)));
 	const proposalProvider = (p: { params: unknown }) => ((p.params as { provider?: string } | null)?.provider === 'banksync' ? 'BankSync' : 'the pretend bank (test only)');
@@ -222,8 +274,7 @@
 
 	{#snippet spotted()}
 		{#if areaSuggestions.length}
-			<section class="card">
-				<h2>Looks like regular bills</h2>
+			<Fold key="money-spotted" title={'Looks like regular bills'} class="card">
 				<ul class="plain-list">
 					{#each areaSuggestions as s (s.key)}
 						<li class="wrap">
@@ -241,15 +292,14 @@
 						</li>
 					{/each}
 				</ul>
-			</section>
+			</Fold>
 		{/if}
 	{/snippet}
 
 	<!-- ================= OVERVIEW ================= -->
 	{#if tab === 'overview'}
 		{#if area === 'personal'}
-			<section class="card safe">
-				<h2>Safe to spend till payday</h2>
+			<Fold key="money-overview-safe" title={'Safe to spend till payday'} class="card safe">
 				{#if data.safe.cents === null}
 					<p class="small">{data.safe.why}</p>
 				{:else}
@@ -268,36 +318,36 @@
 						{data.safe.typed ? `Based on the balance you entered${data.safe.balanceAt ? ` on ${day(data.safe.balanceAt.slice(0, 10))}` : ''}.` : `Balance from the bank${data.safe.balanceAt ? `, ${day(data.safe.balanceAt.slice(0, 10))}` : ''}.`}
 					</p>
 				{/if}
-			</section>
-			<section class="card">
-				<h2>This week</h2>
+			</Fold>
+			<Fold key="money-overview-week" title={'This week'} class="card">
 				<p>
 					Spent <strong>{money(weekSpent)}</strong>{#if data.settings.allowance_cents} of your {money(data.settings.allowance_cents)} allowance{/if}.
 					{#if data.settings.allowance_cents}<span class="small">{weekSpent > data.settings.allowance_cents ? `${money(weekSpent - data.settings.allowance_cents)} over.` : `${money(data.settings.allowance_cents - weekSpent)} left.`}</span>{/if}
 				</p>
 				{#if !data.settings.allowance_cents}<p class="small">Set your weekly allowance in Accounts.</p>{/if}
-			</section>
+			</Fold>
 		{:else}
-			<section class="card">
-				<h2>{data.business.name || 'Business'}</h2>
+			<Fold key="money-overview-business" title={data.business.name || 'Business'} class="card">
 				<dl class="sum">
 					<dt>Owed to you (invoices sent, not paid)</dt><dd>{money(data.business.owed)}</dd>
 					<dt>Overdue invoices</dt><dd>{data.business.overdue}</dd>
 					<dt>Tax to set aside this year (estimate)</dt><dd>{money(fySetAside)}</dd>
 				</dl>
 				<p><a href="/invoices">Open Invoices →</a></p>
-			</section>
+			</Fold>
 		{/if}
 
-		<section class="card">
-			<h2>Bills due in the next 7 days</h2>
+		<Fold key="money-overview-due" title={`Bills due in the next ${dueDays} days`} class="card">
+			<div class="switch small-switch" role="group" aria-label="How far ahead">
+				{#each DUE_RANGES as n (n)}<button type="button" class:on={dueDays === n} onclick={() => pickDue(n)}>{n} days</button>{/each}
+			</div>
 			{#if areaBillsDue.length}
+				<p class="small">{areaBillsDue.length} payment{areaBillsDue.length === 1 ? '' : 's'}, {money(dueTotal)} in all.</p>
 				<ul class="plain-list">{#each areaBillsDue as b (b.id + b.on)}<li><span>{day(b.on)}</span><span class="grow">{b.name}</span><span class="amt">{money(b.cents)}</span></li>{/each}</ul>
 			{:else}<p class="small">None.</p>{/if}
-		</section>
+		</Fold>
 
-		<section class="card">
-			<h2>Balances</h2>
+		<Fold key="money-overview-balances" title={'Balances'} class="card">
 			<ul class="plain-list">
 				{#each areaAccounts as a (a.id)}
 					<li class:wrap={pocketsOf(a.id).length > 0}>
@@ -322,14 +372,13 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
+		</Fold>
 
 		{#if toSort.length}
 			<p><button type="button" class="quiet" onclick={() => { onlyToSort = true; pickTab('tx'); }}>{toSort.length} transaction{toSort.length === 1 ? '' : 's'} to sort →</button></p>
 		{/if}
 
-		<section class="card">
-			<h2>Projections</h2>
+		<Fold key="money-overview-projections" title={'Projections'} class="card">
 			{#if !data.projections.spend}
 				<p class="small">Not enough transactions yet. Projections come from what you actually spend and earn, so they fill in once a few weeks are in.</p>
 			{:else}
@@ -343,7 +392,7 @@
 				</table>
 				<p class="small">All accounts, transfers left out, from the last {data.projections.weeks} full week{data.projections.weeks === 1 ? '' : 's'}.</p>
 			{/if}
-		</section>
+		</Fold>
 
 		{@render spotted()}
 	{/if}
@@ -472,8 +521,54 @@
 		<div class="switch small-switch" role="group" aria-label="Period">
 			{#each ['weekly', 'monthly', 'yearly'] as const as p (p)}<button type="button" class:on={period === p} onclick={() => (period = p)}>{p[0].toUpperCase() + p.slice(1)}</button>{/each}
 		</div>
-		<section class="card">
-			<h2>Summary (both areas)</h2>
+		<Fold key="money-budget-dump" title="Tell me about income or costs" class="card" keep>
+			{#if !data.ai.on}
+				<p class="small">The AI is paused or this month’s cap is reached, so this can’t sort words right now. Add lines by hand below.</p>
+			{:else}
+				<form method="POST" action="?/budgetDump" use:enhance={afterDump}>
+					<label><span class="label">Type or 🎤 say a few, e.g. “Netflix 23 a month, gym 15 a week, side job about 400 a fortnight”</span>
+						<textarea name="text" bind:value={dumpText} rows="3" maxlength="4000"></textarea></label>
+					<div class="row"><button class="primary" disabled={!dumpText.trim()}>Sort into budget lines</button><span class="small">Uses a little AI (well under a cent). Nothing is saved until you press OK.</span></div>
+				</form>
+			{/if}
+			{#if dumpFlagged}<p class="warn">Some of that read like instructions to the app. They were ignored: only incomes and costs are suggested.</p>{/if}
+			{#if suggestions.length}
+				<ul class="plain-list sugg">
+					{#each suggestions as sg (sg.key)}
+						<li class="wrap" class:added={sg.id}>
+							<input class="grow" bind:value={sg.item} maxlength="80" aria-label="Item" disabled={!!sg.id} />
+							<span class="small">{sg.flow === 'income' ? 'Income' : sg.flow === 'transfer' ? 'Transfer' : 'Expense'} · {sg.area === 'business' ? data.business.name || 'Business' : 'Personal'}{sg.category ? ` · ${sg.category}` : ''} · {freqLabel(sg.frequency).toLowerCase()}{sg.essential ? ' · essential' : ''}</span>
+							<input class="amount-in" class:need={!sg.amount} bind:value={sg.amount} inputmode="decimal" placeholder="amount needed" aria-label="Amount for {sg.item}" disabled={!!sg.id} />
+							{#if sg.id}
+								<span class="small">Added ✓</span>
+							{:else}
+								<form method="POST" action="?/budgetDumpApply" use:enhance={afterApply}>
+									<input type="hidden" name="lines" value={asJson([sg])} />
+									<button class="quiet" disabled={!ready(sg)}>OK</button>
+								</form>
+								<button type="button" class="link" onclick={() => (suggestions = suggestions.filter((x) => x.key !== sg.key))}>Skip</button>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+				<div class="row">
+					<form method="POST" action="?/budgetDumpApply" use:enhance={afterApply}>
+						<input type="hidden" name="lines" value={asJson(waiting)} />
+						<button class="primary" disabled={!waiting.length}>OK all ({waiting.length})</button>
+					</form>
+					{#if lastAdded.length}
+						<form method="POST" action="?/budgetDumpUndo" use:enhance={afterUndo}>
+							<input type="hidden" name="ids" value={JSON.stringify(lastAdded)} />
+							<button class="quiet">Undo</button>
+						</form>
+					{/if}
+					<button type="button" class="link" onclick={() => { suggestions = []; lastAdded = []; dumpFlagged = false; }}>Clear the list</button>
+				</div>
+				{#if suggestions.some((x) => !x.id && !x.amount)}<p class="small">Lines with no amount: you didn’t say one, so type it in before OK.</p>{/if}
+			{/if}
+		</Fold>
+
+		<Fold key="money-budget-summary" title={'Summary (both areas)'} class="card">
 			<dl class="sum">
 				<dt>Income</dt><dd>{money(summary.income)}</dd>
 				<dt>Personal costs</dt><dd>{money(summary.personal)}</dd>
@@ -482,17 +577,16 @@
 				<dt>Essential</dt><dd>{money(summary.essential)}</dd>
 				<dt>Optional</dt><dd>{money(summary.optional)}</dd>
 			</dl>
-		</section>
+		</Fold>
 
-		<section class="card">
-			<h2>Budget vs actual (this month)</h2>
+		<Fold key="money-budget-vs" title={'Budget vs actual (this month)'} class="card">
 			{#if vsRows.length}
 				<table class="proj">
 					<thead><tr><th>Category</th><th>Budget</th><th>Actual</th></tr></thead>
 					<tbody>{#each vsRows as r (r.category)}<tr class:over={r.budget && r.actual > r.budget}><th>{r.category}</th><td>{money(r.budget)}</td><td>{money(r.actual)}</td></tr>{/each}</tbody>
 				</table>
 			{:else}<p class="small">Add budget lines and transactions to compare.</p>{/if}
-		</section>
+		</Fold>
 
 		<datalist id="cats-b">{#each categories as c (c)}<option value={c}></option>{/each}</datalist>
 		{#snippet lineFields(l: (typeof data.lines)[number] | null)}
@@ -507,8 +601,7 @@
 			<label class="wide"><span class="label">Notes</span><input name="notes" value={l?.notes ?? ''} maxlength="200" /></label>
 		{/snippet}
 
-		<section class="card">
-			<h2>{area === 'personal' ? 'Personal' : data.business.name || 'Business'} budget lines</h2>
+		<Fold key="money-budget-lines" title={`${area === 'personal' ? 'Personal' : data.business.name || 'Business'} budget lines`} class="card">
 			<ul class="lines">
 				{#each areaLines as l (l.id)}
 					<li>
@@ -536,7 +629,7 @@
 					<div class="wide"><button class="primary">Add</button></div>
 				</form>
 			</details>
-		</section>
+		</Fold>
 	{/if}
 
 	<!-- ================= BILLS ================= -->
@@ -554,8 +647,7 @@
 			<label class="check"><input type="checkbox" name="variable" checked={b?.variable ?? false} /> Changes each time (e.g. power): compare quarters</label>
 			<label class="check"><input type="checkbox" name="active" value="off" checked={b ? !b.active : false} /> Stopped</label>
 		{/snippet}
-		<section class="card">
-			<h2>Bills and direct debits</h2>
+		<Fold key="money-bills-list" title={'Bills and direct debits'} class="card">
 			<ul class="lines">
 				{#each areaBills as b (b.id)}
 					{@const line = data.lines.find((l) => l.id === b.budget_line_id)}
@@ -569,10 +661,11 @@
 							{#if line && line.amount_cents !== b.amount_cents}<p class="small">Budget allows {money(line.amount_cents)} ({line.item}): {b.amount_cents > line.amount_cents ? `${money(b.amount_cents - line.amount_cents)} more` : `${money(line.amount_cents - b.amount_cents)} less`}.</p>{/if}
 							{#if b.rise}<p class="small hot-text">Went up from {money(b.rise.from)} to {money(b.rise.to)} on {day(b.rise.on)}.</p>{/if}
 							{#if b.variable}
-								<h3>By quarter</h3>
-								{#if b.quarters.length}
-									<table class="proj"><tbody>{#each b.quarters as q, i (q.quarter)}<tr><th>{q.quarter}</th><td>{money(q.cents)}</td><td class="small">{i + 1 < b.quarters.length ? `${q.cents >= b.quarters[i + 1].cents ? '+' : ''}${money(q.cents - b.quarters[i + 1].cents)} on the quarter before` : ''}</td></tr>{/each}</tbody></table>
-								{:else}<p class="small">No payments found yet (check the statement words).</p>{/if}
+								<Fold key={`money-bill-quarters-${b.id}`} title="By quarter" level="h3">
+									{#if b.quarters.length}
+										<table class="proj"><tbody>{#each b.quarters as q, i (q.quarter)}<tr><th>{q.quarter}</th><td>{money(q.cents)}</td><td class="small">{i + 1 < b.quarters.length ? `${q.cents >= b.quarters[i + 1].cents ? '+' : ''}${money(q.cents - b.quarters[i + 1].cents)} on the quarter before` : ''}</td></tr>{/each}</tbody></table>
+									{:else}<p class="small">No payments found yet (check the statement words).</p>{/if}
+								</Fold>
 							{/if}
 							<form method="POST" action="?/saveBill" use:enhance={keep} class="grid">
 								<input type="hidden" name="id" value={b.id} />
@@ -592,28 +685,34 @@
 					<div class="wide"><button class="primary">Add</button></div>
 				</form>
 			</details>
-		</section>
+		</Fold>
 	{/if}
 
 	<!-- ================= INCOME & TAX ================= -->
 	{#if tab === 'income'}
 		{@const employee = data.income.filter((i) => i.type === 'employee').reduce((a, i) => a + i.cents, 0)}
 		{@const sole = data.income.filter((i) => i.type === 'sole_trader').reduce((a, i) => a + i.cents, 0)}
-		<section class="card">
-			<h2>Income {fyLabel(data.fy)}</h2>
+		<Fold key="money-income-fy" title={`Income ${fyLabel(data.fy)}`} class="card">
 			<dl class="sum">
 				<dt>Employee wages (tax already withheld)</dt><dd>{money(employee)}</dd>
 				<dt>Sole trader income (no tax withheld)</dt><dd>{money(sole)}</dd>
 				<dt>Total for the brackets</dt><dd>{money(employee + sole)}</dd>
 				<dt>Suggested to set aside so far</dt><dd><strong>{money(fySetAside)}</strong></dd>
+				{#if data.settings.super_monthly_cents}
+					<dt>Super set aside so far this financial year ({money(data.settings.super_monthly_cents)} × {data.superSoFar.months} month{data.superSoFar.months === 1 ? '' : 's'})</dt><dd><strong>{money(data.superSoFar.cents)}</strong></dd>
+				{/if}
 			</dl>
+			{#if data.settings.super_monthly_cents}
+				<p class="small">Super: pay it in one go before 30 June (or take some out if you need it). An estimate of what you said you’d put aside, not advice: check the yearly contribution limits with your accountant.</p>
+			{:else}
+				<p class="small">Putting super aside each month? Set the amount in Accounts → Allowance and set-aside.</p>
+			{/if}
 			<p class="small">Move set-aside money to {(taxAcc ? accountLabel(taxAcc) : 'your tax account')} yourself: the app never moves money. These are estimates, not tax advice: confirm with your accountant.</p>
 			{#if !data.business.gst}<p class="small">Not registered for GST, so GST isn’t part of the set-aside.</p>{/if}
-		</section>
+		</Fold>
 
 		{#if data.untagged.length}
-			<section class="card">
-				<h2>Money in, not tagged yet</h2>
+			<Fold key="money-income-untagged" title={'Money in, not tagged yet'} class="card">
 				<ul class="plain-list">
 					{#each data.untagged as u (u.id)}
 						<li class="wrap">
@@ -627,11 +726,10 @@
 					{/each}
 				</ul>
 				<p class="small">Transfers and refunds can stay untagged: only tagged income counts.</p>
-			</section>
+			</Fold>
 		{/if}
 
-		<section class="card">
-			<h2>Income this year</h2>
+		<Fold key="money-income-list" title={'Income this year'} class="card">
 			{#if data.income.length}
 				<ul class="plain-list">
 					{#each [...data.income].reverse() as i (i.id)}
@@ -639,10 +737,9 @@
 					{/each}
 				</ul>
 			{:else}<p class="small">No tagged income yet.</p>{/if}
-		</section>
+		</Fold>
 
-		<section class="card">
-			<h2>Tax brackets {fyLabel(data.brackets.active.fy)}</h2>
+		<Fold key="money-income-brackets" title={`Tax brackets ${fyLabel(data.brackets.active.fy)}`} class="card">
 			<table class="proj">
 				<tbody>
 					<tr><th>Up to $18,200</th><td>Nil</td></tr>
@@ -666,7 +763,7 @@
 				<form method="POST" action="?/refreshBrackets" use:enhance={keep}><button class="quiet">Refresh brackets</button></form>
 				<p class="small">Reads the ATO page and shows you the new brackets. They’re only used once you approve them. Uses a little AI (a cent or so).</p>
 			{/if}
-		</section>
+		</Fold>
 	{/if}
 
 	<!-- ================= ACCOUNTS ================= -->
@@ -702,8 +799,7 @@
 			</li>
 	{/snippet}
 	{#if tab === 'accounts'}
-		<section class="card">
-			<h2>Your accounts</h2>
+		<Fold key="money-accounts-list" title={'Your accounts'} class="card">
 			<ul class="lines">
 				{#each data.accounts.filter(isMain) as a (a.id)}
 					{@render accountItem(a)}
@@ -731,21 +827,20 @@
 					<div class="wide"><button class="primary">Add</button></div>
 				</form>
 			</details>
-		</section>
+		</Fold>
 
-		<section class="card">
-			<h2>Allowance and set-aside</h2>
+		<Fold key="money-accounts-settings" title={'Allowance and set-aside'} class="card">
 			<form method="POST" action="?/settings" use:enhance={keep} class="grid">
 				<label><span class="label">Weekly allowance</span><input name="allowance" inputmode="decimal" value={(data.settings.allowance_cents / 100).toFixed(2)} /></label>
 				<label><span class="label">Set aside (taken off Safe to spend)</span><input name="set_aside" inputmode="decimal" value={(data.settings.set_aside_cents / 100).toFixed(2)} /></label>
+				<label><span class="label">Super each month (put aside, paid before 30 June)</span><input name="super_monthly" inputmode="decimal" value={(data.settings.super_monthly_cents / 100).toFixed(2)} /></label>
 				<label><span class="label">Tax safety buffer</span><select name="tax_buffer_pct" value={String(data.settings.tax_buffer_pct)}><option value="5">5%</option><option value="10">10%</option><option value="20">20%</option></select></label>
 				<label class="check"><input type="checkbox" name="medicare" checked={data.settings.medicare} /> Include the 2% Medicare levy</label>
 				<div class="wide"><button class="primary">Save</button></div>
 			</form>
-		</section>
+		</Fold>
 
-		<section class="card">
-			<h2>Category rules</h2>
+		<Fold key="money-accounts-rules" title={'Category rules'} class="card">
 			{#if data.rules.length}
 				<ul class="plain-list">
 					{#each data.rules as r (r.id)}
@@ -764,10 +859,9 @@
 					<div class="wide"><button class="primary">Add rule</button></div>
 				</form>
 			</details>
-		</section>
+		</Fold>
 
-		<section class="card">
-			<h2>Bank feed</h2>
+		<Fold key="money-accounts-bank" title={'Bank feed'} class="card">
 			{#if data.bank.pendingDisconnect}
 				{@const p = data.bank.pendingDisconnect}
 				<div class="ask danger-box" role="group" aria-label="Disconnect the bank feed">
@@ -802,7 +896,7 @@
 				{@const c = data.bank.connection}
 				<p class="small">Reading from {c.provider === 'banksync' ? 'BankSync' : 'the pretend bank'} once a day. Last read: {c.last_sync_at ? new Date(c.last_sync_at).toLocaleString('en-AU') : 'not yet'}. {c.last_result}</p>
 				{#if c.found.length}
-					<h3>Link the bank’s accounts to yours</h3>
+					<Fold key="money-accounts-bank-link" title="Link the bank’s accounts to yours" level="h3">
 					{#each cardsToSet as card (card.bank)}
 						<form method="POST" action="?/link" use:enhance={keep} class="row card-add">
 							<input type="hidden" name="account_id" value="card" />
@@ -827,13 +921,14 @@
 							</li>
 						{/each}
 					</ul>
+					</Fold>
 				{/if}
 				<div class="row">
 					<form method="POST" action="?/syncNow" use:enhance={keep}><button class="quiet">Read now</button></form>
 					{#if !data.bank.pendingDisconnect}<form method="POST" action="?/disconnect" use:enhance={keep}><button class="quiet danger">Disconnect…</button></form>{/if}
 				</div>
 			{/if}
-		</section>
+		</Fold>
 	{/if}
 </main>
 
@@ -906,6 +1001,11 @@
 	.ask { border: 1px solid var(--accent); border-radius: var(--radius); padding: 0.7rem 0.9rem; margin: 0.5rem 0; }
 	.danger-box { border-color: var(--danger); }
 	.remove { margin: 0 0 0.8rem; }
+	textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.45rem; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 0.4rem; }
+	.sugg li { gap: 0.5rem; }
+	.sugg li.added { opacity: 0.7; }
+	.sugg .amount-in { width: 7rem; flex: 0 0 7rem; }
+	.sugg input.need { border-color: var(--hot-text); }
 	.match { background: var(--bg, transparent); }
 	.pockets summary {
 		cursor: pointer;

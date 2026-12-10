@@ -265,6 +265,10 @@ export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze
 	'money.add_rule': { agent: 'money', risk: 'in_app', describe: 'Save a category rule and sort waiting transactions it matches (records only; undoable)', run: (p, { supabase }) => money.addRule(supabase, p) },
 	'money.import': { agent: 'money', risk: 'in_app', describe: 'Add transactions from a statement file or typed in, skipping any already there (records only)', run: (p, { supabase }) => money.importAction(supabase, p) },
 	'money.add_bill': { agent: 'money', risk: 'in_app', describe: 'Add a bill you said yes to (records only: it pays nothing; undoable)', run: (p, { supabase }) => money.addBillAction(supabase, p) },
+	// Batch N-0 (Dave, 10 Dec 2026): the budget word dump. You tell the AI about income and costs,
+	// it suggests lines, and each one is added only when you press OK. Undo takes back only one line.
+	'money.add_budget_line': { agent: 'money', risk: 'in_app', describe: 'Add a budget line you OK’d from the word dump (records only; undoable)', run: (p, { supabase }) => money.addLineAction(supabase, p) },
+	'money.undo_budget_line': { agent: 'money', risk: 'in_app', describe: 'Take back a budget line the word dump added (Undo; records only)', run: (p, { supabase }) => money.undoLineAction(supabase, p) },
 	'money.refresh_brackets': { agent: 'money', risk: 'in_app', describe: 'Read this year’s tax brackets from the ATO page; they wait for your OK before they’re used', run: (_p, { supabase }) => bank.refreshBrackets(supabase) },
 	'money.connect': { agent: 'money', risk: 'change', describe: 'Start reading your bank accounts and transactions once a day (read only: it can’t move money or change anything at the bank)', run: (p, { supabase }) => bank.approveConnection(supabase, p) },
 	'money.sync': {

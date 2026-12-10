@@ -13,6 +13,9 @@ import * as bank from '#lib/server/money/bank.ts';
 import * as inv from '#lib/server/invoices.ts';
 import { addDays } from '#lib/recurrence.ts';
 import { UUID } from '#lib/checks.ts';
+import { sortBudgetDump, MAX_BUDGET_LINES } from '#lib/server/ai/budget-dump.ts';
+import { budget as aiBudget } from '#lib/server/ai/claude.ts';
+import { isPaused } from '#lib/server/safety/shared.ts';
 import {
 	billsDue,
 	financialYear,
@@ -24,6 +27,8 @@ import {
 	quarterTotals,
 	safeToSpend,
 	spotBills,
+	superSoFar,
+	COMMON_CATEGORIES,
 	weekFrom,
 	type Bill
 } from '#lib/money.ts';
@@ -78,7 +83,10 @@ export const load = (async ({ locals }) => {
 		payday,
 		safe: safeToSpend(spending, billList, payday, today, settings.set_aside_cents),
 		weekStart: weekFrom(today),
-		due7: billsDue(billList, today, addDays(today, 7)).map((d) => ({ id: d.bill.id, name: d.bill.name, on: d.on, cents: d.bill.amount_cents, account_id: d.bill.account_id })),
+		// The next 90 days; the page shows 7, 30 or 90 of them (batch N-0).
+		due: billsDue(billList, today, addDays(today, 90)).map((d) => ({ id: d.bill.id, name: d.bill.name, on: d.on, cents: d.bill.amount_cents, account_id: d.bill.account_id })),
+		superSoFar: superSoFar(settings.super_monthly_cents, today),
+		ai: await aiState(db),
 		// Each spotted bill comes with its next due date, worked out from the last payment.
 		suggestions: spotBills(audTxs, bills, hidden).slice(0, 8).map((x) => ({ ...x, next_due: nextOccurrence(x.last_on, x.frequency, addDays(today, 1)) })),
 		projections: projections(audTxs, today),
@@ -97,6 +105,13 @@ export const load = (async ({ locals }) => {
 }) satisfies PageServerLoad;
 
 const gate = (e: RequestEvent) => createGate(e.locals.supabase, 'money');
+
+/** Is the AI on for the word dump? (Paused, or the monthly cap reached, shows why instead.) */
+async function aiState(db: App.Locals['supabase']): Promise<{ on: boolean; percent: number }> {
+	if (await isPaused(db)) return { on: false, percent: 0 };
+	const b = await aiBudget(db);
+	return { on: b.readable && b.capUsd > 0 && b.spentUsd < b.capUsd, percent: Math.round(b.percent) };
+}
 
 /** Runs one money-agent action from a form, answering like every other form in the app. */
 function agentAction(action: string, params: (f: FormData) => Record<string, unknown>) {
@@ -161,6 +176,46 @@ export const actions: Actions = {
 		return r.status === 'done' ? { message: r.message.includes('Imported 0') ? 'That one is already there.' : 'Added.', undo: null } : fail(400, { message: r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.', undo: null });
 	},
 	refreshBrackets: agentAction('money.refresh_brackets', () => ({})),
+
+	// ---- the budget word dump (batch N-0): the AI suggests, you OK each line ----
+	budgetDump: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const db = e.locals.supabase;
+		const text = str(await e.request.formData(), 'text');
+		const lines = await m.loadLines(db);
+		const categories = [...new Set([...COMMON_CATEGORIES, ...lines.map((l) => l.category)].filter(Boolean))];
+		const r = await sortBudgetDump(db, { text, categories });
+		if (!r.ok) return fail(400, { message: r.reason, undo: null, dump: null });
+		return {
+			message: r.lines.length ? `${r.lines.length} line${r.lines.length === 1 ? '' : 's'} to check below. Nothing is saved until you press OK.` : 'No incomes or costs found in that. Try “Netflix 23 a month”.',
+			undo: null,
+			dump: { lines: r.lines, containedInstructions: r.containedInstructions }
+		};
+	},
+	budgetDumpApply: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const list = json(await e.request.formData(), 'lines');
+		if (!Array.isArray(list) || !list.length || list.length > MAX_BUDGET_LINES) return fail(400, { message: 'Nothing to add.', undo: null, added: null });
+		const added: { key: string; id: string }[] = [];
+		const problems: string[] = [];
+		for (const l of list) {
+			if (!l || typeof l !== 'object') continue;
+			const p = l as Record<string, unknown>;
+			const r = await gate(e).run('money.add_budget_line', { item: p.item, area: p.area, flow: p.flow, frequency: p.frequency, amount: p.amount, category: p.category, essential: p.essential === true });
+			if (r.status === 'done' && r.id) added.push({ key: String(p.key ?? ''), id: r.id });
+			else problems.push(`${String(p.item ?? '?').slice(0, 80)}: ${r.status === 'blocked' || r.status === 'failed' ? r.reason : 'not added'}`);
+		}
+		if (!added.length) return fail(400, { message: problems[0] ?? 'Nothing was added.', undo: null, added: null });
+		return { message: `Added ${added.length} line${added.length === 1 ? '' : 's'}.${problems.length ? ` Not added: ${problems.join('; ')}.` : ''}`, undo: null, added };
+	},
+	budgetDumpUndo: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const ids = json(await e.request.formData(), 'ids');
+		if (!Array.isArray(ids) || !ids.length || ids.length > MAX_BUDGET_LINES || !ids.every((i) => typeof i === 'string' && UUID.test(i))) return fail(400, { message: 'Nothing to undo.', undo: null, undone: null });
+		let n = 0;
+		for (const id of ids) if ((await gate(e).run('money.undo_budget_line', { id })).status === 'done') n++;
+		return { message: n ? `Took back ${n} line${n === 1 ? '' : 's'}.` : 'Those lines were already gone.', undo: null, undone: ids };
+	},
 
 	// ---- the bank feed ----
 	connect: async (e) => {

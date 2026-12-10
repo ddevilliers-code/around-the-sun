@@ -485,6 +485,17 @@ export function incomeWithSetAside(txs: Tx[], fy: number, rows: readonly Bracket
 	});
 }
 
+/**
+ * Super put aside so far this financial year (batch N-0): the monthly amount × months from July
+ * up to and including this month. 1 July → 1 month; 15 Dec → 6; 30 June → 12. An estimate,
+ * not advice: it only counts what you said you'd put aside.
+ */
+export function superSoFar(monthlyCents: number, today: string): { cents: number; months: number } {
+	const m = Number(today.slice(5, 7));
+	const months = m >= 7 ? m - 6 : m + 6;
+	return { cents: Math.max(0, Math.round(monthlyCents)) * months, months };
+}
+
 // ---- statement CSV files ----------------------------------------------------------------
 
 /** Reads CSV text into rows (handles quotes, commas inside quotes, CRLF). */

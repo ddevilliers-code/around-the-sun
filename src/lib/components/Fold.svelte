@@ -1,6 +1,8 @@
 <script lang="ts">
-	// A section that can be folded away (batch B). Tap the heading to fold or unfold it.
-	// Remembered on this device only (not saved anywhere else).
+	// A section that can be folded away (batch B; every section folds from batch N-0).
+	// Tap the heading to fold or unfold it. Remembered on this device only (not saved anywhere else).
+	// `level="h3"` makes a smaller fold inside a bigger one. `keep` hides the inside instead of
+	// removing it, for forms that must keep what you typed while folded.
 	import { onMount, type Snippet } from 'svelte';
 	import { remember, remembered } from '#lib/device.ts';
 	import SafePart from './SafePart.svelte';
@@ -13,12 +15,20 @@
 		note?: string;
 		/** Open the first time (before anything is remembered). */
 		open?: boolean;
+		/** h2 for a section, h3 for a smaller fold inside one. */
+		level?: 'h2' | 'h3';
+		/** Extra class on the section (e.g. "card" on the Money page). */
+		class?: string;
+		/** Hide the inside when folded instead of removing it (keeps typed values). */
+		keep?: boolean;
 		/** Things on the heading line that aren't part of the toggle (e.g. a link). */
 		aside?: Snippet;
 		children: Snippet;
 	}
-	let { key, title, note = '', open = true, aside, children }: Props = $props();
+	let { key, title, note = '', open = true, level = 'h2', class: cls = '', keep = false, aside, children }: Props = $props();
 
+	const uid = $props.id();
+	const bodyId = `fold-${uid}`;
 	// svelte-ignore state_referenced_locally
 	let isOpen = $state(open);
 	const storeKey = $derived(`ats-fold-${key}`);
@@ -33,23 +43,30 @@
 	}
 </script>
 
-<section class="fold">
+<section class="fold {cls}" class:sub={level === 'h3'} data-fold={key}>
 	<div class="head">
-		<h2>
-			<button type="button" onclick={toggle} aria-expanded={isOpen}>
+		<svelte:element this={level}>
+			<button type="button" onclick={toggle} aria-expanded={isOpen} aria-controls={bodyId}>
 				<span class="arrow" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>{title}{#if note}<span class="note">{note}</span>{/if}
 			</button>
-		</h2>
+		</svelte:element>
 		{#if aside}{@render aside()}{/if}
 	</div>
-	{#if isOpen}<SafePart what={title}>{@render children()}</SafePart>{/if}
+	{#if keep}
+		<div id={bodyId} hidden={!isOpen}><SafePart what={title}>{@render children()}</SafePart></div>
+	{:else if isOpen}
+		<div id={bodyId}><SafePart what={title}>{@render children()}</SafePart></div>
+	{:else}
+		<div id={bodyId} hidden></div>
+	{/if}
 </section>
 
 <style>
 	.fold { margin-top: 1.25rem; }
+	.fold.sub { margin-top: 0.6rem; }
 	.head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
-	h2 { margin: 0 0 0.4rem; }
-	h2 button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: left; text-transform: inherit; letter-spacing: inherit; min-height: 2rem; }
+	.head :global(h2), .head :global(h3) { margin: 0 0 0.4rem; }
+	.head button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: left; text-transform: inherit; letter-spacing: inherit; min-height: 2rem; }
 	.arrow { display: inline-block; width: 1.1em; color: var(--muted); }
 	.note { margin-left: 0.4rem; color: var(--muted); font-weight: 400; }
 </style>
