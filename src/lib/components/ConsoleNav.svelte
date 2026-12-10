@@ -1,0 +1,117 @@
+<script lang="ts">
+	// Batch O-2 (Dave, 10 Dec 2026): the console menu. On a PC or iPad it's a side menu with
+	// every area. On a phone it's a bottom bar with the four you use most, plus More, which
+	// opens the rest. Replaces the section wheel. Every address is the same as before.
+	import { afterNavigate } from '$app/navigation';
+	import { page } from '$app/state';
+	import { SECTIONS, EXTRAS, PHONE_BAR, areaOf } from '#lib/sections.ts';
+	import SectionIcon from './SectionIcon.svelte';
+
+	interface Props {
+		toSortCount?: number;
+		developer?: boolean;
+		/** A quiet dot on Settings when the last backup has a problem. */
+		backupProblem?: string;
+	}
+	let { toSortCount = 0, developer = false, backupProblem = '' }: Props = $props();
+
+	const extras = $derived(EXTRAS.filter((e) => e.href !== '/dev' || developer));
+	const here = $derived(areaOf(page.url.pathname));
+	const onBar = SECTIONS.filter((s) => (PHONE_BAR as readonly string[]).includes(s.href));
+	const inMore = $derived([...SECTIONS.filter((s) => !(PHONE_BAR as readonly string[]).includes(s.href)), ...extras]);
+	const moreIsHere = $derived(inMore.some((s) => s.href === here));
+
+	let more = $state(false);
+	afterNavigate(() => (more = false));
+</script>
+
+{#snippet item(s: { href: string; label: string; icon: string }, big = false)}
+	<a href={s.href} class="nav-item" class:big aria-current={here === s.href ? 'page' : undefined}>
+		<SectionIcon icon={s.icon} size={big ? 22 : 20} /><span class="bar-mark" aria-hidden="true"></span>
+		<span class="label">{s.label}</span>
+		{#if s.href === '/plan' && toSortCount > 0}<span class="badge" aria-label="{toSortCount} to sort">{toSortCount}</span>{/if}
+		{#if s.href === '/settings' && backupProblem}<span class="dot" title={backupProblem} aria-label={backupProblem}></span>{/if}
+	</a>
+{/snippet}
+
+<!-- PC and iPad: the side menu. -->
+<nav class="side" aria-label="Main">
+	<a class="brand" href="/today">Around the Sun</a>
+	{#each SECTIONS as s (s.href)}{@render item(s)}{/each}
+	<span class="gap"></span>
+	{#each extras as s (s.href)}{@render item(s)}{/each}
+</nav>
+
+<!-- Phone: the bottom bar. -->
+<nav class="bottom" aria-label="Main">
+	{#each onBar as s (s.href)}{@render item(s, true)}{/each}
+	<button type="button" class="nav-item big" class:on={moreIsHere} aria-haspopup="dialog" aria-expanded={more} onclick={() => (more = !more)}>
+		<SectionIcon icon="more" size={22} /><span class="bar-mark" aria-hidden="true"></span>
+		<span class="label">More</span>
+		{#if backupProblem}<span class="dot" aria-label={backupProblem}></span>{/if}
+	</button>
+</nav>
+{#if more}
+	<button type="button" class="backdrop" aria-label="Close the menu" onclick={() => (more = false)}></button>
+	<div class="sheet" role="dialog" aria-modal="true" aria-label="More areas">
+		{#each inMore as s (s.href)}{@render item(s)}{/each}
+		<button type="button" class="close" onclick={() => (more = false)}>Close</button>
+	</div>
+{/if}
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (more = false)} />
+
+<style>
+	.nav-item {
+		position: relative; display: flex; align-items: center; gap: 0.65rem; min-height: 2.6rem; padding: 0 0.7rem;
+		color: var(--muted); text-decoration: none; font: inherit; font-size: 0.92rem; font-weight: 500;
+		border: none; background: none; border-radius: var(--radius); cursor: pointer;
+	}
+	.nav-item:hover { color: var(--text); }
+	.nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+	.nav-item[aria-current='page'], .nav-item.on { color: var(--text); font-weight: 700; background: var(--nav-on); }
+	.nav-item[aria-current='page'] :global(.sec-icon), .nav-item.on :global(.sec-icon) { color: var(--accent-text); filter: drop-shadow(0 0 calc(var(--lit) / 2) var(--accent)); }
+	.label { flex: 1; min-width: 0; }
+	.badge {
+		min-width: 1.15rem; height: 1.15rem; padding: 0 0.25rem; box-sizing: border-box; display: inline-grid; place-items: center;
+		background: var(--hot); color: var(--on-hot); font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; border-radius: var(--radius);
+	}
+	.dot { width: 8px; height: 8px; background: var(--hot); border-radius: var(--radius); flex: none; }
+
+	.side {
+		display: none; position: fixed; left: 0; top: 0; bottom: 0; z-index: 4; width: var(--side-w); box-sizing: border-box;
+		flex-direction: column; gap: 0.15rem; padding: max(1rem, env(safe-area-inset-top)) 0.6rem 1rem; overflow-y: auto;
+		background: var(--nav-bg); border-right: 1px solid var(--line);
+	}
+	.brand {
+		padding: 0.2rem 0.7rem 1rem; color: var(--text); text-decoration: none;
+		font-family: var(--font-head); font-weight: var(--head-weight); text-transform: var(--head-case); letter-spacing: var(--head-space); font-size: 0.95rem;
+	}
+	.gap { flex: 1; min-height: 1rem; }
+
+	.bottom {
+		position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex;
+		background: var(--nav-bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+	}
+	.big {
+		flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 0.2rem; min-height: 3.6rem; padding: 0.3rem 0.1rem;
+		font-size: 0.72rem; border-radius: 0; background: none;
+	}
+	.big[aria-current='page'], .big.on { background: none; }
+	.big .label { flex: none; }
+	.big .badge { position: absolute; top: 0.3rem; left: calc(50% + 0.5rem); }
+	.big .dot { position: absolute; top: 0.45rem; left: calc(50% + 0.7rem); }
+
+	.backdrop { position: fixed; inset: 0; z-index: 6; border: none; padding: 0; background: var(--backdrop, rgba(0, 0, 0, 0.5)); cursor: default; }
+	.sheet {
+		position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; box-sizing: border-box; display: grid; gap: 0.2rem;
+		padding: 0.8rem 0.8rem max(0.8rem, env(safe-area-inset-bottom));
+		background: var(--bg); border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0;
+	}
+	.sheet .nav-item { min-height: 3rem; font-size: 1rem; }
+	.close { margin-top: 0.4rem; min-height: 2.75rem; font: inherit; color: var(--text); background: none; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+
+	@media (min-width: 900px) {
+		.side { display: flex; }
+		.bottom, .backdrop, .sheet { display: none; }
+	}
+</style>

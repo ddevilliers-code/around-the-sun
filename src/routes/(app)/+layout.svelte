@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { page, updated } from '$app/state';
 	import TimerBar from '#lib/components/TimerBar.svelte';
-	import SectionWheel from '#lib/components/SectionWheel.svelte';
+	import ConsoleNav from '#lib/components/ConsoleNav.svelte';
+	import { areaLabel } from '#lib/sections.ts';
 	import VoiceAnywhere from '#lib/components/VoiceAnywhere.svelte';
 	import AskPanel from '#lib/components/AskPanel.svelte';
 	import FoldAll from '#lib/components/FoldAll.svelte';
@@ -17,22 +18,33 @@
 	// Batch L-1: a button press never throws the page back to the top.
 	onMount(() => startScrollHold());
 
+	// Batch O-2: the status light's words.
+	const status = $derived(
+		!data.db.ok
+			? { warn: true, short: 'Update needed', text: data.db.message }
+			: data.paused
+				? { warn: true, short: 'Paused', text: 'Everything is paused. AI and syncs are off until you switch them back on in Settings.' }
+				: data.backup.state === 'problem'
+					? { warn: true, short: 'Backup', text: data.backup.detail }
+					: { warn: false, short: 'All good', text: 'All good: nothing is paused and the last backup was checked.' }
+	);
+
 	// Batch O-1: a look saved on another device shows here straight away.
 	onMount(() => {
 		if (data.lookParts) applyParts(document.documentElement, parseParts(data.lookParts));
 	});
 </script>
 
-<header>
-	<span class="name">Around the Sun</span>
-	<nav class="small-links">
-		<a href="/settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}>
-			{#if data.backup.state === 'problem'}<span class="dot" title={data.backup.detail} aria-label={data.backup.detail}></span>{/if}Settings
-		</a>
-		<a href="/safety" aria-current={page.url.pathname === '/safety' ? 'page' : undefined}>Safety</a>
-		{#if data.developer}<a href="/dev" aria-current={page.url.pathname === '/dev' ? 'page' : undefined}>Dev</a>{/if}
-		<!-- Log out lives at the bottom of Settings now, with a "Log out?" check (batch I-0). -->
-	</nav>
+<!-- Batch O-2: the console. Menu at the side (PC, iPad) or the bottom (phone); a top bar
+     that says where you are, with the status light, the mic and Ask at its right. -->
+<ConsoleNav toSortCount={data.toSortCount} developer={data.developer} backupProblem={data.backup.state === 'problem' ? data.backup.detail : ''} />
+
+<div class="main">
+<header class="top">
+	<span class="where">{areaLabel(page.url.pathname)}</span>
+	<!-- The status light: lit when all is well; amber when everything is paused or the last
+	     backup has a problem. It goes to Settings, where the pause switch and backups are. -->
+	<a class="status" class:warn={!!status.warn} href="/settings" title={status.text} aria-label="Status: {status.text}"><span class="lamp" aria-hidden="true"></span><span class="status-text">{status.short}</span></a>
 </header>
 
 {#if data.testVersion}
@@ -56,26 +68,33 @@
 	<SafePart what="this screen">{@render children()}</SafePart>
 </div>
 
-<SectionWheel toSortCount={data.toSortCount} favourites={data.wheelFavourites} />
-<!-- Batch J-0: voice anywhere. A 🎤 beside any text box, and Ask on every screen. -->
+</div>
+
+<!-- Batch J-0: voice anywhere and Ask on every screen (batch O-2: both sit in the top bar). -->
 <AskPanel />
 <!-- Batch N-1: every save says so, even when its form closes or the message is off screen. -->
 <SavedNote />
 <VoiceAnywhere />
 
 <style>
-	header {
-		display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
-		max-width: 72rem; margin: 0 auto; padding: 0.75rem 1.25rem;
-		padding-top: max(0.75rem, env(safe-area-inset-top));
+	/* The side menu's width; the page sits beside it on a PC or iPad. */
+	:global(:root) { --side-w: 13.5rem; --top-h: 3.25rem; }
+	@media (min-width: 900px) { .main { margin-left: var(--side-w); } }
+	.top {
+		position: sticky; top: 0; z-index: 3; box-sizing: border-box; height: calc(var(--top-h) + env(safe-area-inset-top));
+		display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;
+		padding: env(safe-area-inset-top) 9.2rem 0 1.25rem; /* room on the right for the mic and Ask */
+		background: var(--bg); border-bottom: 1px solid var(--line);
 	}
-	.name { font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8rem; white-space: nowrap; }
-	.small-links { display: flex; gap: 0.25rem; align-items: center; font-family: var(--font-mono); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
-	/* Easy to hit with a thumb: at least 36px tall (batch I-0). */
-	.small-links a { color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 0.5rem; }
-	.small-links a[aria-current='page'] { color: var(--accent-text); }
-	/* Room below the last control for Ask and the 🎤 above it (batch N-2). */
-	.content { padding-bottom: 7.5rem; }
+	.where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+	.status { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.3rem; color: var(--muted); text-decoration: none; font-size: 0.75rem; white-space: nowrap; }
+	.lamp { width: 9px; height: 9px; border-radius: var(--radius); background: var(--accent); box-shadow: 0 0 var(--lit) var(--accent); }
+	.status.warn { color: var(--hot-text); }
+	.status.warn .lamp { background: var(--hot); box-shadow: 0 0 var(--lit) var(--hot); }
+	@media (max-width: 480px) { .status:not(.warn) .status-text { display: none; } }
+	/* Room below the last control for the phone's bottom bar. */
+	.content { padding-bottom: 5.5rem; }
+	@media (min-width: 900px) { .content { padding-bottom: 2rem; } }
 	.strip {
 		display: block; box-sizing: border-box; width: calc(100% - 2.5rem); max-width: 69.5rem; margin: 0 auto 0.5rem;
 		padding: 0.6rem 0.9rem; border-radius: var(--radius); font: inherit; font-size: 0.9rem; text-align: left;
@@ -83,5 +102,4 @@
 	.warn-strip { background: var(--danger-soft); border: 1px solid var(--danger); color: var(--text); }
 	.test-strip { background: var(--hot-soft); border: 1px dashed var(--hot); color: var(--hot-text); font-family: var(--font-mono); font-size: 0.8rem; }
 	.update-strip { background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent-text); cursor: pointer; min-height: 2.5rem; }
-	.dot { display: inline-block; width: 7px; height: 7px; background: var(--hot); margin-right: 0.35rem; vertical-align: middle; }
 </style>

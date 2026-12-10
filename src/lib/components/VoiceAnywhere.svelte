@@ -18,6 +18,7 @@
 	// Nothing is drawn over any box any more. Nothing is saved until you press that box's own
 	// Save or Add. If the AI is paused or over the cap, your words go in as said.
 	import { onMount, untrack } from 'svelte';
+	import Icon from './Icon.svelte';
 	import { page } from '$app/state';
 	import { makeListener, type Listener } from '#lib/speech.ts';
 
@@ -28,8 +29,6 @@
 	let busy = $state(false);
 	let heard = $state('');
 	let note = $state<{ text: string; warn: boolean } | null>(null);
-	/** How far the phone keyboard covers the bottom of the screen, so the 🎤 sits above it. */
-	let keyboard = $state(0);
 	let listener: Listener | null = null;
 	// The box and cursor when listening started (you may tap elsewhere while you talk).
 	let target: HTMLInputElement | HTMLTextAreaElement | null = null;
@@ -161,24 +160,15 @@
 		const focusIn = (e: FocusEvent) => {
 			if (wantsVoice(e.target as Element)) box = e.target as HTMLInputElement | HTMLTextAreaElement;
 		};
-		// The phone keyboard covers the bottom of the screen without a window resize.
-		const vv = window.visualViewport;
-		const lift = () => {
-			keyboard = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
-		};
 		document.addEventListener('focusin', focusIn);
-		vv?.addEventListener('resize', lift);
-		vv?.addEventListener('scroll', lift);
 		return () => {
 			document.removeEventListener('focusin', focusIn);
-			vv?.removeEventListener('resize', lift);
-			vv?.removeEventListener('scroll', lift);
 		};
 	});
 </script>
 
 {#if ready}
-	<div class="voice-anywhere" style:--keyboard="{keyboard}px">
+	<div class="voice-anywhere">
 		{#if listening && heard}
 			<p class="bubble" aria-live="polite">{heard}</p>
 		{:else if note}
@@ -200,20 +190,19 @@
 				e.preventDefault();
 				toggle();
 			}}
-			onclick={toggle}>{busy ? '…' : listening ? '■' : '🎤'}</button>
+			onclick={toggle}>{#if busy}…{:else if listening}■{:else}<Icon name="mic" size={18} />{/if}</button>
 	</div>
 {/if}
 
 <style>
-	/* One fixed spot on every screen: the right edge, just above Ask (which is 2.9rem tall). Below
-	   the Ask and section sheets (their backdrops are z-index 6), so it never covers them. */
+	/* One fixed spot on every screen (batch O-2): in the top bar, just left of Ask. Below the
+	   Ask and menu sheets (their backdrops are z-index 6), so it never covers them. */
 	.voice-anywhere {
-		position: fixed; z-index: 5; right: 0.75rem;
-		bottom: calc(max(0.45rem, env(safe-area-inset-bottom)) + 2.9rem + 0.5rem + var(--keyboard, 0px));
-		display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; pointer-events: none;
+		position: fixed; z-index: 5; right: 4.6rem; top: calc(env(safe-area-inset-top) + 0.25rem);
+		display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 0.25rem; pointer-events: none;
 	}
 	.mic {
-		pointer-events: auto; width: 44px; height: 44px; border-radius: var(--radius); border: 1px solid var(--accent);
+		pointer-events: auto; width: 2.75rem; height: 2.75rem; border-radius: var(--radius); border: 1px solid var(--accent);
 		background: var(--panel); color: var(--text); font-size: 1.15rem; cursor: pointer; display: grid; place-items: center; padding: 0;
 	}
 	.mic.idle { border-color: var(--line); opacity: 0.75; }

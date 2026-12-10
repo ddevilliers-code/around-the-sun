@@ -7,7 +7,6 @@ import { adminClient, ensureTestUsers, signInAs, type TestUser } from './test-su
 import { form } from './form-data.ts';
 import { actions as settings } from '../src/routes/(app)/settings/+page.server.ts';
 import { isTimeZoneChoice, TIME_ZONE_CHOICES, todayIn, timeNowIn, isValidTimeZone } from '../src/lib/days.ts';
-import { SECTIONS } from '../src/lib/sections.ts';
 import { todayFor } from '../src/lib/server/tasks.ts';
 import { goneFrom, localDate } from '../src/lib/deleted.ts';
 
@@ -79,34 +78,5 @@ describe('Time zone (Test Alice)', () => {
 	});
 });
 
-describe('Section button favourites (Test Alice)', () => {
-	it('save up to 3, in section order', async () => {
-		expect(message(await settings.wheelFavourites(ev(alice, 'alice', form({ fav: ['/food', '/habits'] }))))).toMatch(/Favourites saved/);
-		expect((await mine('alice')).wheel_favourites).toEqual(['/food', '/habits']);
-	});
-	it('more than 3 is refused, and nothing changes', async () => {
-		const r = await settings.wheelFavourites(ev(alice, 'alice', form({ fav: ['/today', '/plan', '/food', '/habits'] })));
-		expect(status(r)).toBe(400);
-		expect((await mine('alice')).wheel_favourites).toEqual(['/food', '/habits']);
-	});
-	it('addresses that are not sections are dropped; repeats count once', async () => {
-		await settings.wheelFavourites(ev(alice, 'alice', form({ fav: ['/food', '/food', 'https://evil.example', '/settings'] })));
-		expect((await mine('alice')).wheel_favourites).toEqual(['/food']);
-	});
-	it('none picked clears them', async () => {
-		expect(message(await settings.wheelFavourites(ev(alice, 'alice', form({}))))).toMatch(/No favourites/);
-		expect((await mine('alice')).wheel_favourites).toEqual([]);
-	});
-	it('the database refuses more than 3 or a non-section, even sent directly', async () => {
-		for (const bad of [['/today', '/plan', '/food', '/habits'], ['https://evil.example'], ['/settings']])
-			expect((await alice.from('profiles').update({ wheel_favourites: bad }).eq('id', ids.alice)).error, bad.join()).not.toBeNull();
-	});
-	it('the database list matches the app sections', () => {
-		// 0031 allows these (plus /invoices, kept so older saved favourites stay valid).
-		expect(SECTIONS.map((s) => s.href)).toEqual(['/today', '/plan', '/calendar', '/habits', '/goals', '/food', '/money']);
-	});
-	it("Bob can't change Alice's", async () => {
-		await bob.from('profiles').update({ wheel_favourites: ['/food'] }).eq('id', ids.alice);
-		expect((await mine('alice')).wheel_favourites).toEqual([]);
-	});
-});
+// The section button favourites went with the section wheel (batch O-2: the console menu).
+// The wheel_favourites field stays in the database, unused (database updates only add).

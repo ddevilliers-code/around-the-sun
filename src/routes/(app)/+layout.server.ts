@@ -5,7 +5,6 @@ import { backupStatus } from '#lib/server/backup/status.ts';
 import { checkDbVersion } from '#lib/server/load.ts';
 import { isDeveloper } from '#lib/server/dev-board.ts';
 import { isTestVersion } from '#lib/server/where.ts';
-import { cleanFavourites } from '#lib/sections.ts';
 import { parseParts, partsCookie, partsFromOld } from '#lib/appearance.ts';
 import { LOOK_COOKIE } from '#lib/server/look.ts';
 
@@ -16,7 +15,7 @@ import { LOOK_COOKIE } from '#lib/server/look.ts';
 export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 	if (!locals.user) redirect(303, '/login');
 	const { VERCEL_ENV } = await import('$app/env/private');
-	const [timer, toSort, backup, db, developer, prof] = await Promise.all([
+	const [timer, toSort, backup, db, developer, prof, safety] = await Promise.all([
 		runningTimer(locals.supabase),
 		locals.supabase
 			.from('tasks')
@@ -29,11 +28,13 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 		checkDbVersion(locals.supabase),
 		// Batch K-0: the Dev link shows only for people on the developer list.
 		isDeveloper(locals.supabase),
-		// Batch M-0: the sections you put beside the section button. Batch O-1: your look.
+		// Batch O-1: your look.
 		// (The whole row, so a database that hasn't had update 0037 yet still loads.)
-		locals.supabase.from('profiles').select('*').maybeSingle()
+		locals.supabase.from('profiles').select('*').maybeSingle(),
+		// Batch O-2: the status light shows when everything is paused. If the switch can't be
+		// read it shows as paused (agents treat it that way too).
+		locals.supabase.from('safety_settings').select('ai_paused').maybeSingle()
 	]);
-	const favs = cleanFavourites(prof.data?.wheel_favourites);
 	// Batch O-1: your saved mix follows you to a new device. If this device's cookie is
 	// missing or different, it's corrected here (the page applies it straight away).
 	let lookParts: string | null = null;
@@ -42,5 +43,5 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 		if (cookies.get('parts') !== saved) cookies.set('parts', saved, LOOK_COOKIE);
 		lookParts = saved;
 	}
-	return { timer, toSortCount: toSort.count ?? 0, backup, db, developer, wheelFavourites: favs, lookParts, testVersion: isTestVersion(VERCEL_ENV) };
+	return { timer, toSortCount: toSort.count ?? 0, backup, db, developer, paused: safety.data ? !!safety.data.ai_paused : true, lookParts, testVersion: isTestVersion(VERCEL_ENV) };
 };

@@ -423,11 +423,30 @@ h2 {
 :root[data-mark='tick'] .lit {
 	box-shadow: none;
 }
-/* ---- Part 7: menu icons. Line (outlines) or Solid (filled in). Bars belong to the
-   labelled menu that arrives with the console shell; until then Bars shows as Line. ---- */
+/* ---- Part 7: menu icons. Line (outlines), Solid (filled in) or Bars (no pictures: a small
+   bar beside each name that lights up for where you are). ---- */
 :root[data-icons='solid'] .sec-icon {
 	stroke-width: 1.9;
 	fill: color-mix(in srgb, currentColor 32%, transparent);
+}
+.nav-item .bar-mark {
+	display: none;
+	flex: none;
+	width: 1.4rem;
+	height: 4px;
+	border-radius: var(--radius);
+	background: var(--line);
+}
+:root[data-icons='bars'] .nav-item .sec-icon {
+	display: none;
+}
+:root[data-icons='bars'] .nav-item .bar-mark {
+	display: block;
+}
+:root[data-icons='bars'] .nav-item[aria-current='page'] .bar-mark,
+:root[data-icons='bars'] .nav-item.on .bar-mark {
+	background: var(--accent);
+	box-shadow: 0 0 var(--lit) var(--accent);
 }
 /* Sci-fi lettering keeps its corner brackets; the other letterings are plain. */
 :root:not([data-type='sci-fi']) .brackets::before,

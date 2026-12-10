@@ -21,11 +21,6 @@
 
 	let { data, form }: PageProps = $props();
 
-	// Batch M-0: at most 3 favourites: a 4th tick is undone straight away.
-	function limitFavs(e: Event) {
-		const box = e.currentTarget as HTMLInputElement;
-		if (box.checked && (box.form?.querySelectorAll('input[name="fav"]:checked').length ?? 0) > 3) box.checked = false;
-	}
 
 	const label = (f: string) => f.replace(/_/g, ' ');
 	let askLogOut = $state(false);
@@ -100,15 +95,6 @@
 	</Fold>
 
 	<!-- Batch M-0: up to 3 sections beside the section button. -->
-	<Fold key="settings-wheel-favourites" open={false} title="Section button favourites">
-		<form method="POST" action="?/wheelFavourites" use:enhance={saveForm} class="favs">
-			{#each SECTIONS as s (s.href)}
-				<label class="fav"><input type="checkbox" name="fav" value={s.href} checked={data.settings.wheel_favourites.includes(s.href)} onchange={limitFavs} /> {s.label}</label>
-			{/each}
-			<div><button>Save</button></div>
-		</form>
-		<p class="small">Pick up to 3. They sit beside the section button so one tap takes you there.</p>
-	</Fold>
 
 	<Fold key="settings-work-and-pay" open={false} title="Work and pay">
 		<form method="POST" action="?/work" use:enhance={saveForm} class="grid">
@@ -358,8 +344,6 @@
 
 
 <style>
-	.favs { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
-	.fav { display: flex; gap: 0.35rem; align-items: center; }
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
 	section { margin-top: 1.5rem; }
 	h2 { margin: 0 0 0.5rem; }

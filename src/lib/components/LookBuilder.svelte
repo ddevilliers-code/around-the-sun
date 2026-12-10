@@ -70,7 +70,6 @@
 					</button>
 				{/each}
 			</div>
-			{#if part === 'icons' && shown.icons === 'bars'}<p class="small">Bars go with the new menu in the next update. Until then the menu shows Line icons.</p>{/if}
 		</div>
 	{/each}
 </form>

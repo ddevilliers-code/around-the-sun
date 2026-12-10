@@ -54,12 +54,13 @@ describe('One mic button', () => {
 	it('is added once, for every screen, and sits in one fixed place', () => {
 		const used = files.filter((f) => /<VoiceAnywhere\b/.test(read(f)));
 		expect(used).toEqual([join('src/routes/(app)/+layout.svelte')]);
-		expect(mic).toMatch(/\.voice-anywhere \{\s*position: fixed;[^}]*right: 0\.75rem;[^}]*bottom: calc\(/);
+		// Batch O-2: in the top bar, just left of Ask.
+		expect(mic).toMatch(/\.voice-anywhere \{\s*position: fixed;[^}]*right: 4\.6rem;[^}]*top: calc\(env\(safe-area-inset-top\)/);
 		// Never placed from a box's position, and no box is resized for it.
 		expect(mic).not.toMatch(/getBoundingClientRect|style:top|dataset\.mic/);
 		expect(read('src/lib/theme.css')).not.toMatch(/data-mic/);
 		// Big enough to hit, and below the Ask and section sheets.
-		expect(mic).toMatch(/\.mic \{[^}]*width: 44px; height: 44px;/);
+		expect(mic).toMatch(/\.mic \{[^}]*width: 2\.75rem; height: 2\.75rem;/); // 44px
 		expect(mic).toMatch(/\.voice-anywhere \{\s*position: fixed; z-index: 5;/);
 	});
 	it('types into the box you tapped last, shows which one, and never guesses', () => {

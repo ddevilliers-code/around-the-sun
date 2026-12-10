@@ -341,3 +341,9 @@ Noticed, not changed:
 - **Add-ons:** `@fontsource/manrope`, `@fontsource/space-grotesk` added. `@fontsource/jetbrains-mono` was approved but not installed: IBM Plex Mono (already in the app) does the Terminal lettering.
 - **Left alone:** the old `profiles.look` and `profiles.theme` columns (database updates only add; `theme` is still kept in step as dark / light). The installed app's splash colour (`static/manifest.webmanifest`) now matches the default look's background.
 - **Noticed:** the full suite takes about 23 minutes here and more on GitHub (a run on N-3 was cut off at the 30-minute limit, now 45). The slowest file by far is `tests/backup.test.ts` (about 4.5 minutes: four tests of about a minute each that back up and restore everything). Worth speeding up in a tidy-up; no test was removed or weakened.
+
+## Pass 19: 11 Dec 2026 (after batch O-2: the console shell)
+- **Removed:** `SectionWheel.svelte` (142 lines), the favourites setting (its Settings fold, the `wheelFavourites` action, `cleanFavourites`, six tests), the mic's keyboard-lift code (it sat at the bottom; it's in the top bar now), the layout's old header styles, the fold-open code in `FoldField`, the "Bars arrives later" note in the look builder.
+- **Shared:** one `PickerSheet.svelte` for both pickers' phone sheets; one menu item snippet draws the side menu, the bottom bar and the More sheet.
+- **Left alone:** `profiles.wheel_favourites` and its database check (database updates only add); the names `WheelSelect` / `WheelPicker` (27 uses; renaming them is churn with no gain); `FoldField`'s unused `summary` / `open` inputs (callers still pass them; tidy when those forms are next touched).
+- **Noticed, not changed:** each form still keeps a `f0`, `f1`… text for the old fold summaries; harmless, same tidy-up as above.

@@ -61,7 +61,7 @@
 
 <style>
 	.bar {
-		position: sticky; top: 0; z-index: 5;
+		position: sticky; top: calc(var(--top-h, 0px) + env(safe-area-inset-top)); z-index: 2;
 		display: flex; align-items: center; gap: 0.75rem;
 		max-width: 40rem; margin: 0 auto 0.5rem; padding: 0.5rem 0.9rem;
 		background: var(--accent); color: var(--on-accent); border-radius: 0;

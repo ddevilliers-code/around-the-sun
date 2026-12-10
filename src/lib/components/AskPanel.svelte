@@ -213,7 +213,7 @@
 </script>
 
 <button type="button" class="ask-button" aria-haspopup="dialog" aria-expanded={open} onclick={() => (open ? close() : (open = true))}>
-	<span aria-hidden="true">🎤</span> Ask
+	Ask
 </button>
 
 {#if open}
@@ -302,8 +302,9 @@
 
 <style>
 	.ask-button {
-		position: fixed; z-index: 5; right: 0.75rem; bottom: max(0.45rem, env(safe-area-inset-bottom));
-		min-height: 2.9rem; padding: 0 0.85rem; border: 1px solid var(--line); border-radius: var(--radius);
+		/* Batch O-2: in the top bar, at the right. */
+		position: fixed; z-index: 5; right: 0.75rem; top: calc(env(safe-area-inset-top) + 0.25rem);
+		min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: var(--radius);
 		background: var(--panel); color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 600;
 		letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
 	}

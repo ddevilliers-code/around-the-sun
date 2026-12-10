@@ -1,6 +1,6 @@
-// The app's sections, in wheel order (batch H-0, Dave, 3 Dec 2026: "one button and a
-// scroll, like the Apple alarm", instead of a row of tabs). Add a new section here and
-// it appears in the wheel. Money and Email join later.
+// The app's areas, in menu order. Batch O-2 (Dave, 10 Dec 2026): a console menu (side menu
+// on a PC or iPad, bottom bar on a phone) replaced the section wheel of batch H-0. Add an
+// area here and it appears in the menu. Email joins later.
 
 export const SECTIONS = [
 	{ href: '/today', label: 'Today', icon: 'today' },
@@ -21,6 +21,24 @@ export function sectionOf(pathname: string): Section {
 	return SECTIONS.find((s) => pathname === s.href || pathname.startsWith(`${s.href}/`)) ?? SECTIONS[0];
 }
 
-/** Batch M-0: the saved favourites, keeping only real sections, at most 3 (settings and the wheel). */
-export const cleanFavourites = (saved: unknown): string[] =>
-	(Array.isArray(saved) ? saved : []).filter((h): h is string => SECTIONS.some((s) => s.href === h)).slice(0, 3);
+/** The other places in the menu, under the areas. Dev shows only for developers. */
+export const EXTRAS = [
+	{ href: '/settings', label: 'Settings', icon: 'settings' },
+	{ href: '/safety', label: 'Safety', icon: 'safety' },
+	{ href: '/dev', label: 'Dev', icon: 'dev' }
+] as const;
+
+/** The four areas on a phone's bottom bar; the rest open from More. */
+export const PHONE_BAR = ['/today', '/plan', '/calendar', '/money'] as const;
+
+/** Which menu line is lit for a page: Settings, Safety and Dev are their own; anything else is its section. */
+export function areaOf(pathname: string): string {
+	const extra = EXTRAS.find((e) => pathname === e.href || pathname.startsWith(`${e.href}/`));
+	return extra ? extra.href : sectionOf(pathname).href;
+}
+
+/** The words for the top bar: where you are. */
+export function areaLabel(pathname: string): string {
+	const href = areaOf(pathname);
+	return [...SECTIONS, ...EXTRAS].find((s) => s.href === href)?.label ?? '';
+}
