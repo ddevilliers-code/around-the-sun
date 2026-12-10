@@ -367,6 +367,62 @@ describe('The bank feed (pretend bank: made-up data)', () => {
 		expect(await bank.syncIsDue(alice, await bank.getBankConnection(alice), now + 4 * 60_000)).toBe(false); // all read: next one tomorrow
 		expect(await bank.sync(alice, pretendSource(today), today)).toMatch(/^Read 2 linked accounts/);
 	});
+	it('a card with several currencies becomes one main account (the AUD one) with pockets inside, in one tap', async () => {
+		// Made-up cards shaped like Wise (one account per currency) and Revolut (every pocket reported in AUD).
+		const found = [
+			{ ref: 'saltedge_1:z', name: 'Wize ZAR', currency: 'ZAR', balance_cents: 2150 },
+			{ ref: 'saltedge_1:a', name: 'Wize AUD', currency: 'AUD', balance_cents: 5000 },
+			{ ref: 'saltedge_1:e', name: 'Wize EUR', currency: 'EUR', balance_cents: 700 },
+			{ ref: 'fiskil_9:POCKET:t-1', name: 'Revolute THB Transaction account', currency: 'AUD', balance_cents: 300 },
+			{ ref: 'fiskil_9:POCKET:a-1', name: 'Revolute AUD Transaction account', currency: 'AUD', balance_cents: 900 }
+		];
+		await adminClient().from('bank_connections').update({ found }).eq('user_id', ids.alice);
+		expect(bank.mainOf(found.slice(3))?.ref).toBe('fiskil_9:POCKET:a-1'); // the name says AUD
+		// One pocket was already added by hand: it's reused, not doubled.
+		await actions.link(ev(alice, 'alice', form({ account_id: 'new', ref: 'saltedge_1:z' })));
+		const zarId = await accountId(alice, 'Wize ZAR');
+
+		expect(failed(await actions.link(ev(bob, 'bob', form({ account_id: 'card', bank: 'saltedge_1' }))))).toBe(true); // not Bob's bank
+		expect(msg(await actions.link(ev(alice, 'alice', form({ account_id: 'card', bank: 'saltedge_1' }))))).toMatch(/Wize: one main account with 2 pockets \(2 added, 1 moved in\)/);
+		const rows = async () => (await alice.from('money_accounts').select('id, name, parent_id, currency, source_ref, area, balance_cents').like('source_ref', 'saltedge_1:%').order('name')).data!;
+		let w = await rows();
+		expect(w).toHaveLength(3);
+		const main = w.find((a) => a.source_ref === 'saltedge_1:a')!;
+		expect(main).toMatchObject({ name: 'Wize', parent_id: null, currency: 'AUD', balance_cents: 5000 });
+		expect(w.filter((a) => a.parent_id === main.id).map((a) => a.currency).sort()).toEqual(['EUR', 'ZAR']);
+		expect(w.find((a) => a.source_ref === 'saltedge_1:z')!.id).toBe(zarId);
+		// Pressing it again changes nothing.
+		expect(msg(await actions.link(ev(alice, 'alice', form({ account_id: 'card', bank: 'saltedge_1' }))))).toMatch(/\(0 added\)/);
+		expect(await rows()).toHaveLength(3);
+		// Revolut: the account named AUD is the main one.
+		await actions.link(ev(alice, 'alice', form({ account_id: 'card', bank: 'fiskil_9' })));
+		const rev = (await alice.from('money_accounts').select('name, parent_id, source_ref').like('source_ref', 'fiskil_9:%')).data!;
+		expect(rev.find((a) => a.source_ref === 'fiskil_9:POCKET:a-1')).toMatchObject({ name: 'Revolute', parent_id: null });
+		expect(rev.find((a) => a.source_ref === 'fiskil_9:POCKET:t-1')!.parent_id).not.toBeNull();
+		// The screen gets each account's main account.
+		expect((await loadAs(alice, 'alice')).accounts.find((a) => a.id === zarId)?.parent_id).toBe(main.id);
+
+		// "Pocket of" by hand: one level only, and never someone else's account.
+		const save = (db: SupabaseClient, who: TestUser, id: string, extra: Record<string, string>) =>
+			actions.saveAccount(ev(db, who, form({ id, name: 'X', job: 'other', area: 'personal', currency: 'AUD', ...extra })));
+		const westpac = await accountId(alice, 'Westpac Personal');
+		expect(msg(await save(alice, 'alice', westpac, { name: 'Westpac Personal', parent_id: zarId }))).toMatch(/itself a pocket/);
+		expect(msg(await save(alice, 'alice', main.id, { name: 'Wize', parent_id: westpac }))).toMatch(/has pockets of its own/);
+		expect(msg(await save(alice, 'alice', zarId, { name: 'Wize ZAR', currency: 'ZAR', parent_id: zarId }))).toMatch(/pocket of itself/);
+		const bobAcc = (await bob.from('money_accounts').select('id').limit(1).single()).data!.id as string;
+		expect(msg(await save(bob, 'bob', bobAcc, { parent_id: main.id }))).toMatch(/wasn’t found/);
+		expect((await bob.from('money_accounts').update({ parent_id: main.id }).eq('id', bobAcc)).error).not.toBeNull(); // the database refuses too
+		// A main account moved to Business takes its pockets with it.
+		expect(msg(await save(alice, 'alice', main.id, { name: 'Wize', area: 'business', parent_id: '' }))).toMatch(/Saved Wize/);
+		expect((await rows()).every((a) => a.area === 'business')).toBe(true);
+		// Removing the main account leaves its pockets, as main accounts again.
+		expect(msg(await actions.deleteAccount(ev(alice, 'alice', form({ id: main.id, confirm: 'Wize' }))))).toMatch(/Removed Wize/);
+		w = await rows();
+		expect(w).toHaveLength(2);
+		expect(w.every((a) => a.parent_id === null)).toBe(true);
+		// Tidy up so later tests see Alice's usual accounts.
+		await adminClient().from('money_accounts').delete().eq('user_id', ids.alice).or('source_ref.like.saltedge_1:%,source_ref.like.fiskil_9:%');
+	});
 	it('disconnecting needs two OKs; transactions already in stay', async () => {
 		const n = (await alice.from('transactions').select('id')).data!.length;
 		await actions.disconnect(ev(alice, 'alice'));

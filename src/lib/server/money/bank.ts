@@ -6,7 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays } from '../../recurrence.ts';
 import { bracketsLookRight, financialYear, fyLabel } from '../../money.ts';
 import { isPaused } from '../safety/shared.ts';
-import { banksyncSource, currencyOf, pretendSource, type BankSource } from './sources.ts';
+import { banksyncSource, currencyOf, pretendSource, splitRef, type BankSource } from './sources.ts';
 import { importRows, linkTransfers, syncIsDue } from './money.ts';
 import { todayFor } from '../tasks.ts';
 import { callClaude, type Sender } from '../ai/claude.ts';
@@ -111,6 +111,98 @@ export async function linkAsNew(db: Db, ref: string): Promise<string> {
 	});
 	if (error) throw new Error('Could not add that account.');
 	return `Added ${f.name} and linked it to the bank.`;
+}
+
+/** The bank feed's accounts grouped by bank (the part of the ref before the first colon). */
+export function foundByBank(found: FoundAccount[]): { bank: string; name: string; accounts: FoundAccount[] }[] {
+	const out = new Map<string, FoundAccount[]>();
+	for (const f of found) {
+		const b = splitRef(f.ref)[0];
+		out.set(b, [...(out.get(b) ?? []), f]);
+	}
+	return [...out].map(([bank, accounts]) => ({ bank, name: cardName(accounts), accounts }));
+}
+
+/** The card's name: the first word all its accounts share ("Wise ZAR", "Wise EUR" → "Wise"). */
+function cardName(accounts: FoundAccount[]): string {
+	const words = accounts.map((a) => (a.name || '').trim().split(/\s+/)[0] ?? '');
+	return words.every((w) => w && w === words[0]) ? words[0].slice(0, 40) : (accounts[0]?.name ?? 'Bank').slice(0, 40);
+}
+
+/**
+ * Which of a card's accounts is the main one: the Australian-dollar account. Revolut reports
+ * every pocket in AUD, so the name ("… AUD …") counts first, then the currency, then the order.
+ */
+export function mainOf(accounts: FoundAccount[]): FoundAccount | undefined {
+	const score = (a: FoundAccount) => (/\bAUD\b/i.test(a.name) ? 2 : 0) + (currencyOf(a.currency) === 'AUD' ? 1 : 0);
+	return [...accounts].sort((a, b) => score(b) - score(a))[0];
+}
+
+/**
+ * Add a whole card (Wise, Revolut) in one go (batch D-4, Dave): its AUD account becomes the main
+ * account, named after the card, and every other currency goes inside it as a pocket, all linked
+ * to the bank. Accounts already linked are reused (moved under the main account, names kept),
+ * so pressing it twice makes nothing twice. Only touches your own accounts; reads nothing new.
+ */
+export async function linkAsCard(db: Db, bankId: string): Promise<string> {
+	const c = await getBankConnection(db);
+	const group = foundByBank(c?.found ?? []).find((g) => g.bank === bankId);
+	if (!group) throw new Error('That bank isn’t in the last list from the bank.');
+	const main = mainOf(group.accounts)!;
+	const { data: mine } = await db.from('money_accounts').select('id, source_ref, parent_id, area');
+	const linked = new Map((mine ?? []).filter((a) => a.source_ref).map((a) => [a.source_ref as string, a]));
+	let { count } = await db.from('money_accounts').select('id', { count: 'exact', head: true });
+	let added = 0;
+	let area = 'personal';
+	const addOne = async (f: FoundAccount, name: string, parent: string | null): Promise<string> => {
+		const has = f.balance_cents !== null && f.balance_cents !== undefined;
+		const { data, error } = await db
+			.from('money_accounts')
+			.insert({
+				name: name.slice(0, 60),
+				currency: currencyOf(f.currency),
+				job: 'other',
+				area,
+				position: Math.min(count ?? 0, 32000),
+				source_ref: f.ref,
+				parent_id: parent,
+				balance_cents: has ? f.balance_cents : null,
+				balance_at: has ? new Date().toISOString() : null,
+				balance_from: has ? 'bank' : 'typed'
+			})
+			.select('id')
+			.single();
+		if (error || !data) throw new Error('Could not add the card’s accounts.');
+		count = (count ?? 0) + 1;
+		added++;
+		return data.id as string;
+	};
+	// The main account first (a pocket of nothing).
+	const had = linked.get(main.ref);
+	let mainId: string;
+	if (had) {
+		mainId = had.id as string;
+		area = (had.area as string) || 'personal';
+		if (had.parent_id) await db.from('money_accounts').update({ parent_id: null }).eq('id', mainId);
+		// It may have been a main account with pockets of its own elsewhere: that's fine, they move below.
+	} else mainId = await addOne(main, group.name, null);
+	let moved = 0;
+	for (const f of group.accounts) {
+		if (f.ref === main.ref) continue;
+		const a = linked.get(f.ref);
+		if (!a) {
+			await addOne(f, f.name || 'Pocket', mainId);
+			continue;
+		}
+		if (a.parent_id === mainId) continue;
+		// A linked account that has pockets of its own gives them to the main account first (one level only).
+		await db.from('money_accounts').update({ parent_id: mainId, area }).eq('parent_id', a.id as string).neq('id', mainId);
+		const { error } = await db.from('money_accounts').update({ parent_id: mainId, area }).eq('id', a.id as string);
+		if (error) throw new Error('Could not move an account into the card.');
+		moved++;
+	}
+	const pockets = group.accounts.length - 1;
+	return `${group.name}: one main account with ${pockets} pocket${pockets === 1 ? '' : 's'} (${added} added${moved ? `, ${moved} moved in` : ''}).`;
 }
 
 /** How often the feed is read: once a day (kept in money.ts so Today's glance can use it). */

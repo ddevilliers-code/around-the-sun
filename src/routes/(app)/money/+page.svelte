@@ -63,11 +63,43 @@
 
 	// ---- lookups ----
 	const accountById = $derived(new Map(data.accounts.map((a) => [a.id, a])));
+	// Pockets (batch D-4): Wise ZAR sits inside Wise. One level only.
+	const pocketsOf = (id: string) => data.accounts.filter((p) => p.parent_id === id);
+	const isMain = (a: (typeof data.accounts)[number]) => !a.parent_id || !accountById.has(a.parent_id);
+	/** "ZAR" for "Wise ZAR" inside "Wise": the card's name isn't repeated. */
+	const pocketLabel = (a: (typeof data.accounts)[number]) => {
+		const own = accountLabel(a);
+		const card = a.parent_id ? accountById.get(a.parent_id) : undefined;
+		const word = card ? accountLabel(card).split(/\s+/)[0] : '';
+		return word && own.toLowerCase().startsWith(word.toLowerCase() + ' ') ? own.slice(word.length + 1) : own;
+	};
+	/** "Wise · ZAR" for a pocket, the plain name for a main account. */
+	const fullLabel = (a: (typeof data.accounts)[number]) => {
+		const card = a.parent_id ? accountById.get(a.parent_id) : undefined;
+		return card ? `${accountLabel(card)} · ${pocketLabel(a)}` : accountLabel(a);
+	};
+	/** The bank feed's cards with several accounts (Wise, Revolut), still to be set up as one main account with pockets. */
+	const cardsToSet = $derived.by(() => {
+		const found = data.bank.connection?.found ?? [];
+		const groups = new Map<string, typeof found>();
+		for (const f of found) {
+			const b = f.ref.includes(':') ? f.ref.slice(0, f.ref.indexOf(':')) : f.ref;
+			groups.set(b, [...(groups.get(b) ?? []), f]);
+		}
+		const bySource = new Map(data.accounts.filter((a) => a.source_ref).map((a) => [a.source_ref, a]));
+		return [...groups]
+			.filter(([, fs]) => fs.length > 1)
+			.map(([bank, fs]) => ({ bank, name: (fs[0].name || 'Bank').split(/\s+/)[0], count: fs.length, mains: new Set(fs.map((f) => bySource.get(f.ref)).map((a) => (a ? (a.parent_id ?? a.id) : 'unlinked'))) }))
+			.filter((c) => c.mains.has('unlinked') || c.mains.size > 1);
+	});
+	/** Main accounts in order, each followed by its pockets (for pick lists). */
+	const orderedAccounts = $derived(data.accounts.filter(isMain).flatMap((m) => [m, ...pocketsOf(m.id)]));
 	const accName = (id: string | null) => {
 		const a = id ? accountById.get(id) : undefined;
-		return !id ? '—' : a ? accountLabel(a) : '?';
+		return !id ? '—' : a ? fullLabel(a) : '?';
 	};
-	const inArea = (accountId: string | null) => (accountId ? (accountById.get(accountId)?.area ?? 'personal') === area : area === 'personal');
+	const areaOf = (id: string) => { const a = accountById.get(id); const m = a?.parent_id ? accountById.get(a.parent_id) : undefined; return (m ?? a)?.area ?? 'personal'; };
+	const inArea = (accountId: string | null) => (accountId ? areaOf(accountId) === area : area === 'personal');
 	const categories = $derived([...new Set([...COMMON_CATEGORIES, ...data.lines.map((l) => l.category), ...data.rules.map((r) => r.category), ...data.txs.map((t) => t.category)].filter((c) => c && c !== 'Split'))].sort());
 
 	// ---- overview ----
@@ -79,7 +111,7 @@
 		data.txs.filter((t) => t.account_id === spendingAcc?.id && t.posted_on >= data.weekStart && t.amount_cents < 0 && t.kind !== 'transfer').reduce((a, t) => a - t.amount_cents, 0)
 	);
 	const areaBillsDue = $derived(data.due7.filter((d) => inArea(d.account_id)));
-	const areaAccounts = $derived(data.accounts.filter((a) => a.area === area));
+	const areaAccounts = $derived(data.accounts.filter((a) => isMain(a) && a.area === area));
 	const areaSuggestions = $derived(data.suggestions.filter((s) => inArea(s.account_id)));
 	const fySetAside = $derived(data.income.reduce((a, i) => a + i.setAside, 0));
 
@@ -268,10 +300,25 @@
 			<h2>Balances</h2>
 			<ul class="plain-list">
 				{#each areaAccounts as a (a.id)}
-					<li>
+					<li class:wrap={pocketsOf(a.id).length > 0}>
 						<span class="grow">{accountLabel(a)}{#if a.nickname} <span class="small real">{a.name}</span>{/if}{#if a.job === 'tax'} <span class="badge">can’t touch</span>{/if}</span>
 						<span class="amt">{a.balance_cents === null ? '—' : formatIn(a.balance_cents, a.currency)}</span>
 						<span class="small">{a.currency !== 'AUD' ? 'not in the totals · ' : ''}{a.balance_at ? `${a.balance_from === 'bank' ? 'bank' : 'typed'}, ${day(a.balance_at.slice(0, 10))}` : ''}</span>
+						{#if pocketsOf(a.id).length}
+							{@const ps = pocketsOf(a.id)}
+							<details class="pockets">
+								<summary>{ps.length} other currenc{ps.length === 1 ? 'y' : 'ies'}</summary>
+								<ul class="plain-list">
+									{#each ps as p (p.id)}
+										<li>
+											<span class="grow">{pocketLabel(p)}</span>
+											<span class="amt">{p.balance_cents === null ? '—' : formatIn(p.balance_cents, p.currency)}</span>
+											<span class="small">{p.currency !== 'AUD' ? 'not in the totals' : ''}</span>
+										</li>
+									{/each}
+								</ul>
+							</details>
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -311,7 +358,7 @@
 		<details class="add">
 			<summary>Add a transaction by hand</summary>
 			<form method="POST" action="?/addTx" use:enhance={keep} class="grid">
-				<label><span class="label">Account</span><select name="account_id" required>{#each data.accounts as a (a.id)}<option value={a.id}>{accountLabel(a)}</option>{/each}</select></label>
+				<label><span class="label">Account</span><select name="account_id" required>{#each orderedAccounts as a (a.id)}<option value={a.id}>{fullLabel(a)}</option>{/each}</select></label>
 				<label><span class="label">Date</span><input type="date" name="posted_on" value={data.today} required /></label>
 				<label><span class="label">Money</span><select name="direction"><option value="out">Out (spent)</option><option value="in">In (received)</option></select></label>
 				<label><span class="label">Amount</span><input name="amount" inputmode="decimal" placeholder="12.50" required /></label>
@@ -324,7 +371,7 @@
 			<summary>Import a bank statement (CSV)</summary>
 			<p class="small">In Westpac or ING online banking, export transactions as a CSV file, then pick it here. Anything already in the app is skipped.</p>
 			<div class="grid">
-				<label><span class="label">Into account</span><select bind:value={importAccount}><option value="">Pick…</option>{#each data.accounts as a (a.id)}<option value={a.id}>{accountLabel(a)}</option>{/each}</select></label>
+				<label><span class="label">Into account</span><select bind:value={importAccount}><option value="">Pick…</option>{#each orderedAccounts as a (a.id)}<option value={a.id}>{fullLabel(a)}</option>{/each}</select></label>
 				<label><span class="label">CSV file</span><input type="file" accept=".csv,text/csv" onchange={readFile} /></label>
 			</div>
 			{#if fileNote}<p class="warn">{fileNote}</p>{/if}
@@ -455,7 +502,7 @@
 			<label><span class="label">How often</span><select name="frequency" value={l?.frequency ?? 'monthly'}>{#each FREQUENCIES as f (f.value)}<option value={f.value}>{f.label}</option>{/each}</select></label>
 			<label><span class="label">Income or expense</span><select name="flow" value={l?.flow ?? 'expense'}><option value="expense">Expense</option><option value="income">Income</option><option value="transfer">Transfer</option></select></label>
 			<label><span class="label">Personal or business</span><select name="area" value={l?.area ?? area}><option value="personal">Personal</option><option value="business">{data.business.name || 'Business'}</option></select></label>
-			<label><span class="label">Account</span><select name="account_id" value={l?.account_id ?? ''}><option value="">—</option>{#each data.accounts as a (a.id)}<option value={a.id}>{accountLabel(a)}</option>{/each}</select></label>
+			<label><span class="label">Account</span><select name="account_id" value={l?.account_id ?? ''}><option value="">—</option>{#each orderedAccounts as a (a.id)}<option value={a.id}>{fullLabel(a)}</option>{/each}</select></label>
 			<label class="check"><input type="checkbox" name="essential" checked={l?.essential ?? false} /> Essential</label>
 			<label class="wide"><span class="label">Notes</span><input name="notes" value={l?.notes ?? ''} maxlength="200" /></label>
 		{/snippet}
@@ -501,7 +548,7 @@
 			<label><span class="label">Amount</span><input name="amount" inputmode="decimal" value={b ? (b.amount_cents / 100).toFixed(2) : ''} required /></label>
 			<label><span class="label">How often</span><select name="frequency" value={b?.frequency ?? 'monthly'}>{#each FREQUENCIES as f (f.value)}<option value={f.value}>{f.label}</option>{/each}</select></label>
 			<label><span class="label">Next due</span><input type="date" name="next_due" value={b?.next_due ?? ''} /></label>
-			<label><span class="label">Account</span><select name="account_id" value={b?.account_id ?? ''}><option value="">—</option>{#each data.accounts as a (a.id)}<option value={a.id}>{accountLabel(a)}</option>{/each}</select></label>
+			<label><span class="label">Account</span><select name="account_id" value={b?.account_id ?? ''}><option value="">—</option>{#each orderedAccounts as a (a.id)}<option value={a.id}>{fullLabel(a)}</option>{/each}</select></label>
 			<label><span class="label">Words on the bank statement (to find its payments)</span><input name="match" value={b?.match ?? ''} maxlength="80" placeholder="e.g. netflix" /></label>
 			<label><span class="label">Budget line</span><select name="budget_line_id" value={b?.budget_line_id ?? ''}><option value="">—</option>{#each data.lines.filter((l) => l.flow === 'expense') as l (l.id)}<option value={l.id}>{l.item}</option>{/each}</select></label>
 			<label class="check"><input type="checkbox" name="variable" checked={b?.variable ?? false} /> Changes each time (e.g. power): compare quarters</label>
@@ -623,37 +670,54 @@
 	{/if}
 
 	<!-- ================= ACCOUNTS ================= -->
+	{#snippet accountItem(a: (typeof data.accounts)[number])}
+			<li>
+				<details>
+					<summary><span class="grow">{a.parent_id ? pocketLabel(a) : accountLabel(a)} <span class="small">{#if a.nickname}{a.name} · {/if}{ACCOUNT_JOBS.find((j) => j.value === a.job)?.label}</span></span><span class="amt">{a.balance_cents === null ? '—' : formatIn(a.balance_cents, a.currency)}</span></summary>
+					<form method="POST" action="?/saveAccount" use:enhance={keep} class="grid">
+						<input type="hidden" name="id" value={a.id} />
+						<label><span class="label">Account name (as the bank calls it)</span><input name="name" value={a.name} maxlength="60" required /></label>
+						<label><span class="label">Nickname (optional)</span><input name="nickname" value={a.nickname} maxlength="40" placeholder="e.g. Tax Withholding" /></label>
+						<label><span class="label">Bank</span><input name="bank" value={a.bank} maxlength="40" /></label>
+						<label><span class="label">Currency (AUD counts in the totals)</span><input name="currency" value={a.currency} maxlength="3" autocapitalize="characters" /></label>
+						<label><span class="label">Job</span><select name="job" value={a.job}>{#each ACCOUNT_JOBS as j (j.value)}<option value={j.value}>{j.label}</option>{/each}</select></label>
+						{#if a.parent_id}<input type="hidden" name="area" value={a.area} />{:else}<label><span class="label">Personal or business</span><select name="area" value={a.area}><option value="personal">Personal</option><option value="business">Business</option></select></label>{/if}
+						{#if !pocketsOf(a.id).length}
+							<label><span class="label">Pocket of (for a card with several currencies)</span><select name="parent_id" value={a.parent_id ?? ''}><option value="">— none: a main account</option>{#each data.accounts.filter((m) => isMain(m) && m.id !== a.id) as m (m.id)}<option value={m.id}>{accountLabel(m)}</option>{/each}</select></label>
+						{/if}
+						<label><span class="label">Minimum buffer (never count this as free)</span><input name="buffer" inputmode="decimal" value={(a.buffer_cents / 100).toFixed(2)} /></label>
+						{#if a.balance_from !== 'bank' || !a.source_ref}
+							<label><span class="label">Balance now</span><input name="balance" inputmode="decimal" value={a.balance_cents === null ? '' : (a.balance_cents / 100).toFixed(2)} placeholder="e.g. 1234.56" /></label>
+						{:else}
+							<p class="small">Balance comes from the bank.</p>
+						{/if}
+						<div class="wide"><button class="primary">Save</button></div>
+					</form>
+					<form method="POST" action="?/deleteAccount" use:enhance={keep} class="row remove">
+						<input type="hidden" name="id" value={a.id} />
+						<label class="grow"><span class="label">To remove this account and its transactions, type its name</span><input name="confirm" autocomplete="off" /></label>
+						<button class="quiet danger">Remove</button>
+					</form>
+				</details>
+			</li>
+	{/snippet}
 	{#if tab === 'accounts'}
 		<section class="card">
 			<h2>Your accounts</h2>
 			<ul class="lines">
-				{#each data.accounts as a (a.id)}
-					<li>
-						<details>
-							<summary><span class="grow">{accountLabel(a)} <span class="small">{#if a.nickname}{a.name} · {/if}{ACCOUNT_JOBS.find((j) => j.value === a.job)?.label}</span></span><span class="amt">{a.balance_cents === null ? '—' : formatIn(a.balance_cents, a.currency)}</span></summary>
-							<form method="POST" action="?/saveAccount" use:enhance={keep} class="grid">
-								<input type="hidden" name="id" value={a.id} />
-								<label><span class="label">Account name (as the bank calls it)</span><input name="name" value={a.name} maxlength="60" required /></label>
-								<label><span class="label">Nickname (optional)</span><input name="nickname" value={a.nickname} maxlength="40" placeholder="e.g. Tax Withholding" /></label>
-								<label><span class="label">Bank</span><input name="bank" value={a.bank} maxlength="40" /></label>
-								<label><span class="label">Currency (AUD counts in the totals)</span><input name="currency" value={a.currency} maxlength="3" autocapitalize="characters" /></label>
-								<label><span class="label">Job</span><select name="job" value={a.job}>{#each ACCOUNT_JOBS as j (j.value)}<option value={j.value}>{j.label}</option>{/each}</select></label>
-								<label><span class="label">Personal or business</span><select name="area" value={a.area}><option value="personal">Personal</option><option value="business">Business</option></select></label>
-								<label><span class="label">Minimum buffer (never count this as free)</span><input name="buffer" inputmode="decimal" value={(a.buffer_cents / 100).toFixed(2)} /></label>
-								{#if a.balance_from !== 'bank' || !a.source_ref}
-									<label><span class="label">Balance now</span><input name="balance" inputmode="decimal" value={a.balance_cents === null ? '' : (a.balance_cents / 100).toFixed(2)} placeholder="e.g. 1234.56" /></label>
-								{:else}
-									<p class="small">Balance comes from the bank.</p>
-								{/if}
-								<div class="wide"><button class="primary">Save</button></div>
-							</form>
-							<form method="POST" action="?/deleteAccount" use:enhance={keep} class="row remove">
-								<input type="hidden" name="id" value={a.id} />
-								<label class="grow"><span class="label">To remove this account and its transactions, type its name</span><input name="confirm" autocomplete="off" /></label>
-								<button class="quiet danger">Remove</button>
-							</form>
-						</details>
-					</li>
+				{#each data.accounts.filter(isMain) as a (a.id)}
+					{@render accountItem(a)}
+					{#if pocketsOf(a.id).length}
+						{@const ps = pocketsOf(a.id)}
+						<li class="pockets-row">
+							<details class="pockets">
+								<summary>{accountLabel(a)}: {ps.length} other currenc{ps.length === 1 ? 'y' : 'ies'}</summary>
+								<ul class="lines">
+									{#each ps as p (p.id)}{@render accountItem(p)}{/each}
+								</ul>
+							</details>
+						</li>
+					{/if}
 				{/each}
 			</ul>
 			<details class="add">
@@ -739,6 +803,14 @@
 				<p class="small">Reading from {c.provider === 'banksync' ? 'BankSync' : 'the pretend bank'} once a day. Last read: {c.last_sync_at ? new Date(c.last_sync_at).toLocaleString('en-AU') : 'not yet'}. {c.last_result}</p>
 				{#if c.found.length}
 					<h3>Link the bank’s accounts to yours</h3>
+					{#each cardsToSet as card (card.bank)}
+						<form method="POST" action="?/link" use:enhance={keep} class="row card-add">
+							<input type="hidden" name="account_id" value="card" />
+							<input type="hidden" name="bank" value={card.bank} />
+							<button class="quiet">Add {card.name} as one account with pockets</button>
+							<span class="small">The AUD account becomes {card.name}; its other {card.count - 1} go inside it.</span>
+						</form>
+					{/each}
 					<ul class="plain-list">
 						{#each c.found as f (f.ref)}
 							{@const mine = data.accounts.find((a) => a.source_ref === f.ref)}
@@ -748,7 +820,7 @@
 									<input type="hidden" name="ref" value={f.ref} />
 									<select name="account_id" onchange={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Link {f.name}">
 										<option value="" disabled selected={!mine}>Link to…</option>
-										{#each data.accounts as a (a.id)}<option value={a.id} selected={a.id === mine?.id}>{accountLabel(a)}</option>{/each}
+										{#each orderedAccounts as a (a.id)}<option value={a.id} selected={a.id === mine?.id}>{fullLabel(a)}</option>{/each}
 										{#if !mine}<option value="new">+ Add as a new account</option>{/if}
 									</select>
 								</form>
@@ -835,4 +907,27 @@
 	.danger-box { border-color: var(--danger); }
 	.remove { margin: 0 0 0.8rem; }
 	.match { background: var(--bg, transparent); }
+	.pockets summary {
+		cursor: pointer;
+		font-size: 0.85rem;
+		opacity: 0.8;
+		padding: 0.25rem 0;
+	}
+	.pockets {
+		flex-basis: 100%;
+	}
+	.pockets ul {
+		margin-left: 1rem;
+	}
+	.pockets li:last-child {
+		border-bottom: none;
+	}
+	.pockets-row {
+		list-style: none;
+	}
+	.card-add {
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-bottom: 0.5rem;
+	}
 </style>

@@ -52,6 +52,8 @@ export interface AccountRow {
 	balance_from: string;
 	source_ref: string | null;
 	position: number;
+	/** The main account this is a pocket of (Wise ZAR inside Wise), or null for a main account. Batch D-4. */
+	parent_id: string | null;
 }
 export interface LineRow {
 	id: string;
@@ -92,7 +94,7 @@ export interface MoneySettings {
 }
 export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_cents: 0, tax_buffer_pct: 10, medicare: true };
 
-const ACCOUNT_COLS = 'id, name, nickname, currency, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position';
+const ACCOUNT_COLS = 'id, name, nickname, currency, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position, parent_id';
 const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position';
 const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id';
 const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, source, pending';
@@ -245,14 +247,46 @@ export async function saveAccount(db: Db, f: FormData): Promise<Result> {
 		row.balance_at = bal === null ? null : new Date().toISOString();
 		row.balance_from = 'typed';
 	}
+	if (f.has('parent_id')) {
+		const parent = String(f.get('parent_id') ?? '');
+		const bad = await pocketProblem(db, id, parent);
+		if (bad) return no(bad);
+		row.parent_id = parent || null;
+		// A pocket is personal or business along with its main account.
+		if (parent) {
+			const { data: p } = await db.from('money_accounts').select('area').eq('id', parent).maybeSingle();
+			if (p) row.area = p.area;
+		}
+	}
 	if (id) {
 		if (!UUID.test(id)) return no('That account wasn’t found.');
 		const { data, error } = await db.from('money_accounts').update(row).eq('id', id).select('id');
 		if (error || !data?.length) return no('Could not save that account.');
+		// Its pockets follow it to Personal or Business.
+		await db.from('money_accounts').update({ area: row.area }).eq('parent_id', id);
 		return ok(`Saved ${nickname || name}.`);
 	}
 	const { error } = await db.from('money_accounts').insert(row);
 	return error ? no('Could not add that account.') : ok(`Added ${nickname || name}.`);
+}
+
+/**
+ * Why an account can't be a pocket of `parent` (empty = make it a main account), or null when fine.
+ * One level only: a pocket can't hold pockets, and a main account with pockets can't become one.
+ * The database also refuses another person's account (the link must match your own user).
+ */
+export async function pocketProblem(db: Db, id: string, parent: string): Promise<string | null> {
+	if (!parent) return null;
+	if (!UUID.test(parent)) return 'Pick the main account it belongs to.';
+	if (parent === id) return 'An account can’t be a pocket of itself.';
+	const { data: p } = await db.from('money_accounts').select('parent_id').eq('id', parent).maybeSingle();
+	if (!p) return 'That main account wasn’t found.';
+	if (p.parent_id) return 'That account is itself a pocket. Pick a main account.';
+	if (id) {
+		const { count } = await db.from('money_accounts').select('id', { count: 'exact', head: true }).eq('parent_id', id);
+		if (count) return 'This account has pockets of its own, so it can’t go inside another one. Move its pockets first.';
+	}
+	return null;
 }
 
 /** Removing an account removes its transactions too, so it needs typing its name (a second step). */
@@ -262,6 +296,7 @@ export async function deleteAccount(db: Db, f: FormData): Promise<Result> {
 	const { data: acc } = await db.from('money_accounts').select('name').eq('id', id).maybeSingle();
 	if (!acc) return no('That account wasn’t found.');
 	if (formText(f, 'confirm', 60).toLowerCase() !== acc.name.toLowerCase()) return no(`To remove it and its transactions, type “${acc.name}” in the box.`);
+	// Its pockets stay: the database makes them main accounts again (0034, on delete set null).
 	const { error } = await db.from('money_accounts').delete().eq('id', id);
 	if (error) return no('Could not remove that account.');
 	await writeLog(db, { agent: 'you', action: 'money.remove_account', result: 'done', detail: `Removed the account “${acc.name}” and its transactions.` });

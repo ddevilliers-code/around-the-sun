@@ -201,6 +201,13 @@ export const actions: Actions = {
 		const f = await e.request.formData();
 		const id = str(f, 'account_id');
 		const ref = str(f, 'ref');
+		if (id === 'card') {
+			try {
+				return { message: await bank.linkAsCard(e.locals.supabase, str(f, 'bank')), undo: null };
+			} catch (err) {
+				return fail(400, { message: err instanceof Error ? err.message : 'Could not add that card.', undo: null });
+			}
+		}
 		if (id === 'new') {
 			try {
 				return { message: await bank.linkAsNew(e.locals.supabase, ref), undo: null };
