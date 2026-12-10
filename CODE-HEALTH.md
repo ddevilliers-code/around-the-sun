@@ -347,3 +347,9 @@ Noticed, not changed:
 - **Shared:** one `PickerSheet.svelte` for both pickers' phone sheets; one menu item snippet draws the side menu, the bottom bar and the More sheet.
 - **Left alone:** `profiles.wheel_favourites` and its database check (database updates only add); the names `WheelSelect` / `WheelPicker` (27 uses; renaming them is churn with no gain); `FoldField`'s unused `summary` / `open` inputs (callers still pass them; tidy when those forms are next touched).
 - **Noticed, not changed:** each form still keeps a `f0`, `f1`… text for the old fold summaries; harmless, same tidy-up as above.
+
+## Pass 20: 11 Dec 2026 (after batch O-3: the workflow loop)
+- **Shared, not copied:** Capture has no actions of its own (it re-exports the Plan screen's); the week board's column rules are one pure function (`week-board.ts`) used by the screen and the tests; the board buttons and the nightly review's new buttons are the same four actions (`weekActions`).
+- **Removed:** an unused `SECTIONS` import in Settings; `PHONE_BAR` is now worked out from the stages instead of typed twice.
+- **Left alone:** the Plan screen's code (689 lines) is unchanged apart from its title and one link; it is now "Tasks". Splitting it is a job for when it next changes.
+- **Noticed, not changed:** GitHub runs a full 30-minute check on every push, including handoff-note-only commits, and a newer push cancels an older queued one. Batching handoff notes with code would save waiting.
