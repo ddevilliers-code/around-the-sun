@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Fold from '#lib/components/Fold.svelte';
 	import WheelSelect from '#lib/components/WheelSelect.svelte';
-	import { APPEARANCES, currentAppearance, parseAppearance } from '#lib/appearance.ts';
+	import LookBuilder from '#lib/components/LookBuilder.svelte';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 	import { keepForm, saveForm } from '#lib/forms.ts';
@@ -27,21 +27,6 @@
 		if (box.checked && (box.form?.querySelectorAll('input[name="fav"]:checked').length ?? 0) > 3) box.checked = false;
 	}
 
-	// Switching the look applies straight away on this device, then saves.
-	let picked = $state<string | null>(null);
-	const shownLook = $derived(picked ?? currentAppearance(data.settings.look, data.settings.theme).value);
-	const applyAppearance: SubmitFunction = ({ formData }) => {
-		const a = parseAppearance(formData.get('appearance'));
-		if (a) {
-			picked = a.value;
-			document.documentElement.dataset.look = a.look;
-			document.documentElement.dataset.theme = a.theme;
-		}
-		return async ({ update }) => {
-			await update({ reset: false });
-			picked = null;
-		};
-	};
 	const label = (f: string) => f.replace(/_/g, ' ');
 	let askLogOut = $state(false);
 
@@ -63,11 +48,7 @@
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
 
 	<Fold key="settings-look" open={false} title="Look">
-		<form method="POST" action="?/appearance" use:enhance={applyAppearance} class="seg four" aria-label="Look">
-			{#each APPEARANCES as a (a.value)}
-				<button name="appearance" value={a.value} class:on={shownLook === a.value} aria-pressed={shownLook === a.value}>{a.label}</button>
-			{/each}
-		</form>
+		<LookBuilder saved={data.settings.lookParts} />
 	</Fold>
 
 	<!-- Batch L-0: while paused, the switch stays at the top; otherwise "Pause everything"
@@ -397,7 +378,6 @@
 	.ideas { list-style: none; padding: 0; margin: 0 0 0.6rem; }
 	.ideas li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
 	.plain-x { background: none; border: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; min-width: 2rem; min-height: 2rem; }
-	.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); }
 	.google { display: grid; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 	.google .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.google .btn { justify-self: start; padding: 0.45rem 0.9rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); text-decoration: none; }
@@ -409,11 +389,6 @@
 	.google .warn { color: var(--danger); }
 	.google button.danger-fill { background: var(--danger); color: var(--on-accent); }
 	.google button.plain.danger { color: var(--danger); border-color: var(--danger); justify-self: start; }
-	.seg.four { grid-template-columns: repeat(4, 1fr); }
-	@media (max-width: 420px) { .seg.four { grid-template-columns: repeat(2, 1fr); } }
-	.seg button { background: none; color: var(--muted); border: none; padding: 0.6rem 0.4rem; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
-	.seg button + button { border-left: 1px solid var(--line); }
-	.seg button.on { background: var(--accent); color: var(--on-accent); }
 	.row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
 	.grid { display: grid; gap: 0.6rem; }
 	label, .field { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); min-width: 0; }

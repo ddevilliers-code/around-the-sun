@@ -93,5 +93,5 @@
 		scroll-snap-align: center; font: inherit; font-size: 0.9rem; color: var(--muted);
 		white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
 	}
-	button.on { color: var(--text); font-weight: 700; }
+	button.on { color: var(--accent-text); font-weight: 700; text-shadow: 0 0 var(--lit) var(--accent); }
 </style>

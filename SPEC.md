@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.15 · 10 Dec 2026
+# Life Planner – Spec v0.16 · 10 Dec 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -58,6 +58,8 @@ An optional little frog (secondary focus task) can be added per day during the n
 
 ## Screens (5)
 
+**Direction from v0.16 (being built in stages; see the change log):** a console layout (side menu on PC and iPad, bottom bar on phones, no section wheel), organised around a four-stage loop: **Capture → Plan → Do → Review**, with a one-week board for tasks and a morning check-in. Scroll wheels appear only as tap-to-open pickers on phones. The description below is the app as built until those stages ship.
+
 Bottom bar: Today · Plan · Calendar · Habits · Goals.
 
 - **Calendar:** a month to plan in. Each day shows its work blocks and events; tap a day to add work or an event there. Google Calendar sync, email and notifications come here later.
@@ -78,8 +80,9 @@ Bottom bar: Today · Plan · Calendar · Habits · Goals.
 
 Money, workouts, email and other areas come later as add-on modules.
 
-Look (both apply everywhere):
-- Two switchable looks in Settings, Sci-fi (blue + orange) and Clean (white/near-black + sun orange), each in dark and light.
+Look (applies everywhere):
+- The look is **built from parts, and every part fits every other** (v0.16): accent colour (10), background (4 dark, 2 light), lettering (5), corners (3), done mark (lit / filled / tick), glow (3), menu icons (3) and spacing (2), picked in Settings → Look, with starting points (Lumen, Signal, Forge, Slate) and Shuffle. The default is Lumen: green accents on a dark forest background. Every mix must stay readable (tested).
+- Done and chosen things **light up** rather than showing small tick icons (unless you pick the Tick mark).
 - No pill shapes; anything that needs attention gently glows or pulses, and stays still if the phone asks for less motion.
 - A day-blocks strip on Today: one square per waking hour, showing where you are in the day.
 
@@ -454,3 +457,12 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
   - **Money agent:** in-app actions only; no action that moves, pays or sends money (tested).
 
   Reason: Dave's plan v2; approved by Dave, 9 Dec 2026.
+- **v0.16 — 10 Dec 2026:** The console build (Dave's plan, approved 10 Dec 2026):
+  - **Look built from parts** replaces the four fixed looks (Sci-fi / Clean × dark / light): eight parts, any mix, starting points and Shuffle; default Lumen (green accents, dark forest). Done and chosen things light up. Built in batch O-1.
+  - **Console layout** (side menu on PC and iPad, bottom bar on phones, top bar with search, the mic, Ask and a status light); the section wheel goes; scroll wheels only as tap-to-open pickers on phones; folds stay. To be built in batch O-2.
+  - **Workflow first:** the app is organised as Capture → Plan → Do → Review, with a one-week board (Backlog · This week · Today · Done) and a morning check-in that opens on the first open of the day. To be built in batch O-3.
+  - **Alerts you switch on** (morning check-in, things due, calendar reminders; everything off until switched on) change the "no push alerts" rule; that change is made, with its own version and date, only when batch O-4 ships.
+  - **Invoice PDF share:** the PDF is made on the device and shared through the phone's own share sheet; the app still never sends anything (batch N-4).
+  - "Calm" stays as a behaviour rule (a silent app), not a visual style.
+
+  Reason: Dave wants "a strong modern console … a life CRM … robust and rigid", workflow first, with a look made of parts that all fit each other; approved by Dave, 10 Dec 2026.

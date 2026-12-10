@@ -7,7 +7,8 @@ import { dayInfo, setAwake, todayAndTomorrow } from '#lib/server/plan.ts';
 import { backupStatus } from '#lib/server/backup/status.ts';
 import { loadCategories } from '#lib/server/task-actions.ts';
 import { setCategoryHidden } from '#lib/server/tasks.ts';
-import { parseAppearance } from '#lib/appearance.ts';
+import { PART_NAMES, isParts, modeOf, parseParts, partsCookie, partsFromOld, describeParts } from '#lib/appearance.ts';
+import { LOOK_COOKIE } from '#lib/server/look.ts';
 import { googleConfig } from '#lib/server/google/client.ts';
 import { getConnection, syncIfDue, withdrawApproval } from '#lib/server/google/sync.ts';
 import { createGate } from '#lib/server/safety/gate.ts';
@@ -28,7 +29,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
 	const [profile, safety, ai, usage, info, backup, categories, gconf, gconn, gprops, ideas] = await Promise.all([
-		db.from('profiles').select('theme, look, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at, time_zone, wheel_favourites, water_goal, morning_habits_at, midday_habits_at, night_habits_at, pin_set_at').maybeSingle(),
+		db.from('profiles').select('theme, look_parts, work_mode, pay_cycle, pay_anchor, food_likes, food_dislikes, day_ends_at, time_zone, wheel_favourites, water_goal, morning_habits_at, midday_habits_at, night_habits_at, pin_set_at').maybeSingle(),
 		db.from('safety_settings').select('ai_paused').maybeSingle(),
 		budget(db),
 		db.from('ai_usage').select('feature, input_tokens, output_tokens, cost_usd').gte('at', monthStartIso()),
@@ -76,7 +77,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		},
 		settings: {
 			theme: profile.data?.theme ?? 'system',
-			look: profile.data?.look ?? 'sci-fi',
+			// Batch O-1: your mix of look parts (the eight words).
+			lookParts: partsCookie(parseParts(profile.data?.look_parts, partsFromOld(profile.data?.theme))),
 			work_mode: profile.data?.work_mode ?? 'employee',
 			pay_cycle: profile.data?.pay_cycle ?? 'fortnightly',
 			pay_anchor: profile.data?.pay_anchor ?? '',
@@ -178,16 +180,16 @@ export const actions: Actions = {
 		return r.ok ? { message: r.message } : fail(400, { message: r.message });
 	},
 
-	// One of four looks (style + colours). Saved to the profile (all devices) and cookies (first paint).
-	appearance: async ({ locals, request, cookies }) => {
+	// Batch O-1: the look, built from parts. Only a complete mix of known choices is saved,
+	// to the profile (all your devices) and a cookie (so the first paint is right).
+	look: async ({ locals, request, cookies }) => {
 		if (!locals.user) redirect(303, '/login');
-		const a = parseAppearance((await request.formData()).get('appearance'));
-		if (!a) return fail(400, { message: 'Pick one of the four looks.' });
-		if (!(await saveProfile(locals, { look: a.look, theme: a.theme }))) return fail(500, { message: 'Could not save that.' });
-		const opts = { path: '/', maxAge: 60 * 60 * 24 * 400, httpOnly: false, sameSite: 'lax' } as const;
-		cookies.set('look', a.look, opts);
-		cookies.set('theme', a.theme, opts);
-		return { message: `${a.label} saved.` };
+		const bits = String((await request.formData()).get('parts') ?? '').split('.');
+		const p = Object.fromEntries(PART_NAMES.map((n, i) => [n, bits[i]]));
+		if (bits.length !== PART_NAMES.length || !isParts(p)) return fail(400, { message: 'Pick from the choices shown.' });
+		if (!(await saveProfile(locals, { look_parts: p, theme: modeOf(p) }))) return fail(500, { message: 'Could not save that.' });
+		cookies.set('parts', partsCookie(p), LOOK_COOKIE);
+		return { message: `Look saved: ${describeParts(p)}.` };
 	},
 
 

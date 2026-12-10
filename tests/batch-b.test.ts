@@ -40,7 +40,6 @@ describe('Habit history grid', () => {
 });
 
 import { minutesToParts, partsToMinutes, partsToTime, timeToParts } from '../src/lib/wheel.ts';
-import { currentAppearance, parseAppearance } from '../src/lib/appearance.ts';
 
 describe('Wheel pickers (times in 5-minute steps)', () => {
 	it('minutes ↔ hours + minutes', () => {
@@ -59,11 +58,4 @@ describe('Wheel pickers (times in 5-minute steps)', () => {
 	});
 });
 
-describe('Look setting: four plain choices', () => {
-	it('each choice sets style and colours; old "follow my phone" shows as dark', () => {
-		expect(parseAppearance('clean-light')).toMatchObject({ look: 'clean', theme: 'light' });
-		expect(parseAppearance('system')).toBeNull();
-		expect(currentAppearance('sci-fi', 'system').value).toBe('sci-fi-dark');
-		expect(currentAppearance('clean', 'light').value).toBe('clean-light');
-	});
-});
+// The four fixed looks were replaced by the look built from parts (batch O-1): tests/o1.test.ts.

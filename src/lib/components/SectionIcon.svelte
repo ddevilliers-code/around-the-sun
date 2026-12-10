@@ -5,7 +5,7 @@
 	let { icon, size = 22 }: { icon: Section['icon']; size?: number } = $props();
 </script>
 
-<svg width={size} height={size} viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+<svg class="sec-icon" width={size} height={size} viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
 	{#if icon === 'today'}
 		<rect x="7" y="7" width="8" height="8" /><path d="M11 2 V5 M11 17 V20 M2 11 H5 M17 11 H20 M4.6 4.6 L6.3 6.3 M15.7 15.7 L17.4 17.4 M4.6 17.4 L6.3 15.7 M15.7 6.3 L17.4 4.6" />
 	{:else if icon === 'plan'}

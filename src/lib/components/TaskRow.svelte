@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Mark from './Mark.svelte';
 	import type { SubmitFunction } from '$app/forms';
 	import { instant } from '#lib/optimistic.ts';
 	import { rankLabel } from '#lib/ranking.ts';
@@ -119,7 +120,7 @@
 		<div class="line">
 			<form method="POST" action="?/tick" class="tick" use:enhance={markDone}>
 				<input type="hidden" name="id" value={task.id} />
-				<button class="hit" aria-label="Tick done: {title}" disabled={isDone}>{isDone ? '✓' : ''}</button>
+				<Mark on={isDone} label="Tick done: {title}" disabled={isDone} />
 			</form>
 			<div class="text">
 				<span class="title">{isFrog ? '🐸 ' : ''}{title}</span>
@@ -171,10 +172,6 @@
 	li { border-bottom: 1px solid var(--line); padding: 0.4rem 0; list-style: none; }
 	li.frog { background: transparent; border-bottom: none; }
 	.line { display: flex; flex-wrap: wrap; gap: 0.1rem 0.5rem; align-items: center; }
-	.tick button {
-		width: 1.4rem; height: 1.4rem; border-radius: 0; border: 2px solid var(--muted);
-		background: none; cursor: pointer; padding: 0; color: var(--accent-text); font-weight: 700; flex: none;
-	}
 	.text { flex: 1 1 8rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
 	.title { font-weight: 500; overflow-wrap: anywhere; }
 	li.done .title { text-decoration: line-through; color: var(--muted); }

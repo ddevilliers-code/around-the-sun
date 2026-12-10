@@ -146,7 +146,7 @@
 		display: block; width: 100%; height: 32px; padding: 0; border: none; background: none; cursor: pointer;
 		scroll-snap-align: center; font: inherit; font-size: 1rem; font-variant-numeric: tabular-nums; color: var(--muted);
 	}
-	.col button.on { color: var(--text); font-weight: 700; }
+	.col button.on { color: var(--accent-text); font-weight: 700; text-shadow: 0 0 var(--lit) var(--accent); }
 	.sep { font-size: 0.8rem; color: var(--muted); }
 	.unset { font-size: 0.75rem; color: var(--muted); font-style: italic; }
 </style>

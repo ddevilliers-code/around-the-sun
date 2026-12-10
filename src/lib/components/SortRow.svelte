@@ -5,6 +5,7 @@
 	// The flag is tapped to rank (no dropdown). ⇅ opens the category picker. Once an item
 	// has a category and a rank it moves to the sorted Dump.
 	import { enhance } from '$app/forms';
+	import Mark from './Mark.svelte';
 	import type { SubmitFunction } from '$app/forms';
 	import { shortDate } from '#lib/days.ts';
 	import type { Category } from '#lib/categories.ts';
@@ -113,7 +114,7 @@
 			{/if}
 			<form method="POST" action={act('tick')} use:enhance={tick} class="tick">
 				<input type="hidden" name="id" value={task.id} />
-				<button class="hit" aria-label="Tick done: {title}">{doneNow ? '✓' : ''}</button>
+				<Mark on={doneNow} label="Tick done: {title}" />
 			</form>
 			<span class="title" title={notes.join(' · ') || undefined}>{title}{#if notes.length}<span class="note" aria-hidden="true"> ?</span>{/if}
 				{#if due}<span class="date" title="Has a date: {shortDate(due)}"><Icon name="calendar" size={12} />{shortDate(due)}</span>{/if}
@@ -172,10 +173,6 @@
 	}
 	.bump[aria-expanded='true'] { outline: 2px solid var(--line); }
 	.tick { flex: none; display: grid; }
-	.tick button {
-		width: 1.3rem; height: 1.3rem; border-radius: 0; border: 2px solid var(--muted);
-		background: none; cursor: pointer; padding: 0; color: var(--accent-text); font-weight: 700;
-	}
 	.title { flex: 1 1 4.5rem; min-width: 0; font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
 	.note { color: var(--hot-text); font-weight: 700; }
 	.date { display: inline-flex; gap: 0.15rem; align-items: center; margin-left: 0.35rem; font-size: 0.75rem; font-weight: 400; color: var(--accent-text); }

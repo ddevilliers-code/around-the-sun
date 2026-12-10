@@ -333,3 +333,11 @@ Noticed, not changed:
 - **Shared, not copied:** the PDF maker reuses the invoice helpers (`invoiceTotals`, `formatMoney`, `clientDisplay`, `payidLine`…) so the PDF and the printed page can't disagree on figures.
 - **Left alone:** the printable page stays (it's the fallback if a device can't make the PDF).
 - **Noticed, not changed:** `npm audit` reports 2 issues (1 high, in `tar`, and 1 low, in `minimatch`), both inside Vercel's build tooling, not in the app that runs. Not from `pdf-lib`. For the monthly maintenance check (`npm audit fix`).
+
+## Pass 18: 10 Dec 2026 (after batch O-1: the look built from parts)
+- **Removed:** the four-looks code (`APPEARANCES`, `parseAppearance`, `currentAppearance`), the Sci-fi / Clean colour blocks (four copies of about 28 variables each) and the "follow my phone" block in `theme.css`, the `.seg` styles in Settings, and the tick-box styles in `TaskRow`, `SortRow` and `HabitTap`.
+- **Shared:** three hand-written tick boxes became one `Mark.svelte`; the look cookie's settings are one constant (`server/look.ts`).
+- **Worked out, not repeated:** soft colours, the nav highlight, the "needs you" glow and past-day blocks are now computed from the accent and background (`color-mix`) instead of being typed out per look.
+- **Add-ons:** `@fontsource/manrope`, `@fontsource/space-grotesk` added. `@fontsource/jetbrains-mono` was approved but not installed: IBM Plex Mono (already in the app) does the Terminal lettering.
+- **Left alone:** the old `profiles.look` and `profiles.theme` columns (database updates only add; `theme` is still kept in step as dark / light). The installed app's splash colour (`static/manifest.webmanifest`) now matches the default look's background.
+- **Noticed:** the full suite takes about 23 minutes here and more on GitHub (a run on N-3 was cut off at the 30-minute limit, now 45). The slowest file by far is `tests/backup.test.ts` (about 4.5 minutes: four tests of about a minute each that back up and restore everything). Worth speeding up in a tidy-up; no test was removed or weakened.

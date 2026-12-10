@@ -85,7 +85,7 @@
 	header { display: flex; justify-content: space-between; gap: 2rem; padding-bottom: 1.2rem; border-bottom: 3px solid var(--inv); }
 	.logo { max-width: 12rem; max-height: 5rem; display: block; margin-bottom: 0.8rem; }
 	.title { text-align: right; }
-	h1 { margin: 0 0 0.5rem; color: var(--inv); font-size: 1.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+	h1 { font-family: inherit; margin: 0 0 0.5rem; color: var(--inv); font-size: 1.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
 	.title dl { display: grid; grid-template-columns: auto auto; gap: 0.1rem 0.8rem; justify-content: end; margin: 0; }
 	dt { color: var(--paper-muted); }
 	dd { margin: 0; }

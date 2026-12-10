@@ -10,11 +10,17 @@
 	import SafePart from '#lib/components/SafePart.svelte';
 	import { onMount } from 'svelte';
 	import { startScrollHold } from '#lib/scroll-hold.ts';
+	import { applyParts, parseParts } from '#lib/appearance.ts';
 
 	let { data, children }: LayoutProps = $props();
 
 	// Batch L-1: a button press never throws the page back to the top.
 	onMount(() => startScrollHold());
+
+	// Batch O-1: a look saved on another device shows here straight away.
+	onMount(() => {
+		if (data.lookParts) applyParts(document.documentElement, parseParts(data.lookParts));
+	});
 </script>
 
 <header>

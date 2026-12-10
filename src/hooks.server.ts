@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_PUBLISHABLE_KEY } from '$app/env/public';
 import { SECURITY_HEADERS } from '#lib/server/security.ts';
+import { PARTS, parseParts, partsAttributes, partsFromOld } from '#lib/appearance.ts';
 
 // Runs on every request: sets up a Supabase connection that acts as the
 // logged-in person (via their login cookie), never as an all-powerful admin.
@@ -25,15 +26,19 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const { data } = await event.locals.supabase.auth.getUser();
 	event.locals.user = data.user ?? null;
 
-	// Dark or light, from the person's setting (kept in a cookie so the very first
-	// paint is already right: no flash of the wrong colours). An old "follow my phone"
-	// setting shows as dark (Dave, 30 Nov 2026: four plain choices).
-	const theme = event.cookies.get('theme') === 'light' ? 'light' : 'dark';
-	const look = event.cookies.get('look') === 'clean' ? 'clean' : 'sci-fi';
+	// The look (batch O-1): the person's mix of parts, kept in a cookie so the very first
+	// paint is already right (no flash of the wrong colours). Only known choices ever reach
+	// the page: anything else in the cookie falls back to the default mix. Someone who has
+	// never picked gets Lumen (or its light twin if their old look was a light one).
+	const parts = parseParts(event.cookies.get('parts'), partsFromOld(event.cookies.get('theme')));
+	const look = Object.entries(partsAttributes(parts))
+		.map(([k, v]) => `data-${k}="${v}"`)
+		.join(' ');
+	const bg = PARTS.base.options.find((o) => o.value === parts.base)?.bg ?? '#070d0a';
 
 	const response = await resolve(event, {
 		filterSerializedResponseHeaders: (name) => name === 'content-range' || name === 'x-supabase-api-version',
-		transformPageChunk: ({ html }) => html.replace('%around.theme%', theme).replace('%around.look%', look)
+		transformPageChunk: ({ html }) => html.replace('%around.look%', look).replace('%around.bg%', bg)
 	});
 	for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
 	return response;
