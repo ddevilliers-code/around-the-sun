@@ -277,7 +277,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 ## 2. What to do next, in order
 
-**Waiting for Dave's "ship it" (11 Dec 2026), one each, in this order:** N-3 (`dev/n3-catch-up`), N-4 (`dev/n4-invoice-pdf`), O-1 (`dev/o1-look`; run `0037_look_parts.sql` on REAL first), O-2 (`dev/o2-shell`). Each branch sits on top of the one before. **Then:** O-3 (the workflow loop, `0038`), then a short O-4 plan (alerts; changes the "no push alerts" rule).
+**N-3 is LIVE (11 Dec 2026, Dave's "Ship it"; main at 5588a70; no database update; Vercel completed).** **Waiting for Dave's "ship it", one each, in this order:** N-4 (`dev/n4-invoice-pdf`), O-1 (`dev/o1-look`; run `0037_look_parts.sql` on REAL first), O-2 (`dev/o2-shell`). Each branch sits on top of the one before. **Then:** O-3 (the workflow loop, `0038`), then a short O-4 plan (alerts; changes the "no push alerts" rule).
 
 **Done (10 Dec 2026):** batch **D-2 (account nicknames)** is live. Dave still to pick nicknames for the ING accounts and Westpac Choice Basic / Business One Plus (in the app).
 
