@@ -71,9 +71,10 @@ export async function linkAccount(db: Db, accountId: string, ref: string): Promi
 	const c = await getBankConnection(db);
 	if (ref && !c?.found.some((f) => f.ref === ref)) throw new Error('That bank account isn’t in the last list from the bank.');
 	await db.from('money_accounts').update({ source_ref: null }).eq('source_ref', ref || '__none__');
-	const { data, error } = await db.from('money_accounts').update({ source_ref: ref || null }).eq('id', accountId).select('name');
+	const { data, error } = await db.from('money_accounts').update({ source_ref: ref || null }).eq('id', accountId).select('name, nickname');
 	if (error || !data?.length) throw new Error('That account wasn’t found.');
-	return ref ? `Linked ${data[0].name} to the bank.` : `Unlinked ${data[0].name}.`;
+	const label = data[0].nickname || data[0].name;
+	return ref ? `Linked ${label} to the bank.` : `Unlinked ${label}.`;
 }
 
 /** How often the feed is read: once a day. */

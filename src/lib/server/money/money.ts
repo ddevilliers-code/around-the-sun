@@ -40,6 +40,7 @@ type Db = SupabaseClient;
 export interface AccountRow {
 	id: string;
 	name: string;
+	nickname: string;
 	bank: string;
 	job: string;
 	area: 'personal' | 'business';
@@ -89,7 +90,7 @@ export interface MoneySettings {
 }
 export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_cents: 0, tax_buffer_pct: 10, medicare: true };
 
-const ACCOUNT_COLS = 'id, name, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position';
+const ACCOUNT_COLS = 'id, name, nickname, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position';
 const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position';
 const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id';
 const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, source, pending';
@@ -208,7 +209,8 @@ export async function saveAccount(db: Db, f: FormData): Promise<Result> {
 	if (!isAccountJob(job) || !isArea(area)) return no('Pick the account’s job.');
 	const buffer = optMoney(f.get('buffer'));
 	if (buffer === 'bad' || (buffer !== null && buffer < 0)) return no('The minimum buffer doesn’t look like an amount.');
-	const row: Record<string, unknown> = { name, bank: formText(f, 'bank', 40), job, area, buffer_cents: buffer ?? 0 };
+	const nickname = formText(f, 'nickname', 40);
+	const row: Record<string, unknown> = { name, nickname, bank: formText(f, 'bank', 40), job, area, buffer_cents: buffer ?? 0 };
 	if (f.has('balance')) {
 		const bal = optMoney(f.get('balance'));
 		if (bal === 'bad') return no('The balance doesn’t look like an amount.');
@@ -220,10 +222,10 @@ export async function saveAccount(db: Db, f: FormData): Promise<Result> {
 		if (!UUID.test(id)) return no('That account wasn’t found.');
 		const { data, error } = await db.from('money_accounts').update(row).eq('id', id).select('id');
 		if (error || !data?.length) return no('Could not save that account.');
-		return ok(`Saved ${name}.`);
+		return ok(`Saved ${nickname || name}.`);
 	}
 	const { error } = await db.from('money_accounts').insert(row);
-	return error ? no('Could not add that account.') : ok(`Added ${name}.`);
+	return error ? no('Could not add that account.') : ok(`Added ${nickname || name}.`);
 }
 
 /** Removing an account removes its transactions too, so it needs typing its name (a second step). */

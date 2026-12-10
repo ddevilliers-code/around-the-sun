@@ -12,6 +12,7 @@
 		ACCOUNT_JOBS,
 		COMMON_CATEGORIES,
 		FREQUENCIES,
+		accountLabel,
 		budgetSummary,
 		formatMoney,
 		fyLabel,
@@ -61,7 +62,10 @@
 
 	// ---- lookups ----
 	const accountById = $derived(new Map(data.accounts.map((a) => [a.id, a])));
-	const accName = (id: string | null) => (id ? (accountById.get(id)?.name ?? '?') : '—');
+	const accName = (id: string | null) => {
+		const a = id ? accountById.get(id) : undefined;
+		return !id ? '—' : a ? accountLabel(a) : '?';
+	};
 	const inArea = (accountId: string | null) => (accountId ? (accountById.get(accountId)?.area ?? 'personal') === area : area === 'personal');
 	const categories = $derived([...new Set([...COMMON_CATEGORIES, ...data.lines.map((l) => l.category), ...data.rules.map((r) => r.category), ...data.txs.map((t) => t.category)].filter((c) => c && c !== 'Split'))].sort());
 
@@ -69,6 +73,7 @@
 	const areaTxs = $derived(data.txs.filter((t) => inArea(t.account_id)));
 	const toSort = $derived(areaTxs.filter((t) => !t.category && t.kind !== 'transfer'));
 	const spendingAcc = $derived(data.accounts.find((a) => a.job === 'spending'));
+	const taxAcc = $derived(data.accounts.find((a) => a.job === 'tax'));
 	const weekSpent = $derived(
 		data.txs.filter((t) => t.account_id === spendingAcc?.id && t.posted_on >= data.weekStart && t.amount_cents < 0 && t.kind !== 'transfer').reduce((a, t) => a - t.amount_cents, 0)
 	);
@@ -218,7 +223,7 @@
 					<details>
 						<summary>How it’s worked out</summary>
 						<dl class="sum">
-							<dt>{spendingAcc?.name} balance</dt><dd>{money(data.safe.balance ?? 0)}</dd>
+							<dt>{spendingAcc ? accountLabel(spendingAcc) : ''} balance</dt><dd>{money(data.safe.balance ?? 0)}</dd>
 							<dt>Bills due from it before payday</dt><dd>−{money(data.safe.billsCents)}</dd>
 							<dt>Minimum buffer</dt><dd>−{money(data.safe.buffer)}</dd>
 							<dt>Set aside</dt><dd>−{money(data.safe.setAside)}</dd>
@@ -262,7 +267,7 @@
 			<ul class="plain-list">
 				{#each areaAccounts as a (a.id)}
 					<li>
-						<span class="grow">{a.name}{#if a.job === 'tax'} <span class="badge">can’t touch</span>{/if}</span>
+						<span class="grow">{accountLabel(a)}{#if a.nickname} <span class="small real">{a.name}</span>{/if}{#if a.job === 'tax'} <span class="badge">can’t touch</span>{/if}</span>
 						<span class="amt">{a.balance_cents === null ? '—' : money(a.balance_cents)}</span>
 						<span class="small">{a.balance_at ? `${a.balance_from === 'bank' ? 'bank' : 'typed'}, ${day(a.balance_at.slice(0, 10))}` : ''}</span>
 					</li>
@@ -304,7 +309,7 @@
 		<details class="add">
 			<summary>Add a transaction by hand</summary>
 			<form method="POST" action="?/addTx" use:enhance={keep} class="grid">
-				<label><span class="label">Account</span><select name="account_id" required>{#each data.accounts as a (a.id)}<option value={a.id}>{a.name}</option>{/each}</select></label>
+				<label><span class="label">Account</span><select name="account_id" required>{#each data.accounts as a (a.id)}<option value={a.id}>{accountLabel(a)}</option>{/each}</select></label>
 				<label><span class="label">Date</span><input type="date" name="posted_on" value={data.today} required /></label>
 				<label><span class="label">Money</span><select name="direction"><option value="out">Out (spent)</option><option value="in">In (received)</option></select></label>
 				<label><span class="label">Amount</span><input name="amount" inputmode="decimal" placeholder="12.50" required /></label>
@@ -317,7 +322,7 @@
 			<summary>Import a bank statement (CSV)</summary>
 			<p class="small">In Westpac or ING online banking, export transactions as a CSV file, then pick it here. Anything already in the app is skipped.</p>
 			<div class="grid">
-				<label><span class="label">Into account</span><select bind:value={importAccount}><option value="">Pick…</option>{#each data.accounts as a (a.id)}<option value={a.id}>{a.name}</option>{/each}</select></label>
+				<label><span class="label">Into account</span><select bind:value={importAccount}><option value="">Pick…</option>{#each data.accounts as a (a.id)}<option value={a.id}>{accountLabel(a)}</option>{/each}</select></label>
 				<label><span class="label">CSV file</span><input type="file" accept=".csv,text/csv" onchange={readFile} /></label>
 			</div>
 			{#if fileNote}<p class="warn">{fileNote}</p>{/if}
@@ -448,7 +453,7 @@
 			<label><span class="label">How often</span><select name="frequency" value={l?.frequency ?? 'monthly'}>{#each FREQUENCIES as f (f.value)}<option value={f.value}>{f.label}</option>{/each}</select></label>
 			<label><span class="label">Income or expense</span><select name="flow" value={l?.flow ?? 'expense'}><option value="expense">Expense</option><option value="income">Income</option><option value="transfer">Transfer</option></select></label>
 			<label><span class="label">Personal or business</span><select name="area" value={l?.area ?? area}><option value="personal">Personal</option><option value="business">{data.business.name || 'Business'}</option></select></label>
-			<label><span class="label">Account</span><select name="account_id" value={l?.account_id ?? ''}><option value="">—</option>{#each data.accounts as a (a.id)}<option value={a.id}>{a.name}</option>{/each}</select></label>
+			<label><span class="label">Account</span><select name="account_id" value={l?.account_id ?? ''}><option value="">—</option>{#each data.accounts as a (a.id)}<option value={a.id}>{accountLabel(a)}</option>{/each}</select></label>
 			<label class="check"><input type="checkbox" name="essential" checked={l?.essential ?? false} /> Essential</label>
 			<label class="wide"><span class="label">Notes</span><input name="notes" value={l?.notes ?? ''} maxlength="200" /></label>
 		{/snippet}
@@ -494,7 +499,7 @@
 			<label><span class="label">Amount</span><input name="amount" inputmode="decimal" value={b ? (b.amount_cents / 100).toFixed(2) : ''} required /></label>
 			<label><span class="label">How often</span><select name="frequency" value={b?.frequency ?? 'monthly'}>{#each FREQUENCIES as f (f.value)}<option value={f.value}>{f.label}</option>{/each}</select></label>
 			<label><span class="label">Next due</span><input type="date" name="next_due" value={b?.next_due ?? ''} /></label>
-			<label><span class="label">Account</span><select name="account_id" value={b?.account_id ?? ''}><option value="">—</option>{#each data.accounts as a (a.id)}<option value={a.id}>{a.name}</option>{/each}</select></label>
+			<label><span class="label">Account</span><select name="account_id" value={b?.account_id ?? ''}><option value="">—</option>{#each data.accounts as a (a.id)}<option value={a.id}>{accountLabel(a)}</option>{/each}</select></label>
 			<label><span class="label">Words on the bank statement (to find its payments)</span><input name="match" value={b?.match ?? ''} maxlength="80" placeholder="e.g. netflix" /></label>
 			<label><span class="label">Budget line</span><select name="budget_line_id" value={b?.budget_line_id ?? ''}><option value="">—</option>{#each data.lines.filter((l) => l.flow === 'expense') as l (l.id)}<option value={l.id}>{l.item}</option>{/each}</select></label>
 			<label class="check"><input type="checkbox" name="variable" checked={b?.variable ?? false} /> Changes each time (e.g. power): compare quarters</label>
@@ -553,7 +558,7 @@
 				<dt>Total for the brackets</dt><dd>{money(employee + sole)}</dd>
 				<dt>Suggested to set aside so far</dt><dd><strong>{money(fySetAside)}</strong></dd>
 			</dl>
-			<p class="small">Move set-aside money to {data.accounts.find((a) => a.job === 'tax')?.name ?? 'your tax account'} yourself: the app never moves money. These are estimates, not tax advice: confirm with your accountant.</p>
+			<p class="small">Move set-aside money to {(taxAcc ? accountLabel(taxAcc) : 'your tax account')} yourself: the app never moves money. These are estimates, not tax advice: confirm with your accountant.</p>
 			{#if !data.business.gst}<p class="small">Not registered for GST, so GST isn’t part of the set-aside.</p>{/if}
 		</section>
 
@@ -623,10 +628,11 @@
 				{#each data.accounts as a (a.id)}
 					<li>
 						<details>
-							<summary><span class="grow">{a.name} <span class="small">{ACCOUNT_JOBS.find((j) => j.value === a.job)?.label}</span></span><span class="amt">{a.balance_cents === null ? '—' : money(a.balance_cents)}</span></summary>
+							<summary><span class="grow">{accountLabel(a)} <span class="small">{#if a.nickname}{a.name} · {/if}{ACCOUNT_JOBS.find((j) => j.value === a.job)?.label}</span></span><span class="amt">{a.balance_cents === null ? '—' : money(a.balance_cents)}</span></summary>
 							<form method="POST" action="?/saveAccount" use:enhance={keep} class="grid">
 								<input type="hidden" name="id" value={a.id} />
-								<label><span class="label">Name</span><input name="name" value={a.name} maxlength="60" required /></label>
+								<label><span class="label">Account name (as the bank calls it)</span><input name="name" value={a.name} maxlength="60" required /></label>
+								<label><span class="label">Nickname (optional)</span><input name="nickname" value={a.nickname} maxlength="40" placeholder="e.g. Tax Withholding" /></label>
 								<label><span class="label">Bank</span><input name="bank" value={a.bank} maxlength="40" /></label>
 								<label><span class="label">Job</span><select name="job" value={a.job}>{#each ACCOUNT_JOBS as j (j.value)}<option value={j.value}>{j.label}</option>{/each}</select></label>
 								<label><span class="label">Personal or business</span><select name="area" value={a.area}><option value="personal">Personal</option><option value="business">Business</option></select></label>
@@ -650,7 +656,8 @@
 			<details class="add">
 				<summary>Add an account</summary>
 				<form method="POST" action="?/saveAccount" use:enhance={keep} class="grid">
-					<label><span class="label">Name</span><input name="name" maxlength="60" required /></label>
+					<label><span class="label">Account name (as the bank calls it)</span><input name="name" maxlength="60" required placeholder="e.g. Westpac Life" /></label>
+					<label><span class="label">Nickname (optional)</span><input name="nickname" maxlength="40" /></label>
 					<label><span class="label">Bank</span><input name="bank" maxlength="40" /></label>
 					<label><span class="label">Job</span><select name="job">{#each ACCOUNT_JOBS as j (j.value)}<option value={j.value}>{j.label}</option>{/each}</select></label>
 					<label><span class="label">Personal or business</span><select name="area"><option value="personal">Personal</option><option value="business">Business</option></select></label>
@@ -738,7 +745,7 @@
 									<input type="hidden" name="ref" value={f.ref} />
 									<select name="account_id" onchange={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Link {f.name}">
 										<option value="" disabled selected={!mine}>Link to…</option>
-										{#each data.accounts as a (a.id)}<option value={a.id} selected={a.id === mine?.id}>{a.name}</option>{/each}
+										{#each data.accounts as a (a.id)}<option value={a.id} selected={a.id === mine?.id}>{accountLabel(a)}</option>{/each}
 									</select>
 								</form>
 							</li>
@@ -759,6 +766,7 @@
 	h2 { font-size: 1rem; margin: 0 0 0.5rem; }
 	h3 { font-size: 0.9rem; margin: 0.8rem 0 0.3rem; }
 	.small { font-size: 0.85rem; color: var(--muted); }
+	.real { margin-left: 0.4em; }
 	.label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.2rem; }
 	.row { display: flex; gap: 0.5rem; align-items: end; flex-wrap: wrap; }
 	.grow { flex: 1 1 10rem; min-width: 0; }

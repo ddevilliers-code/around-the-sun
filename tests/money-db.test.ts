@@ -18,6 +18,7 @@ import { moneyGlance } from '../src/lib/server/money/money.ts';
 import { loadWeeklyReview } from '../src/lib/server/review.ts';
 import { todayFor } from '../src/lib/server/tasks.ts';
 import { addDays } from '../src/lib/recurrence.ts';
+import { accountLabel } from '../src/lib/money.ts';
 import type { Sender } from '../src/lib/server/ai/claude.ts';
 
 let ids: Record<TestUser, string>;
@@ -86,6 +87,21 @@ describe('Accounts and the screen', () => {
 		expect(a).toMatchObject({ balance_cents: 60025, buffer_cents: 5000, balance_from: 'typed' });
 		expect(a.balance_at).toBeTruthy();
 		expect(failed(await actions.saveAccount(ev(alice, 'alice', form({ id, name: 'ING Spending', job: 'spending', area: 'personal', balance: '12.345' }))))).toBe(true);
+	});
+	it('a nickname is saved, shown first, and blank goes back to the real name', async () => {
+		await actions.saveAccount(ev(alice, 'alice', form({ name: 'Test Bank Life', job: 'tax', area: 'business' })));
+		const id = await accountId(alice, 'Test Bank Life');
+		expect(msg(await actions.saveAccount(ev(alice, 'alice', form({ id, name: 'Test Bank Life', nickname: '  Tax pot  ', job: 'tax', area: 'business' }))))).toBe('Saved Tax pot.');
+		const a = (await alice.from('money_accounts').select('name, nickname, area').eq('id', id).single()).data!;
+		expect(a).toEqual({ name: 'Test Bank Life', nickname: 'Tax pot', area: 'business' });
+		expect(accountLabel(a)).toBe('Tax pot');
+		await actions.saveAccount(ev(alice, 'alice', form({ id, name: 'Test Bank Life', nickname: '', job: 'tax', area: 'business' })));
+		const b = (await alice.from('money_accounts').select('name, nickname').eq('id', id).single()).data!;
+		expect(accountLabel(b)).toBe('Test Bank Life');
+		// Bob can't nickname Alice's account.
+		expect(failed(await actions.saveAccount(ev(bob, 'bob', form({ id, name: 'x', nickname: 'Hacked', job: 'other', area: 'personal' }))))).toBe(true);
+		expect((await adminClient().from('money_accounts').select('nickname').eq('id', id).single()).data!.nickname).toBe('');
+		await actions.deleteAccount(ev(alice, 'alice', form({ id, confirm: 'test bank life' })));
 	});
 	it('removing an account needs its name typed', async () => {
 		await actions.saveAccount(ev(alice, 'alice', form({ name: 'Old account', job: 'other', area: 'personal' })));

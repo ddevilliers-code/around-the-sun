@@ -17,6 +17,9 @@ export const ACCOUNT_JOBS: { value: AccountJob; label: string }[] = [
 	{ value: 'savings', label: 'Savings' },
 	{ value: 'other', label: 'Other' }
 ];
+/** What an account is called on screen: its nickname if it has one, else its real name. */
+export const accountLabel = (a: { name: string; nickname?: string | null }) => (a.nickname ?? '').trim() || a.name;
+
 export const isAccountJob = (v: unknown): v is AccountJob => ACCOUNT_JOBS.some((j) => j.value === v);
 
 /** Dave's five accounts (9 Dec 2026), pre-filled as suggestions. No balances. */

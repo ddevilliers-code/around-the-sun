@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	PRESET_BRACKETS,
+	accountLabel,
 	billsDue,
 	bracketsLookRight,
 	budgetSummary,
@@ -41,6 +42,15 @@ const tx = (id: string, account_id: string, posted_on: string, amount_cents: num
 	category: '',
 	kind: 'normal',
 	...extra
+});
+
+describe('account nicknames', () => {
+	it('shows the nickname when there is one, else the real name', () => {
+		expect(accountLabel({ name: 'Test Bank Life', nickname: 'Tax pot' })).toBe('Tax pot');
+		expect(accountLabel({ name: 'Test Bank Life', nickname: '   ' })).toBe('Test Bank Life');
+		expect(accountLabel({ name: 'Test Bank Life', nickname: null })).toBe('Test Bank Life');
+		expect(accountLabel({ name: 'Test Bank Life' })).toBe('Test Bank Life');
+	});
 });
 
 describe('cents and how often', () => {
