@@ -402,3 +402,7 @@ input[data-mic],
 textarea[data-mic] {
 	padding-right: 42px !important;
 }
+/* Batch N-1: a box with a drop-down list also has its arrow on the right: room for both. */
+input[data-mic][list] {
+	padding-right: 68px !important;
+}

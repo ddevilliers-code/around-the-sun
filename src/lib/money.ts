@@ -119,7 +119,7 @@ export interface Tx {
 	category: string;
 	kind: 'normal' | 'transfer';
 	kind_by_hand?: boolean;
-	income_type?: 'employee' | 'sole_trader' | null;
+	income_type?: IncomeType | null;
 	splits?: { category: string; amount_cents: number }[];
 }
 
@@ -206,10 +206,19 @@ export function totals(txs: Tx[]) {
 
 // ---- rules ------------------------------------------------------------------------
 
+/** Employee wages and sole trader income count toward the tax brackets; 'other' (loan repayments, refunds, gifts) never does. */
+export type IncomeType = 'employee' | 'sole_trader' | 'other';
+export const INCOME_TYPES: readonly { value: IncomeType; label: string }[] = [
+	{ value: 'employee', label: 'Employee wages' },
+	{ value: 'sole_trader', label: 'Sole trader' },
+	{ value: 'other', label: 'Other (not taxed)' }
+];
+export const isIncomeType = (v: unknown): v is IncomeType => v === 'employee' || v === 'sole_trader' || v === 'other';
+
 export interface Rule {
 	match: string;
 	category: string;
-	income_type?: 'employee' | 'sole_trader' | null;
+	income_type?: IncomeType | null;
 }
 /** The rule for a description: the longest match wins ("woolworths metro" beats "woolworths"). */
 export function ruleFor(description: string, rules: Rule[]): Rule | null {
@@ -476,7 +485,7 @@ export function setAsideFor(paymentCents: number, incomeBeforeCents: number, row
 
 /** Each income transaction this financial year, oldest first, with what to put aside (0 for employee income). */
 export function incomeWithSetAside(txs: Tx[], fy: number, rows: readonly Bracket[], medicare: boolean, bufferPct: number) {
-	const income = txs.filter((t) => t.kind !== 'transfer' && t.amount_cents > 0 && t.income_type && financialYear(t.posted_on) === fy).sort((a, b) => a.posted_on.localeCompare(b.posted_on));
+	const income = txs.filter((t) => t.kind !== 'transfer' && t.amount_cents > 0 && t.income_type && t.income_type !== 'other' && financialYear(t.posted_on) === fy).sort((a, b) => a.posted_on.localeCompare(b.posted_on));
 	let running = 0;
 	return income.map((t) => {
 		const setAside = t.income_type === 'sole_trader' ? setAsideFor(t.amount_cents, running, rows, medicare, bufferPct) : 0;
@@ -630,6 +639,8 @@ export const weekFrom = (today: string) => weekStart(today);
 /** The category list from Dave's spreadsheet ("Lists & Settings"), offered in every category box. You can type new ones. */
 export const COMMON_CATEGORIES = [
 	'Income', 'Housing', 'Utilities', 'Subscriptions', 'Fitness', 'Health & Fitness', 'Vehicle', 'Food', 'Lifestyle',
+	// Batch N-1 (Dave): friends and loans, and the bits of Lifestyle he wanted apart.
+	'Friends & family', 'Loan out', 'Loan in', 'Booze', 'Events', 'Restaurants & bars', 'Clothes & grooming',
 	'Bank Fees', 'Music', 'Software', 'Hosting', 'Communications', 'Fees & Licences', 'E-commerce', 'Services', 'Savings', 'Other'
 ] as const;
 

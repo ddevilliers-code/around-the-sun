@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { addForm } from '#lib/forms.ts';
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import Fold from '#lib/components/Fold.svelte';
@@ -181,7 +182,7 @@
 				<li>
 					<details>
 						<summary>{clientLabel(c)}{#if c.email}<span class="small"> · {c.email}</span>{/if}</summary>
-							<form method="POST" action="?/updateClient" use:enhance class="grid">
+							<form method="POST" action="?/updateClient" use:enhance={addForm} class="grid">
 								<input type="hidden" name="id" value={c.id} />
 								<label><span class="label">First name</span><input name="first_name" value={c.first_name} maxlength="60" autocomplete="off" /></label>
 								<label><span class="label">Last name</span><input name="last_name" value={c.last_name} maxlength="60" autocomplete="off" /></label>
@@ -200,7 +201,7 @@
 		</ul>
 		<details class="add" open={!data.clients.length}>
 			<summary>+ Add a client</summary>
-			<form method="POST" action="?/addClient" use:enhance class="grid">
+			<form method="POST" action="?/addClient" use:enhance={addForm} class="grid">
 				<label><span class="label">First name</span><input name="first_name" maxlength="60" autocomplete="off" /></label>
 					<label><span class="label">Last name</span><input name="last_name" maxlength="60" autocomplete="off" /></label>
 					<label class="wide"><span class="label">Company (leave blank for a person)</span><input name="company" maxlength="120" autocomplete="off" placeholder="If it's a company, the person above is your contact there" /></label>
@@ -219,7 +220,7 @@
 				<li>
 					<details>
 						<summary>{s.name} <span class="small">· {formatMoney(s.unit_cents)}{s.unit ? ` per ${s.unit}` : ''}</span></summary>
-						<form method="POST" action="?/updateService" use:enhance class="grid">
+						<form method="POST" action="?/updateService" use:enhance={addForm} class="grid">
 							<input type="hidden" name="id" value={s.id} />
 							<label class="wide"><span class="label">Name</span><input name="name" value={s.name} maxlength="80" required /></label>
 							<label><span class="label">Rate ($)</span><input name="rate" value={(s.unit_cents / 100).toFixed(2)} inputmode="decimal" required /></label>
@@ -238,7 +239,7 @@
 		</ul>
 		<details class="add" open={!data.services.length}>
 			<summary>+ Add a service</summary>
-			<form method="POST" action="?/addService" use:enhance class="grid">
+			<form method="POST" action="?/addService" use:enhance={addForm} class="grid">
 				<label class="wide"><span class="label">Name</span><input name="name" maxlength="80" required placeholder="e.g. Support work" /></label>
 				<label><span class="label">Rate ($)</span><input name="rate" inputmode="decimal" required placeholder="45.00" /></label>
 				<label>

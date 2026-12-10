@@ -22,6 +22,7 @@ import {
 	keysForImport,
 	parseMoney,
 	ruleFor,
+	isIncomeType,
 	splitsAddUp,
 	type Bracket,
 	type Rule,
@@ -82,6 +83,8 @@ export interface BillRow {
 	budget_line_id: string | null;
 }
 export interface TxRow extends Tx {
+	/** The rule that sorted it (null: sorted by hand, or not sorted). */
+	rule_id?: string | null;
 	source: string;
 	pending: boolean;
 	flagged: boolean;
@@ -101,7 +104,7 @@ export const SUPER_MONTHLY_MAX_CENTS = 1_000_000;
 const ACCOUNT_COLS = 'id, name, nickname, currency, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position, parent_id';
 const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position';
 const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id';
-const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, source, pending';
+const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, rule_id, source, pending';
 
 /** How far back the Money screens read transactions (a little over a year, for the quarterly comparison). */
 export const HISTORY_DAYS = 400;
@@ -457,7 +460,8 @@ export async function categorise(db: Db, params: Record<string, unknown>): Promi
 	const id = String(params.id ?? '');
 	if (!UUID.test(id)) throw new Error('That transaction wasn’t found.');
 	const category = p(params.category, 40);
-	const { data, error } = await db.from('transactions').update({ category }).eq('id', id).select('id');
+	// Sorting by hand always wins: it detaches the transaction from any rule, so a rule change never moves it.
+	const { data, error } = await db.from('transactions').update({ category, rule_id: null }).eq('id', id).select('id');
 	if (error || !data?.length) throw new Error('Could not sort that transaction.');
 	await db.from('transaction_splits').delete().eq('transaction_id', id);
 	return category ? `Put a transaction in ${category}.` : 'Put a transaction back in To sort.';
@@ -476,11 +480,11 @@ export async function setTransfer(db: Db, params: Record<string, unknown>): Prom
 /** Tag income as employee wages (tax already withheld) or sole trader (set some aside). */
 export async function setIncomeType(db: Db, params: Record<string, unknown>): Promise<string> {
 	const id = String(params.id ?? '');
-	const type = params.type === 'employee' || params.type === 'sole_trader' ? params.type : null;
+	const type = isIncomeType(params.type) ? params.type : null;
 	if (!UUID.test(id)) throw new Error('That transaction wasn’t found.');
 	const { data, error } = await db.from('transactions').update({ income_type: type }).eq('id', id).gt('amount_cents', 0).select('id');
 	if (error || !data?.length) throw new Error('Only money coming in can be tagged as income.');
-	return type === 'employee' ? 'Tagged income as employee wages.' : type === 'sole_trader' ? 'Tagged income as sole trader income.' : 'Removed an income tag.';
+	return type === 'employee' ? 'Tagged income as employee wages.' : type === 'sole_trader' ? 'Tagged income as sole trader income.' : type === 'other' ? 'Tagged income as other (not taxed, nothing set aside).' : 'Removed an income tag.';
 }
 
 /** Split one transaction across categories. The parts must add up exactly. */
@@ -499,40 +503,134 @@ export async function splitTransaction(db: Db, params: Record<string, unknown>):
 	await db.from('transaction_splits').delete().eq('transaction_id', id);
 	const { error } = await db.from('transaction_splits').insert(parts.map((x) => ({ ...x, transaction_id: id })));
 	if (error) throw new Error('Could not save the split.');
-	await db.from('transactions').update({ category: 'Split' }).eq('id', id);
+	// A split is your own sorting: it leaves any rule, so a rule change never undoes it.
+	await db.from('transactions').update({ category: 'Split', rule_id: null }).eq('id', id);
 	return `Split a transaction across ${parts.length} categories.`;
 }
 
-/** Save a category rule ("woolworths" → Food) and sort everything still in To sort that it matches. */
-export async function addRule(db: Db, params: Record<string, unknown>): Promise<string> {
+const incomeWords = (t: string | null | undefined) => (t === 'employee' ? 'employee income' : t === 'sole_trader' ? 'sole trader income' : t === 'other' ? 'other income' : '');
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * Save a category rule ("woolworths" → Food). Saving the same words again CHANGES that rule (never
+ * a second one), and moves every transaction the old rule had sorted. Then sorts whatever is
+ * still waiting. Returns the rule's id so the screen can offer Undo.
+ */
+export async function addRule(db: Db, params: Record<string, unknown>): Promise<{ note: string; id: string }> {
 	const match = p(params.match, 80).toLowerCase();
 	const category = p(params.category, 40);
-	const income_type = params.income_type === 'employee' || params.income_type === 'sole_trader' ? params.income_type : null;
+	const income_type = isIncomeType(params.income_type) ? params.income_type : null;
 	if (match.length < 2 || (!category && !income_type)) throw new Error('A rule needs some words to match and a category.');
-	const { error } = await db.from('money_rules').upsert({ match, category, income_type }, { onConflict: 'user_id,match' });
-	if (error) throw new Error('Could not save that rule.');
+	const { data: old } = await db.from('money_rules').select('id, category, income_type').eq('match', match).maybeSingle();
+	if (old) {
+		const moved = await changeRule(db, old.id, old.category, old.income_type, category, income_type);
+		const n = await applyRules(db);
+		return { id: old.id, note: `Changed the rule for “${match}” → ${category || incomeWords(income_type)}.${moved + n ? ` ${plural(moved + n, 'transaction')} sorted.` : ''}` };
+	}
+	const { data, error } = await db.from('money_rules').insert({ match, category, income_type }).select('id').single();
+	if (error || !data) throw new Error('Could not save that rule.');
+	// The transaction you ticked "Always" on joins the rule too, so changing the rule later moves it.
+	const txId = String(params.tx_id ?? '');
+	if (UUID.test(txId) && category) await db.from('transactions').update({ rule_id: data.id }).eq('id', txId).eq('category', category);
 	const n = await applyRules(db);
-	return `Rule saved: “${match}” → ${category || (income_type === 'employee' ? 'employee income' : 'sole trader income')}.${n ? ` Sorted ${n} waiting transaction${n === 1 ? '' : 's'}.` : ''}`;
+	return { id: data.id, note: `Rule saved: “${match}” → ${category || incomeWords(income_type)}.${n ? ` Sorted ${plural(n, 'waiting transaction')}.` : ''}` };
 }
 
+/** Moves what a rule sorted to its new category / income type. Only what that rule sorted: hand-sorted ones are never touched. */
+async function changeRule(db: Db, id: string, oldCat: string, oldInc: string | null, category: string, income_type: string | null): Promise<number> {
+	const { error } = await db.from('money_rules').update({ category, income_type }).eq('id', id);
+	if (error) throw new Error('Could not change that rule.');
+	let moved = 0;
+	if (category !== oldCat) {
+		const { data } = await db.from('transactions').update({ category }).eq('rule_id', id).select('id');
+		moved += data?.length ?? 0;
+	}
+	if (income_type !== oldInc && oldInc) {
+		// The income it tagged follows too (untagged money in is picked up by applyRules afterwards).
+		const tagged = await taggedBy(db, id, oldInc);
+		if (tagged.length) await db.from('transactions').update({ income_type }).in('id', tagged);
+		moved = Math.max(moved, tagged.length);
+	}
+	return moved;
+}
+
+/** Money in that carries this rule's income tag and that this rule is the one to match (longest match wins). */
+async function taggedBy(db: Db, ruleId: string, incomeType: string): Promise<string[]> {
+	const rules = await loadRules(db);
+	const { data } = await db.from('transactions').select('id, description').eq('income_type', incomeType).gt('amount_cents', 0).limit(5000);
+	return (data ?? []).filter((t) => (ruleFor(t.description, rules) as (Rule & { id: string }) | null)?.id === ruleId).map((t) => t.id);
+}
+
+/** Change what an existing rule does (its words stay); everything it sorted moves with it. */
+export async function editRule(db: Db, params: Record<string, unknown>): Promise<string> {
+	const id = String(params.id ?? '');
+	if (!UUID.test(id)) throw new Error('That rule wasn’t found.');
+	const category = p(params.category, 40);
+	const income_type = isIncomeType(params.income_type) ? params.income_type : null;
+	if (!category && !income_type) throw new Error('A rule needs a category or an income type.');
+	const { data: old } = await db.from('money_rules').select('match, category, income_type').eq('id', id).maybeSingle();
+	if (!old) throw new Error('That rule wasn’t found.');
+	const moved = await changeRule(db, id, old.category, old.income_type, category, income_type);
+	const n = await applyRules(db);
+	return `Changed the rule for “${old.match}” → ${category || incomeWords(income_type)}.${moved + n ? ` ${plural(moved + n, 'transaction')} moved or sorted.` : ''}`;
+}
+
+/** Undo a rule: removes it and puts what it sorted back in To sort (and takes off the income tag it gave). */
+export async function undoRule(db: Db, params: Record<string, unknown>): Promise<string> {
+	const id = String(params.id ?? '');
+	if (!UUID.test(id)) throw new Error('That rule wasn’t found.');
+	const { data: rule } = await db.from('money_rules').select('match, income_type').eq('id', id).maybeSingle();
+	if (!rule) throw new Error('That rule wasn’t found.');
+	const tagged = rule.income_type ? await taggedBy(db, id, rule.income_type) : [];
+	const { data: back } = await db.from('transactions').update({ category: '', rule_id: null }).eq('rule_id', id).select('id');
+	if (tagged.length) await db.from('transactions').update({ income_type: null }).in('id', tagged);
+	const { error } = await db.from('money_rules').delete().eq('id', id);
+	if (error) throw new Error('Could not undo that rule.');
+	const bits = [back?.length ? `${plural(back.length, 'transaction')} back in To sort` : '', tagged.length ? `${plural(tagged.length, 'income tag')} taken off` : ''].filter(Boolean);
+	return `Took back the rule for “${rule.match}”.${bits.length ? ` ${bits.join(', ')}.` : ''}`;
+}
+
+/** "Tidy up": runs every rule over everything not sorted by hand. */
+export async function tidyUp(db: Db): Promise<string> {
+	const n = await applyRules(db);
+	return n ? `Tidied up: sorted ${plural(n, 'transaction')} with your rules.` : 'Nothing new to sort: every transaction your rules match is already sorted.';
+}
+
+/** Removes a rule but keeps what it sorted (those transactions now count as sorted by hand). */
 export async function deleteRule(db: Db, f: FormData): Promise<Result> {
 	const id = formId(f);
 	if (!UUID.test(id)) return no('That rule wasn’t found.');
 	const { data, error } = await db.from('money_rules').delete().eq('id', id).select('match');
-	return error || !data?.length ? no('Could not remove that rule.') : ok(`Removed the rule for “${data[0].match}”.`);
+	return error || !data?.length ? no('Could not remove that rule.') : ok(`Removed the rule for “${data[0].match}”. What it sorted stays sorted.`);
 }
 
-/** Sorts To sort transactions (and untagged income) that a rule matches. Never overwrites your own sorting. */
+/**
+ * Sorts transactions with your rules. Sorting by hand always wins: only transactions with no
+ * category, or ones a rule sorted (rule_id), are touched. A rule-sorted one moves if a longer
+ * (more exact) rule now matches it.
+ */
 export async function applyRules(db: Db): Promise<number> {
 	const rules = await loadRules(db);
 	if (!rules.length) return 0;
-	const { data } = await db.from('transactions').select('id, description, category, income_type, amount_cents').or('category.eq.,income_type.is.null').limit(2000);
+	// Only what a rule may touch: not sorted yet, sorted by a rule, or money in with no income tag.
+	const { data } = await db
+		.from('transactions')
+		.select('id, description, category, income_type, amount_cents, rule_id')
+		.or('category.eq.,rule_id.not.is.null,and(income_type.is.null,amount_cents.gt.0)')
+		.order('posted_on', { ascending: false })
+		.limit(5000);
 	let n = 0;
 	for (const t of data ?? []) {
-		const r = ruleFor(t.description, rules);
+		const r = ruleFor(t.description, rules) as (Rule & { id: string }) | null;
 		if (!r) continue;
 		const change: Record<string, unknown> = {};
-		if (!t.category && r.category) change.category = r.category;
+		if (!t.category && r.category) {
+			change.category = r.category;
+			change.rule_id = r.id;
+		} else if (t.rule_id && t.rule_id !== r.id && r.category && t.category) {
+			change.category = r.category;
+			change.rule_id = r.id;
+		}
 		if (!t.income_type && r.income_type && Number(t.amount_cents) > 0) change.income_type = r.income_type;
 		if (!Object.keys(change).length) continue;
 		const { error } = await db.from('transactions').update(change).eq('id', t.id);

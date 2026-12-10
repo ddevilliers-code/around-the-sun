@@ -2,6 +2,8 @@
 	// The Money section (batch D-1, Dave's plan v2, 9 Dec 2026). Everything is kept in the
 	// app; the bank feed fills in transactions and balances. Nothing here moves money.
 	import { enhance } from '$app/forms';
+	import type { SubmitFunction } from '$app/forms';
+	import { keepForm, saidAfter } from '#lib/forms.ts';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import Notice from '#lib/components/Notice.svelte';
@@ -26,6 +28,7 @@
 		perPeriod,
 		rowsFromCsv,
 		ruleWordsFor,
+		INCOME_TYPES,
 		type CsvColumns,
 		type CsvRow
 	} from '#lib/money.ts';
@@ -61,7 +64,23 @@
 
 	const money = formatMoney;
 	const day = (d: string) => shortDate(d);
-	const keep = () => async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => update({ reset: false });
+	const keep = keepForm;
+	// "Read now" shows it's working, then says what it did beside the button (batch N-1).
+	let reading = $state(false);
+	let readSaid = $state<{ text: string; bad: boolean } | null>(null);
+	const readNow: SubmitFunction = () => {
+		reading = true;
+		readSaid = null;
+		return async ({ update, result }) => {
+			try {
+				await update({ reset: false });
+				// Stays beside the button until the next press (not a 4-second flash).
+				readSaid = saidAfter(result);
+			} finally {
+				reading = false;
+			}
+		};
+	};
 
 	// ---- lookups ----
 	const accountById = $derived(new Map(data.accounts.map((a) => [a.id, a])));
@@ -93,6 +112,30 @@
 			.filter(([, fs]) => fs.length > 1)
 			.map(([bank, fs]) => ({ bank, name: (fs[0].name || 'Bank').split(/\s+/)[0], count: fs.length, mains: new Set(fs.map((f) => bySource.get(f.ref)).map((a) => (a ? (a.parent_id ?? a.id) : 'unlinked'))) }))
 			.filter((c) => c.mains.has('unlinked') || c.mains.size > 1);
+	});
+	/**
+	 * The bank feed's accounts grouped per bank (batch N-1, Dave: "too much"): a card with several
+	 * currencies (Wise, Revolut) shows its main (AUD) account, the other currencies folded under it.
+	 */
+	const foundGroups = $derived.by(() => {
+		const found = data.bank.connection?.found ?? [];
+		const groups = new Map<string, typeof found>();
+		for (const f of found) {
+			const b = f.ref.includes(':') ? f.ref.slice(0, f.ref.indexOf(':')) : f.ref;
+			groups.set(b, [...(groups.get(b) ?? []), f]);
+		}
+		const score = (f: (typeof found)[number]) => (/AUD/i.test(f.name) ? 2 : 0) + ((f.currency ?? 'AUD') === 'AUD' ? 1 : 0);
+		const bySource = new Map(data.accounts.filter((a) => a.source_ref).map((a) => [a.source_ref, a]));
+		return [...groups].map(([bank, fs]) => {
+			const ordered = [...fs].sort((x, y) => score(y) - score(x));
+			const [main, ...others] = ordered;
+			// Only a currency card folds: its currencies differ, or its others are already pockets of
+			// its main account. An ordinary bank's several accounts stay in plain sight.
+			const mainAcc = bySource.get(main.ref);
+			const mixed = new Set(fs.map((f) => f.currency ?? 'AUD')).size > 1;
+			const pockets = others.length > 0 && !!mainAcc && others.every((f) => bySource.get(f.ref)?.parent_id === mainAcc.id);
+			return mixed || pockets ? { bank, main, others, flat: [] as typeof found } : { bank, main, others: [] as typeof found, flat: others };
+		});
 	});
 	/** Main accounts in order, each followed by its pockets (for pick lists). */
 	const orderedAccounts = $derived(data.accounts.filter(isMain).flatMap((m) => [m, ...pocketsOf(m.id)]));
@@ -255,6 +298,13 @@
 	<h1>Money</h1>
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
+	{#if form?.ruleUndo}
+		<form method="POST" action="?/undoRule" use:enhance={keep} class="row rule-undo">
+			<input type="hidden" name="id" value={form.ruleUndo.id} />
+			<button>Undo this rule</button>
+			<span class="small">Removes the rule and puts what it sorted back in To sort.</span>
+		</form>
+	{/if}
 
 	<div class="switch" role="group" aria-label="Personal or business">
 		<button type="button" class:on={area === 'personal'} onclick={() => pickArea('personal')}>Personal</button>
@@ -402,6 +452,7 @@
 		<div class="row tools">
 			<label class="grow"><span class="label">Search</span><input bind:value={search} placeholder="e.g. woolworths" /></label>
 			<label class="check"><input type="checkbox" bind:checked={onlyToSort} /> Only To sort ({toSort.length})</label>
+			<form method="POST" action="?/tidyUp" use:enhance={keep} class="row"><button class="quiet" title="Run your rules over everything not sorted by hand">Tidy up</button></form>
 		</div>
 
 		<details class="add">
@@ -479,8 +530,7 @@
 									<input type="hidden" name="id" value={t.id} />
 									<select name="type" value={t.income_type ?? ''} onchange={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Income type">
 										<option value="">Income type…</option>
-										<option value="employee">Employee wages</option>
-										<option value="sole_trader">Sole trader</option>
+										{#each INCOME_TYPES as it (it.value)}<option value={it.value}>{it.label}</option>{/each}
 									</select>
 								</form>
 							{/if}
@@ -721,6 +771,7 @@
 								<input type="hidden" name="id" value={u.id} />
 								<button name="type" value="employee" class="quiet">Employee wages</button>
 								<button name="type" value="sole_trader" class="quiet">Sole trader</button>
+								<button name="type" value="other" class="quiet">Other (not taxed)</button>
 							</form>
 						</li>
 					{/each}
@@ -767,7 +818,22 @@
 	{/if}
 
 	<!-- ================= ACCOUNTS ================= -->
-	{#snippet accountItem(a: (typeof data.accounts)[number])}
+	{#snippet foundItem(f: { ref: string; name: string; currency?: string; balance_cents?: number | null })}
+	{@const mine = data.accounts.find((a) => a.source_ref === f.ref)}
+							<li class="wrap">
+								<span class="grow">{f.name}{#if f.balance_cents !== null && f.balance_cents !== undefined} <span class="small real">{formatIn(f.balance_cents, f.currency)}</span>{:else if f.currency && f.currency !== 'AUD'} <span class="small real">{f.currency}</span>{/if}</span>
+								<form method="POST" action="?/link" use:enhance={keep} class="row">
+									<input type="hidden" name="ref" value={f.ref} />
+									<select name="account_id" onchange={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Link {f.name}">
+										<option value="" disabled selected={!mine}>Link to…</option>
+										{#each orderedAccounts as a (a.id)}<option value={a.id} selected={a.id === mine?.id}>{fullLabel(a)}</option>{/each}
+										{#if !mine}<option value="new">+ Add as a new account</option>{/if}
+									</select>
+								</form>
+							</li>
+{/snippet}
+
+{#snippet accountItem(a: (typeof data.accounts)[number])}
 			<li>
 				<details>
 					<summary><span class="grow">{a.parent_id ? pocketLabel(a) : accountLabel(a)} <span class="small">{#if a.nickname}{a.name} · {/if}{ACCOUNT_JOBS.find((j) => j.value === a.job)?.label}</span></span><span class="amt">{a.balance_cents === null ? '—' : formatIn(a.balance_cents, a.currency)}</span></summary>
@@ -844,8 +910,19 @@
 			{#if data.rules.length}
 				<ul class="plain-list">
 					{#each data.rules as r (r.id)}
-						<li><span class="grow">“{r.match}” → {r.category || (r.income_type === 'employee' ? 'employee wages' : 'sole trader income')}</span>
-							<form method="POST" action="?/deleteRule" use:enhance={keep}><input type="hidden" name="id" value={r.id} /><button class="link danger">Remove</button></form></li>
+						<li class="wrap"><span class="grow">“{r.match}” → {r.category || INCOME_TYPES.find((it) => it.value === r.income_type)?.label || ''}</span>
+							<details class="rule-edit">
+								<summary>Change</summary>
+								<form method="POST" action="?/editRule" use:enhance={keep} class="row">
+									<input type="hidden" name="id" value={r.id} />
+									<input name="category" list="cats-r" value={r.category} maxlength="40" aria-label="Category for {r.match}" />
+									<select name="income_type" aria-label="Income type for {r.match}"><option value="">No income tag</option>{#each INCOME_TYPES as it (it.value)}<option value={it.value} selected={it.value === r.income_type}>{it.label}</option>{/each}</select>
+									<button>Save</button>
+								</form>
+								<p class="small">Everything this rule sorted moves with it.</p>
+							</details>
+							<form method="POST" action="?/undoRule" use:enhance={keep}><input type="hidden" name="id" value={r.id} /><button class="link danger" title="Remove the rule and put what it sorted back in To sort">Undo rule</button></form>
+							<form method="POST" action="?/deleteRule" use:enhance={keep}><input type="hidden" name="id" value={r.id} /><button class="link" title="Remove the rule but keep everything it sorted">Remove, keep sorted</button></form></li>
 					{/each}
 				</ul>
 			{:else}<p class="small">None yet. When you sort a transaction, tick “Always for …” to make one.</p>{/if}
@@ -854,7 +931,7 @@
 				<form method="POST" action="?/addRule" use:enhance={keep} class="grid">
 					<label><span class="label">When the description contains</span><input name="match" maxlength="80" required placeholder="e.g. woolworths" /></label>
 					<label><span class="label">Put it in</span><input name="category" list="cats-r" maxlength="40" /></label>
-					<label><span class="label">Or tag income as</span><select name="income_type"><option value="">—</option><option value="employee">Employee wages</option><option value="sole_trader">Sole trader</option></select></label>
+					<label><span class="label">Or tag income as</span><select name="income_type"><option value="">—</option>{#each INCOME_TYPES as it (it.value)}<option value={it.value}>{it.label}</option>{/each}</select></label>
 					<datalist id="cats-r">{#each categories as c (c)}<option value={c}></option>{/each}</datalist>
 					<div class="wide"><button class="primary">Add rule</button></div>
 				</form>
@@ -906,25 +983,26 @@
 						</form>
 					{/each}
 					<ul class="plain-list">
-						{#each c.found as f (f.ref)}
-							{@const mine = data.accounts.find((a) => a.source_ref === f.ref)}
-							<li class="wrap">
-								<span class="grow">{f.name}{#if f.balance_cents !== null && f.balance_cents !== undefined} <span class="small real">{formatIn(f.balance_cents, f.currency)}</span>{:else if f.currency && f.currency !== 'AUD'} <span class="small real">{f.currency}</span>{/if}</span>
-								<form method="POST" action="?/link" use:enhance={keep} class="row">
-									<input type="hidden" name="ref" value={f.ref} />
-									<select name="account_id" onchange={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Link {f.name}">
-										<option value="" disabled selected={!mine}>Link to…</option>
-										{#each orderedAccounts as a (a.id)}<option value={a.id} selected={a.id === mine?.id}>{fullLabel(a)}</option>{/each}
-										{#if !mine}<option value="new">+ Add as a new account</option>{/if}
-									</select>
-								</form>
-							</li>
+						{#each foundGroups as g (g.bank)}
+							{@render foundItem(g.main)}
+							{#if g.others.length}
+								<li class="wrap pockets-feed">
+									<details>
+										<summary>{g.others.length} other {g.others.length === 1 ? 'currency' : 'currencies'}</summary>
+										<ul class="plain-list">
+											{#each g.others as f (f.ref)}{@render foundItem(f)}{/each}
+										</ul>
+									</details>
+								</li>
+							{/if}
+							{#each g.flat as f (f.ref)}{@render foundItem(f)}{/each}
 						{/each}
 					</ul>
 					</Fold>
 				{/if}
 				<div class="row">
-					<form method="POST" action="?/syncNow" use:enhance={keep}><button class="quiet">Read now</button></form>
+					<form method="POST" action="?/syncNow" use:enhance={readNow}><button class="quiet" disabled={reading}>{reading ? 'Reading…' : 'Read now'}</button></form>
+					{#if readSaid}<span class="small" class:neg={readSaid.bad} role="status">{readSaid.text}</span>{/if}
 					{#if !data.bank.pendingDisconnect}<form method="POST" action="?/disconnect" use:enhance={keep}><button class="quiet danger">Disconnect…</button></form>{/if}
 				</div>
 			{/if}
@@ -1024,6 +1102,13 @@
 	.pockets-row {
 		list-style: none;
 	}
+	/* Batch N-1: a card's other currencies fold under its main account in the bank feed list. */
+	.pockets-feed details { flex-basis: 100%; }
+	.pockets-feed summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); padding: 0.25rem 0; }
+	.pockets-feed ul { margin-left: 1rem; }
+	.rule-undo { align-items: center; gap: 0.6rem; margin: -0.5rem 0 1rem; }
+	.rule-edit { flex-basis: 100%; }
+	.rule-edit summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
 	.card-add {
 		flex-wrap: wrap;
 		gap: 0.5rem;

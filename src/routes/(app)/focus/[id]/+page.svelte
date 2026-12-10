@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Focus mode (batch L-1): just this task and its timer. Done ticks it; Leave goes back.
 	import { enhance } from '$app/forms';
+	import { addForm } from '#lib/forms.ts';
 	import { page } from '$app/state';
 	import { timerSubmit } from '#lib/timer-forms.ts';
 	import type { PageProps } from './$types';
@@ -24,7 +25,7 @@
 				<input type="hidden" name="task" value={data.task.id} />
 				<button class="timer" class:on={timing} disabled={busy}>{timing ? 'Stop timer' : 'Start timer'}</button>
 			</form>
-			<form method="POST" action="?/done" use:enhance>
+			<form method="POST" action="?/done" use:enhance={addForm}>
 				<button class="done">Done ✓</button>
 			</form>
 		{/if}

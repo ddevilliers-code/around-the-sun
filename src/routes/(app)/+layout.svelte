@@ -4,6 +4,8 @@
 	import SectionWheel from '#lib/components/SectionWheel.svelte';
 	import VoiceAnywhere from '#lib/components/VoiceAnywhere.svelte';
 	import AskPanel from '#lib/components/AskPanel.svelte';
+	import FoldAll from '#lib/components/FoldAll.svelte';
+	import SavedNote from '#lib/components/SavedNote.svelte';
 	import type { LayoutProps } from './$types';
 	import SafePart from '#lib/components/SafePart.svelte';
 	import { onMount } from 'svelte';
@@ -43,6 +45,7 @@
 <TimerBar timer={data.timer} />
 
 <div class="content">
+	<FoldAll />
 	<!-- Batch L-0: a screen that fails to draw shows a calm line; the bars and Ask keep working. -->
 	<SafePart what="this screen">{@render children()}</SafePart>
 </div>
@@ -50,6 +53,8 @@
 <SectionWheel toSortCount={data.toSortCount} favourites={data.wheelFavourites} />
 <!-- Batch J-0: voice anywhere. A 🎤 beside any text box, and Ask on every screen. -->
 <AskPanel />
+<!-- Batch N-1: every save says so, even when its form closes or the message is off screen. -->
+<SavedNote />
 <VoiceAnywhere />
 
 <style>

@@ -2,6 +2,7 @@
 	// Calendar tab (batch C part 1): plan the month. Each day shows its work blocks and
 	// events as small bars; tap a day to see it underneath and add work or an event there.
 	import { enhance } from '$app/forms';
+	import { keepForm } from '#lib/forms.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
@@ -48,7 +49,7 @@
 		x.kind === 'repeat' && x.task.repeat_kind === 'every' && x.task.repeat_after_done ? '↻ expected (if ticked on its due day)' : kindLabel[x.kind];
 
 	let adding = $state<'' | 'work' | 'event' | 'task'>('');
-	const quiet: SubmitFunction = () => async ({ update }) => update({ reset: false });
+	const quiet: SubmitFunction = keepForm;
 	const closeOnSave: SubmitFunction = () => async ({ result, update }) => {
 		await update({ reset: result.type === 'success' });
 		if (result.type === 'success') adding = '';

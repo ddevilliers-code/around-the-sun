@@ -34,7 +34,7 @@
 	import { addDays } from '#lib/recurrence.ts';
 	import { hoursOf } from '#lib/work.ts';
 	import type { PageProps } from './$types';
-	import { keepForm, saveForm } from '#lib/forms.ts';
+	import { keepForm, saveForm, addForm } from '#lib/forms.ts';
 	import { remember, remembered } from '#lib/device.ts';
 
 	let { data, form }: PageProps = $props();
@@ -318,22 +318,22 @@
 			<div class="actions wrap">
 				<a class="button quiet" class:disabled={dirty} href="/invoices/{inv.id}/print">Save as PDF / print</a>
 				{#if inv.status === 'draft'}
-					<form method="POST" action="?/status" use:enhance class="inline">
+					<form method="POST" action="?/status" use:enhance={addForm} class="inline">
 						<button class="quiet" name="status" value="sent" disabled={dirty} onclick={confirmIt('Mark as sent? After that it can no longer be changed.')}>Mark as sent</button>
 					</form>
 					<form method="POST" action="?/delete" class="inline">
 						<button class="quiet danger" onclick={confirmIt(`Delete draft ${inv.number}? This cannot be undone.`)}>Delete draft</button>
 					</form>
 				{:else if inv.status === 'sent'}
-					<form method="POST" action="?/status" use:enhance class="paid">
+					<form method="POST" action="?/status" use:enhance={addForm} class="paid">
 						<label><span class="label">Money arrived on</span><input type="date" name="paid_on" value={data.today} max={data.today} required /></label>
 						<button class="primary" name="status" value="paid">Mark as paid</button>
 					</form>
-					<form method="POST" action="?/status" use:enhance class="inline">
+					<form method="POST" action="?/status" use:enhance={addForm} class="inline">
 						<button class="quiet" name="status" value="cancelled" onclick={confirmIt('Mark this invoice as cancelled? This cannot be undone.')}>Cancel invoice</button>
 					</form>
 				{:else if inv.status === 'paid'}
-					<form method="POST" action="?/status" use:enhance class="inline">
+					<form method="POST" action="?/status" use:enhance={addForm} class="inline">
 						<button class="quiet" name="status" value="sent">Not paid after all</button>
 					</form>
 				{/if}
@@ -372,7 +372,7 @@
 				{#if opened}
 					<p class="small">Nothing opened? Gmail and Outlook open in a new tab; "mail app" needs a mail program on this device. The copy buttons always work.</p>
 					{#if draft}
-						<form method="POST" action="?/status" use:enhance class="sentq">
+						<form method="POST" action="?/status" use:enhance={addForm} class="sentq">
 							<span>Sent it? Mark this invoice as sent (it then can't be changed).</span>
 							<button class="primary" name="status" value="sent">Mark as sent</button>
 						</form>

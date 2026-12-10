@@ -2,6 +2,7 @@
 	// One work block (batch C): a box with a tick, its title and time, and the tasks tucked
 	// inside it. Ticking the block sends anything not ticked inside back to the Dump.
 	import { enhance } from '$app/forms';
+	import { keepForm } from '#lib/forms.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import { blockLabel } from '#lib/work.ts';
 	import Icon from './Icon.svelte';
@@ -20,7 +21,7 @@
 	let doneNow = $state<boolean | null>(null);
 	const done = $derived(doneNow ?? !!block.done_at);
 	const act = (name: string) => `?${query}/${name}`;
-	const quiet: SubmitFunction = () => async ({ update }) => update({ reset: false });
+	const quiet: SubmitFunction = keepForm;
 	const ticking: SubmitFunction = () => {
 		doneNow = !done;
 		return async ({ update }) => {

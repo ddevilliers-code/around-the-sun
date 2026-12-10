@@ -23,18 +23,19 @@ export function saidAfter(result: ActionResult): { text: string; bad: boolean } 
 	return null;
 }
 
-/** After saving, keep what's in the form instead of clearing it. */
-export const keepForm: SubmitFunction = () => async ({ update }) => update({ reset: false });
-
 /**
  * For forms with a Save button (batch L-0): like keepForm, and the result shows right
  * beside the button ("Saved ✓", or the problem). Messages at the top of a long page were
  * off screen, so saves looked like they did nothing. Shown by form[data-said]::after in theme.css.
  */
-export const saveForm: SubmitFunction = ({ formElement }) => async ({ update, result }) => {
-	await update({ reset: false });
+let lastSaid = 0;
+/** When a form last showed its own "Saved ✓" beside its button (so the top-of-screen note doesn't repeat it). */
+export const lastSaidAt = () => lastSaid;
+
+function say(formElement: HTMLFormElement, result: ActionResult) {
 	const said = saidAfter(result);
 	if (!said || !formElement.isConnected) return;
+	lastSaid = Date.now();
 	formElement.dataset.said = said.text;
 	if (said.bad) formElement.dataset.saidBad = '';
 	else delete formElement.dataset.saidBad;
@@ -45,4 +46,21 @@ export const saveForm: SubmitFunction = ({ formElement }) => async ({ update, re
 			delete formElement.dataset.saidBad;
 		}
 	}, SAID_FOR_MS);
+}
+
+export const saveForm: SubmitFunction = ({ formElement }) => async ({ update, result }) => {
+	await update({ reset: false });
+	say(formElement, result);
+};
+
+/**
+ * After saving, keep what's in the form AND say it worked (batch N-1, Dave: "I click save and
+ * there's never a confirmation"). Same as saveForm: every form that keeps its text confirms.
+ */
+export const keepForm: SubmitFunction = saveForm;
+
+/** For "add" forms that clear after saving (like plain `use:enhance`), plus the same confirmation. */
+export const addForm: SubmitFunction = ({ formElement }) => async ({ update, result }) => {
+	await update();
+	say(formElement, result);
 };

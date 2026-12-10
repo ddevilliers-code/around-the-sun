@@ -63,9 +63,10 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	{ name: 'money_accounts', owner: 'user_id' },
 	{ name: 'budget_lines', owner: 'user_id' },
 	{ name: 'bills', owner: 'user_id' },
+	// Batch N-1: a rule before the transactions it sorted (transactions.rule_id points at it).
+	{ name: 'money_rules', owner: 'user_id' },
 	{ name: 'transactions', owner: 'user_id' },
 	{ name: 'transaction_splits', owner: 'user_id' },
-	{ name: 'money_rules', owner: 'user_id' },
 	{ name: 'money_settings', owner: 'user_id', key: ['user_id'] },
 	{ name: 'tax_brackets', owner: 'user_id' },
 	{ name: 'bank_connections', owner: 'user_id', key: ['user_id'] }

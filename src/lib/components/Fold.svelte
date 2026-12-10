@@ -5,6 +5,7 @@
 	// removing it, for forms that must keep what you typed while folded.
 	import { onMount, type Snippet } from 'svelte';
 	import { remember, remembered } from '#lib/device.ts';
+	import { foldAll } from '#lib/fold-all.svelte.ts';
 	import SafePart from './SafePart.svelte';
 
 	interface Props {
@@ -33,9 +34,23 @@
 	let isOpen = $state(open);
 	const storeKey = $derived(`ats-fold-${key}`);
 	onMount(() => {
+		foldAll.folds += 1;
 		const saved = remembered(storeKey);
 		if (saved === 'open') isOpen = true;
 		else if (saved === 'closed') isOpen = false;
+		return () => {
+			foldAll.folds -= 1;
+		};
+	});
+	// The page's Collapse all / Expand all (not on first draw: only when the button is pressed).
+	// svelte-ignore state_referenced_locally
+	let seenStamp = foldAll.stamp;
+	$effect(() => {
+		const stamp = foldAll.stamp;
+		if (stamp === seenStamp) return;
+		seenStamp = stamp;
+		isOpen = foldAll.open;
+		remember(storeKey, isOpen ? 'open' : 'closed');
 	});
 	function toggle() {
 		isOpen = !isOpen;

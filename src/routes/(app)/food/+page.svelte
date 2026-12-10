@@ -10,7 +10,7 @@
 	import { addDays } from '#lib/recurrence.ts';
 	import { shortDate } from '#lib/days.ts';
 	import type { PageProps } from './$types';
-	import { keepForm } from '#lib/forms.ts';
+	import { keepForm, addForm } from '#lib/forms.ts';
 	import CookingGuide from '#lib/components/CookingGuide.svelte';
 	import FoodList from '#lib/components/FoodList.svelte';
 	import { richIn } from '#lib/nutrients.ts';
@@ -63,7 +63,7 @@
 		<p class="small">
 			{toBuy.length} to buy across {groupByAisle(toBuy).length} aisle{groupByAisle(toBuy).length === 1 ? '' : 's'}{lowOut.length ? ` · pantry: ${lowOut.map((p) => p.name).join(', ')} ${lowOut.length === 1 ? 'is' : 'are'} low or out` : ''}.
 		</p>
-		<form method="POST" action="?/addShopping" use:enhance class="add">
+		<form method="POST" action="?/addShopping" use:enhance={addForm} class="add">
 			<input name="name" maxlength="80" placeholder="Add something…" required aria-label="Item" />
 			<input name="amount" maxlength="40" placeholder="Amount" aria-label="Amount" class="amt" />
 			<select name="aisle" aria-label="Aisle">{#each AISLES as a (a.value)}<option value={a.value}>{a.label}</option>{/each}</select>
@@ -105,7 +105,7 @@
 
 	<Fold key="food-pantry" title="Pantry" note={lowOut.length ? `// ${lowOut.length} low or out` : ''}>
 		<p class="small">Low and out go onto the shopping list by themselves; ticking them bought sets them back to plenty.</p>
-		<form method="POST" action="?/addPantry" use:enhance class="add">
+		<form method="POST" action="?/addPantry" use:enhance={addForm} class="add">
 			<input name="name" maxlength="80" placeholder="e.g. Rice" required aria-label="Pantry item" />
 			<select name="aisle" aria-label="Aisle">{#each AISLES as a (a.value)}<option value={a.value} selected={a.value === 'pantry'}>{a.label}</option>{/each}</select>
 			<select name="level" aria-label="How much">{#each PANTRY_LEVELS as l (l.value)}<option value={l.value}>{l.label}</option>{/each}</select>

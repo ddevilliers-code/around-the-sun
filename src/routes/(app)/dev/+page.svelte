@@ -4,6 +4,7 @@
 	// Buttons here can never approve anything: "Build" only queues a card for Claude;
 	// plans and "ship it" are only ever approved in the Claude app chat.
 	import { enhance } from '$app/forms';
+	import { addForm } from '#lib/forms.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageProps } from './$types';
@@ -86,12 +87,12 @@
 				<span class="tag" class:hot={NEEDS_DAVE.includes(c.status)}>{STATUS_SHORT[c.status]}</span>
 			</button>
 			{#if canQueue(c)}
-				<form method="POST" action="?/queue" use:enhance>
+				<form method="POST" action="?/queue" use:enhance={addForm}>
 					<input type="hidden" name="id" value={c.id} />
 					<button class="build" title="Ask Claude to plan this one">Build</button>
 				</form>
 			{:else if c.status === 'queued'}
-				<form method="POST" action="?/unqueue" use:enhance>
+				<form method="POST" action="?/unqueue" use:enhance={addForm}>
 					<input type="hidden" name="id" value={c.id} />
 					<button class="build plain" title="Take it off the queue">Not now</button>
 				</form>
@@ -110,12 +111,12 @@
 
 				<div class="row">
 					{#if c.status !== 'parked'}
-						<form method="POST" action="?/park" use:enhance>
+						<form method="POST" action="?/park" use:enhance={addForm}>
 							<input type="hidden" name="id" value={c.id} />
 							<button class="plain">Park</button>
 						</form>
 					{/if}
-					<form method="POST" action="?/remove" use:enhance>
+					<form method="POST" action="?/remove" use:enhance={addForm}>
 						<input type="hidden" name="id" value={c.id} />
 						<button class="plain">Delete</button>
 					</form>
@@ -165,7 +166,7 @@
 
 	<Notice {form} />
 
-	<form method="POST" action="?/add" use:enhance class="new">
+	<form method="POST" action="?/add" use:enhance={addForm} class="new">
 		<label for="new-request">New request</label>
 		<textarea id="new-request" name="text" rows="2" maxlength={MAX_REQUEST} required placeholder="e.g. “Food: make the Save button bigger”"></textarea>
 		<div class="row">

@@ -44,6 +44,9 @@
 		}, 700);
 	}
 
+	/** Room the drop-down arrow takes at the right end of a box with a list. */
+	const ARROW_PX = 26;
+
 	function place() {
 		// While it listens or works, the 🎤 keeps the spot it had when you tapped it (batch L-1,
 		// Dave: "if I click on it, it just bounces to the outside of the box"). On a phone the
@@ -54,7 +57,10 @@
 		// Always inside the right end of the box (batch L-0): just outside it, the 🎤 covered the
 		// next control at iPad width (the meal Save, a shift's "Ends", Invoices' unit). The box
 		// gets room on the right while it has the 🎤 (data-mic, theme.css), so words don't run under it.
-		const left = r.right - size - 2;
+		// A box with a drop-down list (category boxes) shows an arrow at its right end on a PC: the
+		// 🎤 sits just left of it, not on top of it (batch N-1, Dave).
+		const arrow = box.hasAttribute('list') ? ARROW_PX : 0;
+		const left = r.right - size - 2 - arrow;
 		// Anchored on the right, so the note under the 🎤 opens leftwards with room to read.
 		pos = { top: Math.max(4, r.top + Math.min(r.height, 44) / 2 - size / 2), right: Math.max(0, window.innerWidth - left - size) };
 	}

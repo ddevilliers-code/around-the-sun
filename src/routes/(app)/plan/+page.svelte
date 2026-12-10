@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { keepForm } from '#lib/forms.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import { crossfade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
@@ -215,7 +216,7 @@
 			}
 		};
 	};
-	const quiet: SubmitFunction = () => async ({ update }) => update({ reset: false });
+	const quiet: SubmitFunction = keepForm;
 	// The "change hours" and "add event" boxes close after a successful save.
 	let awakeOpen = $state(false);
 	let eventOpen = $state(false);

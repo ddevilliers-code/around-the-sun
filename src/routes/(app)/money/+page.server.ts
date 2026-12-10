@@ -155,15 +155,24 @@ export const actions: Actions = {
 		if (r.status !== 'done') return fail(400, { message: r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.', undo: null });
 		// "Always put WOOLWORTHS in Food?" — only when you ticked it.
 		if (f.get('rule') === 'on' && str(f, 'match') && str(f, 'category')) {
-			const rr = await gate(e).run('money.add_rule', { match: str(f, 'match'), category: str(f, 'category') });
-			return rr.status === 'done' ? { message: rr.message, undo: null } : fail(400, { message: rr.status === 'blocked' || rr.status === 'failed' ? rr.reason : 'Not done.', undo: null });
+			const rr = await gate(e).run('money.add_rule', { match: str(f, 'match'), category: str(f, 'category'), tx_id: str(f, 'id') });
+			return rr.status === 'done' ? { message: rr.message, undo: null, ruleUndo: rr.id ? { id: rr.id, text: rr.message } : null } : fail(400, { message: rr.status === 'blocked' || rr.status === 'failed' ? rr.reason : 'Not done.', undo: null });
 		}
 		return { message: r.message, undo: null };
 	},
 	transfer: agentAction('money.set_transfer', (f) => ({ id: str(f, 'id'), on: f.get('on') === 'yes' })),
 	incomeType: agentAction('money.set_income_type', (f) => ({ id: str(f, 'id'), type: str(f, 'type') })),
 	split: agentAction('money.split', (f) => ({ id: str(f, 'id'), parts: json(f, 'parts') ?? [] })),
-	addRule: agentAction('money.add_rule', (f) => ({ match: str(f, 'match'), category: str(f, 'category'), income_type: str(f, 'income_type') || null })),
+	// Rules (batch N-1): the answer carries the rule's id so the screen can offer Undo.
+	addRule: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const f = await e.request.formData();
+		const r = await gate(e).run('money.add_rule', { match: str(f, 'match'), category: str(f, 'category'), income_type: str(f, 'income_type') || null });
+		return r.status === 'done' ? { message: r.message, undo: null, ruleUndo: r.id ? { id: r.id, text: r.message } : null } : fail(400, { message: r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.', undo: null });
+	},
+	editRule: agentAction('money.edit_rule', (f) => ({ id: str(f, 'id'), category: str(f, 'category'), income_type: str(f, 'income_type') || null })),
+	undoRule: agentAction('money.undo_rule', (f) => ({ id: str(f, 'id') })),
+	tidyUp: agentAction('money.tidy_up', () => ({})),
 	importRows: agentAction('money.import', (f) => ({ account_id: str(f, 'account_id'), rows: json(f, 'rows') ?? [], source: str(f, 'source') === 'typed' ? 'typed' : 'csv' })),
 	addTx: async (e) => {
 		if (!e.locals.user) redirect(303, '/login');
@@ -244,7 +253,10 @@ export const actions: Actions = {
 		if (!e.locals.user) redirect(303, '/login');
 		const r = await bank.syncIfDue(e.locals.supabase, gate(e), true);
 		const c = await bank.getBankConnection(e.locals.supabase);
-		return c?.last_result.startsWith('Problem') ? fail(400, { message: c.last_result, undo: null }) : { message: r ?? 'Nothing to read: approve the bank feed first.', undo: null };
+		if (c?.last_result.startsWith('Problem')) return fail(400, { message: c.last_result, undo: null });
+		// Batch N-1: always say what happened (Dave: "it shouldn't just sit there").
+		if (r === null) return { message: c?.approved_at ? 'Nothing was read: everything is paused (Safety → pause switch).' : 'Nothing to read: approve the bank feed first.', undo: null };
+		return { message: `Finished reading. ${r}`, undo: null };
 	},
 	disconnect: async (e) => {
 		if (!e.locals.user) redirect(303, '/login');

@@ -25,6 +25,7 @@
 	// Speech-to-text uses the phone or browser's own built-in recognition (free, src/lib/speech.ts).
 	// If it isn't available, the keyboard's microphone works in the same box.
 	import { enhance } from '$app/forms';
+	import { addForm } from '#lib/forms.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import { onMount } from 'svelte';
 	import { remember, remembered } from '#lib/device.ts';
@@ -214,7 +215,7 @@
 
 	{#if applied && applied.undo.length}
 		<div class="result" role="status">
-			<form method="POST" action="?{query}/undoEdits" use:enhance class="row">
+			<form method="POST" action="?{query}/undoEdits" use:enhance={addForm} class="row">
 				<span>{applied.changed} task{applied.changed === 1 ? '' : 's'} changed by voice.</span>
 				<input type="hidden" name="undo" value={JSON.stringify(applied.undo)} />
 				<button class="plain">Undo all</button>
@@ -229,7 +230,7 @@
 			{/if}
 			{#if edits.edits.length}
 				<p>Suggested changes: tick the ones you want, then Apply. <span class="small">· cost US${edits.costUsd.toFixed(4)}</span></p>
-				<form method="POST" action="?{query}/applyEdits" use:enhance>
+				<form method="POST" action="?{query}/applyEdits" use:enhance={addForm}>
 					<input type="hidden" name="edits" value={tickedEdits} />
 					<ul class="edits">
 						{#each edits.edits as e (e.id)}
@@ -283,7 +284,7 @@
 							{#if i.question}<br /><span class="q">? {i.question}</span>{/if}
 						</span>
 						{#if i.kind === 'event' && i.id}
-							<form method="POST" action="?{query}/removeEvent" use:enhance>
+							<form method="POST" action="?{query}/removeEvent" use:enhance={addForm}>
 								<input type="hidden" name="id" value={i.id} />
 								<button class="plain small-btn">Remove</button>
 							</form>

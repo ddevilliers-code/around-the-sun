@@ -304,3 +304,14 @@ Safety tightening (part of the approved plan):
 Noticed, not changed:
 - `dev/n0-wip` (local only) holds the paused session's work, now all in `dev/n0-money-food-folds-2`. Safe to delete once N-0 is live (needs Dave's OK).
 - The food list data (~1,600 foods) is bundled into the server code, about 0.33 MB. Fine for now; if it grows, move it to the database.
+
+## Pass 14: 10 Dec 2026 (after batch N-1: transactions, rules, "Saved" everywhere)
+Done automatically (behaviour unchanged):
+- Four hand-written copies of "keep the form after saving" (Money, Calendar, Plan, WorkBlock) now use the shared `keepForm`.
+- `forms.ts`: the "say it beside the button" code is one helper (`say`) used by `saveForm`, `keepForm` and the new `addForm`.
+Changed on purpose (part of the approved plan):
+- `applyRules` reads only what a rule may touch (not sorted, rule-sorted, or untagged money in), newest first, up to 5,000. Before, it read almost every transaction and stopped at 2,000, so with a lot of history some To sort ones could have been missed.
+- Backup order: rules before transactions (transactions now point at rules).
+Noticed, not changed:
+- About 30 forms still have their own after-save code (ticks, drags, forms that close). They now get the top-of-screen line; folding them into `forms.ts` would be a tidy-up for later.
+- GitHub's check on the TEST database took 24 minutes once tonight (usually about 10) while a database update ran alongside it. If it happens again, look at the slowest test files.

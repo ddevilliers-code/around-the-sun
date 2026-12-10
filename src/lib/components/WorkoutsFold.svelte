@@ -7,7 +7,7 @@
 	import { WORKOUT_TYPES, countByType, weekLine, workoutLabel } from '#lib/workouts.ts';
 	import { duration } from '#lib/load-check.ts';
 	import { shortDate } from '#lib/days.ts';
-	import { keepForm, saveForm } from '#lib/forms.ts';
+	import { keepForm, saveForm, addForm } from '#lib/forms.ts';
 
 	interface Props {
 		today: string;
@@ -26,7 +26,7 @@
 <Fold key="habits-workouts" title="Workouts" note={line ? `// ${line}` : ''}>
 	{#if line}<p class="week">This week: <strong>{line}</strong></p>{:else}<p class="small">Set weekly targets below to see the week at a glance.</p>{/if}
 
-	<form method="POST" action="?/logWorkout" use:enhance class="log">
+	<form method="POST" action="?/logWorkout" use:enhance={addForm} class="log">
 		<label><span class="label">Type</span>
 			<select name="type">{#each WORKOUT_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}</select>
 		</label>

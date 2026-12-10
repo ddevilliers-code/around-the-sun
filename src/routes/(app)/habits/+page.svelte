@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { addForm } from '#lib/forms.ts';
 	import Fold from '#lib/components/Fold.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
@@ -124,7 +125,7 @@
 	</Fold>
 
 	<Fold key="habits-add-your-own" title="Add your own">
-		<form method="POST" action="?/add" class="edit" use:enhance>
+		<form method="POST" action="?/add" class="edit" use:enhance={addForm}>
 			<HabitForm categories={data.categories} routines={data.routines} goals={data.goals} />
 			<div class="buttons"><button>Add habit</button></div>
 		</form>
@@ -136,7 +137,7 @@
 				{#each data.inactive as h (h.id)}
 					<li class="off">
 						<span>{h.name}</span>
-						<form method="POST" action="?/active" use:enhance>
+						<form method="POST" action="?/active" use:enhance={addForm}>
 							<input type="hidden" name="id" value={h.id} />
 							<input type="hidden" name="on" value="true" />
 							<button class="plain">Switch back on</button>
