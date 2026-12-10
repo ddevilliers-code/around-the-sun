@@ -596,6 +596,27 @@ export async function tidyUp(db: Db): Promise<string> {
 	return n ? `Tidied up: sorted ${plural(n, 'transaction')} with your rules.` : 'Nothing new to sort: every transaction your rules match is already sorted.';
 }
 
+/**
+ * Moves everything filed under one category into another (batch N-3, e.g. the old "Fitness"
+ * into "Health & Fitness"): transactions, split parts, budget lines and rules. Records only.
+ */
+export async function moveCategory(db: Db, params: Record<string, unknown>): Promise<string> {
+	const from = String(params.from ?? '').trim();
+	const to = String(params.to ?? '').trim();
+	if (!from || !to || from.length > 40 || to.length > 40) throw new Error('Pick the category to move from and the one to move into.');
+	if (from === to) throw new Error('Those are the same category.');
+	const counts: number[] = [];
+	for (const table of ['transactions', 'transaction_splits', 'budget_lines', 'money_rules'] as const) {
+		const { data, error } = await db.from(table).update({ category: to }).eq('category', from).select('id');
+		if (error) throw new Error(`Could not move everything from “${from}” (stopped part-way: press it again).`);
+		counts.push(data?.length ?? 0);
+	}
+	const [tx, parts, lines, rules] = counts;
+	if (!tx && !parts && !lines && !rules) return `Nothing is filed under “${from}”.`;
+	const said = [tx && plural(tx, 'transaction'), parts && plural(parts, 'split part'), lines && plural(lines, 'budget line'), rules && plural(rules, 'rule')].filter(Boolean).join(', ');
+	return `Moved ${said} from “${from}” to “${to}”.`;
+}
+
 /** Removes a rule but keeps what it sorted (those transactions now count as sorted by hand). */
 export async function deleteRule(db: Db, f: FormData): Promise<Result> {
 	const id = formId(f);

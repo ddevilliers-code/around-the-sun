@@ -322,3 +322,8 @@ Noticed, not changed:
 - **Fixed while testing:** the mic forgot its box when it stopped listening (an effect re-ran on `listening`; now `untrack`); the Week reviewed button sat under the fixed buttons on a phone (bottom padding 5.5rem to 7.5rem).
 - **Left alone:** `wantsVoice` safety list (unchanged on purpose); the voice API and listener.
 - **Tests:** tests/n2.test.ts (7); N-1's mic-nudge test retired with the nudge.
+
+## Pass 16: 10 Dec 2026 (after batch N-3: catch-up)
+- **Removed:** one unused style in Settings (`.google h3`) after the sub-parts became folds.
+- **Checked, nothing to do:** ADD-LATER 30 (backup schedule) and 54 (time zone) were already built; marked done.
+- **Left alone:** the category merge reuses `CategoryBox` and the gate; no new helper needed.

@@ -185,19 +185,21 @@
 		{#if data.backup.lastOk}<p class="small">Last checked backup: {new Date(data.backup.lastOk).toLocaleString()}</p>{/if}
 		<p class="small">Every night your data is encrypted and stored separately (Cloudflare R2). A backup only counts once it has been read back and checked.</p>
 		<!-- Batch L-1: "Download my data", one spreadsheet file per area (your rows only). -->
-		<h3>Download my data</h3>
+		<Fold key="settings-download" title="Download my data" level="h3" open={false}>
 		<p class="small">One spreadsheet file (CSV) per area. Opens in Excel, Numbers or Google Sheets.</p>
 		<ul class="downloads">
 			{#each EXPORT_AREAS as a (a.area)}<li><a href="/settings/export?area={a.area}" download data-sveltekit-reload>{a.label}</a></li>{/each}
 		</ul>
+		</Fold>
 		<!-- Batch L-2: deleted items wait 90 days, with Restore. -->
-		<h3>Recently deleted</h3>
+		<Fold key="settings-deleted" title="Recently deleted" level="h3" open={false}>
 		<p class="small">Deleted tasks and events wait 90 days, then they’re removed for good. <a href="/settings/deleted">See and restore them</a></p>
+		</Fold>
 	</Fold>
 
 	<Fold key="settings-connected-accounts" open={false} title="Connected accounts">
+		<Fold key="settings-google" title="Google Calendar" note="// test account only, until the safety sign-off" level="h3" open={false}>
 		<div class="google">
-			<h3>Google Calendar <span class="small">(test account only, until the safety sign-off)</span></h3>
 			{#if data.google.note}<p class="note" role="status">{data.google.note}</p>{/if}
 			{#if !data.google.setUp}
 				<p class="small">Not set up on the server yet (the Google settings aren’t in place).</p>
@@ -257,6 +259,7 @@
 				{/if}
 			{/if}
 		</div>
+		</Fold>
 		<ul class="accounts">
 			{#each data.accounts as a (a.name)}
 				<li><span>{a.name}</span><span class="small">{a.status}</span></li>
@@ -396,7 +399,6 @@
 	.plain-x { background: none; border: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; min-width: 2rem; min-height: 2rem; }
 	.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); }
 	.google { display: grid; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
-	.google h3 { margin: 0; font-size: 0.95rem; }
 	.google .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.google .btn { justify-self: start; padding: 0.45rem 0.9rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); text-decoration: none; }
 	.google .ask { border: 1px solid var(--accent); padding: 0.6rem 0.75rem; display: grid; gap: 0.4rem; }

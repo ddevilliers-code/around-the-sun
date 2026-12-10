@@ -146,6 +146,10 @@
 	};
 	const areaOf = (id: string) => { const a = accountById.get(id); const m = a?.parent_id ? accountById.get(a.parent_id) : undefined; return (m ?? a)?.area ?? 'personal'; };
 	const inArea = (accountId: string | null) => (accountId ? areaOf(accountId) === area : area === 'personal');
+	// Batch N-3: move one category into another (asks once before it does it).
+	let mergeFrom = $state('');
+	let mergeTo = $state('');
+	let mergeAsk = $state(false);
 	const categories = $derived([...new Set([...COMMON_CATEGORIES, ...data.lines.map((l) => l.category), ...data.rules.map((r) => r.category), ...data.txs.map((t) => t.category)].filter((c) => c && c !== 'Split'))].sort());
 
 	// ---- overview ----
@@ -364,6 +368,10 @@
 							<dt>Set aside</dt><dd>−{money(data.safe.setAside)}</dd>
 						</dl>
 					</details>
+					{#if data.settings.super_monthly_cents > 0}
+						<!-- Batch N-3: shown beside it, never taken off without you seeing it. -->
+						<p class="small after-super">After this month’s super ({money(data.settings.super_monthly_cents)}, from Income & tax): <strong class:neg={data.safe.cents - data.settings.super_monthly_cents < 0}>{money(data.safe.cents - data.settings.super_monthly_cents)}</strong></p>
+					{/if}
 					<p class="small">
 						{data.safe.payday ? `Next payday ${day(data.safe.payday)}.` : data.safe.why}
 						{data.safe.typed ? `Based on the balance you entered${data.safe.balanceAt ? ` on ${day(data.safe.balanceAt.slice(0, 10))}` : ''}.` : `Balance from the bank${data.safe.balanceAt ? `, ${day(data.safe.balanceAt.slice(0, 10))}` : ''}.`}
@@ -455,6 +463,26 @@
 			<label class="check"><input type="checkbox" bind:checked={onlyToSort} /> Only To sort ({toSort.length})</label>
 			<form method="POST" action="?/tidyUp" use:enhance={keep} class="row"><button class="quiet" title="Run your rules over everything not sorted by hand">Tidy up</button></form>
 		</div>
+		<details class="add merge">
+			<summary>Move one category into another</summary>
+			<p class="small">Everything filed under the first (transactions, split parts, budget lines, rules) moves to the second. Nothing is deleted.</p>
+			<form method="POST" action="?/moveCategory" use:enhance={keep} class="row" onsubmit={() => (mergeAsk = false)}>
+				<label><span class="label">From</span>
+					<select name="from" bind:value={mergeFrom} aria-label="Category to move from">
+						<option value="">Pick…</option>
+						{#each categories as c (c)}<option value={c}>{c}</option>{/each}
+					</select>
+				</label>
+				<div class="field"><span class="label">Into</span><CategoryBox name="category" bind:value={mergeTo} {categories} label="Category to move into" /></div>
+				{#if !mergeAsk}
+					<button type="button" class="quiet" disabled={!mergeFrom || !mergeTo || mergeFrom === mergeTo} onclick={() => (mergeAsk = true)}>Move…</button>
+				{:else}
+					<span class="small">Move everything from “{mergeFrom}” to “{mergeTo}”?</span>
+					<button>Yes, move it</button>
+					<button type="button" class="quiet" onclick={() => (mergeAsk = false)}>Cancel</button>
+				{/if}
+			</form>
+		</details>
 
 		<details class="add">
 			<summary>Add a transaction by hand</summary>
