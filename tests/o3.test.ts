@@ -139,6 +139,8 @@ describe('safety', () => {
 		expect(live).not.toMatch(/\bdrop\b|\bdelete\b|\btruncate\b|alter column/i);
 		expect(live).toMatch(/add column if not exists sprint_week date/);
 		expect(live).toMatch(/add column if not exists morning_checkin_on date/);
+		// the tasks table only lets the app change named fields: the new ones are named
+		expect(live).toMatch(/grant update \(sprint_week, sprint_state\) on public\.tasks to authenticated;/);
 		expect(live).toMatch(/select 38;/);
 		expect(DB_VERSION).toBe(38);
 	});

@@ -4,10 +4,13 @@
 --    week board). Both are set together or both empty.
 -- 2. profiles.morning_checkin_on: the last day you did (or skipped) the morning check-in,
 --    so it shows once a day.
--- 3. Database version 38, and 38 on the update list.
--- Only adds things (three nullable columns, one index). Safe to run twice.
+-- 3. The app may change the two new task fields on your own tasks (the tasks table only lets
+--    the app change named fields; row-level security still limits it to your own rows).
+-- 4. Database version 38, and 38 on the update list.
+-- Only adds things (three nullable columns, one index, one permission). Safe to run twice.
 --
 -- TO UNDO (needs Dave's separate OK):
+--   revoke update (sprint_week, sprint_state) on public.tasks from authenticated;
 --   drop index if exists public.tasks_sprint_week_idx;
 --   alter table public.tasks drop column if exists sprint_state, drop column if exists sprint_week;
 --   alter table public.profiles drop column if exists morning_checkin_on;
@@ -26,6 +29,7 @@ begin
         (sprint_week is null and sprint_state is null)
         or (
           sprint_week is not null
+          and sprint_state is not null
           and extract(isodow from sprint_week) = 1
           and sprint_state in ('committed', 'doing')
         )
@@ -34,6 +38,8 @@ begin
 end $$;
 
 create index if not exists tasks_sprint_week_idx on public.tasks (user_id, sprint_week) where sprint_week is not null;
+
+grant update (sprint_week, sprint_state) on public.tasks to authenticated;
 
 create or replace function public.app_db_version()
 returns integer

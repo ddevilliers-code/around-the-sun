@@ -68,7 +68,8 @@ describe('Everything folds', () => {
 		expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
 	});
 	it('no section heading is left outside a fold, except the kill switch and the Dev board', () => {
-		const allowed = ['src/routes/(app)/settings/+page.svelte', 'src/routes/(app)/dev/+page.svelte'].map((p) => join(p));
+		// Batch O-3: the week board's column headings are a board, not sections to fold away.
+		const allowed = ['src/routes/(app)/settings/+page.svelte', 'src/routes/(app)/dev/+page.svelte', 'src/routes/(app)/week/+page.svelte'].map((p) => join(p));
 		const left = files.filter((f) => f.includes(join('src', 'routes')) && !allowed.includes(f) && /<h2[\s>]/.test(readFileSync(f, 'utf8')));
 		expect(left).toEqual([]);
 		// The pause-everything switch stays in plain sight (a safety control is never folded away).

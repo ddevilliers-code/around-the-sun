@@ -80,7 +80,7 @@
 		<div class="meter" role="img" aria-label="{hoursText(data.hours.pickedMinutes)} picked of {hoursText(data.hours.freeMinutes)} free">
 			<span style:width="{Math.min(100, data.hours.freeMinutes ? Math.round((data.hours.pickedMinutes / data.hours.freeMinutes) * 100) : 100)}%"></span>
 		</div>
-		<p class="small">Estimate: awake hours minus fixed events and work; habits aren't counted.{#if data.hours.guessed} {data.hours.guessed} task{data.hours.guessed === 1 ? ' has' : 's have'} no time set (counted at 30 min).{/if}</p>
+		<p class="small">Estimate: awake hours minus fixed events and work; habits aren't counted. {#if data.hours.guessed}{data.hours.guessed} task{data.hours.guessed === 1 ? ' has' : 's have'} no time set (counted at 30 min).{/if}</p>
 	</div>
 
 	{#if data.leftover.length}

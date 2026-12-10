@@ -377,7 +377,7 @@ export async function weekNotToday(supabase: SupabaseClient, id: string): Promis
 	return r.found ? ok('Off today, still on this week.') : no('Task not found.');
 }
 
-/** The morning check-in's "light up your three": puts up to three tasks on today; the first is the frog if there's none yet. */
+/** The morning check-in's "light up your three": puts up to three tasks on today. */
 export async function lightUp(supabase: SupabaseClient, ids: unknown[]): Promise<Result> {
 	const picked = [...new Set(ids.map(String))].filter((id) => UUID.test(id));
 	if (picked.length > 3) return no('Pick up to three.');
