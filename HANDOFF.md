@@ -277,7 +277,7 @@ Every other item from 39–71 is still an open question for Dave. Nothing there 
 
 ## 2. What to do next, in order
 
-**N-3 is LIVE (11 Dec 2026, Dave's "Ship it"; main at 5588a70; no database update; Vercel completed).** **N-4 is LIVE (11 Dec 2026, Dave's "Ship it"; main at 8a5333a; no database update; Vercel completed; Dave still to try the real phone share sheet and a PC download).** **Waiting for Dave's "ship it", one each, in this order:** O-1 (`dev/o1-look`; run `0037_look_parts.sql` on REAL first), O-2 (`dev/o2-shell`). Each branch sits on top of the one before. **Then:** O-3 (the workflow loop, `0038`), then a short O-4 plan (alerts; changes the "no push alerts" rule).
+**N-3 is LIVE (11 Dec 2026, Dave's "Ship it"; main at 5588a70; no database update; Vercel completed).** **N-4 is LIVE (11 Dec 2026, Dave's "Ship it"; main at 8a5333a; no database update; Vercel completed; Dave still to try the real phone share sheet and a PC download).** **O-1 is LIVE (11 Dec 2026, Dave's "Ship it"; `0037_look_parts.sql` run on REAL first, fingerprint matched, "Success. No rows returned"; main at f8e9fce; Vercel completed).** **Waiting for Dave's "ship it":** O-2 (`dev/o2-shell`; no database update). Each branch sits on top of the one before. **Then:** O-3 (the workflow loop, `0038`), then a short O-4 plan (alerts; changes the "no push alerts" rule).
 
 **Done (10 Dec 2026):** batch **D-2 (account nicknames)** is live. Dave still to pick nicknames for the ING accounts and Westpac Choice Basic / Business One Plus (in the app).
 
