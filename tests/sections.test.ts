@@ -6,7 +6,8 @@ import { SECTIONS, sectionOf } from '../src/lib/sections.ts';
 
 describe('The menu', () => {
 	it('lists every section, each with a screen that exists', () => {
-		expect(SECTIONS.map((s) => s.label)).toEqual(['Today', 'Plan', 'Calendar', 'Habits', 'Goals', 'Food', 'Money']);
+		// Batch O-3: the four stages first, then the areas.
+		expect(SECTIONS.map((s) => s.label)).toEqual(['Capture', 'Plan', 'Do', 'Review', 'Tasks', 'Calendar', 'Habits', 'Goals', 'Food', 'Money']);
 		for (const s of SECTIONS) expect(existsSync(resolve(import.meta.dirname, '..', 'src/routes/(app)', `.${s.href}`, '+page.svelte')), s.href).toBe(true);
 	});
 
@@ -15,8 +16,13 @@ describe('The menu', () => {
 		expect(sectionOf('/food/recipes/123').label).toBe('Food');
 		expect(sectionOf('/invoices/abc').label).toBe('Money'); // Invoices open from Money → Business (batch D-1)
 		expect(sectionOf('/money').label).toBe('Money');
-		expect(sectionOf('/plan/review').label).toBe('Plan');
-		expect(sectionOf('/planet').label).toBe('Today'); // not "Plan"
-		expect(sectionOf('/settings').label).toBe('Today');
+		expect(sectionOf('/plan').label).toBe('Tasks');
+		expect(sectionOf('/plan/review').label).toBe('Review'); // the longest match wins
+		expect(sectionOf('/review').label).toBe('Review'); // the weekly review
+		expect(sectionOf('/week').label).toBe('Plan');
+		expect(sectionOf('/today').label).toBe('Do');
+		expect(sectionOf('/focus').label).toBe('Do');
+		expect(sectionOf('/planet').label).toBe('Do'); // not "Tasks"
+		expect(sectionOf('/settings').label).toBe('Do');
 	});
 });

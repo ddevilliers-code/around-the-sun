@@ -216,9 +216,9 @@ describe('saving a mix (Test Alice and Bob)', () => {
 		await adminClient().from('profiles').update(before[1]).eq('id', ids.bob);
 	});
 
-	it('the database has update 37', async () => {
-		expect(DB_VERSION).toBe(37);
-		expect((await alice.rpc('app_db_version')).data).toBe(37);
+	it('the database has update 37 (or later)', async () => {
+		expect(DB_VERSION).toBeGreaterThanOrEqual(37);
+		expect((await alice.rpc('app_db_version')).data).toBe(DB_VERSION);
 	});
 
 	it('a mix saves to your profile and to the cookie, and says what it saved', async () => {

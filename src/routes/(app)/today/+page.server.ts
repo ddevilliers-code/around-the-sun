@@ -1,10 +1,10 @@
 import { redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { sortDay } from '#lib/dump-sort.ts';
-import { addDays } from '#lib/recurrence.ts';
+import { addDays, weekStart } from '#lib/recurrence.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { dueRoutines, HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
-import { habitTickActions, loadCategories, taskActions, workActions } from '#lib/server/task-actions.ts';
+import { checkinActions, habitTickActions, loadCategories, taskActions, workActions } from '#lib/server/task-actions.ts';
 import { loadBlocks } from '#lib/server/work.ts';
 import { googleEventsFor } from '#lib/server/google/sync.ts';
 import { shiftFrog, timedBlocks } from '#lib/work.ts';
@@ -12,6 +12,8 @@ import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { habitMinutesOn, habitRunsSince, timingHistory } from '#lib/server/timers.ts';
 import { DEFAULT_TIME_ZONE } from '#lib/days.ts';
+import { checkinDue, clockIn } from '#lib/checkin.ts';
+import { compareDump, needsSorting } from '#lib/ranking.ts';
 import { habitBlocks, habitTimesOf, timeline } from '#lib/load-check.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { purgeOldDeleted } from '#lib/server/deleted.ts';
@@ -31,7 +33,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	// window around it and keep only their today (and this week for habits).
 	const [lo, hi] = utcWindow();
 	const track = loadTracker();
-	const [today, categories, nearbyRead, habitsRead, ticks, eventsRead, plansRead, profile, goals, timing, habitRuns, earlyRead, checkinRead] = await Promise.all([
+	const [today, categories, nearbyRead, habitsRead, ticks, eventsRead, plansRead, profile, goals, timing, habitRuns, earlyRead, checkinRead, weekRead] = await Promise.all([
 		todayFor(db),
 		loadCategories(db, track),
 		db
@@ -45,13 +47,15 @@ export const load: PageServerLoad = async ({ locals }) => {
 		loadTicks(db, addDays(lo, -7), hi, track),
 		db.from('events').select(EVENT_COLUMNS).is('deleted_at', null).gte('day', lo).lte('day', hi).returns<EventRow[]>(),
 		db.from('day_plans').select('day, wake, sleep, confirmed_at').gte('day', lo).lte('day', hi),
-		db.from('profiles').select('usual_wake, usual_sleep, time_zone, morning_habits_at, midday_habits_at, night_habits_at').maybeSingle(),
+		db.from('profiles').select('usual_wake, usual_sleep, time_zone, morning_habits_at, midday_habits_at, night_habits_at, morning_checkin_on').maybeSingle(),
 		linkableGoals(db),
 		timingHistory(db),
 		habitRunsSince(db, `${addDays(lo, -1)}T00:00:00Z`),
 		// Batch L-1: repeats set to show early, and your latest check-in energy.
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).gt('show_early_days', 0).gte('due_date', lo).returns<Task[]>(),
-		db.from('checkins').select('day, energy').gte('day', addDays(lo, -1)).order('day', { ascending: false }).limit(1).maybeSingle()
+		db.from('checkins').select('day, energy').gte('day', addDays(lo, -1)).order('day', { ascending: false }).limit(1).maybeSingle(),
+		// Batch O-3: this week's picks, for the morning check-in's "light up your three".
+		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).not('sprint_week', 'is', null).returns<Task[]>()
 	]);
 	// Batch L-2: once a day, items deleted 90+ days ago are removed for good (after a checked
 	// backup, never while paused, logged; the database refuses anything newer).
@@ -86,8 +90,19 @@ export const load: PageServerLoad = async ({ locals }) => {
 	// Batch L-1: tasks that match your energy go first (from your latest check-in, if 1–2 or 4–5).
 	const energy = energyToday((checkinRead.data?.energy as number | null | undefined) ?? null);
 	const habitMinutes = habitMinutesOn(habitRuns, today, profile.data?.time_zone ?? DEFAULT_TIME_ZONE);
+	// Batch O-3: the morning check-in shows on the first open after your wake time, once a day.
+	const timeZone = profile.data?.time_zone ?? DEFAULT_TIME_ZONE;
+	const due = checkinDue({ lastDone: (profile.data?.morning_checkin_on as string | null | undefined) ?? null, today, now: clockIn(timeZone), wake });
+	const week = weekStart(today);
 	return {
 		today,
+		checkin: due
+			? {
+					// This week's picks that aren't on today yet, best first; up to three can be lit.
+					picks: track.rows(weekRead, 'this week').filter((t) => t.sprint_week === week && t.planned_for !== today && !needsSorting(t)).sort(compareDump).slice(0, 12).map((t) => ({ id: t.id, title: t.title })),
+					onToday: all.filter((t) => !t.done_at).length
+				}
+			: null,
 		categories,
 		goals,
 		habitMinutes,
@@ -125,4 +140,4 @@ export const load: PageServerLoad = async ({ locals }) => {
 	};
 };
 
-export const actions: Actions = { ...taskActions, ...habitTickActions, ...workActions };
+export const actions: Actions = { ...taskActions, ...habitTickActions, ...workActions, ...checkinActions };

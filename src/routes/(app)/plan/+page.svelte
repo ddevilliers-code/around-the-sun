@@ -260,8 +260,8 @@
 
 <main>
 	<div class="head">
-		<h1>Plan</h1>
-		<span class="links"><a class="review" href="/plan/review">Nightly review</a><a class="review" href="/review">Weekly review</a></span>
+		<h1>Tasks</h1>
+		<span class="links"><a class="review" href="/week">Week board</a><a class="review" href="/plan/review">Nightly review</a><a class="review" href="/review">Weekly review</a></span>
 	</div>
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} base={data.which === 'tomorrow' ? '?day=tomorrow&' : '?'} />

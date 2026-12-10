@@ -6,6 +6,7 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import DayBlocks from '#lib/components/DayBlocks.svelte';
+	import MorningCheckin from '#lib/components/MorningCheckin.svelte';
 	import { shortDate } from '#lib/days.ts';
 	import { formatMoney } from '#lib/money.ts';
 	import { duration } from '#lib/load-check.ts';
@@ -34,6 +35,9 @@
 	{#if data.feedProblem}<a class="weekly attention" href="/money">Bank feed stopped ({data.feedProblem}): tap to fix →</a>{/if}
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
+	{#if data.checkin}
+		<MorningCheckin picks={data.checkin.picks} onToday={data.checkin.onToday} fixed={data.timeline.filter((b) => b.kind === 'event').map((b) => ({ starts: b.starts, ends: b.ends, title: (b.kind === 'event' ? b.title : '') ?? '' }))} />
+	{/if}
 
 	<div class="areas">
 	<div class="area fixed">
@@ -112,7 +116,7 @@
 			</div>
 		{/if}
 		{#if data.todo.length === 0}
-			<p class="small">Nothing else on today. Bump things across from the Dump on the <a href="/plan">Plan</a> screen.</p>
+			<p class="small">Nothing else on today. Pull things in from the <a href="/week">week board</a>, or bump them across on <a href="/plan">Tasks</a>.</p>
 		{/if}
 		<ul>
 			{#each data.todo as task (task.id)}

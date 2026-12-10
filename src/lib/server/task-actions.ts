@@ -95,6 +95,23 @@ export const planActions = {
 	reorderDay: formAction((db, f) => tasks.reorderDay(db, f.get('day'), f.getAll('ids')))
 };
 
+/** Batch O-3: the week board's buttons and the morning check-in. */
+export const weekActions = {
+	weekPick: formAction((db, f) => tasks.weekPick(db, formId(f))),
+	weekDrop: formAction((db, f) => tasks.weekDrop(db, formId(f))),
+	weekToday: formAction((db, f) => tasks.weekToday(db, formId(f))),
+	weekNotToday: formAction((db, f) => tasks.weekNotToday(db, formId(f)))
+};
+export const checkinActions = {
+	lightUp: formAction(async (db, f, e) => {
+		const r = await tasks.lightUp(db, f.getAll('ids'));
+		if (!r.ok) return r;
+		const done = await tasks.checkinDone(db, e.locals.user?.id ?? '');
+		return done.ok ? { ...done, message: `${r.message} ${done.message}` } : done;
+	}),
+	checkinSkip: formAction((db, _f, e) => tasks.checkinDone(db, e.locals.user?.id ?? ''))
+};
+
 /** Work blocks (batch C): Plan, Today and the Calendar tab. */
 export const workActions = {
 	addBlock: formAction((db, f) => work.addBlock(db, blockFields(f))),

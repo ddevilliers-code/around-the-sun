@@ -4,7 +4,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_DAY_END, DEFAULT_TIME_ZONE, shortDate, todayIn } from '../days.ts';
 import { isRank } from '../ranking.ts';
-import { addDays, customOf, isRepeatUnit, isTaskRepeat, nextTaskDate, repeatDates, REPEAT_UNITS, type TaskRepeat } from '../recurrence.ts';
+import { addDays, weekStart, customOf, isRepeatUnit, isTaskRepeat, nextTaskDate, repeatDates, REPEAT_UNITS, type TaskRepeat } from '../recurrence.ts';
 import { RANKS } from '../ranking.ts';
 import { isEnergy } from '../focus-helpers.ts';
 import { stopIfTiming } from './timers.ts';
@@ -50,6 +50,10 @@ export interface Task {
 	show_early_days: number;
 	/** Batch L-1: when you last answered "Keep" to "Still want this?". */
 	kept_at: string | null;
+	/** Batch O-3: the Monday of the week you picked it for (empty = not picked). */
+	sprint_week: string | null;
+	/** Batch O-3: 'committed' (on This week) or 'doing' (pulled onto Today from the week board). */
+	sprint_state: 'committed' | 'doing' | null;
 }
 
 /** What the AI suggested for a dumped item: shown pre-picked in To sort, never applied without you. */
@@ -63,7 +67,7 @@ export interface AiSuggestion {
 }
 
 export const TASK_COLUMNS =
-	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, repeat_every, repeat_unit, repeat_after_done, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source, day_order, block_id, energy, waiting_on, someday, show_early_days, kept_at';
+	'id, title, category_id, rank, due_date, planned_for, is_frog, is_little_frog, done_at, created_at, repeat_kind, repeat_days, repeat_anchor, repeat_every, repeat_unit, repeat_after_done, estimate_minutes, goal_id, quantity, ai_estimate_minutes, ai_suggestion, source, day_order, block_id, energy, waiting_on, someday, show_early_days, kept_at, sprint_week, sprint_state';
 
 export function cleanTitle(raw: unknown): string | null {
 	const t = String(raw ?? '').trim().replace(/\s+/g, ' ');
@@ -338,6 +342,60 @@ export async function sortAndPlan(
 export async function takeOffToday(supabase: SupabaseClient, id: string): Promise<Result> {
 	const r = await setFields(supabase, id, { planned_for: null, block_id: null, is_frog: false, is_little_frog: false }, { notDeleted: true });
 	return r.found ? ok('Taken off today. It’s back in the Dump.') : no('Task not found.');
+}
+
+// ---- Batch O-3: the week board (Backlog · This week · Today · Done) ----
+// Your own taps, like every other task move here, so they keep working while AI is paused.
+// No agent has an action that moves a task on the board.
+
+const OFF_DAY = { planned_for: null, block_id: null, is_frog: false, is_little_frog: false };
+
+/** Backlog → This week (or keeps a leftover from last week on this week). */
+export async function weekPick(supabase: SupabaseClient, id: string): Promise<Result> {
+	const week = weekStart(await todayFor(supabase));
+	const r = await setFields(supabase, id, { sprint_week: week, sprint_state: 'committed', someday: false }, { notDeleted: true, notDone: true });
+	return r.found ? ok('On this week.') : no('Task not found.');
+}
+
+/** This week (or Today) → back to the Backlog. Nothing is deleted. */
+export async function weekDrop(supabase: SupabaseClient, id: string): Promise<Result> {
+	const r = await setFields(supabase, id, { sprint_week: null, sprint_state: null, ...OFF_DAY }, { notDeleted: true, notDone: true });
+	return r.found ? ok('Back in the backlog.') : no('Task not found.');
+}
+
+/** This week → Today. */
+export async function weekToday(supabase: SupabaseClient, id: string): Promise<Result> {
+	const today = await todayFor(supabase);
+	const r = await setFields(supabase, id, { sprint_week: weekStart(today), sprint_state: 'doing', planned_for: today, block_id: null, someday: false }, { notDeleted: true, notDone: true });
+	return r.found ? ok('On today.') : no('Task not found.');
+}
+
+/** Today → This week (not today after all). */
+export async function weekNotToday(supabase: SupabaseClient, id: string): Promise<Result> {
+	const week = weekStart(await todayFor(supabase));
+	const r = await setFields(supabase, id, { sprint_week: week, sprint_state: 'committed', ...OFF_DAY }, { notDeleted: true, notDone: true });
+	return r.found ? ok('Off today, still on this week.') : no('Task not found.');
+}
+
+/** The morning check-in's "light up your three": puts up to three tasks on today; the first is the frog if there's none yet. */
+export async function lightUp(supabase: SupabaseClient, ids: unknown[]): Promise<Result> {
+	const picked = [...new Set(ids.map(String))].filter((id) => UUID.test(id));
+	if (picked.length > 3) return no('Pick up to three.');
+	const today = await todayFor(supabase);
+	let done = 0;
+	for (const id of picked) {
+		const r = await setFields(supabase, id, { sprint_week: weekStart(today), sprint_state: 'doing', planned_for: today, block_id: null, someday: false }, { notDeleted: true, notDone: true });
+		if (r.found) done++;
+	}
+	if (picked.length && !done) return no('Tasks not found.');
+	return ok(done ? `${done} on today.` : 'Nothing picked.');
+}
+
+/** The morning check-in is done (or skipped) for today: it won't show again until tomorrow. */
+export async function checkinDone(supabase: SupabaseClient, userId: string): Promise<Result> {
+	const today = await todayFor(supabase);
+	const { data, error } = await supabase.from('profiles').update({ morning_checkin_on: today }).eq('id', userId).select('id');
+	return !error && data?.length === 1 ? ok('Have a good one.') : no('Could not save that.');
 }
 
 /** Batch L-1: park an item in Someday (off Today and out of the Dump list), or bring it back. */

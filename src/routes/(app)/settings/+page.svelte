@@ -15,7 +15,6 @@
 		};
 	};
 	import { DAY_END_CHOICES, dayEndLabel, shortDate, TIME_ZONE_CHOICES } from '#lib/days.ts';
-	import { SECTIONS } from '#lib/sections.ts';
 	import { GLASS_ML, WATER_GUIDE } from '#lib/food.ts';
 	import { EXPORT_AREAS } from '#lib/export.ts';
 
@@ -72,7 +71,7 @@
 			<label>Bed <input type="time" name="sleep" value={data.usualSleep} required /></label>
 			<button>Save</button>
 		</form>
-		<p class="small">Any single day can still be changed on the Plan screen.</p>
+		<p class="small">Any single day can still be changed on the Tasks screen.</p>
 		<!-- Batch L-2: habits sit in the day as three blocks at these times. -->
 		<form method="POST" action="?/habitTimes" use:enhance={saveForm} class="row">
 			<label>Morning habits <input type="time" name="morning" value={data.habitTimes.morning ?? ''} /></label>

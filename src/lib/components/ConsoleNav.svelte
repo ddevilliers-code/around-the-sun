@@ -1,10 +1,10 @@
 <script lang="ts">
 	// Batch O-2 (Dave, 10 Dec 2026): the console menu. On a PC or iPad it's a side menu with
-	// every area. On a phone it's a bottom bar with the four you use most, plus More, which
-	// opens the rest. Replaces the section wheel. Every address is the same as before.
+	// the four stages of the day (Capture, Plan, Do, Review; batch O-3) and then every area.
+	// On a phone it's a bottom bar with the four stages, plus More, which opens the rest. Replaces the section wheel. Every address is the same as before.
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { SECTIONS, EXTRAS, PHONE_BAR, areaOf } from '#lib/sections.ts';
+	import { STAGES, AREAS, EXTRAS, areaOf } from '#lib/sections.ts';
 	import SectionIcon from './SectionIcon.svelte';
 
 	interface Props {
@@ -17,8 +17,7 @@
 
 	const extras = $derived(EXTRAS.filter((e) => e.href !== '/dev' || developer));
 	const here = $derived(areaOf(page.url.pathname));
-	const onBar = SECTIONS.filter((s) => (PHONE_BAR as readonly string[]).includes(s.href));
-	const inMore = $derived([...SECTIONS.filter((s) => !(PHONE_BAR as readonly string[]).includes(s.href)), ...extras]);
+	const inMore = $derived([...AREAS, ...extras]);
 	const moreIsHere = $derived(inMore.some((s) => s.href === here));
 
 	let more = $state(false);
@@ -29,7 +28,7 @@
 	<a href={s.href} class="nav-item" class:big aria-current={here === s.href ? 'page' : undefined}>
 		<SectionIcon icon={s.icon} size={big ? 22 : 20} /><span class="bar-mark" aria-hidden="true"></span>
 		<span class="label">{s.label}</span>
-		{#if s.href === '/plan' && toSortCount > 0}<span class="badge" aria-label="{toSortCount} to sort">{toSortCount}</span>{/if}
+		{#if s.href === '/capture' && toSortCount > 0}<span class="badge" aria-label="{toSortCount} to sort">{toSortCount}</span>{/if}
 		{#if s.href === '/settings' && backupProblem}<span class="dot" title={backupProblem} aria-label={backupProblem}></span>{/if}
 	</a>
 {/snippet}
@@ -37,14 +36,17 @@
 <!-- PC and iPad: the side menu. -->
 <nav class="side" aria-label="Main">
 	<a class="brand" href="/today">Around the Sun</a>
-	{#each SECTIONS as s (s.href)}{@render item(s)}{/each}
+	<span class="group">The loop</span>
+	{#each STAGES as s, i (s.href)}{@render item({ ...s, label: `${i + 1} · ${s.label}` })}{/each}
+	<span class="group">Areas</span>
+	{#each AREAS as s (s.href)}{@render item(s)}{/each}
 	<span class="gap"></span>
 	{#each extras as s (s.href)}{@render item(s)}{/each}
 </nav>
 
 <!-- Phone: the bottom bar. -->
 <nav class="bottom" aria-label="Main">
-	{#each onBar as s (s.href)}{@render item(s, true)}{/each}
+	{#each STAGES as s (s.href)}{@render item(s, true)}{/each}
 	<button type="button" class="nav-item big" class:on={moreIsHere} aria-haspopup="dialog" aria-expanded={more} onclick={() => (more = !more)}>
 		<SectionIcon icon="more" size={22} /><span class="bar-mark" aria-hidden="true"></span>
 		<span class="label">More</span>
@@ -87,6 +89,8 @@
 		font-family: var(--font-head); font-weight: var(--head-weight); text-transform: var(--head-case); letter-spacing: var(--head-space); font-size: 0.95rem;
 	}
 	.gap { flex: 1; min-height: 1rem; }
+	.group { padding: 0.7rem 0.7rem 0.2rem; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+	.brand + .group { padding-top: 0; }
 
 	.bottom {
 		position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex;

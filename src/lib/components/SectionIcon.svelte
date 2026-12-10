@@ -16,6 +16,12 @@
 		<path d="M3 11 H19 C19 15.5 15.5 18.5 11 18.5 C6.5 18.5 3 15.5 3 11 Z" /><path d="M8 7 C8 5.5 9 5.5 9 4 M12 7 C12 5.5 13 5.5 13 4" />
 	{:else if icon === 'money'}
 		<rect x="2" y="5" width="18" height="12" /><circle cx="11" cy="11" r="3" /><path d="M5 8 V8.5 M17 13.5 V14" />
+	{:else if icon === 'capture'}
+		<path d="M11 3 V13 M6.5 8.5 L11 13 L15.5 8.5" /><path d="M3 14 V19 H19 V14" />
+	{:else if icon === 'review'}
+		<path d="M4 11 A7 7 0 1 0 6.5 5.6" /><path d="M3 3 V7 H7" /><path d="M8 11 L10.5 13.5 L14.5 9" />
+	{:else if icon === 'tasks'}
+		<path d="M8 6 H19 M8 11 H19 M8 16 H19" /><rect x="3" y="5" width="2" height="2" fill="currentColor" /><rect x="3" y="10" width="2" height="2" fill="currentColor" /><rect x="3" y="15" width="2" height="2" fill="currentColor" />
 	{:else if icon === 'settings'}
 		<path d="M3 6 H19 M3 11 H19 M3 16 H19" /><rect x="6" y="4" width="3" height="4" fill="currentColor" /><rect x="13" y="9" width="3" height="4" fill="currentColor" /><rect x="8" y="14" width="3" height="4" fill="currentColor" />
 	{:else if icon === 'safety'}

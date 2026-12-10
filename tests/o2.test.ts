@@ -16,7 +16,8 @@ describe('the menu', () => {
 	const layout = read('src/routes/(app)/+layout.svelte');
 
 	it('every area and extra has a screen, and every address is the same as before', () => {
-		expect(SECTIONS.map((s) => s.href)).toEqual(['/today', '/plan', '/calendar', '/habits', '/goals', '/food', '/money']);
+		// Batch O-3 put the four stages first; every older address is still here.
+		expect(SECTIONS.map((s) => s.href)).toEqual(['/capture', '/week', '/today', '/plan/review', '/plan', '/calendar', '/habits', '/goals', '/food', '/money']);
 		expect(EXTRAS.map((s) => s.href)).toEqual(['/settings', '/safety', '/dev']);
 		for (const s of [...SECTIONS, ...EXTRAS]) expect(existsSync(resolve('src/routes/(app)', `.${s.href}`, '+page.svelte')), s.href).toBe(true);
 	});
@@ -24,7 +25,7 @@ describe('the menu', () => {
 	it("the phone's bar has four real areas; everything else is reachable from More", () => {
 		expect(PHONE_BAR).toHaveLength(4);
 		for (const h of PHONE_BAR) expect(SECTIONS.some((s) => s.href === h), h).toBe(true);
-		expect(nav).toMatch(/const inMore = \$derived\(\[\.\.\.SECTIONS\.filter\(\(s\) => !\(PHONE_BAR as readonly string\[\]\)\.includes\(s\.href\)\), \.\.\.extras\]\)/);
+		expect(nav).toMatch(/const inMore = \$derived\(\[\.\.\.AREAS, \.\.\.extras\]\)/);
 	});
 
 	it('lights the right line for where you are', () => {
@@ -32,7 +33,8 @@ describe('the menu', () => {
 		expect(areaOf('/invoices/abc')).toBe('/money');
 		expect(areaOf('/settings')).toBe('/settings');
 		expect(areaOf('/safety')).toBe('/safety');
-		expect(areaOf('/plan/review')).toBe('/plan');
+		expect(areaOf('/plan/review')).toBe('/plan/review');
+		expect(areaOf('/plan')).toBe('/plan');
 		expect(areaLabel('/invoices')).toBe('Money');
 		expect(areaLabel('/dev')).toBe('Dev');
 		expect(nav).toMatch(/aria-current=\{here === s\.href \? 'page' : undefined\}/);
@@ -40,7 +42,7 @@ describe('the menu', () => {
 
 	it('Dev shows only for developers; the To sort count and a backup problem still show', () => {
 		expect(nav).toMatch(/EXTRAS\.filter\(\(e\) => e\.href !== '\/dev' \|\| developer\)/);
-		expect(nav).toMatch(/s\.href === '\/plan' && toSortCount > 0/);
+		expect(nav).toMatch(/s\.href === '\/capture' && toSortCount > 0/);
 		expect(nav).toMatch(/s\.href === '\/settings' && backupProblem/);
 		expect(layout).toMatch(/<ConsoleNav toSortCount=\{data\.toSortCount\} developer=\{data\.developer\}/);
 	});

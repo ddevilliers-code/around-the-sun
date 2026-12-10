@@ -3,7 +3,7 @@
 // replace public.app_db_version() with the same number, and add its number to
 // public.db_updates (from 0026, batch L-0). The backup version tag
 // (backup/format.ts SCHEMA_VERSION) uses this too, so the two can't disagree.
-export const DB_VERSION = 37;
+export const DB_VERSION = 38;
 
 /** "0018" style, as the migration files are named. */
 export const migrationName = (n: number) => String(n).padStart(4, '0');

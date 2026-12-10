@@ -3,7 +3,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { compareDump, needsSorting } from '#lib/ranking.ts';
 import { TASK_COLUMNS, type Task } from '#lib/server/tasks.ts';
 import { todayAndTomorrow } from '#lib/server/plan.ts';
-import { habitTickActions, loadCategories, loadCategoryUse, planActions, taskActions } from '#lib/server/task-actions.ts';
+import { habitTickActions, loadCategories, loadCategoryUse, planActions, taskActions, weekActions } from '#lib/server/task-actions.ts';
 import { dueRoutines, HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { weekStart } from '#lib/recurrence.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
 	const track = loadTracker();
-	const [categories, leftovers, open, checkin, used, habits, ticks, goals, meals, water, money] = await Promise.all([
+	const [categories, leftovers, open, checkin, used, habits, ticks, goals, meals, water, money, lit] = await Promise.all([
 		loadCategories(db, track),
 		db
 			.from('tasks')
@@ -36,12 +36,15 @@ export const load: PageServerLoad = async ({ locals }) => {
 		linkableGoals(db),
 		db.from('meals').select('day, slot, score, note').eq('day', today),
 		loadWater(db, today),
-		moneyGlance(db, today).catch(() => null)
+		moneyGlance(db, today).catch(() => null),
+		// Batch O-3: what got lit today (tasks on today that are done).
+		db.from('tasks').select('id', { count: 'exact', head: true }).is('deleted_at', null).not('done_at', 'is', null).eq('planned_for', today)
 	]);
 	// Step 1: anything still unsorted (no category or rank), oldest first.
 	const unsorted = track.rows(open, 'Dump').filter(needsSorting).sort((a, b) => a.created_at.localeCompare(b.created_at));
 	return {
 		today,
+		litToday: lit.count ?? 0,
 		checkin,
 		categories,
 		used,
@@ -63,6 +66,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions: Actions = {
 	...taskActions,
 	...planActions,
+	...weekActions,
 	...habitTickActions,
 	saveMeal: formAction(saveMeal),
 	clearMeal: formAction(clearMeal),

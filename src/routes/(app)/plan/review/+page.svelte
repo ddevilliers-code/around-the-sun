@@ -34,7 +34,7 @@
 </script>
 
 <main>
-	<p><a href="/plan">← Plan</a></p>
+	<p class="crumbs"><a href="/plan">Tasks</a> · <a href="/week">Week board</a> · <a href="/review">Weekly review</a></p>
 	<h1>Nightly review</h1>
 	<ol class="steps">
 		<li class:now={!data.checkin}>Check in</li>
@@ -46,6 +46,7 @@
 	</ol>
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
+	<p class="lit-today"><span class="mark on" aria-hidden="true"></span> {data.litToday} lit today{data.litToday ? '. Nice.' : ' so far.'}</p>
 	{#if data.billsTomorrow.length}
 		<p class="bills"><a href="/money">Bills due tomorrow:</a> {data.billsTomorrow.map((b) => `${b.name} ${formatMoney(b.cents)}`).join(', ')}</p>
 	{/if}
@@ -108,7 +109,7 @@
 		{#if left.length === 0}
 			<p>Nothing left over from today. 🎉</p>
 		{:else}
-			<p class="small">For each one: bump it up, reduce it, delete it, or move it straight to tomorrow. Anything you leave goes back to the Dump.</p>
+			<p class="small">For each one: bump it up, reduce it, delete it, or move it to tomorrow, this week or the backlog. Anything you leave goes back to the Dump.</p>
 			<ul>
 				{#each left as t (t.id)}
 					<li out:fade={{ duration: 200 }}>
@@ -126,6 +127,15 @@
 							<form method="POST" action="?/planOn" use:enhance={leave(t.id)}>
 								<input type="hidden" name="id" value={t.id} /><input type="hidden" name="day" value="tomorrow" />
 								<button>Tomorrow</button>
+							</form>
+							<!-- Batch O-3: or keep it on this week's board, or send it back to the backlog. -->
+							<form method="POST" action="?/weekNotToday" use:enhance={leave(t.id)}>
+								<input type="hidden" name="id" value={t.id} />
+								<button class="plain">This week</button>
+							</form>
+							<form method="POST" action="?/weekDrop" use:enhance={leave(t.id)}>
+								<input type="hidden" name="id" value={t.id} />
+								<button class="plain">Backlog</button>
 							</form>
 							<form method="POST" action="?/remove" use:enhance={leave(t.id)}>
 								<input type="hidden" name="id" value={t.id} />
@@ -149,6 +159,9 @@
 </main>
 
 <style>
+	.lit-today { display: flex; align-items: center; gap: 0.5rem; margin: 0.25rem 0 0.75rem; font-size: 0.9rem; }
+	.lit-today .mark { pointer-events: none; }
+	.crumbs { font-size: 0.85rem; }
 	main { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
 	.cols { display: grid; gap: 0 2.5rem; }
 	.col { min-width: 0; }
