@@ -33,6 +33,17 @@ const toCents = (v: unknown): number | null => {
 	return typeof n === 'number' && Number.isFinite(n) ? Math.round(n * 100) : null;
 };
 const clip = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+/**
+ * The bank account's name. BankSync's guide says `name`, but it actually sends `accountName`
+ * (seen 10 Dec 2026), so take whichever is filled. If none is, say its type and last 4 digits.
+ */
+export function accountNameOf(acc: Record<string, unknown>): string {
+	const named = [acc.accountName, acc.displayName, acc.nickname, acc.name].map((v) => clip(v, 60)).find(Boolean);
+	if (named) return named;
+	const digits = clip(acc.accountNumber ?? acc.mask, 40).replace(/\D/g, '').slice(-4);
+	const type = clip(acc.accountType ?? acc.type, 20);
+	return [type ? type[0].toUpperCase() + type.slice(1) : 'Bank', 'account', digits ? `…${digits}` : ''].filter(Boolean).join(' ');
+}
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 // ---- pretend BankSync (made-up data only) ---------------------------------------------
@@ -94,7 +105,8 @@ export function banksyncSource(key: string, fetchImpl: Fetch = fetch as unknown 
 		return { data: body?.data, meta: body?.meta };
 	}
 	const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
-	const idOk = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(v);
+	// ING's account ids (via Fiskil) are 86 characters, so allow up to 120 (refs stay under the 200 limit).
+	const idOk = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(v);
 
 	return Object.freeze({
 		name: 'banksync' as const,
@@ -104,11 +116,16 @@ export function banksyncSource(key: string, fetchImpl: Fetch = fetch as unknown 
 				if (!idOk(bank.id)) continue;
 				for (const acc of list((await get(`/banks/${bank.id}/accounts`)).data)) {
 					if (!idOk(acc.id)) continue;
-					const bal = (await get(`/banks/${bank.id}/accounts/${acc.id}/balances`)).data as Record<string, unknown> | undefined;
-					const b = Array.isArray(bal) ? (bal[0] as Record<string, unknown>) : bal;
+					// BankSync sends the balance with the account (seen 10 Dec 2026); ask separately only if it doesn't.
+					let b: Record<string, unknown> | undefined =
+						toCents(acc.balance ?? acc.availableBalance) !== null ? { current: acc.balance ?? acc.availableBalance, asOf: acc.balanceAsOf ?? acc.updatedAt } : undefined;
+					if (!b) {
+						const bal = (await get(`/banks/${bank.id}/accounts/${acc.id}/balances`)).data as Record<string, unknown> | undefined;
+						b = Array.isArray(bal) ? (bal[0] as Record<string, unknown>) : bal;
+					}
 					out.push({
 						ref: `${bank.id}:${acc.id}`,
-						name: clip(acc.name, 60) || 'Bank account',
+						name: accountNameOf(acc),
 						balance_cents: toCents(b?.current ?? b?.available),
 						as_of: typeof b?.asOf === 'string' ? b.asOf : null
 					});

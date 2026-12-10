@@ -290,6 +290,19 @@ describe('The bank feed (pretend bank: made-up data)', () => {
 		expect(await src.accounts()).toEqual([{ ref: 'b1:a1', name: 'Made-up Everyday', balance_cents: 1234, as_of: '2026-12-09T00:00:00Z' }]);
 		expect(await src.transactions('b1:a1', '2026-09-01')).toEqual([{ bank_id: 't1', posted_on: '2026-12-08', amount_cents: -8420, description: 'Made-up shop', pending: false }]);
 		expect(calls.every((c) => c.headers['X-API-Key'] === 'bsk_made_up_test_key' && c.url.startsWith('https://api.banksync.io/v1/'))).toBe(true);
+		// The shape BankSync really sends (10 Dec 2026): accountName, balance with the account, ids up to 86 characters.
+		const longId = 'Z'.repeat(86);
+		const real = async (url: string) => {
+			if (url.endsWith('/banks')) return { ok: true, status: 200, json: async () => ({ data: [{ id: 'fiskil_1' }, { id: 'fiskil_2' }] }) };
+			if (url.endsWith('/banks/fiskil_1/accounts')) return { ok: true, status: 200, json: async () => ({ data: [{ id: '0000AAAA-1111-2222-3333-444455556666', accountName: 'Made-up Bills', accountType: 'checking', balance: 12.5, updatedAt: '2026-12-10T02:01:54Z' }] }) };
+			if (url.endsWith('/banks/fiskil_2/accounts')) return { ok: true, status: 200, json: async () => ({ data: [{ id: longId, accountName: '  Made-up   Saver ', accountType: 'savings', balance: 0 }, { id: 'n1', accountType: 'savings', accountNumber: '12345678', balance: 1 }] }) };
+			throw new Error(`unexpected call ${url}`);
+		};
+		expect(await banksyncSource('bsk_x', real, async () => {}, 0).accounts()).toEqual([
+			{ ref: 'fiskil_1:0000AAAA-1111-2222-3333-444455556666', name: 'Made-up Bills', balance_cents: 1250, as_of: '2026-12-10T02:01:54Z' },
+			{ ref: `fiskil_2:${longId}`, name: 'Made-up Saver', balance_cents: 0, as_of: null },
+			{ ref: 'fiskil_2:n1', name: 'Savings account …5678', balance_cents: 100, as_of: null }
+		]);
 		const refused = banksyncSource('bsk_x', async () => ({ ok: false, status: 401, json: async () => ({}) }), async () => {}, 0);
 		await expect(refused.accounts()).rejects.toThrow(/refused the key/);
 	});
