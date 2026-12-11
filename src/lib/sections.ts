@@ -2,6 +2,9 @@
 // first (Capture → Plan → Do → Review), then the areas. A console menu (side menu on a PC
 // or iPad, bottom bar on a phone) shows them (batch O-2). Add a line here and it appears
 // in the menu. Email joins later.
+// Batch P-1 (Dave, 11 Dec 2026): fewer areas. Tasks and Calendar sit inside Plan (the board's
+// Backlog is the task list; the calendar is its Scheduled tab), and Habits, Goals and Food
+// sit together under Body & Mind. Every old address still works.
 
 /** The loop, always in the same place: top of the side menu, the phone's bottom bar. */
 export const STAGES = [
@@ -12,12 +15,8 @@ export const STAGES = [
 ] as const;
 
 export const AREAS = [
-	// The full task list and day planner (the old Plan screen; its address is unchanged).
-	{ href: '/plan', label: 'Tasks', icon: 'tasks' },
-	{ href: '/calendar', label: 'Calendar', icon: 'calendar' },
-	{ href: '/habits', label: 'Habits', icon: 'habits' },
-	{ href: '/goals', label: 'Goals', icon: 'goals' },
-	{ href: '/food', label: 'Food', icon: 'food' },
+	// Habits, Goals, Food and Workout, as tabs (batch P-1).
+	{ href: '/life', label: 'Body & Mind', icon: 'habits' },
 	// Batch D-1 (9 Dec 2026): Money. Invoices moved inside it (Money → Business); the
 	// /invoices pages stay where they are and count as part of Money.
 	{ href: '/money', label: 'Money', icon: 'money' }
@@ -31,14 +30,23 @@ const ALSO: Record<string, string> = {
 	'/invoices': '/money',
 	'/review': '/plan/review', // the weekly review sits with Review
 	'/focus': '/today',
-	'/timer': '/today'
+	'/timer': '/today',
+	// Batch P-1: the task list, the day planner and the calendar are part of Plan.
+	'/plan': '/week',
+	'/calendar': '/week',
+	'/habits': '/life',
+	'/goals': '/life',
+	'/food': '/life'
 };
 
-/** The menu line a page belongs to ("/food/recipes/…" → Food). The longest match wins, so
- *  "/plan/review" is Review, not Tasks. Anything else counts as Do (Today). */
+/** The menu line a page belongs to ("/food/recipes/…" → Body & Mind). The longest match wins,
+ *  so "/plan/review" is Review, not Plan. Anything else counts as Do (Today). */
 export function sectionOf(pathname: string): Section {
 	const under = (p: string, base: string) => p === base || p.startsWith(`${base}/`);
-	for (const [from, to] of Object.entries(ALSO)) if (under(pathname, from)) pathname = to;
+	const own = SECTIONS.filter((s) => under(pathname, s.href)).sort((a, b) => b.href.length - a.href.length)[0];
+	// A page's own menu line wins over a "lives under" rule that is less exact ("/plan/review" over "/plan").
+	const also = Object.entries(ALSO).filter(([from]) => under(pathname, from)).sort((a, b) => b[0].length - a[0].length)[0];
+	if (also && (!own || also[0].length > own.href.length)) pathname = also[1];
 	const hits = SECTIONS.filter((s) => under(pathname, s.href)).sort((a, b) => b.href.length - a.href.length);
 	return hits[0] ?? STAGES[2];
 }
@@ -63,4 +71,31 @@ export function areaOf(pathname: string): string {
 export function areaLabel(pathname: string): string {
 	const href = areaOf(pathname);
 	return [...SECTIONS, ...EXTRAS].find((s) => s.href === href)?.label ?? '';
+}
+
+/** Tabs inside an area (batch P-1). Each tab is a page of its own, so every address keeps working. */
+export const LIFE_TABS = [
+	{ href: '/habits', label: 'Habits' },
+	{ href: '/goals', label: 'Goals' },
+	{ href: '/food', label: 'Food' },
+	{ href: '/life/workout', label: 'Workout' }
+] as const;
+
+/** Plan's tabs: four are the board's columns, the fifth is the calendar. */
+export const PLAN_TABS = [
+	{ href: '/week?col=backlog', label: 'Backlog' },
+	{ href: '/week', label: 'This week' },
+	{ href: '/week?col=today', label: 'Today' },
+	{ href: '/week?col=done', label: 'Done' },
+	{ href: '/calendar', label: 'Scheduled' }
+] as const;
+
+/** The tab strip to show above a page, and which tab is lit; null = no strip. The board
+ *  itself (/week) draws its own, so its columns can switch without a page load. */
+export function subTabsFor(pathname: string): { label: string; tabs: readonly { href: string; label: string }[]; on: string } | null {
+	const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
+	const life = LIFE_TABS.find((t) => under(t.href));
+	if (life) return { label: 'Body & Mind', tabs: LIFE_TABS, on: life.href };
+	if (under('/calendar')) return { label: 'Plan', tabs: PLAN_TABS, on: '/calendar' };
+	return null;
 }

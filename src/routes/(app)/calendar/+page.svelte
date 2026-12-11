@@ -12,7 +12,7 @@
 	import RankFlag from '#lib/components/RankFlag.svelte';
 	import TaskEdit from '#lib/components/TaskEdit.svelte';
 	import Fold from '#lib/components/Fold.svelte';
-	import { addDays, WEEKDAYS } from '#lib/recurrence.ts';
+	import { addDays, habitScheduledOn, WEEKDAYS } from '#lib/recurrence.ts';
 	import { shortDate } from '#lib/days.ts';
 	import type { PageProps } from './$types';
 
@@ -33,12 +33,16 @@
 	const blocksOn = (d: string) => data.blocks.filter((b) => b.day === d);
 	const eventsOn = (d: string) => data.events.filter((e) => e.day === d);
 	const googleOn = (d: string) => data.google.filter((e) => e.day === d);
+	// Batch P-1: habits with a set time, on the days they fall.
+	const habitsOn = (d: string) => data.timedHabits.filter((h) => habitScheduledOn(h, d));
+	const endOf = (at: string, minutes: number | null) => { const m = Number(at.slice(0, 2)) * 60 + Number(at.slice(3, 5)) + (minutes ?? 0); return `${String(Math.floor(Math.min(m, 1439) / 60)).padStart(2, '0')}:${String(Math.min(m, 1439) % 60).padStart(2, '0')}`; };
 	// Dated tasks (batch D-2): due, planned for the day, or a coming repeat.
 	const tasksOn = (d: string) => data.tasks.filter((x) => x.day === d && !(x.task.done_at && x.kind !== 'due'));
 	// Everything for one day cell, in one list, so a busy day shows 4 bars and "+N more".
 	const barsOn = (d: string) => [
 		...blocksOn(d).map((b) => ({ key: 'b' + b.id, cls: `work ${b.kind}${b.done_at ? ' done' : ''}`, text: `${b.title} ${b.starts ? `${hm(b.starts)}–${hm(b.ends)}` : ''}` })),
 		...eventsOn(d).map((e) => ({ key: 'e' + e.id, cls: 'event', text: `${hm(e.starts)} ${e.title}` })),
+		...habitsOn(d).map((h) => ({ key: 'h' + h.id, cls: 'event habit', text: `${hm(h.at)} ${h.name}` })),
 		...tasksOn(d).map((x) => ({ key: `t${x.task.id}${x.kind}`, cls: `task ${x.kind}${x.task.done_at ? ' done' : ''}`, text: `${x.kind === 'repeat' ? '↻ ' : ''}${x.task.title}` })),
 		...googleOn(d).map((e) => ({ key: 'g' + e.id, cls: 'google', text: `G ${e.starts ? hm(e.starts) : ''} ${e.title}` }))
 	];
@@ -58,7 +62,7 @@
 
 <main>
 	<div class="head">
-		<h1>Calendar</h1>
+		<h1>Scheduled</h1>
 		<nav class="months" aria-label="Month">
 			{#if data.view === 'week'}
 				<a href="?v=week&d={addDays(data.gridFrom, -7)}" aria-label="Previous week">‹</a>
@@ -150,6 +154,13 @@
 							<button class="x" aria-label="Delete event: {e.title}">×</button>
 						</form>
 					</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if habitsOn(data.picked).length}
+			<ul class="events">
+				{#each habitsOn(data.picked) as h (h.id)}
+					<li><span class="when">{h.at}{h.minutes ? `–${endOf(h.at, h.minutes)}` : ''}</span><span class="t">{h.name}</span><a class="tag" href="/habits" title="A habit with a set time: change it in Habits">habit</a></li>
 				{/each}
 			</ul>
 		{/if}
@@ -254,6 +265,7 @@
 	.task-form button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	.bar.google { border-left: 2px dashed var(--muted); color: var(--muted); }
 	.events li.g { color: var(--muted); }
+	a.tag { color: var(--muted); text-decoration: none; }
 	.tag { font-size: 0.75rem; border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
 	main > :global(.picked-day) { margin-top: 1rem; }
 	main :global(.picked-day > .head h2) { margin: 0 0 0.4rem; font-size: 1.1rem; }

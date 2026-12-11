@@ -4,6 +4,7 @@ import { sortDay } from '#lib/dump-sort.ts';
 import { addDays, weekStart } from '#lib/recurrence.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { dueRoutines, HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
+import { isWeeklyShop } from '#lib/habit-library.ts';
 import { checkinActions, habitTickActions, loadCategories, taskActions, workActions } from '#lib/server/task-actions.ts';
 import { loadBlocks } from '#lib/server/work.ts';
 import { googleEventsFor } from '#lib/server/google/sync.ts';
@@ -81,10 +82,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const routines = dueRoutines(habitRows, ticks, today);
 	// Batch L-2 (Dave, 7 Dec): the habits as blocks at their set times, in the timeline.
 	const habitDay = habitBlocks(
-		routines.flatMap((r) => r.habits.map((x) => ({ name: x.habit.name, routine: x.habit.routine, minutes: x.habit.allowance_minutes, ticked: x.rating !== null }))),
+		routines.flatMap((r) => r.habits.map((x) => ({ name: x.habit.name, routine: x.habit.routine, minutes: x.habit.allowance_minutes, ticked: x.rating !== null, at: x.habit.at_time }))),
 		habitTimesOf(profile.data)
 	);
-	events.push(...habitDay.blocks.map((b) => ({ id: b.id, day: today, starts: b.starts, ends: b.ends, title: `${b.title}: ${b.habits.map((h) => h.name).join(', ')}` })));
+	events.push(...habitDay.blocks.map((b) => ({ id: b.id, day: today, starts: b.starts, ends: b.ends, title: b.own ? b.title : `${b.title}: ${b.habits.map((h) => h.name).join(', ')}` })));
+
+	// Batch P-1: on the weekly shop's day, one line with how many things are on the shopping list.
+	const shopDue = routines.some((r) => r.habits.some((x) => isWeeklyShop(x.habit)));
+	const shopCount = shopDue ? ((await db.from('shopping_items').select('id', { count: 'exact', head: true }).is('bought_at', null)).count ?? null) : null;
 
 	const frog = all.find((t) => t.is_frog) ?? null;
 	// Batch L-1: tasks that match your energy go first (from your latest check-in, if 1–2 or 4–5).
@@ -119,6 +124,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		shiftFrog: shiftFrog(blocks, !!frog)?.id ?? null,
 		done: all.filter((t) => !t.is_frog && t.done_at && !t.block_id),
 		routines,
+		weeklyShop: shopDue ? { toBuy: shopCount } : null,
 		habitDay,
 		hasHabits: habitRows.length > 0,
 		couldNotLoad: track.list,

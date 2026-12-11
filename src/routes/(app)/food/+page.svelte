@@ -59,6 +59,8 @@
 		</div>
 	</Fold>
 
+	<!-- Batch P-1: Today's "Weekly shop" line lands here. -->
+	<span id="shopping"></span>
 	<Fold key="food-shopping" title="Shopping list" note={toBuy.length ? `// ${toBuy.length} to buy` : ''}>
 		<p class="small">
 			{toBuy.length} to buy across {groupByAisle(toBuy).length} aisle{groupByAisle(toBuy).length === 1 ? '' : 's'}{lowOut.length ? ` · pantry: ${lowOut.map((p) => p.name).join(', ')} ${lowOut.length === 1 ? 'is' : 'are'} low or out` : ''}.

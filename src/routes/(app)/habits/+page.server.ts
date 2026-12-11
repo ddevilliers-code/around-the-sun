@@ -63,6 +63,9 @@ const fields = (f: FormData) => ({
 	repeat_days: f.getAll('repeat_days'),
 	times_per_week: f.get('times_per_week'),
 	allowance_minutes: f.get('allowance_minutes'),
+	week_day: f.get('week_day'),
+	month_day: f.get('month_day'),
+	at_time: f.get('at_time') ?? '',
 	goal_id: f.has('goal_id') ? f.get('goal_id') : undefined
 });
 

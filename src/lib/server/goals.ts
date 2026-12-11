@@ -134,7 +134,7 @@ export async function loadLadder(supabase: SupabaseClient, track?: Tracker): Pro
 		supabase.from('tasks').select('goal_id, done_at').not('goal_id', 'is', null).is('deleted_at', null),
 		supabase
 			.from('habits')
-			.select('id, goal_id, repeat_kind, repeat_days, times_per_week, created_at')
+			.select('id, goal_id, repeat_kind, repeat_days, times_per_week, month_day, created_at')
 			.not('goal_id', 'is', null)
 			.eq('active', true),
 		supabase.from('habit_ticks').select('habit_id, day').gte('day', from).lte('day', today),
@@ -151,7 +151,7 @@ export async function loadLadder(supabase: SupabaseClient, track?: Tracker): Pro
 			const days = (ticks.data ?? []).filter((t) => t.habit_id === h.id).map((t) => t.day);
 			const since = h.created_at.slice(0, 10) > today ? today : h.created_at.slice(0, 10);
 			return consistency(
-				{ repeat_kind: h.repeat_kind as HabitRepeat, repeat_days: h.repeat_days, times_per_week: h.times_per_week },
+				{ repeat_kind: h.repeat_kind as HabitRepeat, repeat_days: h.repeat_days, times_per_week: h.times_per_week, month_day: h.month_day },
 				days,
 				today,
 				since

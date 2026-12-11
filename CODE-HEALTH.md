@@ -370,3 +370,9 @@ Noticed, not changed:
 - **Shared, not copied:** the new rows use the same `rows(...)` helper and the same source list as every other appliance; repeated notes ("Flip halfway.") are written once in the script that produced them, and the guide's filter reuses the appliance buttons' style.
 - **Kept small:** no new part, no new add-on; the kind-of-food filter is three lines of state in `CookingGuide.svelte`.
 - **Noticed, not changed:** `cooking-times.ts` is now about 440 lines of data; if more makers are added, one file per appliance would read better.
+
+## Pass 24: 11 Dec 2026 (after batch P-1: fewer areas)
+- **Shared, not copied:** the tabs inside Body & Mind and Plan are one small part (`SubTabs.svelte`) fed from the menu list (`sections.ts`), drawn once in the app's frame, so no screen had to be changed to get them; "weekly on a day" reuses "specific days" with one day, so only "monthly" is a new word in the database.
+- **Kept small:** the screens did not move (Habits, Goals, Food and the calendar are where they were), which is why every old address still works; a timed habit reuses the existing habit-block code with one extra case.
+- **Left alone:** the old task list (`/plan`) still has "Tasks" as its heading; it is now reached from Plan's "All tasks" and "Plan a day" links.
+- **Noticed, not changed:** the week board says free hours don't count habits; a timed habit now comes out of free time on Today and the day planner but not in that weekly figure.

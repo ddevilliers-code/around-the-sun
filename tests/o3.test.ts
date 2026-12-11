@@ -23,14 +23,14 @@ describe('the four stages', () => {
 	});
 	it("are the phone's bottom bar; the areas open from More", () => {
 		expect([...PHONE_BAR]).toEqual(STAGES.map((s) => s.href));
-		expect(AREAS.map((a) => a.label)).toEqual(['Tasks', 'Calendar', 'Habits', 'Goals', 'Food', 'Money']);
+		expect(AREAS.map((a) => a.label)).toEqual(['Body & Mind', 'Money']);
 	});
 	it('the top bar names the stage you are in', () => {
 		expect(areaLabel('/capture')).toBe('Capture');
 		expect(areaLabel('/week')).toBe('Plan');
 		expect(areaLabel('/today')).toBe('Do');
 		expect(areaLabel('/review')).toBe('Review');
-		expect(areaLabel('/plan')).toBe('Tasks');
+		expect(areaLabel('/plan')).toBe('Plan');
 	});
 	it('old addresses still work: the Plan screen is still at /plan', () => {
 		expect(existsSync('src/routes/(app)/plan/+page.svelte')).toBe(true);

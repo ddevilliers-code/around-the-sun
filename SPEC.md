@@ -1,4 +1,4 @@
-# Life Planner – Spec v0.17 · 11 Dec 2026
+# Life Planner – Spec v0.18 · 11 Dec 2026
 
 Working spec from brainstorming sessions. Planning stage only; to be handed to Claude Code for the build.
 
@@ -472,3 +472,10 @@ Cost principle: the app must stay cheap; it exists to make life more efficient a
   - On an iPhone, alerts need the app on the Home Screen.
 
   Reason: Dave wants "a strong modern console … a life CRM … robust and rigid", workflow first, with a look made of parts that all fit each other; approved by Dave, 10 Dec 2026.
+- **v0.18 — 11 Dec 2026:** Fewer areas (batch P-1, Dave's plan approved 11 Dec 2026):
+  - **The menu** is the loop (Capture, Plan, Do, Review), then **Body & Mind** and **Money**, then Settings and Safety. Every older address still works.
+  - **Tasks and Calendar sit inside Plan.** The board's Backlog is the task list ("All tasks" opens the long list and the day planner); the calendar is Plan's fifth tab, **Scheduled** (Backlog · This week · Today · Done · Scheduled).
+  - **Body & Mind** has four tabs: Habits, Goals, Food and **Workout**. Workout is empty ("Coming later"): a connection to a workout app (Growstate) is a new outside service and needs its own plan and Dave's OK first.
+  - **Habits can be weekly (one day) or monthly (a day of the month), with an optional set time and a length.** A habit with a set time sits in the day and on Scheduled as its own block and comes out of free time; without one it stays with its morning, midday or night routine.
+  - **The weekly shop** is a starter habit (Sunday 3:00 pm, 1 hour, both adjustable). It is suggested in the starter list and only switched on by you. On its day, Today shows "Weekly shop: N to buy", which opens the shopping list (still in Food).
+  - No guardrail changes.

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Batch O-3: the week board (Plan stage). Four columns; you pull tasks across by button.
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import { keepForm } from '#lib/forms.ts';
 	import { shortDate } from '#lib/days.ts';
 	import { hoursText } from '#lib/week-board.ts';
@@ -13,7 +14,9 @@
 	type Card = { id: string; title: string; category_id: string | null; due_date: string | null; planned_for: string | null; estimate: { minutes: number; label: string } };
 	const catName = (id: string | null) => data.categories.find((c) => c.id === id)?.name ?? '';
 	// Phones show one column at a time.
-	let col = $state<'backlog' | 'week' | 'today' | 'done'>('week');
+	// Batch P-1: the Scheduled tab (the calendar) links back to a column with ?col=.
+	const asked = page.url.searchParams.get('col');
+	let col = $state<'backlog' | 'week' | 'today' | 'done'>(asked === 'backlog' || asked === 'today' || asked === 'done' ? asked : 'week');
 	const tabs = $derived([
 		{ id: 'backlog', label: 'Backlog', n: data.backlog.length },
 		{ id: 'week', label: 'This week', n: data.thisWeek.length },
@@ -67,7 +70,7 @@
 <main>
 	<div class="head">
 		<h1>This week</h1>
-		<span class="links"><a href="/review">Weekly review</a><a href="/plan">Plan a day</a></span>
+		<span class="links"><a href="/calendar" class="pc-only">Scheduled</a><a href="/plan">All tasks</a><a href="/plan">Plan a day</a><a href="/review">Weekly review</a></span>
 	</div>
 	<p class="range">{shortDate(data.week)} to {shortDate(data.weekEnd)}</p>
 	<LoadProblem items={data.couldNotLoad} />
@@ -95,6 +98,8 @@
 		{#each tabs as t (t.id)}
 			<button type="button" class:on={col === t.id} aria-pressed={col === t.id} onclick={() => (col = t.id)}>{t.label} · {t.n}</button>
 		{/each}
+		<!-- Batch P-1: the fifth tab is the calendar. -->
+		<a href="/calendar">Scheduled</a>
 	</div>
 
 	<div class="board" data-col={col}>
@@ -148,6 +153,7 @@
 
 	.tabs { display: none; gap: 0.3rem; margin-bottom: 0.75rem; }
 	.tabs button { flex: 1 1 0; min-width: 0; min-height: 2.6rem; padding: 0 0.2rem; font: inherit; font-size: 0.75rem; cursor: pointer; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+	.tabs a { flex: 1 1 0; min-width: 0; min-height: 2.6rem; padding: 0 0.2rem; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; text-decoration: none; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 	.tabs button.on { color: var(--on-accent); background: var(--accent); border-color: var(--accent); font-weight: 700; }
 
 	.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; align-items: start; }
@@ -166,6 +172,7 @@
 
 	@media (max-width: 899px) {
 		.tabs { display: flex; }
+		.pc-only { display: none; }
 		.board { grid-template-columns: 1fr; }
 		.board .col { display: none; }
 		.board[data-col='backlog'] .backlog, .board[data-col='week'] .week, .board[data-col='today'] .today, .board[data-col='done'] .done { display: block; }

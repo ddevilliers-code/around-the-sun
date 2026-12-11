@@ -82,6 +82,10 @@
 			<p class="small">No habits due today.</p>
 		{:else}
 			<HabitGrid routines={data.routines} minutes={data.habitMinutes} />
+			{#if data.weeklyShop}
+				<!-- Batch P-1: the weekly shop opens the shopping list. -->
+				<p class="small"><a href="/food#shopping">Weekly shop: {data.weeklyShop.toBuy === null ? 'open the shopping list' : `${data.weeklyShop.toBuy} to buy`}</a></p>
+			{/if}
 			{#if data.habitDay.blocks.length || data.habitDay.unset}
 				<!-- Batch L-2: habit blocks at their set times (Settings → Awake hours); also in the timeline. -->
 				<p class="small">{data.habitDay.blocks.map((b) => `${b.title} ${b.starts}–${b.ends}`).join(' · ')}{data.habitDay.unset ? `${data.habitDay.blocks.length ? ' · ' : ''}${data.habitDay.unset} with no time set` : ''}</p>

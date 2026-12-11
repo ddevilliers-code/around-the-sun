@@ -6,6 +6,7 @@
 	import VoiceAnywhere from '#lib/components/VoiceAnywhere.svelte';
 	import AskPanel from '#lib/components/AskPanel.svelte';
 	import FoldAll from '#lib/components/FoldAll.svelte';
+	import SubTabs from '#lib/components/SubTabs.svelte';
 	import SavedNote from '#lib/components/SavedNote.svelte';
 	import type { LayoutProps } from './$types';
 	import SafePart from '#lib/components/SafePart.svelte';
@@ -64,6 +65,8 @@
 
 <div class="content">
 	<FoldAll />
+	<!-- Batch P-1: the tabs inside Body & Mind and Plan. -->
+	<SubTabs />
 	<!-- Batch L-0: a screen that fails to draw shows a calm line; the bars and Ask keep working. -->
 	<SafePart what="this screen">{@render children()}</SafePart>
 </div>

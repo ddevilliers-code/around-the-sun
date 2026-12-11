@@ -75,7 +75,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// times; each block comes out of free time like a timed work block. A routine with no time
 	// set counts as planned time instead. Each habit is counted once.
 	const habitDay = habitBlocks(
-		dueHabits.map((h) => ({ name: h.name, routine: h.routine, minutes: h.allowance_minutes, ticked: ticks.some((t) => t.habit_id === h.id && t.day === day) })),
+		dueHabits.map((h) => ({ name: h.name, routine: h.routine, minutes: h.allowance_minutes, ticked: ticks.some((t) => t.habit_id === h.id && t.day === day), at: h.at_time })),
 		habitTimesOf(profile.data)
 	);
 	const free = freeMinutes(info.wake, info.sleep, [...events, ...timedBlocks(blocks), ...googleTimed, ...habitDay.blocks]);

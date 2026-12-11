@@ -2,7 +2,7 @@
 // The person's own manual edits; row-level security limits them to their own habits.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { findLibraryHabit, isRoutine, ownHabitFor, ROUTINES } from '../habit-library.ts';
-import { addDays, habitDueOn, weekday, weekStart, type HabitRepeat } from '../recurrence.ts';
+import { addDays, habitDueOn, habitScheduledOn, weekday, weekStart, type HabitRepeat } from '../recurrence.ts';
 import { todayFor, updateTask } from './tasks.ts';
 import type { Tracker } from './load.ts';
 import { UUID } from '../checks.ts';
@@ -18,6 +18,10 @@ export interface Habit {
 	repeat_days: number[] | null;
 	times_per_week: number | null;
 	allowance_minutes: number | null;
+	/** A set time of day ("15:00:00"), or null = with its routine (batch P-1). */
+	at_time: string | null;
+	/** The day of the month, for a monthly habit (batch P-1). */
+	month_day: number | null;
 	goal_id: string | null;
 	active: boolean;
 	library_key: string | null;
@@ -25,7 +29,7 @@ export interface Habit {
 }
 
 export const HABIT_COLUMNS =
-	'id, name, category_id, routine, repeat_kind, repeat_days, times_per_week, allowance_minutes, goal_id, active, library_key, created_at';
+	'id, name, category_id, routine, repeat_kind, repeat_days, times_per_week, allowance_minutes, at_time, month_day, goal_id, active, library_key, created_at';
 
 /** Ticks from the start of the earliest week we need, up to today. */
 export async function loadTicks(supabase: SupabaseClient, from: string, to: string, track?: Tracker) {
@@ -86,6 +90,10 @@ interface HabitFields {
 	times_per_week?: unknown;
 	allowance_minutes?: unknown;
 	goal_id?: unknown;
+	/** Batch P-1: "weekly" sends one day; "monthly" a day of the month; a set time is optional. */
+	week_day?: unknown;
+	month_day?: unknown;
+	at_time?: unknown;
 }
 
 /** Checks and tidies form fields. Returns an error message or the clean values. */
@@ -100,8 +108,18 @@ export function cleanHabitFields(f: HabitFields): { error: string } | { values: 
 
 	// "How often": daily, specific days, or a number of times a week (1 = weekly).
 	const kind = String(f.repeat_kind ?? 'daily');
+	values.month_day = null;
 	if (kind === 'daily') {
 		Object.assign(values, { repeat_kind: 'daily', repeat_days: null, times_per_week: null });
+	} else if (kind === 'weekly') {
+		// Weekly on one day is "specific days" with a single day (batch P-1).
+		const d = Number(f.week_day);
+		if (!Number.isInteger(d) || d < 1 || d > 7) return { error: 'Pick the day of the week.' };
+		Object.assign(values, { repeat_kind: 'days', repeat_days: [d], times_per_week: null });
+	} else if (kind === 'monthly') {
+		const d = Number(f.month_day);
+		if (!Number.isInteger(d) || d < 1 || d > 31) return { error: 'The day of the month must be 1 to 31.' };
+		Object.assign(values, { repeat_kind: 'monthly', repeat_days: null, times_per_week: null, month_day: d });
 	} else if (kind === 'days') {
 		const days = [...new Set((f.repeat_days ?? []).map(Number))].filter((d) => d >= 1 && d <= 7).sort();
 		if (days.length === 0) return { error: 'Pick at least one day.' };
@@ -127,6 +145,13 @@ export function cleanHabitFields(f: HabitFields): { error: string } | { values: 
 		values.allowance_minutes = m;
 	} else {
 		values.allowance_minutes = null;
+	}
+
+	// A set time of day (optional). Left alone when the form doesn't send the field.
+	if (f.at_time !== undefined) {
+		const at = String(f.at_time ?? '').trim();
+		if (at && !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(at)) return { error: 'The time must look like 15:00.' };
+		values.at_time = at ? at.slice(0, 5) : null;
 	}
 	return { values };
 }
@@ -178,6 +203,7 @@ export async function setLibraryHabit(supabase: SupabaseClient, key: string, on:
 		routine: item.routine,
 		...(item.days?.length ? { repeat_kind: 'days', repeat_days: item.days } : { repeat_kind: 'daily' }),
 		allowance_minutes: item.allowance,
+		...(item.at ? { at_time: item.at } : {}),
 		library_key: item.key
 	});
 	return error ? no('Could not switch it on.') : ok(`“${item.name}” is on.`);
@@ -244,19 +270,20 @@ export async function habitFromTask(supabase: SupabaseClient, taskId: string, f:
  * Batch L-2 (Dave, 7 Dec 2026: the workout is bigger, it should be a repeating task, not a
  * habit). Your tap: makes a repeating task with the habit's name, area, days and time, then
  * switches the habit off (not deleted, so its history stays). Row-level security: your own.
- * Daily → every day; specific days → the same days; N times a week → once a week (change it
- * on the task if you like).
+ * Daily → every day; specific days → the same days; monthly → monthly from its next day;
+ * N times a week → once a week (change it on the task if you like).
  */
 export async function taskFromHabit(supabase: SupabaseClient, habitId: string): Promise<Result> {
 	if (!UUID.test(habitId)) return no('Habit not found.');
 	const { data: h } = await supabase.from('habits').select(HABIT_COLUMNS).eq('id', habitId).eq('active', true).maybeSingle<Habit>();
 	if (!h) return no('Habit not found (or it is already off).');
 	const today = await todayFor(supabase);
-	const kind = h.repeat_kind === 'daily' ? 'daily' : h.repeat_kind === 'days' ? 'days' : 'weekly';
+	const kind = h.repeat_kind === 'daily' ? 'daily' : h.repeat_kind === 'days' ? 'days' : h.repeat_kind === 'monthly' ? 'monthly' : 'weekly';
 	const days = kind === 'days' ? (h.repeat_days ?? []) : [];
 	// First due date: today, or the next of its days.
 	let due = today;
 	if (kind === 'days') for (let i = 0; i < 7 && !days.includes(weekday(due)); i++) due = addDays(due, 1);
+	if (kind === 'monthly') for (let i = 0; i < 31 && !habitScheduledOn(h, due); i++) due = addDays(due, 1);
 	const ins = await supabase.from('tasks').insert({ title: h.name, category_id: h.category_id, rank: 'important', estimate_minutes: h.allowance_minutes }).select('id').single();
 	if (ins.error || !ins.data) return no('Could not make the task.');
 	const set = await updateTask(supabase, ins.data.id, { due_date: due, repeat_kind: kind, repeat_days: days });

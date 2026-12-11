@@ -3,7 +3,7 @@
 // Days of the week use 1 = Monday … 7 = Sunday, and weeks run Monday to Sunday.
 
 export type TaskRepeat = 'daily' | 'weekly' | 'fortnightly' | 'monthly' | 'quarterly' | 'yearly' | 'days' | 'every';
-export type HabitRepeat = 'daily' | 'times_per_week' | 'days';
+export type HabitRepeat = 'daily' | 'times_per_week' | 'days' | 'monthly';
 
 export const TASK_REPEATS: { value: TaskRepeat; label: string }[] = [
 	{ value: 'daily', label: 'Daily' },
@@ -220,11 +220,25 @@ export interface HabitSchedule {
 	repeat_kind: HabitRepeat;
 	repeat_days: number[] | null;
 	times_per_week: number | null;
+	/** Monthly habits (batch P-1): the day of the month; 29 to 31 mean the last day of a shorter month. */
+	month_day?: number | null;
+	/** A set time of day, "15:00" (batch P-1); empty = with its routine. */
+	at_time?: string | null;
+}
+
+/** Full day names, Monday first (index 0 = Monday). */
+export const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+
+/** The day a monthly habit falls on in the month of `date` (the 31st → the 30th or 28th in a shorter month). */
+export function monthDayIn(date: string, monthDay: number): number {
+	const [y, m] = date.split('-').map(Number);
+	return Math.min(monthDay, new Date(Date.UTC(y, m, 0)).getUTCDate());
 }
 
 /** Is the habit scheduled on this date, ignoring how many times it's been done? */
 export function habitScheduledOn(h: HabitSchedule, date: string): boolean {
 	if (h.repeat_kind === 'days') return (h.repeat_days ?? []).includes(weekday(date));
+	if (h.repeat_kind === 'monthly') return Number(date.slice(8, 10)) === monthDayIn(date, h.month_day ?? 1);
 	return true; // daily, and times-a-week (any day until the week's target is met)
 }
 
@@ -245,10 +259,19 @@ export function habitDueOn(h: HabitSchedule, date: string, tickedDays: string[])
 }
 
 export function habitScheduleLabel(h: HabitSchedule): string {
-	if (h.repeat_kind === 'daily') return 'Daily';
-	if (h.repeat_kind === 'days') return repeatLabel('days', h.repeat_days) ?? 'Specific days';
+	const at = h.at_time ? `, ${h.at_time.slice(0, 5)}` : '';
+	if (h.repeat_kind === 'daily') return `Daily${at}`;
+	if (h.repeat_kind === 'days') {
+		const days = h.repeat_days ?? [];
+		if (days.length === 1) return `Weekly on ${WEEKDAY_NAMES[days[0] - 1] ?? 'its day'}${at}`;
+		return `${repeatLabel('days', days) ?? 'Specific days'}${at}`;
+	}
+	if (h.repeat_kind === 'monthly') {
+		const d = h.month_day ?? 1;
+		return `Monthly on ${d > 28 ? `day ${d} (or the last day)` : `day ${d}`}${at}`;
+	}
 	const n = h.times_per_week ?? 1;
-	return n === 1 ? 'Once a week' : `${n} times a week`;
+	return `${n === 1 ? 'Once a week' : `${n} times a week`}${at}`;
 }
 
 /**

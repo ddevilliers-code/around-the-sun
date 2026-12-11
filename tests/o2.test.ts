@@ -17,7 +17,9 @@ describe('the menu', () => {
 
 	it('every area and extra has a screen, and every address is the same as before', () => {
 		// Batch O-3 put the four stages first; every older address is still here.
-		expect(SECTIONS.map((s) => s.href)).toEqual(['/capture', '/week', '/today', '/plan/review', '/plan', '/calendar', '/habits', '/goals', '/food', '/money']);
+		// Batch P-1: fewer menu lines; the older addresses are tabs or links inside them and still have their screens.
+		expect(SECTIONS.map((s) => s.href)).toEqual(['/capture', '/week', '/today', '/plan/review', '/life', '/money']);
+		for (const old of ['/plan', '/calendar', '/habits', '/goals', '/food']) expect(existsSync(resolve('src/routes/(app)', `.${old}`, '+page.svelte')), old).toBe(true);
 		expect(EXTRAS.map((s) => s.href)).toEqual(['/settings', '/safety', '/dev']);
 		for (const s of [...SECTIONS, ...EXTRAS]) expect(existsSync(resolve('src/routes/(app)', `.${s.href}`, '+page.svelte')), s.href).toBe(true);
 	});
@@ -29,12 +31,12 @@ describe('the menu', () => {
 	});
 
 	it('lights the right line for where you are', () => {
-		expect(areaOf('/food/recipes/1')).toBe('/food');
+		expect(areaOf('/food/recipes/1')).toBe('/life');
 		expect(areaOf('/invoices/abc')).toBe('/money');
 		expect(areaOf('/settings')).toBe('/settings');
 		expect(areaOf('/safety')).toBe('/safety');
 		expect(areaOf('/plan/review')).toBe('/plan/review');
-		expect(areaOf('/plan')).toBe('/plan');
+		expect(areaOf('/plan')).toBe('/week');
 		expect(areaLabel('/invoices')).toBe('Money');
 		expect(areaLabel('/dev')).toBe('Dev');
 		expect(nav).toMatch(/aria-current=\{here === s\.href \? 'page' : undefined\}/);

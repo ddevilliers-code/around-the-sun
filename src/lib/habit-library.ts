@@ -19,6 +19,8 @@ export interface LibraryHabit {
 	allowance: number; // minutes
 	/** Only on these weekdays (1 = Monday … 7 = Sunday); empty = every day. */
 	days?: number[];
+	/** A set time of day, "15:00" (batch P-1); empty = with its routine. */
+	at?: string;
 }
 
 /**
@@ -40,6 +42,8 @@ export const HABIT_LIBRARY: readonly LibraryHabit[] = Object.freeze([
 	{ key: 'stretch', name: 'Stretch', routine: 'morning', category: 'Fitness', allowance: 5 },
 	{ key: 'daylight', name: 'Daylight outside', routine: 'morning', category: 'Health', allowance: 10 },
 	{ key: 'workout', name: 'Workout', routine: 'morning', category: 'Fitness', allowance: 90, days: [1, 2, 3, 4, 5] },
+	// Batch P-1 (Dave, 11 Dec 2026): the weekly shop, Sunday 3:00 pm for an hour; change either on the habit.
+	{ key: 'weekly-shop', name: 'Weekly shop', routine: 'midday', category: 'Home', allowance: 60, days: [7], at: '15:00' },
 	{ key: 'walk-10', name: '10-minute walk', routine: 'midday', category: 'Fitness', allowance: 10 },
 	{ key: 'tidy-5', name: '5-minute tidy', routine: 'night', category: 'Home', allowance: 5 },
 	{ key: 'screens-off', name: 'Screens off before bed', routine: 'night', category: 'Health', allowance: 1 },
@@ -49,3 +53,8 @@ export const HABIT_LIBRARY: readonly LibraryHabit[] = Object.freeze([
 ]);
 
 export const findLibraryHabit = (key: string) => HABIT_LIBRARY.find((h) => h.key === key) ?? null;
+
+/** The starter habit that opens the shopping list (batch P-1). */
+export const WEEKLY_SHOP_KEY = 'weekly-shop';
+/** Is this the weekly shop? The starter habit, or one of your own with the same name. */
+export const isWeeklyShop = (h: { library_key: string | null; name: string }) => h.library_key === WEEKLY_SHOP_KEY || h.name.trim().toLowerCase() === 'weekly shop';

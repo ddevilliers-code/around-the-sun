@@ -141,6 +141,8 @@ export const HABIT_BLOCK_LABEL: Record<HabitRoutine, string> = { morning: 'Morni
 export const HABIT_BLOCK_DEFAULTS: Record<HabitRoutine, string> = { morning: '07:00', midday: '12:30', night: '20:30' };
 
 export interface HabitBlock extends TimeSpan {
+	/** Batch P-1: a habit with its own set time is a block of its own, not part of a routine's block. */
+	own?: true;
 	routine: HabitRoutine;
 	id: string;
 	title: string;
@@ -151,13 +153,22 @@ export interface HabitBlock extends TimeSpan {
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 export function habitBlocks(
-	due: (HabitTime & { routine: string })[],
+	due: (HabitTime & { routine: string; at?: string | null })[],
 	times: Partial<Record<HabitRoutine, string | null>>
 ): { blocks: HabitBlock[]; untimedMinutes: number; unset: number } {
 	const blocks: HabitBlock[] = [];
 	let untimedMinutes = 0;
+	// Batch P-1: a habit with its own set time (the weekly shop, Sunday 15:00) is its own block.
+	// With no length set it still shows, as a 15-minute mark, so the time isn't lost.
+	const own = due.filter((h) => h.at);
+	own.forEach((h, i) => {
+		const start = toMinutes((h.at as string).slice(0, 5));
+		const minutes = h.minutes ?? 15;
+		const routine = (['morning', 'midday', 'night'] as string[]).includes(h.routine) ? (h.routine as HabitRoutine) : 'midday';
+		blocks.push({ own: true, routine, id: `habit-own-${i}`, title: h.name, starts: clock(start), ends: clock(Math.min(start + minutes, 24 * 60 - 1)), minutes, habits: habitTime([h]).items });
+	});
 	for (const routine of ['morning', 'midday', 'night'] as HabitRoutine[]) {
-		const mine = habitTime(due.filter((h) => h.routine === routine));
+		const mine = habitTime(due.filter((h) => h.routine === routine && !h.at));
 		if (!mine.total) continue;
 		const at = times[routine];
 		if (!at) {

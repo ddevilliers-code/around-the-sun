@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { WEEKDAY_NAMES } from '#lib/recurrence.ts';
 	import { enhance } from '$app/forms';
 	import { addForm } from '#lib/forms.ts';
 	import Fold from '#lib/components/Fold.svelte';
@@ -118,7 +119,7 @@
 							<span class="knob"></span>
 						</button>
 					</form>
-					<span>{item.name} <span class="small">· {routineLabel(item.routine)}{item.yours ? ' · yours' : ''}</span></span>
+					<span>{item.name} <span class="small">· {item.at && item.days?.length === 1 ? `${WEEKDAY_NAMES[item.days[0] - 1]} ${item.at}, ${item.allowance} min (change it after)` : routineLabel(item.routine)}{item.yours ? ' · yours' : ''}</span></span>
 				</li>
 			{/each}
 		</ul>
