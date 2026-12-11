@@ -166,7 +166,8 @@ describe('Super set aside', () => {
 
 describe('The cooking guide', () => {
 	it('every time is an estimate with a dated source, and keys are unique', () => {
-		expect(COOK_TIMES.length).toBeGreaterThan(80);
+		expect(COOK_TIMES.length).toBeGreaterThan(190);
+		expect(COOK_TIMES.filter((t) => t.appliance === 'airfryer').length).toBeGreaterThan(130);
 		const keys = COOK_TIMES.map((t) => t.key);
 		expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
 		for (const t of COOK_TIMES) {
@@ -184,7 +185,10 @@ describe('The cooking guide', () => {
 		for (const t of COOK_TIMES.filter((x) => ['poultry', 'red-meat', 'pork', 'fish'].includes(x.category))) expect(t.safeTempKey, t.key).toBeTruthy();
 	});
 	it('search finds by food, appliance and category', () => {
-		expect(searchCookTimes('chicken breast', 'airfryer').map((t) => t.time)).toEqual(['10–15 min']);
+		// Three makers' charts list it: each row keeps its own maker's figure and source (a range, not one made-up number).
+		const breast = searchCookTimes('chicken breast', 'airfryer');
+		expect(breast.find((t) => t.source === 'philipsAirfryer')?.time).toBe('10–15 min');
+		expect(new Set(breast.map((t) => t.source))).toEqual(new Set(['philipsAirfryer', 'instantAirfryer', 'cosoriAirfryer']));
 		expect(searchCookTimes('broccoli', 'microwave', 'veg')).toHaveLength(1);
 		expect(searchCookTimes('', 'kettle').every((t) => t.appliance === 'kettle')).toBe(true);
 		expect(searchCookTimes('boerewors')).toEqual([]); // not in any source we've read: not guessed

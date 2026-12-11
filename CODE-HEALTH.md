@@ -365,3 +365,8 @@ Noticed, not changed:
 - **Kept small:** "that's a transfer" is the existing add-rule action with one extra flag, not a new action; "keep mine" is one column on the bill.
 - **Left alone:** `ruleFor` still does its own matching (same logic as `ruleMatches`); folding the two together touches the sorting rules and can wait.
 - **Noticed, not changed:** the Money screen file is now about 1,200 lines; splitting it into parts per tab is the next tidy-up worth doing there.
+
+## Pass 23: 11 Dec 2026 (after batch P-3: the air fryer guide)
+- **Shared, not copied:** the new rows use the same `rows(...)` helper and the same source list as every other appliance; repeated notes ("Flip halfway.") are written once in the script that produced them, and the guide's filter reuses the appliance buttons' style.
+- **Kept small:** no new part, no new add-on; the kind-of-food filter is three lines of state in `CookingGuide.svelte`.
+- **Noticed, not changed:** `cooking-times.ts` is now about 440 lines of data; if more makers are added, one file per appliance would read better.

@@ -4,23 +4,27 @@
 	// Australian safe inside temperature (cooking.ts), which is what actually decides "done".
 	import Fold from './Fold.svelte';
 	import CookingGuides from './CookingGuides.svelte';
-	import { APPLIANCES, COOK_CATEGORIES, cookSourceOf, searchCookTimes, type Appliance } from '#lib/cooking-times.ts';
+	import { APPLIANCES, COOK_CATEGORIES, cookSourceOf, searchCookTimes, type Appliance, type CookCategory } from '#lib/cooking-times.ts';
 	import { COOKING_GUIDES, searchGuides } from '#lib/cooking.ts';
 	import { remember, remembered } from '#lib/device.ts';
 	import { onMount } from 'svelte';
 
 	let appliance = $state<Appliance | ''>('');
 	let query = $state('');
+	let category = $state<CookCategory | ''>('');
 	onMount(() => {
 		const saved = remembered('ats-cook-appliance');
 		if (APPLIANCES.some((a) => a.value === saved)) appliance = saved as Appliance;
 	});
 	const pick = (a: Appliance | '') => {
 		appliance = a;
+		category = '';
 		remember('ats-cook-appliance', a);
 	};
 	const found = $derived(searchCookTimes(query, appliance));
-	const groups = $derived(COOK_CATEGORIES.map((c) => ({ ...c, items: found.filter((t) => t.category === c.value) })).filter((g) => g.items.length));
+	// The kinds of food this appliance has rows for: the quick filter under the search box.
+	const kinds = $derived(COOK_CATEGORIES.filter((c) => found.some((t) => t.category === c.value)));
+	const groups = $derived(COOK_CATEGORIES.map((c) => ({ ...c, items: found.filter((t) => t.category === c.value).sort((x, y) => x.food.localeCompare(y.food)) })).filter((g) => g.items.length && (!category || g.value === category)));
 	const safeTemps = $derived(searchGuides(query));
 	const guide = (key: string | undefined) => COOKING_GUIDES.find((g) => g.key === key);
 	const applianceLabel = (v: string) => APPLIANCES.find((a) => a.value === v)?.label ?? v;
@@ -33,10 +37,18 @@
 	{/each}
 </div>
 <label class="search">Search <input type="search" bind:value={query} placeholder="chicken, broccoli, rice…" /></label>
-<p class="small">All times are <strong>estimates</strong>: sizes, cuts and appliances differ. For meat, poultry and fish, the safe temperature in the centre is what counts: check it with a food thermometer.</p>
+{#if kinds.length > 1}
+	<div class="row apps" role="group" aria-label="Kind of food">
+		<button type="button" class:on={!category} aria-pressed={!category} onclick={() => (category = '')}>Everything</button>
+		{#each kinds as k (k.value)}
+			<button type="button" class:on={category === k.value} aria-pressed={category === k.value} onclick={() => (category = k.value)}>{k.label}</button>
+		{/each}
+	</div>
+{/if}
+<p class="small">All times are <strong>estimates</strong>: sizes, cuts and appliances differ. Where two makers list the same food, both are shown with their own source, so you can see the range. For meat, poultry and fish, the safe temperature in the centre is what counts: check it with a food thermometer.</p>
 
-{#each groups as g (g.value)}
-	<Fold key={`food-cook-${g.value}`} title={g.label} note={`// ${g.items.length}`} level="h3" open={false}>
+{#each groups as g (category + g.value)}
+	<Fold key={category ? `food-cook-only-${g.value}` : `food-cook-${g.value}`} title={g.label} note={`// ${g.items.length}`} level="h3" open={category === g.value}>
 		<ul class="times">
 			{#each g.items as t (t.key)}
 				{@const s = cookSourceOf(t)}

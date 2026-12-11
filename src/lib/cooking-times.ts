@@ -43,6 +43,18 @@ export const COOK_SOURCES = {
 		pageDate: 'no date on the page',
 		readOn: '2026-12-10'
 	},
+	instantAirfryer: {
+		name: 'Instant Pot Australia: Air Frying and Pressure Cooking Time Tool (air frying rows)',
+		url: 'https://www.instantpot.com.au/pages/air-frying-and-pressure-cooking-time-tool',
+		pageDate: 'no date on the page',
+		readOn: '2026-12-11'
+	},
+	cosoriAirfryer: {
+		name: 'Cosori: The Cosori Iconic Air Fryer Cooking Times Guide (chart for the Iconic air fryer)',
+		url: 'https://cosori.com/blogs/blog/air-fryer-cooking-times',
+		pageDate: '13 April 2026',
+		readOn: '2026-12-11'
+	},
 	sharpMicrowave: {
 		name: 'Sharp R-322B(ST) microwave (900 W) operation manual: Manual chart guides A-2 to A-4',
 		url: 'https://www.appliancesonline.com.au/ak/2/0/3/9/20399bd09ad3979e0576754a5dfb5784076d1d0c_Sharp_R32BST_Microwave_900W_User_Manual.pdf',
@@ -121,8 +133,9 @@ export type CookTime = {
 
 type Row = Omit<CookTime, 'key' | 'estimate' | 'appliance' | 'source'>;
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const rows = (appliance: Appliance, source: CookSourceKey, list: Row[]): CookTime[] =>
-	list.map((r) => ({ ...r, key: `${appliance}-${slug(r.food)}-${slug(r.amount ?? '')}`.replace(/-+$/, ''), appliance, source, estimate: true }));
+/** `maker` goes on the end of the key when two makers list the same food for one appliance. */
+const rows = (appliance: Appliance, source: CookSourceKey, list: Row[], maker = ''): CookTime[] =>
+	list.map((r) => ({ ...r, key: `${appliance}-${slug(r.food)}-${slug(r.amount ?? '')}`.replace(/-+$/, '') + (maker ? `-${maker}` : ''), appliance, source, estimate: true }));
 
 const UNSTUFFED = 'Unstuffed. If stuffed, add another 15 to 30 minutes.';
 const SHARP_FRESH = 'Cover. Stand for 3 minutes.';
@@ -183,6 +196,131 @@ export const COOK_TIMES: readonly CookTime[] = Object.freeze([
 		{ food: 'Shellfish', icon: '🦐', category: 'fish', amount: '100–400 g', setting: '180°C (350°F)', time: '7–15 min', safeTempKey: 'fish' },
 		{ food: 'Crumbed schnitzel', icon: '🍗', category: 'poultry', amount: '100–300 g', setting: '180°C (350°F)', time: '8–15 min', safeTempKey: 'poultry' }
 	]),
+
+	// ---- Air fryer: Instant Pot Australia (°C on the page; words changed to Australian ones) ----
+	...rows('airfryer', 'instantAirfryer', [
+		{ food: 'Asparagus', icon: '🥦', category: 'veg', setting: '180°C', time: '8–12 min', note: 'Instant setting: Grill.' },
+		{ food: 'Eggplant halves', icon: '🍆', category: 'veg', setting: '160°C', time: '20–25 min' },
+		{ food: 'Broccoli florets', icon: '🥦', category: 'veg', setting: '200°C', time: '5–6 min' },
+		{ food: 'Brussels sprouts', icon: '🥬', category: 'veg', setting: '170°C', time: '14–16 min' },
+		{ food: 'Butternut pumpkin', icon: '🎃', category: 'veg', amount: '2.5 cm cubes', setting: '180°C', time: '16–18 min', note: 'The page calls it butternut squash.' },
+		{ food: 'Carrots', icon: '🥕', category: 'veg', amount: '2 cm batons', setting: '180°C', time: '14–16 min' },
+		{ food: 'Cauliflower florets', icon: '🥦', category: 'veg', setting: '180°C', time: '10–14 min' },
+		{ food: 'Corn on the cob', icon: '🌽', category: 'veg', amount: 'whole', setting: '200°C', time: '8–10 min' },
+		{ food: 'Zucchini fries', icon: '🥒', category: 'veg', amount: '1.5 cm thick', setting: '180°C', time: '12–15 min' },
+		{ food: 'Mushrooms, sliced', icon: '🍄', category: 'veg', setting: '180°C', time: '8–10 min' },
+		{ food: 'Mushrooms, large and flat', icon: '🍄', category: 'veg', setting: '205°C', time: '7–9 min', note: 'Instant setting: Grill.' },
+		{ food: 'Capsicum, diced', icon: '🫑', category: 'veg', amount: '2–3 cm cubes', setting: '205°C', time: '10–12 min', note: 'Instant setting: Grill.' },
+		{ food: 'New potatoes', icon: '🥔', category: 'veg', setting: '180°C', time: '20–25 min' },
+		{ food: 'Hasselback potatoes', icon: '🥔', category: 'veg', setting: '180°C', time: '20–25 min' },
+		{ food: 'Jacket potatoes', icon: '🥔', category: 'veg', setting: '200°C', time: '45–60 min', note: 'Instant setting: Roast.' },
+		{ food: 'Hot chips (from fresh potato)', icon: '🍟', category: 'veg', setting: '200°C', time: '18–20 min' },
+		{ food: 'Roast potatoes', icon: '🥔', category: 'veg', amount: 'par-boiled first', setting: '205°C', time: '20–25 min', note: 'Instant setting: Roast.' },
+		{ food: 'Sweet potato chips', icon: '🍠', category: 'veg', setting: '190°C', time: '10–15 min' },
+		{ food: 'Sweet potato, baked whole', icon: '🍠', category: 'veg', setting: '200°C', time: '35–45 min', note: 'Instant setting: Roast.' },
+		{ food: 'Bacon, back (short cut)', icon: '🥓', category: 'pork', setting: '180°C', time: '8–10 min', safeTempKey: 'pork' },
+		{ food: 'Bacon, streaky', icon: '🥓', category: 'pork', setting: '205°C', time: '5–7 min', note: 'Instant setting: Grill.', safeTempKey: 'pork' },
+		{ food: 'Bacon pieces (lardons)', icon: '🥓', category: 'pork', setting: '180°C', time: '4 min', safeTempKey: 'pork' },
+		{ food: 'Burgers', icon: '🍔', category: 'red-meat', setting: '205°C', time: '10–12 min', note: 'Instant setting: Grill.', safeTempKey: 'mince' },
+		{ food: 'Whole chicken', icon: '🍗', category: 'poultry', setting: '180°C', time: '40–60 min', note: 'Instant setting: Roast.', safeTempKey: 'poultry' },
+		{ food: 'Chicken breast, boneless', icon: '🍗', category: 'poultry', setting: '180°C', time: '12–14 min', safeTempKey: 'poultry' },
+		{ food: 'Chicken thighs, boneless', icon: '🍗', category: 'poultry', setting: '200°C', time: '12–14 min', safeTempKey: 'poultry' },
+		{ food: 'Chicken tenderloins (mini fillets)', icon: '🍗', category: 'poultry', setting: '180°C', time: '9–12 min', safeTempKey: 'poultry' },
+		{ food: 'Chicken wings or drumsticks', icon: '🍗', category: 'poultry', setting: '200°C', time: '10–15 min', safeTempKey: 'poultry' },
+		{ food: 'Lamb chops', icon: '🍖', category: 'red-meat', setting: '200°C', time: '5–8 min', safeTempKey: 'red-meat' },
+		{ food: 'Meatballs', icon: '🧆', category: 'red-meat', setting: '180°C', time: '8–12 min', safeTempKey: 'mince' },
+		{ food: 'Pork chops', icon: '🥩', category: 'pork', setting: '180°C', time: '10–12 min', safeTempKey: 'pork' },
+		{ food: 'Pork schnitzel, uncrumbed (escalope)', icon: '🥩', category: 'pork', setting: '180°C', time: '6–7 min', safeTempKey: 'pork' },
+		{ food: 'Steak', icon: '🥩', category: 'red-meat', setting: '205°C', time: '5–10 min', note: 'Instant setting: Grill.', safeTempKey: 'red-meat' },
+		{ food: 'Thin sausages (chipolatas)', icon: '🌭', category: 'red-meat', setting: '180°C', time: '12–15 min', safeTempKey: 'mince' },
+		{ food: 'Sausages, thick', icon: '🌭', category: 'red-meat', setting: '180°C', time: '16–20 min', safeTempKey: 'mince' },
+		{ food: 'White fish fillet', icon: '🐟', category: 'fish', setting: '180°C', time: '5–10 min', note: 'Depends on thickness.', safeTempKey: 'fish' },
+		{ food: 'Prawns', icon: '🦐', category: 'fish', setting: '180°C', time: '4–6 min', safeTempKey: 'fish' },
+		{ food: 'Salmon fillet', icon: '🐟', category: 'fish', setting: '180°C', time: '8–12 min', note: 'Instant setting: Bake.', safeTempKey: 'fish' },
+		{ food: 'Scallops', icon: '🦪', category: 'fish', setting: '200°C', time: '3–4 min', note: 'Turn once.', safeTempKey: 'fish' },
+		{ food: 'Tuna steak', icon: '🐟', category: 'fish', setting: '200°C', time: '8–10 min', note: 'Turn once.', safeTempKey: 'fish' },
+		{ food: 'Frozen chicken nuggets', icon: '🍗', category: 'frozen', setting: '180°C', time: '13–16 min', note: 'Check the packet too.', safeTempKey: 'poultry' },
+		{ food: 'Frozen chips', icon: '🍟', category: 'frozen', setting: '180°C', time: '15–18 min' },
+		{ food: 'Frozen French fries (thin)', icon: '🍟', category: 'frozen', setting: '180°C', time: '13–16 min' },
+		{ food: 'Frozen pizza', icon: '🍕', category: 'frozen', setting: '180°C', time: '6–9 min' },
+		{ food: 'Frozen sweet potato chips', icon: '🍠', category: 'frozen', setting: '180°C', time: '13–16 min' },
+		{ food: 'Frozen fish fingers', icon: '🐟', category: 'frozen', setting: '180°C', time: '10–12 min', note: 'Check the packet too.', safeTempKey: 'fish' },
+		{ food: 'Pastry, from raw', icon: '🥐', category: 'baking', setting: '176°C', time: '8–13 min', note: 'Instant setting: Bake.' },
+		{ food: 'Cake', icon: '🍰', category: 'baking', amount: '15 cm round tin', setting: '176°C', time: '20–30 min', note: 'Instant setting: Bake. Cover with foil for the last 10 minutes.' },
+		{ food: 'Biscuits (cookies)', icon: '🍪', category: 'baking', setting: '160°C', time: '6–12 min', note: 'Instant setting: Bake. Depends on size.' },
+		{ food: 'Fresh pizza', icon: '🍕', category: 'baking', setting: '176°C', time: '5–7 min', note: 'Instant setting: Bake.' },
+		{ food: 'Oat slice (flapjack)', icon: '🍪', category: 'baking', amount: '15–20 cm square tin', setting: '160°C', time: '20–30 min', note: 'Instant setting: Bake. Cover with foil for the first 15 minutes.' },
+		{ food: 'Toast', icon: '🍞', category: 'bread', setting: '205°C', time: '3–4 min', note: 'Instant setting: Grill.' },
+		{ food: 'Cheese on toast or nachos', icon: '🧀', category: 'bread', setting: '205°C', time: '3–4 min', note: 'Instant setting: Grill.' }
+	], 'instant'),
+
+	// ---- Air fryer: Cosori Iconic (°F on the page; °C to the nearest 10; inches, ounces and pounds in metric with the page's figure beside) ----
+	...rows('airfryer', 'cosoriAirfryer', [
+		{ food: 'Broccoli', icon: '🥦', category: 'veg', amount: 'small florets', setting: '220°C (425°F)', time: '5–9 min', note: 'Shake halfway.' },
+		{ food: 'Brussels sprouts', icon: '🥬', category: 'veg', amount: 'quartered', setting: '210°C (415°F)', time: '8–16 min', note: 'Shake halfway.' },
+		{ food: 'Carrots', icon: '🥕', category: 'veg', amount: 'sliced', setting: '220°C (425°F)', time: '10–16 min', note: 'Shake halfway.' },
+		{ food: 'Cauliflower', icon: '🥦', category: 'veg', amount: 'florets', setting: '220°C (425°F)', time: '8–14 min', note: 'Shake halfway.' },
+		{ food: 'Corn on the cob', icon: '🌽', category: 'veg', amount: 'whole', setting: '190°C (380°F)', time: '10–18 min', note: 'Turn halfway.' },
+		{ food: 'Green beans', icon: '🫛', category: 'veg', amount: 'whole', setting: '210°C (415°F)', time: '4–8 min', note: 'Shake halfway.' },
+		{ food: 'Mushrooms', icon: '🍄', category: 'veg', amount: 'whole', setting: '190°C (380°F)', time: '8–14 min', note: 'Shake halfway.' },
+		{ food: 'Capsicum', icon: '🫑', category: 'veg', amount: '2.5 cm dice (1 inch)', setting: '200°C (385°F)', time: '6–12 min', note: 'Shake halfway.' },
+		{ food: 'Potatoes, cubed', icon: '🥔', category: 'veg', amount: '2.5 cm (1 inch)', setting: '200°C (390°F)', time: '8–16 min', note: 'Shake halfway.' },
+		{ food: 'Potatoes, baked whole', icon: '🥔', category: 'veg', amount: '255–285 g each (9–10 oz)', setting: '200°C (385°F)', time: '50–60 min' },
+		{ food: 'Sweet potato, baked whole', icon: '🍠', category: 'veg', amount: '255–285 g each (9–10 oz)', setting: '200°C (385°F)', time: '45–60 min' },
+		{ food: 'Zucchini or squash', icon: '🥒', category: 'veg', amount: '2.5 cm slices (1 inch)', setting: '200°C (385°F)', time: '8–14 min', note: 'Shake halfway.' },
+		{ food: 'Asparagus', icon: '🥦', category: 'veg', amount: 'whole spears', setting: '190°C (365°F)', time: '5–8 min' },
+		{ food: 'Eggplant', icon: '🍆', category: 'veg', amount: 'halved', setting: '220°C (435°F)', time: '10–18 min' },
+		{ food: 'Chicken breast, boneless', icon: '🍗', category: 'poultry', amount: '225–285 g each (8–10 oz)', setting: '200°C (390°F)', time: '15–22 min', note: 'Flip halfway.', safeTempKey: 'poultry' },
+		{ food: 'Chicken breast, bone-in', icon: '🍗', category: 'poultry', amount: '285 g each (10 oz)', setting: '200°C (395°F)', time: '24–34 min', note: 'Flip halfway.', safeTempKey: 'poultry' },
+		{ food: 'Chicken breast, thin-cut', icon: '🍗', category: 'poultry', amount: '140 g each (5 oz)', setting: '200°C (390°F)', time: '10–18 min', note: 'Flip halfway.', safeTempKey: 'poultry' },
+		{ food: 'Chicken tenderloins', icon: '🍗', category: 'poultry', amount: '450 g (1 lb)', setting: '200°C (395°F)', time: '8–12 min', note: 'Flip halfway.', safeTempKey: 'poultry' },
+		{ food: 'Chicken wings', icon: '🍗', category: 'poultry', amount: '900 g (2 lb)', setting: '200°C (400°F)', time: '16–22 min', note: 'Shake halfway.', safeTempKey: 'poultry' },
+		{ food: 'Chicken drumsticks', icon: '🍗', category: 'poultry', amount: '6 pieces', setting: '200°C (395°F)', time: '18–24 min', note: 'Flip halfway.', safeTempKey: 'poultry' },
+		{ food: 'Chicken thighs, bone-in', icon: '🍗', category: 'poultry', setting: '200°C (390°F)', time: '18–24 min', note: 'Flip halfway.', safeTempKey: 'poultry' },
+		{ food: 'Chicken thighs, boneless', icon: '🍗', category: 'poultry', setting: '200°C (390°F)', time: '8–14 min', note: 'Flip halfway.', safeTempKey: 'poultry' },
+		{ food: 'Whole chicken', icon: '🍗', category: 'poultry', amount: '2 kg (4.5 lb)', setting: '180°C (355°F)', time: '55–60 min', safeTempKey: 'poultry' },
+		{ food: 'Sirloin steak (New York strip)', icon: '🥩', category: 'red-meat', amount: '2.5 cm thick (1 inch)', setting: '230°C (450°F)', time: '6–12 min', note: 'Flip halfway.', safeTempKey: 'red-meat' },
+		{ food: 'Scotch fillet steak (boneless ribeye)', icon: '🥩', category: 'red-meat', amount: '2.5 cm thick (1 inch)', setting: '230°C (450°F)', time: '6–12 min', note: 'Flip halfway.', safeTempKey: 'red-meat' },
+		{ food: 'Rib eye steak, bone-in', icon: '🥩', category: 'red-meat', amount: '2–3 cm thick (¾–1¼ inch)', setting: '230°C (450°F)', time: '6–14 min', note: 'Flip halfway.', safeTempKey: 'red-meat' },
+		{ food: 'Flank steak', icon: '🥩', category: 'red-meat', amount: '2.5 cm thick (1 inch)', setting: '230°C (450°F)', time: '8–14 min', note: 'Flip halfway.', safeTempKey: 'red-meat' },
+		{ food: 'Hamburger patties', icon: '🍔', category: 'red-meat', amount: '115 g each, 1.3–2 cm thick (4 oz, ½–¾ inch)', setting: '230°C (450°F)', time: '6–14 min', note: 'Flip halfway.', safeTempKey: 'mince' },
+		{ food: 'Pork chops, boneless', icon: '🥩', category: 'pork', setting: '230°C (450°F)', time: '6–14 min', note: 'Flip halfway.', safeTempKey: 'pork' },
+		{ food: 'Pork chops, bone-in', icon: '🥩', category: 'pork', setting: '230°C (450°F)', time: '8–16 min', note: 'Flip halfway.', safeTempKey: 'pork' },
+		{ food: 'Pork fillet (tenderloin)', icon: '🥩', category: 'pork', amount: '450 g (1 lb)', setting: '200°C (385°F)', time: '18–25 min', safeTempKey: 'pork' },
+		{ food: 'Meatballs', icon: '🧆', category: 'red-meat', amount: '5 cm (2 inch)', setting: '200°C (390°F)', time: '10–14 min', note: 'Shake halfway.', safeTempKey: 'mince' },
+		{ food: 'Bacon, regular', icon: '🥓', category: 'pork', setting: '200°C (385°F)', time: '5–8 min', note: 'Flip halfway.', safeTempKey: 'pork' },
+		{ food: 'Bacon, thick cut', icon: '🥓', category: 'pork', setting: '200°C (385°F)', time: '6–10 min', note: 'Flip halfway.', safeTempKey: 'pork' },
+		{ food: 'Sausages, raw', icon: '🌭', category: 'red-meat', amount: '5 cm (2 inch)', setting: '210°C (410°F)', time: '7–12 min', note: 'Turn halfway.', safeTempKey: 'mince' },
+		{ food: 'Salmon fillet', icon: '🐟', category: 'fish', amount: '2.5 cm thick (1 inch)', setting: '190°C (380°F)', time: '6–12 min', safeTempKey: 'fish' },
+		{ food: 'Salmon fillet, thin', icon: '🐟', category: 'fish', amount: '1.3–2 cm thick (½–¾ inch)', setting: '190°C (380°F)', time: '6–8 min', safeTempKey: 'fish' },
+		{ food: 'White fish fillet', icon: '🐟', category: 'fish', amount: '2.5–5 cm thick (1–2 inches)', setting: '190°C (380°F)', time: '8–12 min', safeTempKey: 'fish' },
+		{ food: 'Prawns, large', icon: '🦐', category: 'fish', setting: '230°C (450°F)', time: '3–5 min', note: 'Shake halfway.', safeTempKey: 'fish' },
+		{ food: 'Scallops', icon: '🦪', category: 'fish', setting: '230°C (450°F)', time: '3–7 min', safeTempKey: 'fish' },
+		{ food: 'Lobster tail', icon: '🦞', category: 'fish', setting: '190°C (380°F)', time: '8–10 min', safeTempKey: 'fish' },
+		{ food: 'Calamari rings', icon: '🦑', category: 'fish', amount: '6 mm rings (¼ inch)', setting: '230°C (450°F)', time: '5–9 min', note: 'Shake halfway.', safeTempKey: 'fish' },
+		{ food: 'Frozen chicken nuggets', icon: '🍗', category: 'frozen', setting: '200°C (385°F)', time: '7–12 min', note: 'Shake halfway. Check the packet too.', safeTempKey: 'poultry' },
+		{ food: 'Frozen chicken tenders', icon: '🍗', category: 'frozen', setting: '200°C (385°F)', time: '8–12 min', note: 'Flip halfway. Check the packet too.', safeTempKey: 'poultry' },
+		{ food: 'Frozen mozzarella sticks', icon: '🧀', category: 'frozen', setting: '200°C (395°F)', time: '6–9 min', note: 'Flip halfway.' },
+		{ food: 'Frozen onion rings', icon: '🧅', category: 'frozen', setting: '200°C (390°F)', time: '10–16 min', note: 'Shake halfway.' },
+		{ food: 'Frozen fries, thin cut', icon: '🍟', category: 'frozen', setting: '200°C (395°F)', time: '14–18 min', note: 'Shake halfway.' },
+		{ food: 'Frozen chips, thick cut', icon: '🍟', category: 'frozen', setting: '200°C (395°F)', time: '16–22 min', note: 'Shake halfway.' },
+		{ food: 'Frozen sweet potato fries', icon: '🍠', category: 'frozen', setting: '200°C (395°F)', time: '14–18 min', note: 'Shake halfway.' },
+		{ food: 'Frozen potato gems (tater tots)', icon: '🥔', category: 'frozen', setting: '200°C (400°F)', time: '16–24 min', note: 'Shake halfway.' },
+		{ food: 'Frozen fish fingers', icon: '🐟', category: 'frozen', setting: '200°C (395°F)', time: '6–14 min', note: 'Flip halfway. Check the packet too.', safeTempKey: 'fish' },
+		{ food: 'Frozen spring rolls', icon: '🥟', category: 'frozen', setting: '200°C (400°F)', time: '6–10 min', note: 'Flip halfway.' },
+		{ food: 'Frozen dumplings', icon: '🥟', category: 'frozen', setting: '200°C (385°F)', time: '6–12 min' },
+		{ food: 'Frozen taquitos', icon: '🌯', category: 'frozen', setting: '190°C (375°F)', time: '6–12 min' },
+		{ food: 'Frozen burrito', icon: '🌯', category: 'frozen', amount: 'wrapped in foil', setting: '160°C (320°F)', time: '14–20 min', note: 'Flip halfway.' },
+		{ food: 'Frozen crumbed prawns', icon: '🦐', category: 'frozen', setting: '200°C (390°F)', time: '7–12 min', note: 'Shake halfway. Check the packet too.', safeTempKey: 'fish' },
+		{ food: 'Frozen fish fillets', icon: '🐟', category: 'frozen', setting: '200°C (400°F)', time: '8–16 min', note: 'Flip halfway. Check the packet too.', safeTempKey: 'fish' },
+		{ food: 'Biscuits (cookies)', icon: '🍪', category: 'baking', setting: '150°C (300°F)', time: '10–14 min', note: 'Use baking paper.' },
+		{ food: 'Cake', icon: '🍰', category: 'baking', amount: '20 cm round (8 inch)', setting: '150°C (300°F)', time: '20–30 min', note: 'Cover with foil if the top browns too fast.' },
+		{ food: 'Cupcakes or muffins', icon: '🧁', category: 'baking', amount: '¼ cup batter each', setting: '150°C (300°F)', time: '10–15 min' },
+		{ food: 'Cheesecake', icon: '🍰', category: 'baking', amount: '15 cm (6 inch)', setting: '140°C (280°F)', time: '20–30 min', note: 'Cover with foil if needed.' },
+		{ food: 'Quick bread, mini loaf', icon: '🍞', category: 'baking', amount: '7.5 × 13 × 5 cm tin (3 × 5 × 2 inch)', setting: '150°C (300°F)', time: '25–35 min' },
+		{ food: 'Scones (American biscuits)', icon: '🥐', category: 'baking', amount: '7.5 cm round (3 inch)', setting: '170°C (330°F)', time: '11–15 min' },
+		{ food: 'Cinnamon scrolls', icon: '🥐', category: 'baking', setting: '170°C (330°F)', time: '10–15 min' }
+	], 'cosori'),
 
 	// ---- Microwave: Sharp R-322B(ST), 900 W ----
 	...rows('microwave', 'sharpMicrowave', [
