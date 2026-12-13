@@ -11,7 +11,7 @@
 	import { shortDate } from '#lib/days.ts';
 
 	type Device = { id: string; label: string; added_at: string; endpoint: string };
-	let { settings, devices, publicKey, paused }: { settings: AlertSettings; devices: Device[]; publicKey: string | null; paused: boolean } = $props();
+	let { settings, devices, publicKey, paused, lastSent }: { settings: AlertSettings; devices: Device[]; publicKey: string | null; paused: boolean; lastSent: { morning: string; due: string } } = $props();
 
 	let supported = $state(false);
 	let checked = $state(false);
@@ -149,6 +149,8 @@
 				{/each}
 			</div>
 			<p class="small">One a day. Skipped if you’ve already done the check-in. Tapping it opens Today.</p>
+			<!-- Batch Q-1: from your own alert history. -->
+			<p class="small last">{lastSent.morning}</p>
 		</fieldset>
 
 		<fieldset>
@@ -158,6 +160,7 @@
 				<label>Time <input type="time" name="due_time" value={settings.due.time} required /></label>
 			</div>
 			<p class="small">One a day, only when something is due: “3 things due today.”</p>
+			<p class="small last">{lastSent.due}</p>
 		</fieldset>
 
 		<fieldset>

@@ -64,6 +64,7 @@
 	const act = (name: string) => `?${query}/${name}`;
 	const notes = $derived([...(sug?.flags ?? []), ...(sug?.question ? [`AI asks: ${sug.question}`] : [])]);
 
+	let more = $state(false);
 	const toggle = (which: typeof open) => (open = open === which ? '' : which);
 
 	/** Saves one field; the row leaves To sort once it has both a category and a rank. */
@@ -128,11 +129,15 @@
 				{/if}
 				<button type="button" class:set={!!due} onclick={() => toggle('date')} title={due ? `Due ${shortDate(due)}` : sug?.due_date ? `Due date (AI guess: ${shortDate(sug.due_date)})` : 'Due date'} aria-label="Due date: {title}" aria-expanded={open === 'date'}><Icon name="calendar" /></button>
 				<button type="button" class="time" class:set={!!mins} onclick={() => toggle('time')} title={mins ? `Time needed: ${timeLabel}` : 'Time needed'} aria-label="Time needed: {title}" aria-expanded={open === 'time'}><Icon name="timer" />{#if timeLabel}<small>{timeLabel}</small>{/if}</button>
+				<!-- Batch Q-1: the row keeps rank, category, date and time; Edit and Delete sit under More. -->
+				<button type="button" class="more" onclick={() => (more = !more)} title="More: edit or delete" aria-label="More for: {title}" aria-expanded={more || open === 'edit'}>⋯</button>
+				{#if more || open === 'edit'}
 				<button type="button" onclick={() => toggle('edit')} title="Edit everything" aria-label="Edit: {title}" aria-expanded={open === 'edit'}><Icon name="pen" /></button>
 				<form method="POST" action={act('remove')} use:enhance={hide}>
 					<input type="hidden" name="id" value={task.id} />
 					<button class="bin" title="Delete" aria-label="Delete: {title}"><Icon name="bin" /></button>
 				</form>
+				{/if}
 			</div>
 		</div>
 

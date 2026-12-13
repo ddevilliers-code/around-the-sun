@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Workouts on the Habits screen (batch H-0): this week against your targets, a quick
+	// Workouts (batch H-0; on the Workout tab since batch Q-1): this week against your targets, a quick
 	// "log a workout" (it ticks the linked habit too), and the targets themselves.
 	import { enhance } from '$app/forms';
 	import Fold from './Fold.svelte';

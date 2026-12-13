@@ -992,6 +992,22 @@
 								</form>
 								<p class="small">Everything this rule sorted moves with it.</p>
 							</details>
+							<!-- Batch Q-1: the transfer switch in the list itself (the same add-rule action as the projection breakdown), and what a transfer rule marked. -->
+							{#if !r.as_transfer}
+								<form method="POST" action="?/transferRule" use:enhance={keep}><input type="hidden" name="match" value={r.match} /><button class="link" title="Anything with “{r.match}” in its description counts as a transfer (money between your own accounts), not spending. Undo rule puts it back.">Count as a transfer</button></form>
+							{:else if data.ruleMarked[r.id]}
+								{@const marked = data.ruleMarked[r.id]}
+								<details class="rule-edit">
+									<summary>What this marked ({marked.count})</summary>
+									{#if marked.count}
+										<ul class="plain-list marked">
+											{#each marked.rows as t (t.id)}<li><span class="mono">{day(t.posted_on)}</span> <span class="grow">{t.description}</span> <span class="mono">{money(t.amount_cents)}</span></li>{/each}
+										</ul>
+										{#if marked.count > marked.rows.length}<p class="small">Showing the newest {marked.rows.length} of {marked.count}.</p>{/if}
+										<p class="small">These count as transfers, not spending. “Undo rule” puts them all back.</p>
+									{:else}<p class="small">Nothing yet. It will mark matching transactions as they arrive.</p>{/if}
+								</details>
+							{/if}
 							<form method="POST" action="?/undoRule" use:enhance={keep}><input type="hidden" name="id" value={r.id} /><button class="link danger" title="Remove the rule and put what it sorted back in To sort">Undo rule</button></form>
 							<form method="POST" action="?/deleteRule" use:enhance={keep}><input type="hidden" name="id" value={r.id} /><button class="link" title="Remove the rule but keep everything it sorted">Remove, keep sorted</button></form></li>
 					{/each}

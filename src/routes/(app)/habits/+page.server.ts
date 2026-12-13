@@ -9,19 +9,17 @@ import { loadCategories } from '#lib/server/task-actions.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { formAction, formId } from '#lib/server/form-action.ts';
-import * as workouts from '#lib/server/workouts.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const today = await todayFor(db);
 	const track = loadTracker();
-	const [categories, list, ticks, goals, fitness] = await Promise.all([
+	const [categories, list, ticks, goals] = await Promise.all([
 		loadCategories(db, track),
 		db.from('habits').select(habits.HABIT_COLUMNS).order('created_at').returns<habits.Habit[]>(),
 		habits.loadTicks(db, weekStart(addDays(today, -27)), today, track),
-		linkableGoals(db),
-		workouts.loadWorkouts(db, today, track)
+		linkableGoals(db)
 	]);
 	const all = track.rows(list, 'habits');
 
@@ -50,7 +48,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 		active: withStats.filter((h) => h.active),
 		inactive: withStats.filter((h) => !h.active),
 		today,
-		fitness,
 		couldNotLoad: track.list
 	};
 };
@@ -77,9 +74,5 @@ export const actions: Actions = {
 	// Batch L-2: habit → repeating task (your tap), the habit switches off.
 	toTask: formAction((db, f) => habits.taskFromHabit(db, formId(f))),
 	// Delete for good (asked twice on screen; the name comes back as a second check).
-	delete: formAction((db, f) => habits.deleteHabit(db, formId(f), f.get('confirm_name'))),
-	// Batch H-0: workouts.
-	logWorkout: formAction(workouts.logWorkout),
-	removeWorkout: formAction(workouts.removeWorkout),
-	saveTarget: formAction(workouts.saveTarget)
+	delete: formAction((db, f) => habits.deleteHabit(db, formId(f), f.get('confirm_name')))
 };

@@ -91,8 +91,8 @@ describe('week board columns (logic)', () => {
 		expect(hoursText(120)).toBe('2 h');
 		expect(hoursText(45)).toBe('45 min');
 	});
-	it('the free-hours figure is labelled as an estimate and says what it leaves out', () => {
-		expect(read('src/routes/(app)/week/+page.svelte')).toMatch(/Estimate: awake hours minus fixed events and work; habits aren't counted\./);
+	it('the free-hours figure is labelled as an estimate and says what it takes off (habits too, since batch Q-1)', () => {
+		expect(read('src/routes/(app)/week/+page.svelte')).toMatch(/Estimate: awake hours minus .*fixed events, work and habits/);
 	});
 });
 

@@ -50,11 +50,8 @@ describe('Fewer areas (the menu)', () => {
 		expect(subTabsFor('/money')).toBeNull();
 		expect(subTabsFor('/today')).toBeNull();
 	});
-	it('the Workout tab is empty: no outside service, nothing sent, nothing to connect', () => {
-		const page = read('src/routes/(app)/life/workout/+page.svelte');
-		expect(page).toContain('Coming later');
-		expect(page).not.toMatch(/fetch\(|<form|https?:\/\//);
-		expect(existsSync('src/routes/(app)/life/workout/+page.server.ts')).toBe(false);
+	it('the Workout tab connects to no outside service (batch Q-1 put your own workout log in it)', () => {
+		for (const f of ['src/routes/(app)/life/workout/+page.svelte', 'src/routes/(app)/life/workout/+page.server.ts']) expect(read(f), f).not.toMatch(/fetch\(|https?:\/\//);
 		// No agent gained a workout-app action either.
 		expect(Object.keys(ACTIONS).filter((a) => /growstate/i.test(a))).toEqual([]);
 	});

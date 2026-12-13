@@ -4,7 +4,7 @@
 	// Australian safe inside temperature (cooking.ts), which is what actually decides "done".
 	import Fold from './Fold.svelte';
 	import CookingGuides from './CookingGuides.svelte';
-	import { APPLIANCES, COOK_CATEGORIES, cookSourceOf, searchCookTimes, type Appliance, type CookCategory } from '#lib/cooking-times.ts';
+	import { APPLIANCES, COOK_CATEGORIES, cookRangeKey, cookRanges, cookSourceOf, searchCookTimes, type Appliance, type CookCategory } from '#lib/cooking-times.ts';
 	import { COOKING_GUIDES, searchGuides } from '#lib/cooking.ts';
 	import { remember, remembered } from '#lib/device.ts';
 	import { onMount } from 'svelte';
@@ -25,6 +25,8 @@
 	// The kinds of food this appliance has rows for: the quick filter under the search box.
 	const kinds = $derived(COOK_CATEGORIES.filter((c) => found.some((t) => t.category === c.value)));
 	const groups = $derived(COOK_CATEGORIES.map((c) => ({ ...c, items: found.filter((t) => t.category === c.value).sort((x, y) => x.food.localeCompare(y.food)) })).filter((g) => g.items.length && (!category || g.value === category)));
+	// Batch Q-1: one combined line where two makers list the same food (lowest to highest of what they print).
+	const ranges = $derived(cookRanges(found));
 	const safeTemps = $derived(searchGuides(query));
 	const guide = (key: string | undefined) => COOKING_GUIDES.find((g) => g.key === key);
 	const applianceLabel = (v: string) => APPLIANCES.find((a) => a.value === v)?.label ?? v;
@@ -45,13 +47,19 @@
 		{/each}
 	</div>
 {/if}
-<p class="small">All times are <strong>estimates</strong>: sizes, cuts and appliances differ. Where two makers list the same food, both are shown with their own source, so you can see the range. For meat, poultry and fish, the safe temperature in the centre is what counts: check it with a food thermometer.</p>
+<p class="small">All times are <strong>estimates</strong>: sizes, cuts and appliances differ. Where two makers list the same food, one line on top gives the range and each maker keeps its own line and source underneath. For meat, poultry and fish, the safe temperature in the centre is what counts: check it with a food thermometer.</p>
 
 {#each groups as g (category + g.value)}
 	<Fold key={category ? `food-cook-only-${g.value}` : `food-cook-${g.value}`} title={g.label} note={`// ${g.items.length}`} level="h3" open={category === g.value}>
 		<ul class="times">
-			{#each g.items as t (t.key)}
+			{#each g.items as t, i (t.key)}
 				{@const s = cookSourceOf(t)}
+				{@const range = ranges.get(cookRangeKey(t))}
+				{#if range && g.items.findIndex((x) => cookRangeKey(x) === cookRangeKey(t)) === i}
+					<li class="range"><p class="food"><span class="icon" aria-hidden="true">{t.icon}</span> {t.food}{#if !appliance} <span class="small">· {applianceLabel(t.appliance)}</span>{/if}</p>
+						<p class="fig">{range.text} <span class="est">estimate</span></p>
+						<p class="small">The lowest and highest of the {range.sources} sources below. Each keeps its own line and source.</p></li>
+				{/if}
 				{@const safe = guide(t.safeTempKey)}
 				<li>
 					<p class="food"><span class="icon" aria-hidden="true">{t.icon}</span> {t.food}{#if !appliance} <span class="small">· {applianceLabel(t.appliance)}</span>{/if}</p>
@@ -87,6 +95,7 @@
 	.times li { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 	.times p { margin: 0.1rem 0; }
 	.food { font-weight: 600; }
+	.times li.range { border-bottom: none; padding-bottom: 0; }
 	.icon { margin-right: 0.2rem; }
 	.fig { font-family: var(--font-mono); }
 	.est { font-family: inherit; font-size: 0.7rem; color: var(--muted); border: 1px solid var(--line); padding: 0 0.3rem; border-radius: var(--radius); }

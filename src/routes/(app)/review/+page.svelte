@@ -6,6 +6,7 @@
 	import type { PageProps } from './$types';
 	import { keepForm, saveForm } from '#lib/forms.ts';
 	import Fold from '#lib/components/Fold.svelte';
+	import { daySoFarText } from '#lib/week-so-far.ts';
 
 	let { data, form }: PageProps = $props();
 
@@ -46,6 +47,16 @@
 	{#if data.overdueInvoices.count}
 		<p class="health"><span class="mono">INVOICES</span> <a href="/invoices">{data.overdueInvoices.count} invoice{data.overdueInvoices.count === 1 ? '' : 's'} overdue: {formatMoney(data.overdueInvoices.cents)}</a></p>
 	{/if}
+
+	<!-- Batch Q-1: the week so far, from what your days already recorded, so this review is a look-over. -->
+	<Fold key="review-so-far" title="The week so far">
+		<p class="small">Counted from what you already ticked, logged and checked in each day. Nothing to redo here.</p>
+		<ul class="sofar">
+			{#each data.soFar as d (d.day)}
+				<li class:quiet={d.empty}><span class="mono">{shortDate(d.day).toUpperCase()}</span> {daySoFarText(d)}</li>
+			{/each}
+		</ul>
+	</Fold>
 
 	{#if data.monthly}
 		<!-- Batch L-1: the monthly check (first weekly review of the month). -->
@@ -199,4 +210,7 @@
 	button { font: inherit; font-size: 0.85rem; padding: 0.45rem 0.85rem; border: none; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); cursor: pointer; margin-top: 0.5rem; }
 	button.plain { background: none; color: var(--text); border: 1px solid var(--line); margin-top: 0; }
 	.card button { margin-top: 0; }
+	.sofar { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; font-size: 0.9rem; }
+	.sofar .mono { display: inline-block; min-width: 6.5rem; }
+	.sofar .quiet { color: var(--muted); }
 </style>

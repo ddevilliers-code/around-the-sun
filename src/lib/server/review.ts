@@ -14,6 +14,8 @@ import { overdueDays, owingOn } from '../invoices.ts';
 import { DATE, UUID } from '../checks.ts';
 import { no, ok, type Result } from './result.ts';
 import { weekVitaminNote } from '#lib/nutrients.ts';
+import { weekSoFar } from '../week-so-far.ts';
+import { DEFAULT_DAY_END, DEFAULT_TIME_ZONE, todayIn } from '../days.ts';
 
 const rating = (v: unknown) => {
 	const n = Number(v);
@@ -59,9 +61,9 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 	const to = `${addDays(week.end, 1)}T00:00:00Z`;
 	const fourWeeksAgo = `${addDays(today, -28)}T00:00:00Z`;
 
-	const [cats, done, ticks, runs, ratings, review, open, doneRecent, habits, dismissed, goals, checkins] = await Promise.all([
+	const [cats, done, ticks, runs, ratings, review, open, doneRecent, habits, dismissed, goals, checkins, mealDays, profile] = await Promise.all([
 		supabase.from('categories').select('id, name, hidden').order('position'),
-		supabase.from('tasks').select('category_id').is('deleted_at', null).gte('done_at', from).lt('done_at', to),
+		supabase.from('tasks').select('category_id, done_at').is('deleted_at', null).gte('done_at', `${addDays(week.start, -1)}T00:00:00Z`).lt('done_at', `${addDays(week.end, 2)}T00:00:00Z`),
 		supabase.from('habit_ticks').select('day, habit:habits(category_id)').gte('day', week.start).lte('day', week.end),
 		supabase.from('time_logs').select('minutes, task:tasks(category_id), habit:habits(category_id)').not('ended_at', 'is', null).gte('started_at', from).lt('started_at', to),
 		supabase.from('balance_ratings').select('category_id, rating').eq('week_start', week.start),
@@ -71,8 +73,13 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 		supabase.from('habits').select('name'),
 		supabase.from('suggestion_dismissals').select('kind, key'),
 		supabase.from('goals').select('id, title, target_date, achieved_at, dropped_at'),
-		supabase.from('checkins').select('day, mood, energy, sleep_hours, sleep_quality').gte('day', week.start).lte('day', week.end).order('day')
+		supabase.from('checkins').select('day, mood, energy, sleep_hours, sleep_quality').gte('day', week.start).lte('day', week.end).order('day'),
+		supabase.from('meals').select('day').gte('day', week.start).lte('day', week.end),
+		supabase.from('profiles').select('time_zone, day_ends_at').maybeSingle()
 	]);
+	// Each finished task's own day, in your time zone (the week's edges are days, not UTC).
+	const dayOfDone = (at: string) => todayIn(profile.data?.time_zone ?? DEFAULT_TIME_ZONE, new Date(at), profile.data?.day_ends_at ?? DEFAULT_DAY_END);
+	const doneRows = (done.data ?? []).map((t) => ({ category_id: t.category_id as string | null, day: dayOfDone(String(t.done_at)) })).filter((t) => t.day >= week.start && t.day <= week.end);
 	const catOf = (x: unknown) => ((x as { category_id: string | null } | null)?.category_id ?? null);
 	const dis = (kind: string) => (dismissed.data ?? []).filter((d) => d.kind === kind).map((d) => d.key);
 
@@ -137,13 +144,20 @@ export async function loadWeeklyReview(supabase: SupabaseClient) {
 		isSunday: new Date(`${today}T00:00:00Z`).getUTCDay() === 0,
 		balance: balance({
 			categories: cats.data ?? [],
-			doneTasks: done.data ?? [],
+			doneTasks: (done.data ?? []).filter((t) => Date.parse(String(t.done_at)) >= Date.parse(from) && Date.parse(String(t.done_at)) < Date.parse(to)).map((t) => ({ category_id: t.category_id as string | null })),
 			habitTicks: (ticks.data ?? []).map((t) => ({ category_id: catOf(t.habit) as string })).filter((t) => t.category_id),
 			timed: (runs.data ?? []).map((r) => ({ category_id: catOf(r.task) ?? catOf(r.habit), minutes: Number(r.minutes) })),
 			ratings: ratings.data ?? []
 		}),
 		review: review.data ?? null,
 		checkins: checkins.data ?? [],
+		// Batch Q-1: the week so far, from what each day already recorded. Read-only.
+		soFar: weekSoFar(week.start, week.end, today, {
+			doneDays: doneRows.map((t) => t.day),
+			tickDays: (ticks.data ?? []).map((t) => String(t.day)),
+			mealDays: (mealDays.data ?? []).map((m) => String(m.day)),
+			checkinDays: (checkins.data ?? []).map((c) => String(c.day))
+		}),
 		health: backup.detail + googleLine + bankLine,
 		overdueInvoices,
 		vitamins,

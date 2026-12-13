@@ -439,3 +439,44 @@ export function searchCookTimes(query: string, appliance?: Appliance | '', categ
 }
 
 export const cookSourceOf = (t: CookTime): Source => COOK_SOURCES[t.source];
+
+/**
+ * Batch Q-1: one combined line where two or more sources list the same food for the same
+ * appliance: "Makers say 12 to 22 min at 180 to 200°C". It is only the lowest and highest of
+ * what the sources print, never a made-up middle. If any of the rows can't be read as plain
+ * minutes and °C, there is no combined line (each row still shows on its own).
+ */
+export interface CookRange {
+	sources: number;
+	text: string;
+}
+
+const minutesOf = (time: string): [number, number] | null => {
+	const m = /^(\d+)(?:\s*[–-]\s*(\d+))?\s*min\b/.exec(time.trim());
+	return m ? [Number(m[1]), Number(m[2] ?? m[1])] : null;
+};
+const celsiusOf = (setting: string): [number, number] | null => {
+	const all = [...setting.matchAll(/(\d+)\s*°C/g)].map((m) => Number(m[1]));
+	return all.length ? [Math.min(...all), Math.max(...all)] : null;
+};
+export const cookRangeKey = (t: Pick<CookTime, 'appliance' | 'food'>) => `${t.appliance}|${t.food.trim().toLowerCase()}`;
+
+export function cookRanges(rows: readonly CookTime[]): Map<string, CookRange> {
+	const groups = new Map<string, CookTime[]>();
+	for (const t of rows) groups.set(cookRangeKey(t), [...(groups.get(cookRangeKey(t)) ?? []), t]);
+	const out = new Map<string, CookRange>();
+	for (const [key, list] of groups) {
+		const sources = new Set(list.map((t) => t.source)).size;
+		if (sources < 2) continue;
+		const mins = list.map((t) => minutesOf(t.time));
+		const temps = list.map((t) => celsiusOf(t.setting));
+		if (mins.some((m) => !m) || temps.some((c) => !c)) continue;
+		const lo = Math.min(...mins.map((m) => m![0]));
+		const hi = Math.max(...mins.map((m) => m![1]));
+		const cLo = Math.min(...temps.map((c) => c![0]));
+		const cHi = Math.max(...temps.map((c) => c![1]));
+		const span = (a: number, b: number, unit: string) => (a === b ? `${a}${unit}` : `${a} to ${b}${unit}`);
+		out.set(key, { sources, text: `Makers say ${span(lo, hi, ' min')} at ${span(cLo, cHi, '°C')}` });
+	}
+	return out;
+}

@@ -4,7 +4,7 @@
 //   Leftover   picked for an earlier week and never finished: waits for your say-so
 //   Backlog    everything else that's open and not planned for a later date
 //   Done       finished this week (it was on the week, or planned on a day of it)
-import { addDays, weekStart } from './recurrence.ts';
+import { addDays, habitScheduledOn, weekStart, type HabitSchedule } from './recurrence.ts';
 
 export interface BoardTask {
 	id: string;
@@ -55,3 +55,35 @@ export const hoursText = (minutes: number) => {
 	const m = minutes % 60;
 	return h && m ? `${h} h ${m}` : h ? `${h} h` : `${m} min`;
 };
+
+/**
+ * Batch Q-1: which habits take time on each day from today to the end of the week, so the
+ * week board's free hours are honest. A set-days, weekly or monthly habit counts on its days.
+ * A "times a week" habit counts only for the times still to go this week, on the next days
+ * (today too, unless it's already ticked today), never once for every day left.
+ */
+export function habitsByDay<H extends HabitSchedule & { id: string }>(
+	habits: H[],
+	ticks: { habit_id: string; day: string }[],
+	today: string,
+	weekEnd: string
+): Map<string, H[]> {
+	const out = new Map<string, H[]>();
+	for (let day = today; day <= weekEnd; day = addDays(day, 1)) out.set(day, []);
+	const week = weekStart(today);
+	for (const h of habits) {
+		const mine = ticks.filter((t) => t.habit_id === h.id && t.day >= week && t.day <= weekEnd).map((t) => t.day);
+		if (h.repeat_kind === 'times_per_week') {
+			let left = Math.max(0, (h.times_per_week ?? 1) - mine.length);
+			if (mine.includes(today)) out.get(today)?.push(h); // done today: its time was part of today
+			for (let day = today; day <= weekEnd && left > 0; day = addDays(day, 1)) {
+				if (mine.includes(day)) continue;
+				out.get(day)?.push(h);
+				left--;
+			}
+		} else {
+			for (const [day, list] of out) if (habitScheduledOn(h, day) || mine.includes(day)) list.push(h);
+		}
+	}
+	return out;
+}

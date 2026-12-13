@@ -591,6 +591,23 @@ export async function applyTransferRules(db: Db): Promise<number> {
 	return n;
 }
 
+/**
+ * Batch Q-1: what each "counts as a transfer" rule marked, so a wrong rule is easy to spot.
+ * The same test Undo uses (transfers not set by hand, not one of a matched pair, that the
+ * rule's words match), so the list is exactly what "Undo rule" would put back. Read-only.
+ */
+export async function markedByTransferRules(db: Db, rules: { id: string; match: string; as_transfer?: boolean | null }[]) {
+	const mine = rules.filter((r) => r.as_transfer);
+	const out: Record<string, { count: number; rows: { id: string; posted_on: string; amount_cents: number; description: string }[] }> = {};
+	if (!mine.length) return out;
+	const { data } = await db.from('transactions').select('id, posted_on, amount_cents, description').eq('kind', 'transfer').eq('kind_by_hand', false).is('transfer_pair', null).order('posted_on', { ascending: false }).limit(5000);
+	for (const r of mine) {
+		const hits = (data ?? []).filter((t) => ruleMatches(t.description, r.match));
+		out[r.id] = { count: hits.length, rows: hits.slice(0, 20) };
+	}
+	return out;
+}
+
 /** Puts back what a "counts as a transfer" rule marked: transfers not set by hand, not one of a matched pair, that its words match. */
 async function undoTransferRule(db: Db, match: string): Promise<number> {
 	const { data } = await db.from('transactions').select('id, description').eq('kind', 'transfer').eq('kind_by_hand', false).is('transfer_pair', null).limit(5000);

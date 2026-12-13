@@ -94,7 +94,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		// Batch L-3: login PIN (only offered when the server has its PIN secret).
 		pin: { on: !!(await serverPepper()), setAt: (profile.data?.pin_set_at as string | null) ?? null },
 		// Batch O-4: your alert choices and the devices they go to.
-		alerts: await loadAlerts(db, profile.data?.alert_settings, info.usualWake),
+		alerts: await loadAlerts(db, profile.data?.alert_settings, info.usualWake, profile.data?.time_zone ?? undefined),
 		usualWake: info.usualWake,
 		usualSleep: info.usualSleep,
 		// If the switch can't be read, show it as paused (agents treat it that way too).

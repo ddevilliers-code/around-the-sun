@@ -96,7 +96,7 @@
 
 	<!-- Batch O-4: alerts you choose. Everything is off until you switch it on. -->
 	<Fold key="settings-alerts" open={false} title="Alerts">
-		<AlertSettings settings={data.alerts.settings} devices={data.alerts.devices} publicKey={data.alerts.publicKey} paused={data.paused} />
+		<AlertSettings settings={data.alerts.settings} devices={data.alerts.devices} lastSent={data.alerts.lastSent} publicKey={data.alerts.publicKey} paused={data.paused} />
 	</Fold>
 
 	<!-- Batch M-0: up to 3 sections beside the section button. -->

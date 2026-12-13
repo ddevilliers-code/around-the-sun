@@ -113,3 +113,33 @@ export function deviceLabel(userAgent: string): string {
 	if (ua.includes('linux')) return 'Linux PC';
 	return 'This device';
 }
+
+/** One line of your own alert history (alert_sends): what was handed out, and what happened. */
+export interface AlertSendRow {
+	kind: string;
+	day: string;
+	claimed_at: string;
+	result: string;
+}
+
+/**
+ * Batch Q-1: the "last sent" line beside each alert in Settings. Only a line whose result is
+ * "sent" is called sent; a failed, paused or unanswered one says so. Never guessed.
+ */
+export function lastSentLine(rows: AlertSendRow[], kind: AlertKind, timeZone: string): string {
+	const mine = rows.filter((r) => r.kind === kind).sort((a, b) => b.claimed_at.localeCompare(a.claimed_at));
+	const when = (at: string) => {
+		try {
+			return new Intl.DateTimeFormat('en-AU', { timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(at));
+		} catch {
+			return at.slice(0, 16).replace('T', ' ') + ' UTC';
+		}
+	};
+	const sent = mine.find((r) => r.result === 'sent');
+	const newest = mine[0];
+	if (!newest) return 'Not sent yet.';
+	const base = sent ? `Last sent: ${when(sent.claimed_at)}.` : 'Not sent yet.';
+	if (newest === sent) return base;
+	const why = newest.result === 'failed' ? 'the newest try failed' : newest.result === 'paused' ? 'the newest one was held by Pause everything' : 'the newest one has no result yet';
+	return `${base} On ${when(newest.claimed_at)} ${why}.`;
+}

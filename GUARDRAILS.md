@@ -33,10 +33,24 @@ No rule changes. The rules that already stand, as they apply to what P-1 adds.
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|
 | The app never creates a habit without your OK | The weekly shop is a line in the starter list; nothing is added until you switch it on (`setLibraryHabit`) | `tests/p1.test.ts` "never there until you switch it on" | Built | |
-| No new outside service: the Workout tab connects to nothing | The tab is a plain page with no server code, no form and no web address; no agent has a workout-app action | `tests/p1.test.ts` "the Workout tab is empty" | Built | |
+| No new outside service: the Workout tab connects to nothing | Since batch Q-1 the tab holds your own workout log; its page and server code call no web address; no agent has a workout-app action | `tests/p1.test.ts` "the Workout tab connects to no outside service", `tests/q1.test.ts` "still no outside service" | Built | |
 | One person can't see or change another's habits (test 7) | Row-level security on `habits`, unchanged; the two new fields are covered by the same rules | `tests/p1.test.ts` (Bob can't change Alice's weekly shop) | Built | |
 | Only allowed "how often" words and sensible days are stored | Database checks on `habits` (0041): the word list, day of the month 1 to 31, a monthly habit must have its day | `tests/p1.test.ts` "the database refuses one without a day, a bad day or a bad word" | Built | |
 | Every old address still works | The screens stay where they were; the menu only groups them (`src/lib/sections.ts`) | `tests/p1.test.ts` "every old address still has its screen", `tests/o2.test.ts` | Built | |
+
+## Batch Q-1: the loose ends (14 Dec 2026, plan approved by Dave)
+
+No rule changes. The rules that already stand, as they apply to what Q-1 adds.
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| Dragging gives no new power | A drop on the week board submits one of the four move actions the buttons already use (`weekPick`, `weekDrop`, `weekToday`, `weekNotToday`); Done is not a drop target | `tests/q1.test.ts` "a drop only ever sends one of the four move actions" | Built | |
+| The money agent has no pay, send or move action and gains none | "Count as a transfer" in the rules list posts to the existing `transferRule` action (`money.add_rule`); "what this marked" only reads | `tests/q1.test.ts` "the money agent gained no action", "the transfer switch and what it marked" | Built | |
+| One person can't see another's data (test 7) | "What this marked" and "Last sent" read through row-level security as you | `tests/q1.test.ts` (Bob sees no marked list and "Not sent yet"; Bob can't undo Alice's rule) | Built | |
+| Never report that something happened unless it did | "Last sent" names only a line whose result is "sent"; failed, paused and unanswered ones say so | `tests/q1.test.ts` "only \"sent\" is called sent" | Built | |
+| The alert kinds are fixed | No kind added; the list is still morning and due (calendar reminders still "Coming later") | `tests/q1.test.ts` "the alert kinds are still the same fixed ones" | Built | |
+| Figures show their source; never invent figures | The combined cooking line is the lowest and highest of what the sources print, shown only when every row reads as plain minutes and °C; each source's own line stays underneath | `tests/q1.test.ts` "One combined line per food" | Built | |
+| No new outside service | The Workout tab is your own log; nothing is fetched or sent | `tests/q1.test.ts` "still no outside service" | Built | |
 
 ## Batch P-2: money that adds up (11 Dec 2026, plan approved by Dave)
 

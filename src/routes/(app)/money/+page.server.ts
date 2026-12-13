@@ -82,6 +82,8 @@ export const load = (async ({ locals }) => {
 		bills: bills.map((b) => ({ ...b, rise: latestRise(b, audTxs), check: billCheck(b, audTxs, today), quarters: b.variable ? quarterTotals(b, audTxs).slice(0, 5) : [] })),
 		txs: txs.slice(0, 1500),
 		rules,
+		// Batch Q-1: what each transfer rule marked (read-only).
+		ruleMarked: await m.markedByTransferRules(db, rules),
 		settings,
 		brackets,
 		payday,

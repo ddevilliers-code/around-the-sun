@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Batch O-3: the week board (Plan stage). Four columns; you pull tasks across by button.
+	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { keepForm } from '#lib/forms.ts';
@@ -23,6 +24,34 @@
 		{ id: 'today', label: 'Today', n: data.onToday.length },
 		{ id: 'done', label: 'Done', n: data.done.length }
 	] as const);
+
+	// Batch Q-1: on a PC a card can be dragged to another column. A drop sends the same
+	// action as that card's button, so dragging can do nothing the buttons can't. Done isn't a
+	// place to drop: finishing a task stays a deliberate tick.
+	type Place = 'backlog' | 'leftover' | 'week' | 'today';
+	let dragging = $state<{ id: string; from: Place } | null>(null);
+	let over = $state<Place | null>(null);
+	let dropForm = $state<HTMLFormElement>();
+	let dropId = $state('');
+	const dropAction = (from: Place, to: Place) =>
+		to === from || to === 'leftover' ? null : to === 'backlog' ? 'weekDrop' : to === 'today' ? 'weekToday' : from === 'today' ? 'weekNotToday' : 'weekPick';
+	const canDrop = (to: Place) => !!dragging && !!dropAction(dragging.from, to);
+	function dragOver(e: DragEvent, to: Place) {
+		if (!canDrop(to)) return;
+		e.preventDefault();
+		over = to;
+	}
+	async function drop(e: DragEvent, to: Place) {
+		const d = dragging;
+		dragging = over = null;
+		const action = d && dropAction(d.from, to);
+		if (!d || !action || !dropForm) return;
+		e.preventDefault();
+		dropId = d.id;
+		dropForm.action = `?/${action}`;
+		await tick();
+		dropForm.requestSubmit();
+	}
 </script>
 
 <svelte:head><title>This week · Around the Sun</title></svelte:head>
@@ -35,7 +64,9 @@
 {/snippet}
 
 {#snippet card(t: Card, where: 'backlog' | 'leftover' | 'week' | 'today')}
-	<li class="card">
+	<li class="card" class:dragging={dragging?.id === t.id} draggable="true"
+		ondragstart={(e) => { dragging = { id: t.id, from: where }; e.dataTransfer?.setData('text/plain', t.title); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }}
+		ondragend={() => (dragging = over = null)}>
 		<div class="top">
 			{#if where === 'today' || where === 'week'}
 				<form method="POST" action="?/tick" use:enhance={keepForm}>
@@ -83,7 +114,7 @@
 		<div class="meter" role="img" aria-label="{hoursText(data.hours.pickedMinutes)} picked of {hoursText(data.hours.freeMinutes)} free">
 			<span style:width="{Math.min(100, data.hours.freeMinutes ? Math.round((data.hours.pickedMinutes / data.hours.freeMinutes) * 100) : 100)}%"></span>
 		</div>
-		<p class="small">Estimate: awake hours minus fixed events and work; habits aren't counted. {#if data.hours.guessed}{data.hours.guessed} task{data.hours.guessed === 1 ? ' has' : 's have'} no time set (counted at 30 min).{/if}</p>
+		<p class="small">Estimate: awake hours minus {#if data.habitMinutes}fixed events, work and habits ({hoursText(data.habitMinutes)} of habits from today to Sunday).{:else}fixed events, work and habits.{/if} {#if data.hours.guessed}{data.hours.guessed} task{data.hours.guessed === 1 ? ' has' : 's have'} no time set (counted at 30 min).{/if}</p>
 	</div>
 
 	{#if data.leftover.length}
@@ -102,19 +133,24 @@
 		<a href="/calendar">Scheduled</a>
 	</div>
 
+	<form method="POST" bind:this={dropForm} use:enhance={keepForm} hidden>
+		<input type="hidden" name="id" value={dropId} />
+	</form>
+	<p class="small pc-only">On a PC you can also drag a card to another column.</p>
+
 	<div class="board" data-col={col}>
-		<section class="col backlog" aria-label="Backlog">
+		<section class="col backlog" class:over={over === 'backlog'} ondragover={(e) => dragOver(e, 'backlog')} ondragleave={() => (over = null)} ondrop={(e) => drop(e, 'backlog')} aria-label="Backlog">
 			<h2>Backlog <span class="n">{data.backlog.length}</span></h2>
 			{#if data.toSort}<p class="small"><a href="/capture">{data.toSort} still to sort</a> before {data.toSort === 1 ? 'it' : 'they'} can be picked.</p>{/if}
 			{#if !data.backlog.length}<p class="small">Nothing waiting. Add things in <a href="/capture">Capture</a>.</p>{/if}
 			<ul>{#each data.backlog as t (t.id)}{@render card(t, 'backlog')}{/each}</ul>
 		</section>
-		<section class="col week" aria-label="This week">
+		<section class="col week" class:over={over === 'week'} ondragover={(e) => dragOver(e, 'week')} ondragleave={() => (over = null)} ondrop={(e) => drop(e, 'week')} aria-label="This week">
 			<h2>This week <span class="n">{data.thisWeek.length}</span></h2>
 			{#if !data.thisWeek.length}<p class="small">Pull in what you'll do this week from the Backlog.</p>{/if}
 			<ul>{#each data.thisWeek as t (t.id)}{@render card(t, 'week')}{/each}</ul>
 		</section>
-		<section class="col today" aria-label="Today">
+		<section class="col today" class:over={over === 'today'} ondragover={(e) => dragOver(e, 'today')} ondragleave={() => (over = null)} ondrop={(e) => drop(e, 'today')} aria-label="Today">
 			<h2>Today <span class="n">{data.onToday.length}</span></h2>
 			{#if !data.onToday.length}<p class="small">Nothing on today yet.</p>{/if}
 			<ul>{#each data.onToday as t (t.id)}{@render card(t, 'today')}{/each}</ul>
@@ -169,6 +205,9 @@
 	.moves button.primary { border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 	.moves button:hover { border-color: var(--accent); }
 	.lit-card .title { color: var(--muted); }
+	.card[draggable='true'] { cursor: grab; }
+	.card.dragging { opacity: 0.5; }
+	.col.over { border-color: var(--accent); box-shadow: 0 0 var(--lit) var(--accent); }
 
 	@media (max-width: 899px) {
 		.tabs { display: flex; }

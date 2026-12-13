@@ -376,3 +376,10 @@ Noticed, not changed:
 - **Kept small:** the screens did not move (Habits, Goals, Food and the calendar are where they were), which is why every old address still works; a timed habit reuses the existing habit-block code with one extra case.
 - **Left alone:** the old task list (`/plan`) still has "Tasks" as its heading; it is now reached from Plan's "All tasks" and "Plan a day" links.
 - **Noticed, not changed:** the week board says free hours don't count habits; a timed habit now comes out of free time on Today and the day planner but not in that weekly figure.
+
+## Pass 25: 14 Dec 2026 (after batch Q-1: the loose ends)
+- **Shared, not copied:** the week board's habit time reuses the day planner's `habitBlocks`; "what this marked" uses the same test as "Undo rule", so the list is exactly what Undo would put back; the Workout tab reuses `WorkoutsFold.svelte` and `workouts.ts` unchanged (Habits lost its copy of the three actions and its extra read).
+- **Kept small:** dragging is the browser's own drag with one hidden form, no add-on; the week so far, the "last sent" line and the combined cooking line are each one small pure function with its own tests.
+- **Fixed in passing:** Pass 24's note (the week board didn't count habits) is now done.
+- **Left alone:** the weekly review's Balance fold keeps its old week window (UTC days); only the new "week so far" uses your own time zone.
+- **Noticed, not changed:** the nightly review doesn't record "moved" or "skipped", so the week so far can't show them; the drag was tried with scripted drag events and the type check, not a real mouse.
