@@ -25,13 +25,13 @@
 		overdueDays,
 		owingCents,
 		payidLine,
-		setAsideCents,
 		parseMoney,
 		parseQuantity,
 		quantityLabel,
 		type MailWay,
 		type Service
 	} from '#lib/invoices.ts';
+	import { setAsideLine } from '#lib/tax-set-aside.ts';
 	import { addDays } from '#lib/recurrence.ts';
 	import { hoursOf } from '#lib/work.ts';
 	import type { PageProps } from './$types';
@@ -74,7 +74,13 @@
 	const totals = $derived(draft ? invoiceTotals(parsed, gst) : invoiceTotals(data.lines, inv?.gst ?? false));
 	const owing = $derived(owingCents(totals.total, data.payments));
 	// Batch L-2: the set-aside reminder (Business details). Never moves money.
-	const setAside = $derived(data.profile?.set_aside_pct ?? 0);
+	// Batch R-1: what to put aside for each payment (ATO estimate, your flat %, super), worked out on the server.
+	const asideFor = (key: string) => data.setAside?.rows.find((r) => r.key === key) ?? null;
+	const asideText = (key: string) => {
+		const r = asideFor(key);
+		return r && data.setAside ? setAsideLine(r, data.setAside, formatMoney) : '';
+	};
+	const restAside = $derived(data.setAside?.rows.find((r) => r.key.startsWith('rest:')) ?? null);
 	// A recorded payment empties its boxes, so a second tap can't record it twice.
 	const paymentForm: SubmitFunction = (input) => {
 		const done = saveForm(input);
@@ -373,7 +379,7 @@
 						<ul class="view">
 							{#each data.payments as p (p.id)}
 								<li>
-									<span>{longDate(p.paid_on)}{p.note ? ` · ${p.note}` : ''}{#if setAside}<br /><span class="small">Put aside {formatMoney(setAsideCents(p.amount_cents, setAside))} ({setAside}%)</span>{/if}</span>
+									<span>{longDate(p.paid_on)}{p.note ? ` · ${p.note}` : ''}{#if asideText(p.id)}<br /><span class="small aside">{asideText(p.id)}</span>{/if}</span>
 									<span class="amt">{formatMoney(p.amount_cents)}
 										<form method="POST" action="?/removePayment" use:enhance={keepForm} class="inline">
 											<input type="hidden" name="payment" value={p.id} />
@@ -385,6 +391,12 @@
 						</ul>
 					{:else}
 						<p class="small">Paid in parts? Record each amount as it arrives. When they add up to the total, it’s marked paid.</p>
+					{/if}
+					{#if restAside && data.setAside}
+						<p class="small aside">{data.payments.length ? 'The rest' : 'Paid'} {longDate(restAside.paid_on)}, {formatMoney(restAside.cents)}: {setAsideLine(restAside, data.setAside, formatMoney)}</p>
+					{/if}
+					{#if data.setAside?.rows.length}
+						<p class="small">Estimates, not tax advice. Tax rates: ATO ({data.setAside.source.date}). You move the money yourself: the app never does. The full sum is in <a href="/money?tab=income">Money → Income & tax</a>.</p>
 					{/if}
 					{#if inv.status === 'sent'}
 						<form method="POST" action="?/addPayment" use:enhance={paymentForm} class="paid wrap">

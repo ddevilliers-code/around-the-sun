@@ -389,3 +389,9 @@ Noticed, not changed:
 - **Kept small:** no database update, no add-on, no index; a plain "contains" match is fine at one person's size. The top-bar box is a plain form, so it works before the page's scripts load.
 - **Left alone:** results link to the screen a thing lives on (a task opens the task list, not that one task), because most things have no page of their own.
 - **Noticed, not changed:** if lists grow very large, a "contains" match gets slower; a database text index would fix it (an update, so its own OK). The helper treats the database library's query as untyped, because its own type is too deep for the type check.
+
+## Pass 27: 14 Dec 2026 (after batch R-1: tax and super on every invoice payment)
+- **Shared, not copied:** one sum (`src/lib/tax-set-aside.ts`) feeds the invoice, the Invoices list and Money → Income & tax, and it reuses the bracket maths (`setAsideFor`) and the flat percent (`setAsideCents`) that were already there; one line of words (`setAsideLine`) is used on every screen.
+- **Kept small:** no add-on, no AI; the database update is three settings fields.
+- **Left alone:** the Tax year fold on Invoices still shows the flat percent for older years; the Overview's "After this month's super" still uses the monthly amount; bank income tagged "Sole trader" is still tagged, it just no longer feeds the sum (`incomeWithSetAside` now only supplies the wages list).
+- **Noticed, not changed:** a payment from an earlier financial year shows no set-aside line (only this year's brackets are loaded); if the same invoice has two payments of the same amount, the line after recording one picks the newest by date.

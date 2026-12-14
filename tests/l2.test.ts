@@ -191,7 +191,9 @@ describe('Set-aside and who owes me (Test Alice)', () => {
 		await inv.setStatus(alice, form({ id, status: 'sent' }));
 		await inv.addPayment(alice, form({ id, amount: '30', paid_on: today }));
 		const list = await inv.listInvoices(alice);
-		expect(list[0].payments).toEqual([{ paid_on: today, amount_cents: 3000 }]);
+		// Batch R-1: each part-payment also carries its id, so its set-aside line can be matched to it.
+		expect(list[0].payments).toMatchObject([{ paid_on: today, amount_cents: 3000 }]);
+		expect(list[0].payments).toHaveLength(1);
 		expect(inv.owedCents(list)).toBe(7000);
 		expect(whoOwes(list, today)).toEqual([{ client: 'Example Pty Ltd', owing: 7000, count: 1, overdue: 0 }]);
 		// Bob sees none of it.

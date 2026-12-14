@@ -197,18 +197,18 @@ export interface InvoiceSummary {
 	gst: number;
 	total: number;
 	/** Part-payments recorded (batch L-1). */
-	payments: { paid_on: string; amount_cents: number }[];
+	payments: { id?: string; paid_on: string; amount_cents: number }[];
 }
 
 export async function listInvoices(db: SupabaseClient, track?: Tracker): Promise<InvoiceSummary[]> {
 	const r = await db
 		.from('invoices')
-		.select('id, number, client_id, issue_date, due_date, status, gst, paid_on, snapshot, clients(name, first_name, last_name, company), invoice_lines(quantity, unit_cents), invoice_payments(paid_on, amount_cents)')
+		.select('id, number, client_id, issue_date, due_date, status, gst, paid_on, snapshot, clients(name, first_name, last_name, company), invoice_lines(quantity, unit_cents), invoice_payments(id, paid_on, amount_cents)')
 		.order('created_at', { ascending: false });
 	type Row = Pick<InvoiceRow, 'id' | 'number' | 'client_id' | 'issue_date' | 'due_date' | 'status' | 'gst' | 'paid_on' | 'snapshot'> & {
 		clients: Pick<Client, 'name' | 'first_name' | 'last_name' | 'company'> | null;
 		invoice_lines: { quantity: number; unit_cents: number }[];
-		invoice_payments: { paid_on: string; amount_cents: number }[] | null;
+		invoice_payments: { id: string; paid_on: string; amount_cents: number }[] | null;
 	};
 	const rows = (track ? track.rows(r, 'invoices') : (r.data ?? [])) as unknown as Row[];
 	return rows.map((i) => {

@@ -33,6 +33,7 @@
 		type CsvColumns,
 		type CsvRow
 	} from '#lib/money.ts';
+	import { setAsideLine } from '#lib/tax-set-aside.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -49,7 +50,9 @@
 	let tab = $state<string>('overview');
 	let area = $state<'personal' | 'business'>('personal');
 	onMount(() => {
-		tab = remembered('ats-money-tab') ?? 'overview';
+		// Batch R-1: a link can open a tab (/money?tab=income); otherwise the one you last used.
+		const asked = new URLSearchParams(location.search).get('tab');
+		tab = TABS.some((t) => t.id === asked) ? (asked as string) : (remembered('ats-money-tab') ?? 'overview');
 		area = remembered('ats-money-area') === 'business' ? 'business' : 'personal';
 		// The daily bank read, quietly in the background when it's due.
 		if (data.bank.syncDue) fetch('/money/sync', { method: 'POST' }).then((r) => r.json()).then((j) => j.ran && invalidateAll()).catch(() => {});
@@ -181,7 +184,9 @@
 	const areaSuggestions = $derived(data.suggestions.filter((s) => inArea(s.account_id)));
 	// Projections follow the Personal / Business switch (batch P-2).
 	const proj = $derived(data.projections[area]);
-	const fySetAside = $derived(data.income.reduce((a, i) => a + i.setAside, 0));
+	// Batch R-1: the set-aside comes from invoice payments (worked out on the server).
+	const aside = $derived(data.taxAside);
+	const check = $derived(data.taxAside.check);
 
 	// ---- transactions ----
 	let onlyToSort = $state(false);
@@ -395,7 +400,7 @@
 				<dl class="sum">
 					<dt>Owed to you (invoices sent, not paid)</dt><dd>{money(data.business.owed)}</dd>
 					<dt>Overdue invoices</dt><dd>{data.business.overdue}</dd>
-					<dt>Tax to set aside this year (estimate)</dt><dd>{money(fySetAside)}</dd>
+					<dt>Tax to set aside this year (estimate)</dt><dd>{money(aside.totals.tax)}</dd>
 				</dl>
 				<p><a href="/invoices">Open Invoices →</a></p>
 			</Fold>
@@ -811,25 +816,61 @@
 
 	<!-- ================= INCOME & TAX ================= -->
 	{#if tab === 'income'}
-		{@const employee = data.income.filter((i) => i.type === 'employee').reduce((a, i) => a + i.cents, 0)}
-		{@const sole = data.income.filter((i) => i.type === 'sole_trader').reduce((a, i) => a + i.cents, 0)}
 		<Fold key="money-income-fy" title={`Income ${fyLabel(data.fy)}`} class="card">
 			<dl class="sum">
-				<dt>Employee wages (tax already withheld)</dt><dd>{money(employee)}</dd>
-				<dt>Sole trader income (no tax withheld)</dt><dd>{money(sole)}</dd>
-				<dt>Total for the brackets</dt><dd>{money(employee + sole)}</dd>
-				<dt>Suggested to set aside so far</dt><dd><strong>{money(fySetAside)}</strong></dd>
-				{#if data.settings.super_monthly_cents}
+				<dt>Employee wages (tax already withheld; from the bank feed)</dt><dd>{money(aside.totals.wages)}</dd>
+				<dt>Sole trader income (no tax withheld; from invoice payments)</dt><dd>{money(aside.totals.income)}</dd>
+				<dt>Total for the brackets</dt><dd>{money(aside.totals.bracketIncome)}</dd>
+				<dt>To set aside for tax so far (ATO estimate)</dt><dd><strong>{money(aside.totals.tax)}</strong></dd>
+				{#if aside.flatPct > 0}<dt>Your flat {aside.flatPct}%, to compare</dt><dd>{money(aside.totals.flat)}</dd>{/if}
+				{#if aside.superPct > 0}
+					<dt>Super so far ({aside.superPct}% of each payment)</dt><dd><strong>{money(aside.totals.super)}</strong></dd>
+				{:else if data.settings.super_monthly_cents}
 					<dt>Super set aside so far this financial year ({money(data.settings.super_monthly_cents)} × {data.superSoFar.months} month{data.superSoFar.months === 1 ? '' : 's'})</dt><dd><strong>{money(data.superSoFar.cents)}</strong></dd>
 				{/if}
 			</dl>
-			{#if data.settings.super_monthly_cents}
+			{#if aside.superPct > 0 || data.settings.super_monthly_cents}
 				<p class="small">Super: pay it in one go before 30 June (or take some out if you need it). An estimate of what you said you’d put aside, not advice: check the yearly contribution limits with your accountant.</p>
 			{:else}
-				<p class="small">Putting super aside each month? Set the amount in Accounts → Allowance and set-aside.</p>
+				<p class="small">Putting super aside? Set a percent of each payment (or a monthly amount) in Accounts → Allowance and set-aside.</p>
+			{/if}
+			{#if aside.bankSoleTrader !== aside.totals.received}
+				<p class="small">Check: invoices recorded {money(aside.totals.received)}; bank income tagged sole trader {money(aside.bankSoleTrader)}. The sum uses the invoices. A gap can mean a payment hasn’t been recorded on its invoice, or a bank payment isn’t tagged yet.</p>
 			{/if}
 			<p class="small">Move set-aside money to {(taxAcc ? accountLabel(taxAcc) : 'your tax account')} yourself: the app never moves money. These are estimates, not tax advice: confirm with your accountant.</p>
 			{#if !data.business.gst}<p class="small">Not registered for GST, so GST isn’t part of the set-aside.</p>{/if}
+		</Fold>
+
+		<!-- Batch R-1: is the set-aside really in the tax account? Read-only. -->
+		<Fold key="money-income-check" title={'Tax account check'} class="card">
+			{#if check.state === 'no_account'}
+				<p class="small">No account has the job “Tax” yet. Give one that job in Accounts and this will compare what should be in it with what is.</p>
+			{:else}
+				<dl class="sum">
+					{#if check.counted.opening}<dt>Already there for earlier years</dt><dd>{money(check.counted.opening)}</dd>{/if}
+					<dt>Tax to set aside this year (ATO estimate)</dt><dd>{money(check.counted.tax)}</dd>
+					{#if check.counted.super}<dt>Super kept in the same account</dt><dd>{money(check.counted.super)}</dd>{/if}
+					{#if check.counted.paidOut}<dt>Paid out of the account this year</dt><dd>−{money(check.counted.paidOut)}</dd>{/if}
+					<dt>Should be in {taxAcc ? accountLabel(taxAcc) : 'the tax account'}</dt><dd><strong>{money(check.should)}</strong></dd>
+					{#if check.actual !== null}
+						<dt>Actually there <span class="small">({aside.balanceTyped ? 'typed' : 'bank'}{aside.balanceAt ? `, ${day(aside.balanceAt.slice(0, 10))}` : ''})</span></dt><dd>{money(check.actual)}</dd>
+						<dt>{check.state === 'short' ? 'Short by' : check.state === 'ahead' ? 'Ahead by' : 'Spot on'}</dt><dd><strong class:neg={check.state === 'short'}>{money(Math.abs(check.diff))}</strong></dd>
+					{/if}
+				</dl>
+				{#if check.actual === null}<p class="small">That account has no balance yet. Type one in Accounts, or connect the bank feed, to see whether it’s short.</p>{/if}
+				{#if aside.paidOut.length}
+					<details>
+						<summary class="small">Counted as paid out ({aside.paidOut.length})</summary>
+						<ul class="plain-list">
+							{#each aside.paidOut as t (t.id)}
+								<li><span>{day(t.on)}</span><span class="grow">{t.description}</span><span class="amt">−{money(t.cents)}</span></li>
+							{/each}
+						</ul>
+						<p class="small">Money that left the account and wasn’t a transfer to another of your accounts. If one of these was really a transfer, mark it as a transfer in Transactions and it stops counting.</p>
+					</details>
+				{/if}
+				<p class="small">An estimate, not tax advice. “Already there for earlier years” and whether super sits in this account are set in Accounts → Allowance and set-aside. The app only compares: you move the money.</p>
+			{/if}
 		</Fold>
 
 		{#if data.untagged.length}
@@ -851,15 +892,30 @@
 			</Fold>
 		{/if}
 
-		<Fold key="money-income-list" title={'Income this year'} class="card">
-			{#if data.income.length}
+		<Fold key="money-income-list" title={'Invoice payments this year'} class="card">
+			{#if aside.rows.length}
 				<ul class="plain-list">
-					{#each [...data.income].reverse() as i (i.id)}
-						<li><span>{day(i.on)}</span><span class="grow">{i.description} <span class="small">{i.type === 'employee' ? 'wages' : 'sole trader'}</span></span><span class="amt in">{money(i.cents)}</span><span class="amt small">{i.type === 'sole_trader' ? `set aside ${money(i.setAside)}` : ''}</span></li>
+					{#each [...aside.rows].reverse() as r (r.key)}
+						<li class="wrap">
+							<span>{day(r.on)}</span>
+							<span class="grow">{#if r.invoice_id}<a href={`/invoices/${r.invoice_id}`}>{r.number}</a>{:else}{r.number}{/if} · {r.client}<br /><span class="small">{setAsideLine(r, aside, money)}</span></span>
+							<span class="amt in">{money(r.cents)}</span>
+						</li>
 					{/each}
 				</ul>
-			{:else}<p class="small">No tagged income yet.</p>{/if}
+			{:else}<p class="small">No invoice payments recorded this financial year yet. Record one on its invoice and the amounts to put aside show here.</p>{/if}
 		</Fold>
+
+		{#if data.income.some((i) => i.type === 'employee')}
+			<Fold key="money-income-wages" title={'Wages this year'} class="card">
+				<ul class="plain-list">
+					{#each [...data.income].reverse().filter((i) => i.type === 'employee') as i (i.id)}
+						<li><span>{day(i.on)}</span><span class="grow">{i.description} <span class="small">wages</span></span><span class="amt in">{money(i.cents)}</span></li>
+					{/each}
+				</ul>
+				<p class="small">Tax is already withheld from wages, so they only move you up the brackets.</p>
+			</Fold>
+		{/if}
 
 		<Fold key="money-income-brackets" title={`Tax brackets ${fyLabel(data.brackets.active.fy)}`} class="card">
 			<table class="proj">
@@ -971,8 +1027,11 @@
 				<label><span class="label">Weekly allowance</span><input name="allowance" inputmode="decimal" value={(data.settings.allowance_cents / 100).toFixed(2)} /></label>
 				<label><span class="label">Set aside (taken off Safe to spend)</span><input name="set_aside" inputmode="decimal" value={(data.settings.set_aside_cents / 100).toFixed(2)} /></label>
 				<label><span class="label">Super each month (put aside, paid before 30 June)</span><input name="super_monthly" inputmode="decimal" value={(data.settings.super_monthly_cents / 100).toFixed(2)} /></label>
+				<label><span class="label">Super: % of each invoice payment (0 = use the monthly amount)</span><input name="super_pct" type="number" min="0" max="30" step="1" inputmode="numeric" value={data.settings.super_pct} /></label>
+				<label><span class="label">Already in the tax account for earlier years</span><input name="tax_opening" inputmode="decimal" value={(data.settings.tax_opening_cents / 100).toFixed(2)} /></label>
 				<label><span class="label">Tax safety buffer</span><select name="tax_buffer_pct" value={String(data.settings.tax_buffer_pct)}><option value="5">5%</option><option value="10">10%</option><option value="20">20%</option></select></label>
 				<label class="check"><input type="checkbox" name="medicare" checked={data.settings.medicare} /> Include the 2% Medicare levy</label>
+				<label class="check"><input type="checkbox" name="super_in_tax_account" checked={data.settings.super_in_tax_account} /> I keep super in the tax account too</label>
 				<div class="wide"><button class="primary">Save</button></div>
 			</form>
 		</Fold>

@@ -129,8 +129,9 @@
 				</details>
 			{/if}
 		{/if}
-		{#if pct > 0 && thisYear.received > 0}
-			<p class="small">Put aside this financial year ({fyLabel(thisFy)}): <strong>{formatMoney(setAsideCents(thisYear.received, pct))}</strong> ({pct}% of {formatMoney(thisYear.received)} received). A reminder, not tax advice: the app never moves money.</p>
+		{#if data.setAside.totals.received > 0}
+			<!-- Batch R-1: the ATO estimate first, your flat % and super beside it. -->
+			<p class="small aside">Put aside this financial year ({fyLabel(thisFy)}), from {formatMoney(data.setAside.totals.received)} received: <strong>{formatMoney(data.setAside.totals.tax)}</strong> for tax (ATO estimate){#if data.setAside.flatPct > 0}{` · flat ${data.setAside.flatPct}%: ${formatMoney(data.setAside.totals.flat)}`}{/if}{#if data.setAside.superPct > 0}{` · super ${data.setAside.superPct}%: ${formatMoney(data.setAside.totals.super)}`}{/if}. Estimates, not tax advice (tax rates: ATO, {data.setAside.source.date}); the app never moves money. <a href="/money?tab=income">See the sum</a></p>
 		{/if}
 
 		{#if data.invoices.length}
@@ -287,9 +288,10 @@
 				<span class="label">PayID (optional: your phone, email or ABN registered as a PayID)</span>
 				<input name="payid" value={p.payid ?? ''} maxlength="120" autocomplete="off" />
 			</label>
-			<!-- Batch L-2: a reminder of how much of each payment to keep for tax. Never moves money. -->
+			<!-- Batch L-2: a reminder of how much of each payment to keep for tax. Never moves money.
+			     Batch R-1: shown beside the ATO estimate, for comparison. -->
 			<label>
-				<span class="label">Put aside for tax (% of each payment, 0 = off)</span>
+				<span class="label">Flat % to compare with the ATO estimate (0 = off)</span>
 				<input name="set_aside_pct" type="number" min="0" max="60" step="1" inputmode="numeric" value={p.set_aside_pct ?? 0} />
 			</label>
 

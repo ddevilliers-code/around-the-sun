@@ -1,0 +1,68 @@
+// Batch R-1 (Dave, 14 Dec 2026): loads what the tax and super set-aside sum needs, as you.
+// Read-only. Every lookup runs through row-level security, so it only ever sees your own rows.
+// Estimates, not tax advice: the app shows figures and never moves money.
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { financialYear, formatMoney, parseMoney } from '../../invoices.ts';
+import { paymentsIn, setAsideLine, setAsides, type SetAsideRow } from '../../tax-set-aside.ts';
+import { listInvoices, loadProfile, type InvoiceSummary } from '../invoices.ts';
+import { todayFor } from '../tasks.ts';
+import { loadBrackets, loadSettings, type MoneySettings } from './money.ts';
+
+type Db = SupabaseClient;
+
+/** Wages this financial year (bank income tagged "Employee wages", Australian-dollar accounts, not transfers). */
+export async function loadWages(db: Db, fy: number): Promise<{ on: string; cents: number }[]> {
+	const [accounts, txs] = await Promise.all([
+		db.from('money_accounts').select('id').eq('currency', 'AUD'),
+		db.from('transactions').select('account_id, posted_on, amount_cents').eq('income_type', 'employee').neq('kind', 'transfer').gt('amount_cents', 0).gte('posted_on', `${fy}-07-01`).lt('posted_on', `${fy + 1}-07-01`)
+	]);
+	const aud = new Set((accounts.data ?? []).map((a) => a.id as string));
+	return (txs.data ?? []).filter((t) => aud.has(t.account_id as string)).map((t) => ({ on: t.posted_on as string, cents: Number(t.amount_cents) }));
+}
+
+export interface SetAsideView {
+	fy: number;
+	rows: SetAsideRow[];
+	totals: ReturnType<typeof setAsides>['totals'];
+	flatPct: number;
+	superPct: number;
+	bufferPct: number;
+	medicare: boolean;
+	/** Where the brackets came from, and when. */
+	source: { url: string; date: string };
+}
+
+/** The year's set-aside from things already loaded (the Money screen has them all). */
+export function buildSetAside(fy: number, invoices: InvoiceSummary[], wages: { on: string; cents: number }[], settings: MoneySettings, flatPct: number, brackets: { rows: readonly { over: number; rate: number }[]; source_url: string; source_date: string }): SetAsideView {
+	const r = setAsides(paymentsIn(invoices, fy), wages, { rows: brackets.rows, medicare: settings.medicare, bufferPct: settings.tax_buffer_pct, flatPct, superPct: settings.super_pct });
+	return { fy, rows: r.rows, totals: r.totals, flatPct, superPct: settings.super_pct, bufferPct: settings.tax_buffer_pct, medicare: settings.medicare, source: { url: brackets.source_url, date: brackets.source_date } };
+}
+
+/** The same, loading what's missing (the invoice screens). */
+export async function loadSetAside(db: Db, today: string, have: { invoices?: InvoiceSummary[]; flatPct?: number } = {}): Promise<SetAsideView> {
+	const fy = financialYear(today);
+	const [invoices, flatPct, settings, brackets, wages] = await Promise.all([
+		have.invoices ?? listInvoices(db),
+		have.flatPct ?? loadProfile(db).then((p) => p?.set_aside_pct ?? 0),
+		loadSettings(db),
+		loadBrackets(db, today),
+		loadWages(db, fy)
+	]);
+	return buildSetAside(fy, invoices, wages, settings, flatPct, brackets.active);
+}
+
+/**
+ * Right after a payment is recorded (or an invoice is marked paid): the line that says what to put
+ * aside for it. Empty if it can't be worked out (an older year, or a read failed): never a guess.
+ */
+export async function justPaidLine(db: Db, invoiceId: string, f: FormData): Promise<string> {
+	try {
+		const view = await loadSetAside(db, await todayFor(db));
+		const mine = view.rows.filter((r) => r.invoice_id === invoiceId);
+		const amount = parseMoney(f.get('amount'));
+		const row = (amount ? [...mine].reverse().find((r) => r.cents === amount) : undefined) ?? mine.find((r) => r.key.startsWith('rest:')) ?? null;
+		return row ? `${setAsideLine(row, view, formatMoney)}. An estimate: you move it, the app never does.` : '';
+	} catch {
+		return '';
+	}
+}

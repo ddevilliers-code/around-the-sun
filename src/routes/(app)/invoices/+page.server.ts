@@ -5,6 +5,7 @@ import * as inv from '#lib/server/invoices.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { todayFor } from '#lib/server/tasks.ts';
 import { formAction } from '#lib/server/form-action.ts';
+import { loadSetAside } from '#lib/server/money/set-aside.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
@@ -17,7 +18,18 @@ export const load: PageServerLoad = async ({ locals }) => {
 		inv.loadServices(db, track),
 		todayFor(db)
 	]);
-	return { profile, clients, invoices, services, today, owed: inv.owedCents(invoices), couldNotLoad: track.list };
+	// Batch R-1: this financial year's set-aside (ATO estimate, flat %, super). Read-only.
+	const aside = await loadSetAside(db, today, { invoices, flatPct: profile?.set_aside_pct ?? 0 });
+	return {
+		profile,
+		clients,
+		invoices,
+		services,
+		today,
+		owed: inv.owedCents(invoices),
+		setAside: { totals: aside.totals, flatPct: aside.flatPct, superPct: aside.superPct, source: aside.source },
+		couldNotLoad: track.list
+	};
 };
 
 export const actions: Actions = {

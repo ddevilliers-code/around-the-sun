@@ -32,6 +32,7 @@ import {
 	type Rule,
 	type Tx
 } from '../../money.ts';
+import { SUPER_PCT_MAX } from '../../tax-set-aside.ts';
 import { UUID, isIsoDate } from '../../checks.ts';
 import { addDays } from '../../recurrence.ts';
 import { formId, formText } from '../form-action.ts';
@@ -102,8 +103,14 @@ export interface MoneySettings {
 	medicare: boolean;
 	/** Super you put aside each month, to pay in one go before 30 June (batch N-0). */
 	super_monthly_cents: number;
+	/** Super as a percent of each invoice payment (batch R-1); 0 = off, and the monthly amount is used. */
+	super_pct: number;
+	/** Is super kept in the tax account too? (batch R-1, for the tax account check) */
+	super_in_tax_account: boolean;
+	/** What was already in the tax account for earlier years (batch R-1). */
+	tax_opening_cents: number;
 }
-export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_cents: 0, tax_buffer_pct: 10, medicare: true, super_monthly_cents: 0 };
+export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_cents: 0, tax_buffer_pct: 10, medicare: true, super_monthly_cents: 0, super_pct: 0, super_in_tax_account: true, tax_opening_cents: 0 };
 /** Highest monthly super amount the app accepts ($10,000; matches the database check). */
 export const SUPER_MONTHLY_MAX_CENTS = 1_000_000;
 
@@ -139,7 +146,7 @@ export async function loadBills(db: Db, track?: Tracker): Promise<BillRow[]> {
 	return (track ? track.rows(r, 'bills') : (r.data ?? [])) as BillRow[];
 }
 export async function loadSettings(db: Db): Promise<MoneySettings> {
-	const { data } = await db.from('money_settings').select('allowance_cents, set_aside_cents, tax_buffer_pct, medicare, super_monthly_cents').maybeSingle();
+	const { data } = await db.from('money_settings').select('allowance_cents, set_aside_cents, tax_buffer_pct, medicare, super_monthly_cents, super_pct, super_in_tax_account, tax_opening_cents').maybeSingle();
 	return { ...DEFAULT_SETTINGS, ...(data ?? {}) };
 }
 export async function loadRules(db: Db): Promise<(Rule & { id: string })[]> {
@@ -841,7 +848,17 @@ export async function saveSettings(db: Db, f: FormData): Promise<Result> {
 	if (allowance === 'bad' || setAside === 'bad' || (allowance ?? 0) < 0 || (setAside ?? 0) < 0) return no('Those amounts don’t look right.');
 	if (superMonthly === 'bad' || (superMonthly ?? 0) < 0 || (superMonthly ?? 0) > SUPER_MONTHLY_MAX_CENTS) return no('Super each month must be between $0 and $10,000.');
 	if (![5, 10, 20].includes(buffer)) return no('Pick a safety buffer of 5, 10 or 20%.');
-	const { error } = await db.from('money_settings').upsert({ allowance_cents: allowance ?? 0, set_aside_cents: setAside ?? 0, tax_buffer_pct: buffer, medicare: f.get('medicare') === 'on', super_monthly_cents: superMonthly ?? 0 }, { onConflict: 'user_id' });
+	// Batch R-1: super as a percent of each invoice payment, and the two figures the tax account check uses.
+	const superPct = Number(String(f.get('super_pct') ?? '').trim() || 0);
+	if (!Number.isInteger(superPct) || superPct < 0 || superPct > SUPER_PCT_MAX) return no(`Super must be a whole number from 0 to ${SUPER_PCT_MAX}%.`);
+	const opening = optMoney(f.get('tax_opening'));
+	if (opening === 'bad' || (opening ?? 0) < 0) return no('“Already in the tax account” doesn’t look right.');
+	const { error } = await db
+		.from('money_settings')
+		.upsert(
+			{ allowance_cents: allowance ?? 0, set_aside_cents: setAside ?? 0, tax_buffer_pct: buffer, medicare: f.get('medicare') === 'on', super_monthly_cents: superMonthly ?? 0, super_pct: superPct, super_in_tax_account: f.get('super_in_tax_account') === 'on', tax_opening_cents: opening ?? 0 },
+			{ onConflict: 'user_id' }
+		);
 	return error ? no('Could not save those settings.') : ok('Saved.');
 }
 

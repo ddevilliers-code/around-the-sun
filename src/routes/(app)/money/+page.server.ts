@@ -11,6 +11,8 @@ import { confirmProposal, rejectProposal } from '#lib/server/safety/user-control
 import * as m from '#lib/server/money/money.ts';
 import * as bank from '#lib/server/money/bank.ts';
 import * as inv from '#lib/server/invoices.ts';
+import { buildSetAside } from '#lib/server/money/set-aside.ts';
+import { taxAccountCheck } from '#lib/tax-set-aside.ts';
 import { addDays } from '#lib/recurrence.ts';
 import { UUID } from '#lib/checks.ts';
 import { sortBudgetDump, MAX_BUDGET_LINES } from '#lib/server/ai/budget-dump.ts';
@@ -70,6 +72,21 @@ export const load = (async ({ locals }) => {
 	const audIds = new Set(accounts.filter((a) => a.currency === 'AUD').map((a) => a.id));
 	const audTxs = txs.filter((t) => audIds.has(t.account_id));
 	const income = incomeWithSetAside(audTxs, fy, brackets.active.rows, settings.medicare, settings.tax_buffer_pct);
+	// Batch R-1: sole trader income is what arrived on invoices (Dave: all of it is invoiced here);
+	// wages tagged on the bank feed only move the brackets. Read-only: nothing here moves money.
+	const inFy = (on: string) => financialYear(on) === fy;
+	const wages = audTxs.filter((t) => t.income_type === 'employee' && t.kind !== 'transfer' && t.amount_cents > 0 && inFy(t.posted_on)).map((t) => ({ on: t.posted_on, cents: t.amount_cents }));
+	const aside = buildSetAside(fy, invoices, wages, settings, business?.set_aside_pct ?? 0, brackets.active);
+	const taxAccount = accounts.find((a) => a.job === 'tax') ?? null;
+	const paidOut = taxAccount ? txs.filter((t) => t.account_id === taxAccount.id && t.amount_cents < 0 && t.kind !== 'transfer' && inFy(t.posted_on)) : [];
+	const accountCheck = taxAccountCheck({
+		account: taxAccount,
+		taxCents: aside.totals.tax,
+		superCents: aside.totals.super,
+		superInAccount: settings.super_in_tax_account,
+		openingCents: settings.tax_opening_cents,
+		paidOutCents: paidOut.reduce((a, t) => a - t.amount_cents, 0)
+	});
 	const env = process.env;
 	const providers = bank.availableProviders(env);
 
@@ -109,6 +126,19 @@ export const load = (async ({ locals }) => {
 			.map(([o, i]) => ({ out: txs.find((t) => t.id === o)!, into: txs.find((t) => t.id === i)! }))
 			.map(({ out, into }) => ({ out: { id: out.id, on: out.posted_on, cents: out.amount_cents, description: out.description, account_id: out.account_id }, into: { id: into.id, on: into.posted_on, cents: into.amount_cents, description: into.description, account_id: into.account_id } })),
 		income: income.map((i) => ({ id: i.tx.id, on: i.tx.posted_on, cents: i.tx.amount_cents, description: i.tx.description, type: i.tx.income_type, setAside: i.setAside, runningAfter: i.runningAfter })),
+		taxAside: {
+			rows: aside.rows.map((r) => ({ key: r.key, invoice_id: r.invoice_id, number: r.number, client: r.client, on: r.paid_on, cents: r.cents, incomeCents: r.incomeCents, tax: r.tax, flat: r.flat, super: r.super })),
+			totals: aside.totals,
+			flatPct: aside.flatPct,
+			superPct: aside.superPct,
+			// The same money seen on the bank feed, to catch a payment not recorded on its invoice.
+			bankSoleTrader: audTxs.filter((t) => t.income_type === 'sole_trader' && t.kind !== 'transfer' && t.amount_cents > 0 && inFy(t.posted_on)).reduce((a, t) => a + t.amount_cents, 0),
+			check: accountCheck,
+			accountId: taxAccount?.id ?? null,
+			balanceAt: taxAccount?.balance_at ?? null,
+			balanceTyped: taxAccount ? taxAccount.balance_from !== 'bank' : true,
+			paidOut: paidOut.slice(0, 30).map((t) => ({ id: t.id, on: t.posted_on, cents: -t.amount_cents, description: t.description }))
+		},
 		untagged: audTxs.filter((t) => t.amount_cents > 0 && t.kind !== 'transfer' && !t.income_type).slice(0, 50).map((t) => ({ id: t.id, on: t.posted_on, cents: t.amount_cents, description: t.description, account_id: t.account_id })),
 		business: { name: business?.name ?? '', setAsidePct: business?.set_aside_pct ?? 0, gst: business?.gst_registered ?? false, owed: inv.owedCents(invoices), overdue: invoices.filter((i) => i.status === 'sent' && i.due_date < today).length },
 		bank: {

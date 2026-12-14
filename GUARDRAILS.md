@@ -52,6 +52,18 @@ No rule changes. The rules that already stand, as they apply to what Q-1 adds.
 | Figures show their source; never invent figures | The combined cooking line is the lowest and highest of what the sources print, shown only when every row reads as plain minutes and °C; each source's own line stays underneath | `tests/q1.test.ts` "One combined line per food" | Built | |
 | No new outside service | The Workout tab is your own log; nothing is fetched or sent | `tests/q1.test.ts` "still no outside service" | Built | |
 
+## Batch R-1: tax and super on every invoice payment (14 Dec 2026, plan approved by Dave)
+
+No rule changes. The rules that already stand, as they apply to the set-aside.
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| The app moves no money (AUD 0 autonomous spending) | The set-aside is figures only: `tax-set-aside.ts` and `money/set-aside.ts` never write; the money agent has no pay, send or move action | `tests/r1.test.ts` "the money agent still has no action that pays, sends or moves money", "the sum and its loader only read" | Built | |
+| Figures show their source and date; estimates are labelled; never invent figures | Every amount is worked from the saved ATO brackets (source and date shown) and what was recorded; the screens say "estimate, not tax advice"; an amount that can't be worked out shows nothing | `tests/r1.test.ts` the hand-worked sums, "the screens say it is an estimate" | Built | |
+| One person can't see another's data (test 7) | Every lookup runs as the signed-in person through row-level security | `tests/r1.test.ts` "Test Bob sees none of Test Alice's payments, amounts or settings" | Built, waiting on 0042 on TEST to run | |
+| Real database updates only add things | `0042_tax_set_aside.sql` adds three fields and nothing else | `tests/r1.test.ts` "the database update only adds things" | Built | |
+| No new outside service, no AI cost | No web call and no AI code in the sum or its loader | `tests/r1.test.ts` "the sum and its loader only read" | Built | |
+
 ## Batch Q-2: search (14 Dec 2026, plan approved by Dave)
 
 No rule changes. The rules that already stand, as they apply to search.
