@@ -43,6 +43,14 @@
 <div class="main">
 <header class="top">
 	<span class="where">{areaLabel(page.url.pathname)}</span>
+	<!-- Batch Q-2: search. A box on a PC; on a phone a magnifier that opens the search screen.
+	     A plain form, so it works even before the page's scripts load. -->
+	{#if page.url.pathname !== '/search'}
+		<form method="GET" action="/search" role="search" class="find">
+			<input type="search" name="q" maxlength="60" placeholder="Search" aria-label="Search your things" data-no-voice />
+		</form>
+		<a class="find-link" href="/search" title="Search" aria-label="Search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></a>
+	{/if}
 	<!-- The status light: lit when all is well; amber when everything is paused or the last
 	     backup has a problem. It goes to Settings, where the pause switch and backups are. -->
 	<a class="status" class:warn={!!status.warn} href="/settings" title={status.text} aria-label="Status: {status.text}"><span class="lamp" aria-hidden="true"></span><span class="status-text">{status.short}</span></a>
@@ -90,6 +98,10 @@
 		background: var(--bg); border-bottom: 1px solid var(--line);
 	}
 	.where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+	.find { flex: 0 1 14rem; min-width: 0; margin: 0; }
+	.find input { width: 100%; box-sizing: border-box; font: inherit; font-size: 0.85rem; min-height: 2.25rem; padding: 0 0.6rem; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+	.find-link { display: none; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--muted); border-radius: var(--radius); }
+	@media (max-width: 899px) { .find { display: none; } .find-link { display: grid; } }
 	.status { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.3rem; color: var(--muted); text-decoration: none; font-size: 0.75rem; white-space: nowrap; }
 	.lamp { width: 9px; height: 9px; border-radius: var(--radius); background: var(--accent); box-shadow: 0 0 var(--lit) var(--accent); }
 	.status.warn { color: var(--hot-text); }

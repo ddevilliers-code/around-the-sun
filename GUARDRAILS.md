@@ -52,6 +52,17 @@ No rule changes. The rules that already stand, as they apply to what Q-1 adds.
 | Figures show their source; never invent figures | The combined cooking line is the lowest and highest of what the sources print, shown only when every row reads as plain minutes and °C; each source's own line stays underneath | `tests/q1.test.ts` "One combined line per food" | Built | |
 | No new outside service | The Workout tab is your own log; nothing is fetched or sent | `tests/q1.test.ts` "still no outside service" | Built | |
 
+## Batch Q-2: search (14 Dec 2026, plan approved by Dave)
+
+No rule changes. The rules that already stand, as they apply to search.
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| One person can't see another's data (test 7) | Every lookup runs with the signed-in person's own database session, so row-level security filters every table; search adds no way round it | `tests/q2.test.ts` "never returns another person's things, whichever way round" | Built | |
+| Search can't be tricked by what's typed | Words are passed as values; the database's "anything" signs are made plain and list-breaking signs dropped (`likePattern`) | `tests/q2.test.ts` "odd characters are just characters" | Built | |
+| Read-only work runs freely; nothing else happens | The Search screen has no actions; `search.ts` never writes | `tests/q2.test.ts` "is read-only" | Built | |
+| No new outside service, no AI cost | No web call and no AI code in search; no agent has a search action | `tests/q2.test.ts` "no AI, no outside service, nothing kept" | Built | |
+
 ## Batch P-2: money that adds up (11 Dec 2026, plan approved by Dave)
 
 No rule changes. The money rules that already stand, as they apply to what P-2 adds.

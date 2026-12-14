@@ -383,3 +383,9 @@ Noticed, not changed:
 - **Fixed in passing:** Pass 24's note (the week board didn't count habits) is now done.
 - **Left alone:** the weekly review's Balance fold keeps its old week window (UTC days); only the new "week so far" uses your own time zone.
 - **Noticed, not changed:** the nightly review doesn't record "moved" or "skipped", so the week so far can't show them; the drag was tried with scripted drag events and the type check, not a real mouse.
+
+## Pass 26: 14 Dec 2026 (after batch Q-2: search)
+- **Shared, not copied:** one small helper (`find`) does every lookup, so each area is one line: table, fields, how to show a hit, where it links.
+- **Kept small:** no database update, no add-on, no index; a plain "contains" match is fine at one person's size. The top-bar box is a plain form, so it works before the page's scripts load.
+- **Left alone:** results link to the screen a thing lives on (a task opens the task list, not that one task), because most things have no page of their own.
+- **Noticed, not changed:** if lists grow very large, a "contains" match gets slower; a database text index would fix it (an update, so its own OK). The helper treats the database library's query as untyped, because its own type is too deep for the type check.

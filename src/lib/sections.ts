@@ -58,11 +58,15 @@ export const EXTRAS = [
 	{ href: '/dev', label: 'Dev', icon: 'dev' }
 ] as const;
 
+/** Batch Q-2: search sits in the top bar, not in the menu. */
+export const SEARCH = { href: '/search', label: 'Search' } as const;
+
 /** The phone's bottom bar: the four stages. Everything else opens from More. */
 export const PHONE_BAR = STAGES.map((s) => s.href) as readonly string[];
 
 /** Which menu line is lit for a page: Settings, Safety and Dev are their own; anything else is its section. */
 export function areaOf(pathname: string): string {
+	if (pathname === SEARCH.href) return SEARCH.href; // batch Q-2: search is its own place, no menu line lit
 	const extra = EXTRAS.find((e) => pathname === e.href || pathname.startsWith(`${e.href}/`));
 	return extra ? extra.href : sectionOf(pathname).href;
 }
@@ -70,7 +74,7 @@ export function areaOf(pathname: string): string {
 /** The words for the top bar: where you are. */
 export function areaLabel(pathname: string): string {
 	const href = areaOf(pathname);
-	return [...SECTIONS, ...EXTRAS].find((s) => s.href === href)?.label ?? '';
+	return [...SECTIONS, ...EXTRAS, SEARCH].find((s) => s.href === href)?.label ?? '';
 }
 
 /** Tabs inside an area (batch P-1). Each tab is a page of its own, so every address keeps working. */
