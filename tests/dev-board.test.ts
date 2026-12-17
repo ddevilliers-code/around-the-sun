@@ -73,7 +73,9 @@ describe('Updating cards', () => {
 		const r = await updateRequest(alice, change(c.id, { status: 'testing', report: 'Done on the test version.', test_url: 'https://around-the-sun-git-dev-x-team.vercel.app/food' }));
 		expect(r.ok).toBe(true);
 		expect(await cardOf(alice)).toMatchObject({ status: 'testing', report: 'Done on the test version.', test_url: 'https://around-the-sun-git-dev-x-team.vercel.app/food' });
-		expect(Date.parse((await cardOf(alice)).updated_at)).toBeGreaterThanOrEqual(Date.parse(c.updated_at));
+		// The first time comes from the database's clock, the second from this computer's: allow a few seconds between them.
+		expect((await cardOf(alice)).updated_at).not.toBe(c.updated_at);
+		expect(Date.parse((await cardOf(alice)).updated_at)).toBeGreaterThanOrEqual(Date.parse(c.updated_at) - 5_000);
 	});
 
 	it('every listed status is allowed; anything else is refused (here and by the database)', async () => {
