@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient, ensureTestUsers, signInAs, type TestUser } from './test-supabase.ts';
 import { form } from './form-data.ts';
 import { PRESET_BRACKETS } from '../src/lib/money.ts';
-import { formatMoney, type InvoiceStatus } from '../src/lib/invoices.ts';
+import { financialYear, formatMoney, type InvoiceStatus } from '../src/lib/invoices.ts';
 import { SUPER_PCT_MAX, paymentsIn, setAsideLine, setAsides, taxAccountCheck, type InvoiceForTax } from '../src/lib/tax-set-aside.ts';
 import { DB_VERSION } from '../src/lib/db-version.ts';
 import { ACTIONS } from '../src/lib/server/safety/registry.ts';
@@ -154,17 +154,7 @@ type Loaded = Exclude<Awaited<ReturnType<typeof moneyLoad>>, void>;
 
 async function wipe() {
 	const mine = Object.values(ids);
-	const clients = (await admin.from('clients').select('id').in('user_id', mine).eq('company', CLIENT)).data ?? [];
-	for (const c of clients) {
-		const invs = (await admin.from('invoices').select('id').eq('client_id', c.id)).data ?? [];
-		for (const i of invs) {
-			await admin.from('invoice_payments').delete().eq('invoice_id', i.id);
-			await admin.from('invoice_lines').delete().eq('invoice_id', i.id);
-			await admin.from('invoices').delete().eq('id', i.id);
-		}
-		await admin.from('clients').delete().eq('id', c.id);
-	}
-	await admin.from('money_settings').delete().in('user_id', mine);
+	for (const t of ['invoice_payments', 'invoice_lines', 'invoices', 'clients', 'business_profiles', 'transactions', 'money_settings', 'money_accounts']) await admin.from(t).delete().in('user_id', mine);
 }
 
 beforeAll(async () => {
@@ -175,6 +165,8 @@ beforeAll(async () => {
 	await wipe();
 	await m.ensureStarter(alice);
 	await m.ensureStarter(bob);
+	const p = await inv.saveProfile(alice, form({ name: 'Alice Test Consulting', accent: '#1e6fd9', prefix: 'INV-', next_number: '1', terms_days: '14', logo: 'keep', set_aside_pct: '30' }));
+	expect(p.ok, p.message).toBe(true);
 	const c = await inv.addClient(alice, form({ company: CLIENT }));
 	clientId = (c as { id?: string }).id ?? (await alice.from('clients').select('id').eq('company', CLIENT).single()).data!.id;
 	const made = await inv.createInvoice(alice, form({ client_id: clientId }));
@@ -212,6 +204,7 @@ describe('R-1: a payment arrives (TEST database)', () => {
 		expect(paid.ok, paid.message).toBe(true);
 		const line = await justPaidLine(alice, invoiceId, form({ id: invoiceId, amount: '400', paid_on: today }));
 		expect(line).toMatch(/^Put aside \$[\d,.]+ for tax \(ATO estimate\)/);
+		expect(line).toContain(`flat 30%: ${formatMoney(12000)}`);
 		expect(line).toContain(`super 12%: ${formatMoney(4800)}`);
 		expect(line).toMatch(/you move it, the app never does/);
 
@@ -243,6 +236,25 @@ describe('R-1: a payment arrives (TEST database)', () => {
 		expect(d.taxAside.check.counted.opening).toBe(25050);
 		expect(d.taxAside.check.should).toBe(25050 + d.taxAside.totals.tax + d.taxAside.totals.super);
 		expect(d.taxAside.check).toMatchObject({ state: 'short', actual: 100 });
+	});
+	it('money paid out of the tax account this year comes off what should be there; transfers, other accounts and last year don’t', async () => {
+		const accounts = (await alice.from('money_accounts').select('id, job')).data!;
+		const tax = accounts.find((a) => a.job === 'tax')!.id;
+		const spending = accounts.find((a) => a.job === 'spending')!.id;
+		const before = ((await moneyLoad(ev(alice, 'alice'))) as Loaded).taxAside.check.should;
+		const fy = financialYear(today);
+		const row = (account_id: string, amount_cents: number, description: string, extra = {}) => ({ account_id, posted_on: today, amount_cents, description, category: '', kind: 'normal', kind_by_hand: false, source: 'typed', dedupe_key: `r1:${description}`, ...extra });
+		const ins = await alice.from('transactions').insert([
+			row(tax, -5000, 'MADE UP ATO PAYMENT'),
+			row(tax, -7000, 'MADE UP TRANSFER OUT', { kind: 'transfer', kind_by_hand: true }),
+			row(spending, -9000, 'MADE UP GROCERIES'),
+			row(tax, -3000, 'MADE UP LAST YEAR', { posted_on: `${fy}-06-30` })
+		]);
+		expect(ins.error).toBeNull();
+		const d = (await moneyLoad(ev(alice, 'alice'))) as Loaded;
+		expect(d.taxAside.paidOut.map((t) => t.description)).toEqual(['MADE UP ATO PAYMENT']);
+		expect(d.taxAside.check.counted.paidOut).toBe(5000);
+		expect(d.taxAside.check.should).toBe(before - 5000);
 	});
 });
 
