@@ -7,7 +7,7 @@ import { dueRoutines, HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/h
 import { isWeeklyShop } from '#lib/habit-library.ts';
 import { checkinActions, habitTickActions, loadCategories, taskActions, workActions } from '#lib/server/task-actions.ts';
 import { loadBlocks } from '#lib/server/work.ts';
-import { googleEventsFor } from '#lib/server/google/sync.ts';
+import { googleEventsFor, googleState } from '#lib/server/google/sync.ts';
 import { shiftFrog, timedBlocks } from '#lib/work.ts';
 import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
@@ -60,7 +60,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	]);
 	// Batch L-2: once a day, items deleted 90+ days ago are removed for good (after a checked
 	// backup, never while paused, logged; the database refuses anything newer).
-	const [blocks, google, , money] = await Promise.all([loadBlocks(db, today, today, today, track), googleEventsFor(db, today, today), purgeOldDeleted(db, today), moneyGlance(db, today).catch(() => null)]);
+	const [blocks, google, , money, googleSync] = await Promise.all([loadBlocks(db, today, today, today, track), googleEventsFor(db, today, today), purgeOldDeleted(db, today), moneyGlance(db, today).catch(() => null), googleState(db)]);
 	// A failed read is noted (shown as "Couldn't load… nothing is lost"), never just empty.
 	const nearby = track.rows(nearbyRead, 'tasks');
 	const habitRows = track.rows(habitsRead, 'habits');
@@ -101,6 +101,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const week = weekStart(today);
 	return {
 		today,
+		googleDue: !!googleSync?.due,
 		checkin: due
 			? {
 					// This week's picks that aren't on today yet, best first; up to three can be lit.

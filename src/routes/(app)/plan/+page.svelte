@@ -14,6 +14,7 @@
 	import { dragHandle } from '#lib/drag-order.ts';
 	import TaskEdit from '#lib/components/TaskEdit.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import GoogleSync from '#lib/components/GoogleSync.svelte';
 	import Fold from '#lib/components/Fold.svelte';
 	import VoiceDump, { type AppliedResult, type EditsResult, type VoiceResult } from '#lib/components/VoiceDump.svelte';
 	import { applyFrozenOrder, DEFAULT_DUMP_SORT, DUMP_SORTS, DUMP_SORT_KEY, duplicateOf, isDumpSort, moveItem, sortDump, splitDated, type DumpSort } from '#lib/dump-sort.ts';
@@ -258,6 +259,7 @@
 		</li>
 {/snippet}
 
+<GoogleSync due={data.googleDue} />
 <main>
 	<div class="head">
 		<h1>Tasks</h1>

@@ -9,7 +9,7 @@ import { HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { dayInfo, eventsOn, todayAndTomorrow } from '#lib/server/plan.ts';
 import { loadCategories, loadCategoryUse, planActions, taskActions, workActions } from '#lib/server/task-actions.ts';
 import { loadBlocks } from '#lib/server/work.ts';
-import { googleEventsFor } from '#lib/server/google/sync.ts';
+import { googleEventsFor, googleState } from '#lib/server/google/sync.ts';
 import { lengthBlocks, timedBlocks } from '#lib/work.ts';
 import { timingHistory } from '#lib/server/timers.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
@@ -30,7 +30,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const day = which === 'today' ? today : tomorrow;
 
 	const track = loadTracker();
-	const [categories, info, events, onDayRead, openRead, habitsRead, ticks, timing, goals, ai, used, blocks, profile, google] = await Promise.all([
+	const [categories, info, events, onDayRead, openRead, habitsRead, ticks, timing, goals, ai, used, blocks, profile, google, googleSync] = await Promise.all([
 		loadCategories(db, track),
 		dayInfo(db, day),
 		eventsOn(db, day, track),
@@ -44,7 +44,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		loadCategoryUse(db),
 		loadBlocks(db, day, day, today, track),
 		db.from('profiles').select('work_mode, morning_habits_at, midday_habits_at, night_habits_at').maybeSingle(),
-		googleEventsFor(db, day, day)
+		googleEventsFor(db, day, day),
+		googleState(db)
 	]);
 
 	// A failed read is noted (shown as "Couldn't load… nothing is lost"), never just empty.
@@ -104,6 +105,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		events,
 		blocks,
 		google,
+		googleDue: !!googleSync?.due,
 		// New blocks start from the work mode in Settings.
 		workKind: profile.data?.work_mode === 'self_employed' ? 'own' : profile.data?.work_mode === 'hybrid' ? 'hybrid' : 'shift',
 		// Tasks tucked into a block (shown inside it, not in the day list).

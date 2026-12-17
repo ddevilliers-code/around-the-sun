@@ -7,6 +7,7 @@
 	import { shortDate } from '#lib/days.ts';
 	import { hoursText } from '#lib/week-board.ts';
 	import Mark from '#lib/components/Mark.svelte';
+	import GoogleSync from '#lib/components/GoogleSync.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
 
@@ -98,6 +99,7 @@
 	</li>
 {/snippet}
 
+<GoogleSync due={data.googleDue} />
 <main>
 	<div class="head">
 		<h1>This week</h1>

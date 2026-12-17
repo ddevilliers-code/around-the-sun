@@ -15,6 +15,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { keepForm } from '#lib/forms.ts';
+	import GoogleSync from '#lib/components/GoogleSync.svelte';
 
 	let { data, form }: PageProps = $props();
 	// The daily bank read can start from Today too, quietly in the background (batch D-1).
@@ -23,6 +24,7 @@
 	});
 </script>
 
+<GoogleSync due={data.googleDue} />
 <main>
 	<div class="top">
 		<h1>Today</h1>

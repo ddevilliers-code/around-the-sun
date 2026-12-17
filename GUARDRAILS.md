@@ -52,6 +52,19 @@ No rule changes. The rules that already stand, as they apply to what Q-1 adds.
 | Figures show their source; never invent figures | The combined cooking line is the lowest and highest of what the sources print, shown only when every row reads as plain minutes and °C; each source's own line stays underneath | `tests/q1.test.ts` "One combined line per food" | Built | |
 | No new outside service | The Workout tab is your own log; nothing is fetched or sent | `tests/q1.test.ts` "still no outside service" | Built | |
 
+## Batch S-1: connect the real Google Calendar (17 Dec 2026, plan approved by Dave)
+
+No rule changes. Tested with a pretend Google only; **the live check with Dave's real account is still to do**.
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| Least privilege: the app can't edit or delete events in your own calendars | The same three Google permissions as before (`SCOPES` in `google/client.ts`); a sign-in that doesn't give all three is refused | `tests/s1.test.ts` "the access asked for is still the same three permissions", "a permission was not given" | Built | |
+| Writes go only to the "Around the Sun" calendar, and each thing once | `push` has one target; a sync must claim the connection in the database first (`claimSync`, 0043) | `tests/s1.test.ts` "two at once write each event to Google once" | Built | |
+| Never report a sync that didn't happen | "Last synced" is written only after both halves finish; a failure keeps the old time and says why | `tests/s1.test.ts` "a failed sync leaves “Last synced” alone" | Built | |
+| Nothing syncs without your approval; a new sign-in asks again | `syncIfDue` and the gate's standing approval; `saveConnection` clears it | `tests/s1.test.ts` "signing in again starts from not approved"; `tests/google.test.ts` | Built | |
+| The pause switch stops it (test 5) | `isPaused` before any call | `tests/s1.test.ts` "the pause switch stops it" | Built | |
+| One person can't see another's data (test 7) | Row-level security on `connections`, `google_events`, `sync_links` | `tests/s1.test.ts` "Bob can't see Alice's sync, or mark it as running" | Built | |
+
 ## Batch R-1: tax and super on every invoice payment (14 Dec 2026, plan approved by Dave)
 
 No rule changes. The rules that already stand, as they apply to the set-aside.

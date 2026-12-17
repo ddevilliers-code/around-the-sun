@@ -73,8 +73,20 @@ export async function googleConfig(): Promise<GoogleConfig | null> {
 	return { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, key: tokenKey(env.TOKEN_ENCRYPTION_KEY), send: fetchSender };
 }
 
+/** Shown when Google no longer accepts the stored sign-in (batch S-1). */
+export const SIGN_IN_AGAIN = 'Google needs you to sign in again.';
+/** Shown when the Calendar API is switched off in the Google project (batch S-1). */
+export const API_OFF = 'The Google Calendar API isn’t switched on in your Google project yet.';
+
+/** The permissions you didn't tick on Google's screen: the sync needs all three. */
+export function missingScopes(granted: string): string[] {
+	const have = new Set(granted.split(/\s+/));
+	return SCOPES.filter((s) => !have.has(s));
+}
+
 function fail(what: string, r: GoogleResponse): never {
 	const msg = (r.json?.error as { message?: string } | undefined)?.message ?? (r.json?.error_description as string | undefined) ?? `HTTP ${r.status}`;
+	if (r.status === 403 && /has not been used in project|it is disabled/i.test(String(msg))) throw new Error(API_OFF);
 	throw new Error(`Google: ${what} failed (${String(msg).slice(0, 120)}).`);
 }
 
@@ -110,6 +122,7 @@ export async function accessToken(c: GoogleConfig, refresh: string): Promise<str
 		url: TOKEN,
 		form: { refresh_token: refresh, client_id: c.clientId, client_secret: c.clientSecret, grant_type: 'refresh_token' }
 	});
+	if (r.json?.error === 'invalid_grant') throw new Error(SIGN_IN_AGAIN); // expired, or access removed at Google
 	if (r.status !== 200 || !r.json?.access_token) fail('refreshing access', r);
 	return String(r.json!.access_token);
 }
@@ -152,11 +165,21 @@ export interface GEvent {
 	end?: { date?: string; dateTime?: string };
 }
 
+/** Google sends events in pages of up to 250: read them all (batch S-1), within reason. */
+const MAX_PAGES = 40;
+
 export async function listEvents(c: GoogleConfig, token: string, calendarId: string, timeMin: string, timeMax: string, timeZone: string): Promise<GEvent[]> {
 	const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', timeMin, timeMax, timeZone, maxResults: '250' });
-	const r = await c.send({ method: 'GET', url: `${API}/calendars/${encodeURIComponent(calendarId)}/events?${q}`, token });
-	if (r.status !== 200) fail('reading events', r);
-	return (r.json?.items as GEvent[]) ?? [];
+	const out: GEvent[] = [];
+	for (let page = 0; page < MAX_PAGES; page++) {
+		const r = await c.send({ method: 'GET', url: `${API}/calendars/${encodeURIComponent(calendarId)}/events?${q}`, token });
+		if (r.status !== 200) fail('reading events', r);
+		out.push(...((r.json?.items as GEvent[]) ?? []));
+		const next = r.json?.nextPageToken;
+		if (!next) return out;
+		q.set('pageToken', String(next));
+	}
+	throw new Error('Google: reading events failed (one calendar has too many events).'); // never a part-read list
 }
 
 export async function insertEvent(c: GoogleConfig, token: string, calendarId: string, body: unknown): Promise<string> {

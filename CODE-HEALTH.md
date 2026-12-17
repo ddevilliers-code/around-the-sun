@@ -395,3 +395,11 @@ Noticed, not changed:
 - **Kept small:** no add-on, no AI; the database update is three settings fields.
 - **Left alone:** the Tax year fold on Invoices still shows the flat percent for older years; the Overview's "After this month's super" still uses the monthly amount; bank income tagged "Sole trader" is still tagged, it just no longer feeds the sum (`incomeWithSetAside` now only supplies the wages list).
 - **Noticed, not changed:** a payment from an earlier financial year shows no set-aside line (only this year's brackets are loaded); if the same invoice has two payments of the same amount, the line after recording one picks the newest by date.
+
+## Pass 28: 17 Dec 2026 (after batch S-1: connect the real Google Calendar)
+- **Shared, not copied:** the sync behind the screen follows the bank feed's pattern (a small POST address and "refresh if it ran"), in one part (`GoogleSync.svelte`) used by Today, Plan, This week and Scheduled.
+- **Faster:** those four screens used to wait for Google when a sync was due; now they never do.
+- **Fixed in passing:** "Disconnect…" was red on green and hard to read; the plain buttons in the Google section are now outlined.
+- **Kept small:** no add-on; the database update is one field.
+- **Left alone:** each sync replaces the whole copy of Google events rather than asking Google only for changes; simple, and fine at one person's size.
+- **Noticed, not changed:** Settings → Connected accounts still lists "Bank feed (Basiq)", though the bank feed is BankSync and lives in Money.

@@ -7,7 +7,7 @@ import { calendarTasks, todayFor } from '#lib/server/tasks.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
 import { loadBlocks } from '#lib/server/work.ts';
-import { googleEventsFor } from '#lib/server/google/sync.ts';
+import { googleEventsFor, googleState } from '#lib/server/google/sync.ts';
 import { loadCategories, loadCategoryUse, planActions, taskActions, workActions } from '#lib/server/task-actions.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { DATE } from '#lib/checks.ts';
@@ -32,7 +32,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const gridTo = view === 'week' ? addDays(gridFrom, 6) : addDays(weekStart(last), 6);
 
 	const track = loadTracker();
-	const [blocks, events, categories, profile, google, tasks, goals, used, timedHabits] = await Promise.all([
+	const [blocks, events, categories, profile, google, tasks, goals, used, timedHabits, googleSync] = await Promise.all([
 		loadBlocks(db, gridFrom, gridTo, today, track),
 		db.from('events').select(EVENT_COLUMNS).is('deleted_at', null).gte('day', gridFrom).lte('day', gridTo).order('starts').returns<EventRow[]>(),
 		loadCategories(db, track),
@@ -43,7 +43,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		linkableGoals(db),
 		loadCategoryUse(db),
 		// Batch P-1: habits with a set time show on their days (the weekly shop, Sunday 15:00).
-		db.from('habits').select(HABIT_COLUMNS).eq('active', true).not('at_time', 'is', null).order('at_time').returns<Habit[]>()
+		db.from('habits').select(HABIT_COLUMNS).eq('active', true).not('at_time', 'is', null).order('at_time').returns<Habit[]>(),
+		googleState(db)
 	]);
 	return {
 		today,
@@ -57,6 +58,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		blocks,
 		events: track.rows(events, 'events'),
 		google,
+		googleSync,
 		tasks,
 		timedHabits: track.rows(timedHabits, 'habits').map((h) => ({ id: h.id, name: h.name, at: (h.at_time ?? '').slice(0, 5), minutes: h.allowance_minutes, repeat_kind: h.repeat_kind, repeat_days: h.repeat_days, times_per_week: h.times_per_week, month_day: h.month_day })),
 		goals,

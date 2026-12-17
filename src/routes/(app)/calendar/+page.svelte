@@ -12,6 +12,7 @@
 	import RankFlag from '#lib/components/RankFlag.svelte';
 	import TaskEdit from '#lib/components/TaskEdit.svelte';
 	import Fold from '#lib/components/Fold.svelte';
+	import GoogleSync from '#lib/components/GoogleSync.svelte';
 	import { addDays, habitScheduledOn, WEEKDAYS } from '#lib/recurrence.ts';
 	import { shortDate } from '#lib/days.ts';
 	import type { PageProps } from './$types';
@@ -60,6 +61,7 @@
 	};
 </script>
 
+<GoogleSync due={!!data.googleSync?.due} />
 <main>
 	<div class="head">
 		<h1>Scheduled</h1>
@@ -198,7 +200,12 @@
 		{#if !blocksOn(data.picked).length && !eventsOn(data.picked).length && !googleOn(data.picked).length && !tasksOn(data.picked).length}
 			<p class="small">Nothing on this day yet.</p>
 		{/if}
-		<p class="small">{data.google.length ? 'G = from Google Calendar (read-only here; change it in Google).' : 'Google Calendar: connect a test account in Settings → Connected accounts.'}</p>
+		<!-- Batch S-1: one quiet line says how the sync is going. -->
+		{#if data.googleSync}
+			<p class="small">G = from Google Calendar (read-only here; change it in Google). {#if data.googleSync.problem}<a href="/settings?google=show">{data.googleSync.line}</a>{:else}{data.googleSync.line}{/if}</p>
+		{:else}
+			<p class="small">Google Calendar isn’t connected. <a href="/settings?google=show">Connect it in Settings</a>.</p>
+		{/if}
 	</Fold>
 </main>
 

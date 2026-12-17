@@ -3,7 +3,7 @@
 	// Tap the heading to fold or unfold it. Remembered on this device only (not saved anywhere else).
 	// `level="h3"` makes a smaller fold inside a bigger one. `keep` hides the inside instead of
 	// removing it, for forms that must keep what you typed while folded.
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, tick, type Snippet } from 'svelte';
 	import { remember, remembered } from '#lib/device.ts';
 	import { foldAll } from '#lib/fold-all.svelte.ts';
 	import SafePart from './SafePart.svelte';
@@ -22,21 +22,27 @@
 		class?: string;
 		/** Hide the inside when folded instead of removing it (keeps typed values). */
 		keep?: boolean;
+		/** You were sent here for this section: open it now, whatever was remembered (batch S-1). */
+		show?: boolean;
 		/** Things on the heading line that aren't part of the toggle (e.g. a link). */
 		aside?: Snippet;
 		children: Snippet;
 	}
-	let { key, title, note = '', open = true, level = 'h2', class: cls = '', keep = false, aside, children }: Props = $props();
+	let { key, title, note = '', open = true, level = 'h2', class: cls = '', keep = false, show = false, aside, children }: Props = $props();
 
 	const uid = $props.id();
 	const bodyId = `fold-${uid}`;
 	// svelte-ignore state_referenced_locally
 	let isOpen = $state(open);
+	let section = $state<HTMLElement>();
 	const storeKey = $derived(`ats-fold-${key}`);
 	onMount(() => {
 		foldAll.folds += 1;
 		const saved = remembered(storeKey);
-		if (saved === 'open') isOpen = true;
+		if (show) {
+			isOpen = true;
+			if (level === 'h3') tick().then(() => section?.scrollIntoView({ block: 'start' }));
+		} else if (saved === 'open') isOpen = true;
 		else if (saved === 'closed') isOpen = false;
 		return () => {
 			foldAll.folds -= 1;
@@ -58,7 +64,7 @@
 	}
 </script>
 
-<section class="fold {cls}" class:sub={level === 'h3'} data-fold={key}>
+<section bind:this={section} class="fold {cls}" class:sub={level === 'h3'} data-fold={key}>
 	<div class="head">
 		<svelte:element this={level}>
 			<button type="button" onclick={toggle} aria-expanded={isOpen} aria-controls={bodyId}>
@@ -77,7 +83,7 @@
 </section>
 
 <style>
-	.fold { margin-top: 1.25rem; }
+	.fold { margin-top: 1.25rem; scroll-margin-top: 4.5rem; }
 	.fold.sub { margin-top: 0.6rem; }
 	.head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
 	.head :global(h2), .head :global(h3) { margin: 0 0 0.4rem; }

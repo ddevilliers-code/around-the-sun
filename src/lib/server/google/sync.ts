@@ -1,6 +1,7 @@
 // Google Calendar sync (batch C part 2). Only ever called through the safety gate as the
 // "calendar" agent (see safety/registry.ts). Rules:
-// - READ events only from the calendars you approved; keep a read-only copy for 8 weeks.
+// - READ events only from the calendars you approved; keep a read-only copy
+//   (from 31 days back to 26 weeks ahead).
 // - WRITE only into the app's own "Around the Sun" calendar, never anywhere else.
 // - Google event titles are untrusted data: cleaned, shown as text, never obeyed or sent to the AI.
 import { createHash } from 'node:crypto';
@@ -11,7 +12,9 @@ import { decryptToken, encryptToken } from './crypto.ts';
 import * as g from './client.ts';
 import { isPaused } from '../safety/shared.ts';
 
-export const SYNC_WEEKS = 8;
+export const SYNC_WEEKS = 26;
+/** How far back the copy goes, so the days just gone don't go blank (batch S-1). */
+export const BACK_DAYS = 31;
 export const APP_CALENDAR_NAME = 'Around the Sun';
 
 export interface Connection {
@@ -22,10 +25,13 @@ export interface Connection {
 	approved_calendars: string[];
 	approved_at: string | null;
 	app_calendar_id: string | null;
+	/** When a sync last FINISHED. */
 	last_sync_at: string | null;
+	/** When one last started: empty once it finishes (batch S-1). */
+	sync_started_at: string | null;
 	last_error: string | null;
 }
-const CONN_COLUMNS = 'id, account_email, refresh_token_enc, calendars, approved_calendars, approved_at, app_calendar_id, last_sync_at, last_error';
+const CONN_COLUMNS = 'id, account_email, refresh_token_enc, calendars, approved_calendars, approved_at, app_calendar_id, last_sync_at, sync_started_at, last_error';
 
 // ---- plain helpers (tested without a database) -------------------------------------
 
@@ -133,7 +139,7 @@ export async function saveConnection(db: SupabaseClient, c: g.GoogleConfig, refr
 		// A new sign-in starts again from "not approved".
 		const { error } = await db
 			.from('connections')
-			.update({ refresh_token_enc, account_email: email, calendars: cals, approved_at: null, approved_calendars: [], last_error: null })
+			.update({ refresh_token_enc, account_email: email, calendars: cals, approved_at: null, approved_calendars: [], sync_started_at: null, last_error: null })
 			.eq('id', existing.id);
 		if (error) throw new Error('Could not save the Google connection.');
 		return;
@@ -146,7 +152,13 @@ export async function saveConnection(db: SupabaseClient, c: g.GoogleConfig, refr
 async function access(db: SupabaseClient, c: g.GoogleConfig): Promise<{ conn: Connection; token: string }> {
 	const conn = await getConnection(db);
 	if (!conn) throw new Error('Google is not connected.');
-	return { conn, token: await g.accessToken(c, decryptToken(conn.refresh_token_enc, c.key)) };
+	let refresh: string;
+	try {
+		refresh = decryptToken(conn.refresh_token_enc, c.key);
+	} catch {
+		throw new Error(g.SIGN_IN_AGAIN); // the server's key has changed, so the stored sign-in can't be read
+	}
+	return { conn, token: await g.accessToken(c, refresh) };
 }
 
 /** Is it approved for exactly what it touches now? (Used by the gate before any write.) */
@@ -190,22 +202,26 @@ export async function withdrawApproval(db: SupabaseClient): Promise<void> {
 	await db.from('connections').update({ approved_at: null }).eq('provider', 'google');
 }
 
-/** Copies events in from the approved calendars (next 8 weeks). Replaces the old copy. */
+/** Copies events in from the approved calendars (31 days back to 26 weeks ahead). Replaces the old copy. */
 export async function pull(db: SupabaseClient, c: g.GoogleConfig): Promise<string> {
 	const { conn, token } = await access(db, c);
 	if (!conn.approved_at) throw new Error('Not approved.');
 	const tz = await timeZoneOf(db);
-	const from = todayIn(tz);
-	const to = addDays(from, SYNC_WEEKS * 7);
+	const today = todayIn(tz);
+	const from = addDays(today, -BACK_DAYS);
+	const to = addDays(today, SYNC_WEEKS * 7);
 	const rows: DayRow[] = [];
 	for (const cal of conn.approved_calendars) {
 		if (cal === conn.app_calendar_id) continue; // never copy our own writes back in
-		const evs = await g.listEvents(c, token, cal, `${from}T00:00:00Z`, `${addDays(to, 1)}T00:00:00Z`, tz);
+		// A day extra at each end: these are UTC midnights, not yours (10:30 am in Adelaide).
+		// eventToRows drops what falls outside your own days.
+		const evs = await g.listEvents(c, token, cal, `${addDays(from, -1)}T00:00:00Z`, `${addDays(to, 2)}T00:00:00Z`, tz);
 		for (const ev of evs) rows.push(...eventToRows(ev, cal, from, to));
 	}
-	await db.from('google_events').delete().not('id', 'is', null);
-	if (rows.length) {
-		const { error } = await db.from('google_events').upsert(rows, { onConflict: 'user_id,calendar_id,google_id,day', ignoreDuplicates: true });
+	const gone = await db.from('google_events').delete().not('id', 'is', null);
+	if (gone.error) throw new Error('Could not replace the copied events.');
+	for (let i = 0; i < rows.length; i += 500) {
+		const { error } = await db.from('google_events').upsert(rows.slice(i, i + 500), { onConflict: 'user_id,calendar_id,google_id,day', ignoreDuplicates: true });
 		if (error) throw new Error('Could not save the copied events.');
 	}
 	return `Copied ${rows.length} event${rows.length === 1 ? '' : 's'} in.`;
@@ -261,7 +277,6 @@ export async function push(db: SupabaseClient, c: g.GoogleConfig): Promise<strin
 		await db.from('sync_links').delete().eq('id', link.id);
 		removed++;
 	}
-	await db.from('connections').update({ last_sync_at: new Date().toISOString(), last_error: null }).eq('id', conn.id);
 	return `Google: ${added} added, ${changed} changed, ${removed} removed (Around the Sun calendar only).`;
 }
 
@@ -283,22 +298,68 @@ export async function disconnect(db: SupabaseClient, c: g.GoogleConfig): Promise
 }
 
 /**
- * Syncs when a screen opens, if it's been more than 15 minutes (quiet: failures only
- * show as a status note in Settings). Goes through the gate as the calendar agent.
+ * Syncs if it's been more than 15 minutes. The screens open first, then ask for this behind
+ * the page (components/GoogleSync.svelte → /calendar/sync). It's quiet: a failure only shows
+ * as a status line. Goes through the gate as the calendar agent.
+ *
+ * One at a time (batch S-1): a sync first "claims" the connection with a single database
+ * update, so two screens opening together can't both write the same event to Google.
  */
 export const SYNC_EVERY_MINUTES = 15;
-export async function syncIfDue(db: SupabaseClient, gate: { run: (a: string) => Promise<{ status: string; reason?: string }> }, force = false): Promise<void> {
+/** A sync that started this long ago and never finished was cut off: another may start. */
+const STUCK_MINUTES = 10;
+const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+
+export type SyncOutcome = 'done' | 'failed' | 'busy' | 'not-due';
+
+function isDue(conn: Connection): boolean {
+	const old = (t: string | null) => !t || Date.now() - Date.parse(t) >= SYNC_EVERY_MINUTES * 60_000;
+	return !!conn.approved_at && old(conn.last_sync_at) && old(conn.sync_started_at);
+}
+
+/** True if this caller may sync now. "Sync now" (force) may also retry straight after a failure. */
+async function claimSync(db: SupabaseClient, conn: Connection, force: boolean): Promise<boolean> {
+	const free = force
+		? `sync_started_at.is.null,last_error.not.is.null,sync_started_at.lt.${minutesAgo(STUCK_MINUTES)}`
+		: `sync_started_at.is.null,sync_started_at.lt.${minutesAgo(SYNC_EVERY_MINUTES)}`;
+	let q = db.from('connections').update({ sync_started_at: new Date().toISOString(), last_error: null }).eq('id', conn.id).or(free);
+	if (!force) q = q.or(`last_sync_at.is.null,last_sync_at.lt.${minutesAgo(SYNC_EVERY_MINUTES)}`);
+	const { data, error } = await q.select('id');
+	return !error && (data ?? []).length === 1;
+}
+
+export async function syncIfDue(db: SupabaseClient, gate: { run: (a: string) => Promise<{ status: string; reason?: string }> }, force = false): Promise<SyncOutcome> {
 	const conn = await getConnection(db);
-	if (!conn || !conn.approved_at) return;
-	if (await isPaused(db)) return; // paused (or can't tell): stay stopped, quietly
-	if (!force && conn.last_sync_at && Date.now() - Date.parse(conn.last_sync_at) < SYNC_EVERY_MINUTES * 60_000) return;
+	if (!conn || !conn.approved_at) return 'not-due';
+	if (await isPaused(db)) return 'not-due'; // paused (or can't tell): stay stopped, quietly
+	if (!force && !isDue(conn)) return 'not-due';
+	if (!(await claimSync(db, conn, force))) return 'busy';
 	for (const action of ['calendar.pull', 'calendar.push']) {
-		const r = await gate.run(action);
+		const r = await gate.run(action).catch((e: unknown) => ({ status: 'failed', reason: e instanceof Error ? e.message : undefined }));
 		if (r.status !== 'done') {
-			await db.from('connections').update({ last_error: (r.reason ?? 'Sync failed.').slice(0, 500), last_sync_at: new Date().toISOString() }).eq('id', conn.id);
-			return;
+			// "Last synced" stays as it was: this one didn't finish.
+			await db.from('connections').update({ last_error: (r.reason ?? 'Sync failed.').slice(0, 500) }).eq('id', conn.id);
+			return 'failed';
 		}
 	}
+	await db.from('connections').update({ last_sync_at: new Date().toISOString(), sync_started_at: null, last_error: null }).eq('id', conn.id);
+	return 'done';
+}
+
+/** For the screens: is a sync due, and one quiet line about how it's going. Null = not connected. */
+export async function googleState(db: SupabaseClient): Promise<{ due: boolean; line: string; problem: boolean } | null> {
+	const conn = await getConnection(db);
+	if (!conn) return null;
+	return { due: isDue(conn), ...googleLine(conn, Date.now()) };
+}
+
+export function googleLine(conn: Pick<Connection, 'approved_at' | 'last_sync_at' | 'last_error'>, now: number): { line: string; problem: boolean } {
+	if (conn.last_error === g.SIGN_IN_AGAIN) return { line: 'Google stopped syncing. Sign in again in Settings.', problem: true };
+	if (!conn.approved_at) return { line: 'Google is connected but not syncing. Approve it in Settings.', problem: true };
+	const mins = conn.last_sync_at ? Math.max(0, Math.floor((now - Date.parse(conn.last_sync_at)) / 60_000)) : null;
+	const ago = mins === null ? 'not synced yet' : mins < 1 ? 'synced just now' : mins < 60 ? `synced ${mins} min ago` : mins < 2880 ? `synced ${Math.floor(mins / 60)} h ago` : `synced ${Math.floor(mins / 1440)} days ago`;
+	if (conn.last_error) return { line: `Google didn’t sync last time (${ago}). Details in Settings.`, problem: true };
+	return { line: `Google: ${ago}.`, problem: false };
 }
 
 export interface GoogleEventRow {
@@ -309,14 +370,8 @@ export interface GoogleEventRow {
 	ends: string | null;
 }
 
-/** Syncs if due (quietly), then returns the copied Google events between two days. */
+/** The copied Google events between two days. Never waits for Google (batch S-1). */
 export async function googleEventsFor(db: SupabaseClient, from: string, to: string): Promise<GoogleEventRow[]> {
-	try {
-		const { createGate } = await import('../safety/gate.ts');
-		await syncIfDue(db, createGate(db, 'calendar'));
-	} catch {
-		// a failed sync never stops the screen from opening
-	}
 	const { data } = await db.from('google_events').select('id, title, day, starts, ends').gte('day', from).lte('day', to).order('day').order('starts', { nullsFirst: true });
 	return (data ?? []) as GoogleEventRow[];
 }

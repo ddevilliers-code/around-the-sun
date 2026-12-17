@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import Fold from '#lib/components/Fold.svelte';
 	import WheelSelect from '#lib/components/WheelSelect.svelte';
 	import LookBuilder from '#lib/components/LookBuilder.svelte';
@@ -169,8 +170,8 @@
 		</Fold>
 	</Fold>
 
-	<Fold key="settings-connected-accounts" open={false} title="Connected accounts">
-		<Fold key="settings-google" title="Google Calendar" note="// test account only, until the safety sign-off" level="h3" open={false}>
+	<Fold key="settings-connected-accounts" open={false} show={page.url.searchParams.has('google')} title="Connected accounts">
+		<Fold key="settings-google" title="Google Calendar" note="// your events here, your work blocks there" level="h3" open={false} show={page.url.searchParams.has('google')}>
 		<div class="google">
 			{#if data.google.note}<p class="note" role="status">{data.google.note}</p>{/if}
 			{#if !data.google.setUp}
@@ -221,10 +222,14 @@
 
 				{#if data.google.approvedAt && !data.google.pendingApprove}
 					<p class="small">
-						Syncing. Last synced: {data.google.lastSync ? new Date(data.google.lastSync).toLocaleString() : 'not yet'}.
+						{data.google.signInAgain ? 'Stopped.' : 'Syncing.'} Last synced: {data.google.lastSync ? new Date(data.google.lastSync).toLocaleString() : 'not yet'}.
 						{#if data.google.lastError}<span class="warn">Problem: {data.google.lastError}</span>{/if}
 					</p>
 					<form method="POST" action="?/googleSyncNow" use:enhance={keepForm}><button class="plain">Sync now</button></form>
+					{#if data.google.signInAgain}
+						<a class="btn" href="/settings/google/start" data-sveltekit-reload>Sign in again</a>
+						<p class="small">You’ll tick your calendars and approve again afterwards.</p>
+					{/if}
 				{/if}
 				{#if !data.google.pendingDisconnect}
 					<form method="POST" action="?/googleDisconnect" use:enhance={keepForm}><button class="plain danger">Disconnect…</button></form>
@@ -377,6 +382,7 @@
 	.google .cal { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
 	.google .warn { color: var(--danger); }
 	.google button.danger-fill { background: var(--danger); color: var(--on-accent); }
+	.google button.plain { background: none; color: var(--text); border: 1px solid var(--line); }
 	.google button.plain.danger { color: var(--danger); border-color: var(--danger); justify-self: start; }
 	.row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
 	.grid { display: grid; gap: 0.6rem; }

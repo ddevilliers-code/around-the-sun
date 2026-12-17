@@ -9,7 +9,7 @@ import { loadCategories } from '#lib/server/task-actions.ts';
 import { setCategoryHidden } from '#lib/server/tasks.ts';
 import { PART_NAMES, isParts, modeOf, parseParts, partsCookie, partsFromOld, describeParts } from '#lib/appearance.ts';
 import { LOOK_COOKIE } from '#lib/server/look.ts';
-import { googleConfig } from '#lib/server/google/client.ts';
+import { googleConfig, SIGN_IN_AGAIN } from '#lib/server/google/client.ts';
 import { getConnection, syncIfDue, withdrawApproval } from '#lib/server/google/sync.ts';
 import { createGate } from '#lib/server/safety/gate.ts';
 import { confirmProposal, rejectProposal } from '#lib/server/safety/user-controls.ts';
@@ -53,7 +53,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		backup,
 		categories,
 		ideas,
-		// Google Calendar (TEST account until the Gate). The key itself is never sent to the page.
+		// Google Calendar. The key itself is never sent to the page.
 		google: {
 			setUp: !!gconf,
 			connected: !!gconn,
@@ -63,6 +63,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			approvedAt: gconn?.approved_at ?? null,
 			lastSync: gconn?.last_sync_at ?? null,
 			lastError: gconn?.last_error ?? null,
+			signInAgain: gconn?.last_error === SIGN_IN_AGAIN,
 			pendingApprove: (gprops.data ?? []).find((p) => p.action === 'calendar.approve') ?? null,
 			pendingDisconnect: (gprops.data ?? []).find((p) => p.action === 'calendar.disconnect') ?? null,
 			// After Google's sign-in page sends you back.
@@ -72,6 +73,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					refused: 'That sign-in didn’t come from this app, so it was refused.',
 					cancelled: 'Sign-in cancelled. Nothing was connected.',
 					failed: 'Google sign-in didn’t work. Try again.',
+					'api-off': 'Signed in, but the Google Calendar API isn’t switched on in your Google project yet. Turn it on, wait a minute, then connect again.',
+					missing: 'Google didn’t give all three permissions. Connect again and tick every box on Google’s screen.',
 					'not-set-up': 'Google isn’t set up on the server yet.'
 				}[url.searchParams.get('google') ?? ''] ?? null
 		},
@@ -165,7 +168,9 @@ export const actions: Actions = {
 	},
 	googleSyncNow: async ({ locals }) => {
 		if (!locals.user) redirect(303, '/login');
-		await syncIfDue(locals.supabase, gate(locals), true);
+		const outcome = await syncIfDue(locals.supabase, gate(locals), true);
+		if (outcome === 'busy') return { message: 'A sync is already running. Give it a minute.' };
+		if (outcome === 'not-due') return gFail('Not synced: everything is paused, or the sync isn’t approved.');
 		const c = await getConnection(locals.supabase);
 		return c?.last_error ? gFail(c.last_error) : { message: 'Synced.' };
 	},

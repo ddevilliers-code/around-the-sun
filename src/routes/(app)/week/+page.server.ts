@@ -12,7 +12,7 @@ import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
 import { loadCategories, taskActions, weekActions } from '#lib/server/task-actions.ts';
 import { loadBlocks } from '#lib/server/work.ts';
-import { googleEventsFor } from '#lib/server/google/sync.ts';
+import { googleEventsFor, googleState } from '#lib/server/google/sync.ts';
 import { lengthBlocks, timedBlocks } from '#lib/work.ts';
 import { timingHistory } from '#lib/server/timers.ts';
 import { loadTracker } from '#lib/server/load.ts';
@@ -27,7 +27,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const weekEnd = addDays(week, 6);
 	const track = loadTracker();
 
-	const [categories, openRead, doneRead, timing, eventsRead, plansRead, profile, blocks, google, habitsRead, ticks] = await Promise.all([
+	const [categories, openRead, doneRead, timing, eventsRead, plansRead, profile, blocks, google, habitsRead, ticks, googleSync] = await Promise.all([
 		loadCategories(db, track),
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).returns<Task[]>(),
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).not('done_at', 'is', null).gte('done_at', `${addDays(week, -1)}T00:00:00Z`).order('done_at', { ascending: false }).limit(200).returns<Task[]>(),
@@ -38,7 +38,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		loadBlocks(db, today, weekEnd, today, track),
 		googleEventsFor(db, today, weekEnd),
 		db.from('habits').select(HABIT_COLUMNS).eq('active', true).returns<Habit[]>(),
-		loadTicks(db, week, weekEnd, track)
+		loadTicks(db, week, weekEnd, track),
+		googleState(db)
 	]);
 	const open = timing.apply(track.rows(openRead, 'tasks').filter((t) => dumpShelf(t) === 'dump'));
 	const doneRows = track.rows(doneRead, 'done tasks');
@@ -77,6 +78,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	return {
 		today,
+		googleDue: !!googleSync?.due,
 		week,
 		weekEnd,
 		categories,
