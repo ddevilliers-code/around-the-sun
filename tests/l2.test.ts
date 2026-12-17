@@ -66,7 +66,8 @@ describe('Habits in the day (Dave’s 6 Dec card)', () => {
 	it('habits with no time set add nothing (no made-up default) and are counted for the note', () => {
 		const day = habitTime([{ name: 'Stretch', minutes: null, ticked: false }, { name: 'Gym', minutes: 120, ticked: false }]);
 		expect(day).toMatchObject({ total: 120, unset: 1 });
-		expect(day.items.map((h) => h.name)).toEqual(['Gym', 'Stretch']);
+		// Batch T-1: in the order given (your own order), no longer longest first.
+		expect(day.items.map((h) => h.name)).toEqual(['Stretch', 'Gym']);
 	});
 });
 

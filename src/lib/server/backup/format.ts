@@ -20,6 +20,7 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	{ name: 'goal_misses', owner: 'user_id' },
 	{ name: 'habits', owner: 'user_id' },
 	{ name: 'habit_ticks', owner: 'user_id' },
+	{ name: 'habit_skips', owner: 'user_id' }, // batch T-1
 	// Batch E-0: the roster. A block points at its series, and a task can be tucked
 	// into a block (tasks.block_id), so both come before tasks.
 	{ name: 'work_series', owner: 'user_id' },

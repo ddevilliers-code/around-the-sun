@@ -92,6 +92,8 @@
 				<!-- Batch L-2: habit blocks at their set times (Settings → Awake hours); also in the timeline. -->
 				<p class="small">{data.habitDay.blocks.map((b) => `${b.title} ${b.starts}–${b.ends}`).join(' · ')}{data.habitDay.unset ? `${data.habitDay.blocks.length ? ' · ' : ''}${data.habitDay.unset} with no time set` : ''}</p>
 			{/if}
+			<!-- Batch T-1: a quiet line when the night routine runs past bedtime. -->
+			{#if data.pastBed}<p class="small">Night habits end {data.pastBed} min after bedtime.</p>{/if}
 		{/if}
 	</Fold>
 	</div>

@@ -68,14 +68,18 @@ export const taskActions = {
 	tick: formAction((db, f) => tasks.tick(db, formId(f))),
 	remove: formAction((db, f) => tasks.remove(db, formId(f))),
 	undo: formAction((db, f) =>
-		f.get('kind') === 'event' ? plan.undoRemoveEvent(db, formId(f)) : tasks.undo(db, String(f.get('kind') ?? ''), formId(f))
+		f.get('kind') === 'skip' ? habits.undoSkips(db, formId(f)) : f.get('kind') === 'event' ? plan.undoRemoveEvent(db, formId(f)) : tasks.undo(db, String(f.get('kind') ?? ''), formId(f))
 	)
 };
 
 /** Ticking habits from Today. */
 export const habitTickActions = {
 	habitTick: formAction((db, f) => habits.tickHabit(db, formId(f), f.get('rating'))),
-	habitUntick: formAction((db, f) => habits.untickHabit(db, formId(f)))
+	habitUntick: formAction((db, f) => habits.untickHabit(db, formId(f))),
+	// Batch T-1: skip one habit, a routine or the whole day, and take a skip back.
+	habitSkip: formAction((db, f) => habits.skipHabit(db, formId(f), f.get('day'))),
+	routineSkip: formAction((db, f) => habits.skipRoutine(db, f.get('which'), f.get('day'))),
+	habitUnskip: formAction((db, f) => habits.unskip(db, f.get('which'), f.get('day')))
 };
 
 /** The Plan screen and nightly review. */

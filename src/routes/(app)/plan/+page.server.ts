@@ -2,10 +2,10 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { compareDump, needsSorting } from '#lib/ranking.ts';
 import { sortDay } from '#lib/dump-sort.ts';
-import { freeMinutes, loadCheck, habitBlocks, habitTimesOf } from '#lib/load-check.ts';
+import { freeMinutes, loadCheck, habitBlocks, habitTimesOf, pastBedtime } from '#lib/load-check.ts';
 import { addDays, habitDueOn, weekStart, weekday } from '#lib/recurrence.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
-import { HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
+import { HABIT_COLUMNS, inOrder, loadSkips, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { dayInfo, eventsOn, todayAndTomorrow } from '#lib/server/plan.ts';
 import { loadCategories, loadCategoryUse, planActions, taskActions, workActions } from '#lib/server/task-actions.ts';
 import { loadBlocks } from '#lib/server/work.ts';
@@ -30,7 +30,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const day = which === 'today' ? today : tomorrow;
 
 	const track = loadTracker();
-	const [categories, info, events, onDayRead, openRead, habitsRead, ticks, timing, goals, ai, used, blocks, profile, google, googleSync] = await Promise.all([
+	const [categories, info, events, onDayRead, openRead, habitsRead, ticks, timing, goals, ai, used, blocks, profile, google, googleSync, skips] = await Promise.all([
 		loadCategories(db, track),
 		dayInfo(db, day),
 		eventsOn(db, day, track),
@@ -45,7 +45,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		loadBlocks(db, day, day, today, track),
 		db.from('profiles').select('work_mode, morning_habits_at, midday_habits_at, night_habits_at').maybeSingle(),
 		googleEventsFor(db, day, day),
-		googleState(db)
+		googleState(db),
+		loadSkips(db, day, day, track)
 	]);
 
 	// A failed read is noted (shown as "Couldn't load… nothing is lost"), never just empty.
@@ -67,8 +68,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		.sort((a, b) => a.created_at.localeCompare(b.created_at));
 
 	// Load check: unfinished tasks on the day + time allowances of habits due that day.
-	const dueHabits = habitRows.filter((h) =>
-		habitDueOn(h, day, ticks.filter((t) => t.habit_id === h.id && t.day >= weekStart(day)).map((t) => t.day))
+	// In your own order, without the ones you skipped (batch T-1).
+	const skippedOn = (id: string) => skips.some((s) => s.habit_id === id) && !ticks.some((t) => t.habit_id === id && t.day === day);
+	const dueHabits = inOrder(habitRows).filter((h) =>
+		!skippedOn(h.id) && habitDueOn(h, day, ticks.filter((t) => t.habit_id === h.id && t.day >= weekStart(day)).map((t) => t.day))
 	);
 	// Work blocks with set times count like fixed events; length-only blocks are planned time.
 	const googleTimed = google.filter((e) => e.starts && e.ends).map((e) => ({ ...e, starts: e.starts as string, ends: e.ends as string }));
@@ -119,6 +122,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		stillWant,
 		// Batch L-2 (Dave's 6 Dec card): each habit due, with its time, so the total is visible.
 		habits: habitDay,
+		pastBed: pastBedtime(habitDay.blocks, info.wake, info.sleep),
 		check,
 		couldNotLoad: track.list
 	};

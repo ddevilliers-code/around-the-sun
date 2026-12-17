@@ -70,7 +70,7 @@
 
 	{#if data.habits.length}
 		<Fold key="nightly-habits" title="Habits">
-			<p class="small">Tap a box to tick it done; tap again to untick.</p>
+			<p class="small">Tap a box to tick it done; tap again to untick. Skip means not tonight, and it won’t count against you.</p>
 			<HabitGrid routines={data.habits} />
 		</Fold>
 	{/if}

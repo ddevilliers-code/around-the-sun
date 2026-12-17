@@ -61,28 +61,31 @@ export const hoursText = (minutes: number) => {
  * week board's free hours are honest. A set-days, weekly or monthly habit counts on its days.
  * A "times a week" habit counts only for the times still to go this week, on the next days
  * (today too, unless it's already ticked today), never once for every day left.
+ * Batch T-1: a skipped day takes no time (unless it was ticked after all).
  */
 export function habitsByDay<H extends HabitSchedule & { id: string }>(
 	habits: H[],
 	ticks: { habit_id: string; day: string }[],
 	today: string,
-	weekEnd: string
+	weekEnd: string,
+	skips: { habit_id: string; day: string }[] = []
 ): Map<string, H[]> {
 	const out = new Map<string, H[]>();
 	for (let day = today; day <= weekEnd; day = addDays(day, 1)) out.set(day, []);
 	const week = weekStart(today);
 	for (const h of habits) {
 		const mine = ticks.filter((t) => t.habit_id === h.id && t.day >= week && t.day <= weekEnd).map((t) => t.day);
+		const skipped = new Set(skips.filter((s) => s.habit_id === h.id).map((s) => s.day));
 		if (h.repeat_kind === 'times_per_week') {
 			let left = Math.max(0, (h.times_per_week ?? 1) - mine.length);
 			if (mine.includes(today)) out.get(today)?.push(h); // done today: its time was part of today
 			for (let day = today; day <= weekEnd && left > 0; day = addDays(day, 1)) {
-				if (mine.includes(day)) continue;
+				if (mine.includes(day) || skipped.has(day)) continue;
 				out.get(day)?.push(h);
 				left--;
 			}
 		} else {
-			for (const [day, list] of out) if (habitScheduledOn(h, day) || mine.includes(day)) list.push(h);
+			for (const [day, list] of out) if ((habitScheduledOn(h, day) && !skipped.has(day)) || mine.includes(day)) list.push(h);
 		}
 	}
 	return out;

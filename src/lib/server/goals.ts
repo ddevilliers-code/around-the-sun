@@ -129,7 +129,7 @@ export interface GoalView extends GoalRow {
 export async function loadLadder(supabase: SupabaseClient, track?: Tracker): Promise<{ today: string; goals: GoalView[] }> {
 	const today = await todayFor(supabase);
 	const from = weekStart(addDays(today, -27));
-	const [goals, tasks, habits, ticks, misses] = await Promise.all([
+	const [goals, tasks, habits, ticks, misses, skips] = await Promise.all([
 		supabase.from('goals').select(GOAL_COLUMNS).order('target_date').returns<GoalRow[]>(),
 		supabase.from('tasks').select('goal_id, done_at').not('goal_id', 'is', null).is('deleted_at', null),
 		supabase
@@ -138,7 +138,8 @@ export async function loadLadder(supabase: SupabaseClient, track?: Tracker): Pro
 			.not('goal_id', 'is', null)
 			.eq('active', true),
 		supabase.from('habit_ticks').select('habit_id, day').gte('day', from).lte('day', today),
-		supabase.from('goal_misses').select('goal_id')
+		supabase.from('goal_misses').select('goal_id'),
+		supabase.from('habit_skips').select('habit_id, day').gte('day', from).lte('day', today)
 	]);
 	const all = track ? track.rows(goals, 'goals') : (goals.data ?? []);
 	const byId = new Map(all.map((g) => [g.id, g]));
@@ -154,7 +155,8 @@ export async function loadLadder(supabase: SupabaseClient, track?: Tracker): Pro
 				{ repeat_kind: h.repeat_kind as HabitRepeat, repeat_days: h.repeat_days, times_per_week: h.times_per_week, month_day: h.month_day },
 				days,
 				today,
-				since
+				since,
+				(skips.data ?? []).filter((s) => s.habit_id === h.id).map((s) => s.day)
 			);
 		});
 		return {

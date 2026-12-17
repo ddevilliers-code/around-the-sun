@@ -7,6 +7,7 @@ export const EXPORT_AREAS = Object.freeze([
 	{ area: 'tasks', label: 'Tasks', table: 'tasks', order: 'created_at' },
 	{ area: 'habits', label: 'Habits', table: 'habits', order: 'created_at' },
 	{ area: 'habit-ticks', label: 'Habit ticks', table: 'habit_ticks', order: 'day' },
+	{ area: 'habit-skips', label: 'Habit skips', table: 'habit_skips', order: 'day' },
 	{ area: 'goals', label: 'Goals', table: 'goals', order: 'created_at' },
 	{ area: 'checkins', label: 'Check-ins', table: 'checkins', order: 'day' },
 	{ area: 'meals', label: 'Meals', table: 'meals', order: 'day' },

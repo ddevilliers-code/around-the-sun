@@ -4,7 +4,7 @@ import { compareDump, needsSorting } from '#lib/ranking.ts';
 import { TASK_COLUMNS, type Task } from '#lib/server/tasks.ts';
 import { todayAndTomorrow } from '#lib/server/plan.ts';
 import { habitTickActions, loadCategories, loadCategoryUse, planActions, taskActions, weekActions } from '#lib/server/task-actions.ts';
-import { dueRoutines, HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
+import { dueRoutines, HABIT_COLUMNS, loadSkips, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { weekStart } from '#lib/recurrence.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { saveCheckin, todaysCheckin } from '#lib/server/review.ts';
@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const db = locals.supabase;
 	const { today } = await todayAndTomorrow(db);
 	const track = loadTracker();
-	const [categories, leftovers, open, checkin, used, habits, ticks, goals, meals, water, money, lit] = await Promise.all([
+	const [categories, leftovers, open, checkin, used, habits, ticks, goals, meals, water, money, lit, skips] = await Promise.all([
 		loadCategories(db, track),
 		db
 			.from('tasks')
@@ -38,7 +38,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		loadWater(db, today),
 		moneyGlance(db, today).catch(() => null),
 		// Batch O-3: what got lit today (tasks on today that are done).
-		db.from('tasks').select('id', { count: 'exact', head: true }).is('deleted_at', null).not('done_at', 'is', null).eq('planned_for', today)
+		db.from('tasks').select('id', { count: 'exact', head: true }).is('deleted_at', null).not('done_at', 'is', null).eq('planned_for', today),
+		loadSkips(db, today, today, track)
 	]);
 	// Step 1: anything still unsorted (no category or rank), oldest first.
 	const unsorted = track.rows(open, 'Dump').filter(needsSorting).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -50,7 +51,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		used,
 		goals,
 		// Tick off today's habits before bed (same tap boxes as Today).
-		habits: dueRoutines(track.rows(habits, 'habits'), ticks, today),
+		habits: dueRoutines(track.rows(habits, 'habits'), ticks, today, skips),
 		unsorted,
 		// Batch H-0: log any meal you missed today.
 		meals: track.rows(meals, 'meals') as { day: string; slot: string; score: number; note: string }[],

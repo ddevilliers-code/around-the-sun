@@ -3,7 +3,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { sortDay } from '#lib/dump-sort.ts';
 import { addDays, weekStart } from '#lib/recurrence.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
-import { dueRoutines, HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
+import { dueRoutines, HABIT_COLUMNS, loadSkips, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { isWeeklyShop } from '#lib/habit-library.ts';
 import { checkinActions, habitTickActions, loadCategories, taskActions, workActions } from '#lib/server/task-actions.ts';
 import { loadBlocks } from '#lib/server/work.ts';
@@ -15,7 +15,7 @@ import { habitMinutesOn, habitRunsSince, timingHistory } from '#lib/server/timer
 import { DEFAULT_TIME_ZONE } from '#lib/days.ts';
 import { checkinDue, clockIn } from '#lib/checkin.ts';
 import { compareDump, needsSorting } from '#lib/ranking.ts';
-import { habitBlocks, habitTimesOf, timeline } from '#lib/load-check.ts';
+import { habitBlocks, habitTimesOf, pastBedtime, timeline } from '#lib/load-check.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { purgeOldDeleted } from '#lib/server/deleted.ts';
 import { energyFirst, energyToday, headsUp } from '#lib/focus-helpers.ts';
@@ -34,7 +34,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	// window around it and keep only their today (and this week for habits).
 	const [lo, hi] = utcWindow();
 	const track = loadTracker();
-	const [today, categories, nearbyRead, habitsRead, ticks, eventsRead, plansRead, profile, goals, timing, habitRuns, earlyRead, checkinRead, weekRead] = await Promise.all([
+	const [today, categories, nearbyRead, habitsRead, ticks, eventsRead, plansRead, profile, goals, timing, habitRuns, earlyRead, checkinRead, weekRead, skips] = await Promise.all([
 		todayFor(db),
 		loadCategories(db, track),
 		db
@@ -56,7 +56,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).gt('show_early_days', 0).gte('due_date', lo).returns<Task[]>(),
 		db.from('checkins').select('day, energy').gte('day', addDays(lo, -1)).order('day', { ascending: false }).limit(1).maybeSingle(),
 		// Batch O-3: this week's picks, for the morning check-in's "light up your three".
-		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).not('sprint_week', 'is', null).returns<Task[]>()
+		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).not('sprint_week', 'is', null).returns<Task[]>(),
+		loadSkips(db, lo, hi, track)
 	]);
 	// Batch L-2: once a day, items deleted 90+ days ago are removed for good (after a checked
 	// backup, never while paused, logged; the database refuses anything newer).
@@ -79,16 +80,17 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const sleep = (plan?.sleep ?? profile.data?.usual_sleep ?? '22:00').slice(0, 5);
 
 	// Habits due today, grouped into morning / midday / night.
-	const routines = dueRoutines(habitRows, ticks, today);
+	const routines = dueRoutines(habitRows, ticks, today, skips);
 	// Batch L-2 (Dave, 7 Dec): the habits as blocks at their set times, in the timeline.
 	const habitDay = habitBlocks(
-		routines.flatMap((r) => r.habits.map((x) => ({ name: x.habit.name, routine: x.habit.routine, minutes: x.habit.allowance_minutes, ticked: x.rating !== null, at: x.habit.at_time }))),
+		// A skipped habit takes no time (batch T-1).
+		routines.flatMap((r) => r.habits.filter((x) => !x.skipped).map((x) => ({ name: x.habit.name, routine: x.habit.routine, minutes: x.habit.allowance_minutes, ticked: x.rating !== null, at: x.habit.at_time }))),
 		habitTimesOf(profile.data)
 	);
 	events.push(...habitDay.blocks.map((b) => ({ id: b.id, day: today, starts: b.starts, ends: b.ends, title: b.own ? b.title : `${b.title}: ${b.habits.map((h) => h.name).join(', ')}` })));
 
 	// Batch P-1: on the weekly shop's day, one line with how many things are on the shopping list.
-	const shopDue = routines.some((r) => r.habits.some((x) => isWeeklyShop(x.habit)));
+	const shopDue = routines.some((r) => r.habits.some((x) => !x.skipped && isWeeklyShop(x.habit)));
 	const shopCount = shopDue ? ((await db.from('shopping_items').select('id', { count: 'exact', head: true }).is('bought_at', null)).count ?? null) : null;
 
 	const frog = all.find((t) => t.is_frog) ?? null;
@@ -127,6 +129,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		routines,
 		weeklyShop: shopDue ? { toBuy: shopCount } : null,
 		habitDay,
+		pastBed: pastBedtime(habitDay.blocks, wake, sleep),
 		hasHabits: habitRows.length > 0,
 		couldNotLoad: track.list,
 		timeline: events.length ? timeline(wake, sleep, events) : [],

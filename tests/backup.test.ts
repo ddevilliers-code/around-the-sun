@@ -41,7 +41,7 @@ const normalise = (tables: Record<string, Record<string, unknown>[]>) =>
 async function seedAlice() {
 	const admin = adminClient();
 	const uid = ids.alice;
-	for (const t of ['workouts', 'workout_targets', 'recipe_ingredients', 'recipes', 'shopping_items', 'pantry_items', 'meals', 'services', 'invoice_lines', 'invoices', 'clients', 'business_profiles', 'time_logs', 'habit_ticks', 'tasks', 'events', 'goal_misses', 'habits', 'day_plans', 'checkins', 'balance_ratings', 'weekly_reviews', 'work_blocks', 'work_series']) {
+	for (const t of ['workouts', 'workout_targets', 'recipe_ingredients', 'recipes', 'shopping_items', 'pantry_items', 'meals', 'services', 'invoice_lines', 'invoices', 'clients', 'business_profiles', 'time_logs', 'habit_ticks', 'habit_skips', 'tasks', 'events', 'goal_misses', 'habits', 'day_plans', 'checkins', 'balance_ratings', 'weekly_reviews', 'work_blocks', 'work_series']) {
 		await admin.from(t).delete().eq('user_id', uid);
 	}
 	await admin.from('goals').delete().eq('user_id', uid).not('parent_id', 'is', null);
@@ -54,6 +54,8 @@ async function seedAlice() {
 	await admin.from('tasks').insert({ user_id: uid, title: 'Pay rent', category_id: cats.Money, rank: 'time_sensitive', repeat_kind: 'monthly', repeat_anchor: '2026-12-01', due_date: '2026-12-01' });
 	const habit = (await admin.from('habits').insert({ user_id: uid, name: 'Stretch', category_id: cats.Health, routine: 'morning' }).select('id').single()).data!.id;
 	await admin.from('habit_ticks').insert({ user_id: uid, habit_id: habit, day: '2026-11-29', rating: 2 });
+	// Batch T-1: a skipped day.
+	await admin.from('habit_skips').insert({ user_id: uid, habit_id: habit, day: '2026-11-28' });
 	await admin.from('events').insert({ user_id: uid, title: 'Dentist', category_id: cats.Health, day: '2026-12-02', starts: '15:00', ends: '16:00' });
 	await admin.from('time_logs').insert({ user_id: uid, task_id: task, started_at: '2026-11-29T01:00:00Z', ended_at: '2026-11-29T01:25:00Z' });
 	await admin.from('checkins').insert({ user_id: uid, day: '2026-11-29', mood: 4, energy: 3, sleep_hours: 7.5, sleep_quality: 4 });

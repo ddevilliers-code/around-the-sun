@@ -5,7 +5,7 @@ import { findLibraryHabit, isRoutine, ownHabitFor, ROUTINES } from '../habit-lib
 import { addDays, habitDueOn, habitScheduledOn, weekday, weekStart, type HabitRepeat } from '../recurrence.ts';
 import { todayFor, updateTask } from './tasks.ts';
 import type { Tracker } from './load.ts';
-import { UUID } from '../checks.ts';
+import { DATE, UUID } from '../checks.ts';
 import { shortDate } from '../days.ts';
 import { no, ok, type Result } from './result.ts';
 
@@ -25,11 +25,13 @@ export interface Habit {
 	goal_id: string | null;
 	active: boolean;
 	library_key: string | null;
+	/** Its place in its routine (batch T-1); null = not put in order yet, so at the end. */
+	sort_order: number | null;
 	created_at: string;
 }
 
 export const HABIT_COLUMNS =
-	'id, name, category_id, routine, repeat_kind, repeat_days, times_per_week, allowance_minutes, at_time, month_day, goal_id, active, library_key, created_at';
+	'id, name, category_id, routine, repeat_kind, repeat_days, times_per_week, allowance_minutes, at_time, month_day, goal_id, active, library_key, sort_order, created_at';
 
 /** Ticks from the start of the earliest week we need, up to today. */
 export async function loadTicks(supabase: SupabaseClient, from: string, to: string, track?: Tracker) {
@@ -39,6 +41,23 @@ export async function loadTicks(supabase: SupabaseClient, from: string, to: stri
 		.gte('day', from)
 		.lte('day', to);
 	if (track) return track.rows({ data, error }, 'habit ticks');
+	return data ?? [];
+}
+
+/**
+ * Your own order inside a routine (batch T-1): placed habits first, in your order, then the
+ * rest as they were added. Until you place it, a habit with its own set time goes last, so it
+ * never pushes the others later by accident.
+ */
+export function inOrder<H extends Pick<Habit, 'sort_order' | 'at_time' | 'created_at'>>(list: H[]): H[] {
+	const place = (h: H) => h.sort_order ?? (h.at_time ? 2000 : 1000);
+	return [...list].sort((a, b) => place(a) - place(b) || a.created_at.localeCompare(b.created_at));
+}
+
+/** Days skipped (batch T-1), from one day to another. */
+export async function loadSkips(supabase: SupabaseClient, from: string, to: string, track?: Tracker) {
+	const { data, error } = await supabase.from('habit_skips').select('habit_id, day').gte('day', from).lte('day', to);
+	if (track) return track.rows({ data, error }, 'skipped habits');
 	return data ?? [];
 }
 
@@ -52,6 +71,9 @@ export async function tickHabit(supabase: SupabaseClient, habitId: string, rawRa
 	const rating = Number(rawRating);
 	if (!UUID.test(habitId) || ![1, 2, 3].includes(rating)) return no('Could not tick that.');
 	const day = await todayFor(supabase);
+	// Done beats skipped (batch T-1): ticking takes today's skip away.
+	const unskip = await supabase.from('habit_skips').delete().eq('habit_id', habitId).eq('day', day);
+	if (unskip.error) return no('Could not tick that.');
 
 	// Already ticked today? Change the rating. Otherwise add a tick.
 	const changed = await supabase
@@ -77,6 +99,89 @@ export async function untickHabit(supabase: SupabaseClient, habitId: string): Pr
 		.eq('day', day)
 		.select('id');
 	return error || (data ?? []).length !== 1 ? no('Could not untick that.') : ok('');
+}
+
+// ---- skipping (batch T-1, Dave 17 Dec 2026) -----------------------------------------
+// A skip means "not today, and that's fine": it isn't done and it isn't a miss. It never
+// touches a tick. One habit, one routine or the whole day, up to a week back or ahead.
+
+/** How far back or ahead a day can be skipped. */
+export const SKIP_DAYS = 7;
+
+async function skipDay(supabase: SupabaseClient, raw: unknown): Promise<string | null> {
+	const today = await todayFor(supabase);
+	const day = String(raw ?? '') || today;
+	return DATE.test(day) && day >= addDays(today, -SKIP_DAYS) && day <= addDays(today, SKIP_DAYS) ? day : null;
+}
+
+/** Skips one habit on a day (today if none is given). */
+export async function skipHabit(supabase: SupabaseClient, habitId: string, rawDay?: unknown): Promise<Result> {
+	if (!UUID.test(habitId)) return no('Habit not found.');
+	const day = await skipDay(supabase, rawDay);
+	if (!day) return no('Pick a day within a week of today.');
+	const { data: h } = await supabase.from('habits').select(HABIT_COLUMNS).eq('id', habitId).eq('active', true).maybeSingle<Habit>();
+	return h ? addSkips(supabase, [h], day, `“${h.name}”`) : no('Habit not found.');
+}
+
+/** Skips everything left in a routine, or in the whole day ("all"). */
+export async function skipRoutine(supabase: SupabaseClient, which: unknown, rawDay?: unknown): Promise<Result> {
+	if (which !== 'all' && !isRoutine(which)) return no('Pick a routine, or the whole day.');
+	const day = await skipDay(supabase, rawDay);
+	if (!day) return no('Pick a day within a week of today.');
+	const { data, error } = await supabase.from('habits').select(HABIT_COLUMNS).eq('active', true).returns<Habit[]>();
+	if (error) return no('Could not skip that.');
+	const mine = which === 'all' ? data : data.filter((h) => h.routine === which);
+	return addSkips(supabase, mine, day, which === 'all' ? 'The day' : `${ROUTINES.find((r) => r.value === which)?.label} habits`);
+}
+
+async function addSkips(supabase: SupabaseClient, list: Habit[], day: string, what: string): Promise<Result> {
+	const ws = weekStart(day);
+	const [ticks, skips] = await Promise.all([
+		supabase.from('habit_ticks').select('habit_id, day').gte('day', ws).lte('day', addDays(ws, 6)),
+		supabase.from('habit_skips').select('habit_id').eq('day', day)
+	]);
+	if (ticks.error || skips.error) return no('Could not skip that.');
+	const left = list.filter((h) => {
+		const days = ticks.data.filter((t) => t.habit_id === h.id).map((t) => t.day as string);
+		return !days.includes(day) && !skips.data.some((s) => s.habit_id === h.id) && habitDueOn(h, day, days);
+	});
+	if (!left.length) return no('Nothing left to skip there.');
+	const { data, error } = await supabase.from('habit_skips').insert(left.map((h) => ({ habit_id: h.id, day }))).select('id');
+	if (error) return no('Could not skip that.');
+	return ok(`${what} skipped${day === (await todayFor(supabase)) ? '' : ` on ${shortDate(day)}`}. It won’t count against you.`, { kind: 'skip', id: data.map((s) => s.id).join(',') });
+}
+
+/** Takes skips back: one habit, a routine or the whole day. */
+export async function unskip(supabase: SupabaseClient, which: unknown, rawDay?: unknown): Promise<Result> {
+	const day = await skipDay(supabase, rawDay);
+	if (!day) return no('Pick a day within a week of today.');
+	let gone = supabase.from('habit_skips').delete().eq('day', day);
+	if (UUID.test(String(which))) gone = gone.eq('habit_id', String(which));
+	else if (isRoutine(which)) {
+		const { data } = await supabase.from('habits').select('id').eq('routine', which);
+		gone = gone.in('habit_id', (data ?? []).map((h) => h.id));
+	} else if (which !== 'all') return no('Pick a routine, or the whole day.');
+	const { data, error } = await gone.select('id');
+	if (error) return no('Could not put that back.');
+	return data.length ? ok('') : no('Nothing was skipped there.');
+}
+
+/** The Undo button after a skip: takes back exactly the skips that tap made. */
+export async function undoSkips(supabase: SupabaseClient, ids: string): Promise<Result> {
+	const list = ids.split(',');
+	if (!list.length || list.length > 300 || !list.every((x) => UUID.test(x))) return no('Could not undo.');
+	const { data, error } = await supabase.from('habit_skips').delete().in('id', list).select('id');
+	return error || !data.length ? no('Could not undo.') : ok('Undone: no longer skipped.');
+}
+
+/** Saves the order you dragged one routine's habits into (batch T-1). Only your own habits. */
+export async function reorderHabits(supabase: SupabaseClient, routine: unknown, ids: unknown[]): Promise<Result> {
+	if (!isRoutine(routine)) return no('Which routine?');
+	const list = ids.map(String).filter((x) => UUID.test(x));
+	if (!list.length || list.length > 200 || new Set(list).size !== list.length) return no('Nothing to put in order.');
+	const results = await Promise.all(list.map((id, i) => supabase.from('habits').update({ sort_order: i }).eq('id', id).eq('routine', routine).select('id')));
+	if (results.some((r) => r.error)) return no('Couldn’t save the order. Try again.');
+	return results.some((r) => r.data?.length) ? ok('') : no('Nothing to put in order.');
 }
 
 // ---- managing habits -------------------------------------------------------------
@@ -225,23 +330,25 @@ export async function deleteHabit(supabase: SupabaseClient, id: string, confirmN
 	return ok(`“${h.name}” deleted, with its history.`);
 }
 
-/** Habits due on `day`, grouped into morning / midday / night (Today and the nightly review). */
-export function dueRoutines(list: Habit[], ticks: { habit_id: string; day: string; rating: number }[], day: string) {
+/** Habits due on `day`, grouped into morning / midday / night, in your own order (Today and the nightly review). */
+export function dueRoutines(list: Habit[], ticks: { habit_id: string; day: string; rating: number }[], day: string, skips: { habit_id: string; day: string }[] = []) {
 	const ws = weekStart(day);
 	const weekTicks = ticks.filter((t) => t.day >= ws && t.day <= day);
-	const due = list
+	const due = inOrder(list)
 		.map((h) => {
 			const mine = weekTicks.filter((t) => t.habit_id === h.id);
+			const rating = mine.find((t) => t.day === day)?.rating ?? null;
 			return {
 				habit: h,
-				rating: mine.find((t) => t.day === day)?.rating ?? null,
+				rating,
+				skipped: rating === null && skips.some((s) => s.habit_id === h.id && s.day === day),
 				due: habitDueOn(h, day, mine.map((t) => t.day))
 			};
 		})
 		.filter((x) => x.due);
 	return ROUTINES.map((r) => ({
 		...r,
-		habits: due.filter((x) => x.habit.routine === r.value).map(({ habit, rating }) => ({ habit, rating }))
+		habits: due.filter((x) => x.habit.routine === r.value).map(({ habit, rating, skipped }) => ({ habit, rating, skipped }))
 	})).filter((r) => r.habits.length > 0);
 }
 

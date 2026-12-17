@@ -415,6 +415,21 @@ h2 {
 :root[data-mark='tick'] .mark.on svg {
 	display: block;
 }
+/* Batch T-1: skipped on purpose (Dave: "instead of a green, it's like a teal"), with a dash. */
+:root {
+	--skip: #2ee6c8;
+}
+:root[data-base='paper'] {
+	--skip: #00746a;
+}
+.mark.skipped {
+	border-color: var(--skip);
+	color: var(--skip);
+	background: color-mix(in srgb, var(--skip) 18%, transparent);
+}
+.mark.skipped svg {
+	display: block;
+}
 /* Anything else that is "on" or chosen (a picked row, a progress block) can shine the same way. */
 .lit {
 	box-shadow: 0 0 var(--lit) -2px var(--accent);

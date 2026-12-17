@@ -6,7 +6,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { compareDump, needsSorting } from '#lib/ranking.ts';
 import { sortDay } from '#lib/dump-sort.ts';
 import { freeMinutes, habitBlocks, habitTimesOf } from '#lib/load-check.ts';
-import { HABIT_COLUMNS, loadTicks, type Habit } from '#lib/server/habits.ts';
+import { HABIT_COLUMNS, inOrder, loadSkips, loadTicks, type Habit } from '#lib/server/habits.ts';
 import { addDays, weekStart } from '#lib/recurrence.ts';
 import { TASK_COLUMNS, todayFor, type Task } from '#lib/server/tasks.ts';
 import { EVENT_COLUMNS, type EventRow } from '#lib/server/plan.ts';
@@ -27,7 +27,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const weekEnd = addDays(week, 6);
 	const track = loadTracker();
 
-	const [categories, openRead, doneRead, timing, eventsRead, plansRead, profile, blocks, google, habitsRead, ticks, googleSync] = await Promise.all([
+	const [categories, openRead, doneRead, timing, eventsRead, plansRead, profile, blocks, google, habitsRead, ticks, googleSync, skips] = await Promise.all([
 		loadCategories(db, track),
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).is('done_at', null).returns<Task[]>(),
 		db.from('tasks').select(TASK_COLUMNS).is('deleted_at', null).not('done_at', 'is', null).gte('done_at', `${addDays(week, -1)}T00:00:00Z`).order('done_at', { ascending: false }).limit(200).returns<Task[]>(),
@@ -39,7 +39,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		googleEventsFor(db, today, weekEnd),
 		db.from('habits').select(HABIT_COLUMNS).eq('active', true).returns<Habit[]>(),
 		loadTicks(db, week, weekEnd, track),
-		googleState(db)
+		googleState(db),
+		loadSkips(db, today, weekEnd, track)
 	]);
 	const open = timing.apply(track.rows(openRead, 'tasks').filter((t) => dumpShelf(t) === 'dump'));
 	const doneRows = track.rows(doneRead, 'done tasks');
@@ -51,7 +52,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	// Free hours from today to Sunday: awake time minus fixed events, timed work blocks and
 	// (batch Q-1) the habits due each day: their blocks come out of free time like an event,
 	// and a routine with no set time comes off as plain minutes. Each habit is counted once.
-	const habitDays = habitsByDay(track.rows(habitsRead, 'habits'), ticks, today, weekEnd);
+	const habitDays = habitsByDay(inOrder(track.rows(habitsRead, 'habits')), ticks, today, weekEnd, skips);
 	const habitTimes = habitTimesOf(profile.data);
 	let free = 0;
 	let habitMinutes = 0;

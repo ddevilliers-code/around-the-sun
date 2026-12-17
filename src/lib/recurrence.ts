@@ -279,11 +279,14 @@ export function habitScheduleLabel(h: HabitSchedule): string {
  * Daily / specific days: days done ÷ days it was due (today only counts once done).
  * Times a week: weeks the target was met ÷ weeks (this week only counts once met).
  * Nothing before `since` (when the habit was added) counts.
+ * Batch T-1: a skipped day is left out, as if the habit wasn't due. For "times a week", a week
+ * with a skip in it that missed its target is left out. A day that's ticked always counts as done.
  * Returns null when there's nothing to measure yet.
  */
-export function consistency(h: HabitSchedule, ticked: string[], today: string, since: string): number | null {
+export function consistency(h: HabitSchedule, ticked: string[], today: string, since: string, skipped: string[] = []): number | null {
 	const start = [addDays(today, -27), since].sort()[1];
 	const set = new Set(ticked);
+	const skips = new Set(skipped);
 	let due = 0;
 	let done = 0;
 
@@ -295,7 +298,7 @@ export function consistency(h: HabitSchedule, ticked: string[], today: string, s
 			if (count >= target) {
 				due++;
 				done++;
-			} else if (finished) due++;
+			} else if (finished && !skipped.some((d) => d >= ws && d <= addDays(ws, 6))) due++;
 		}
 	} else {
 		for (let d = start; d <= today; d = addDays(d, 1)) {
@@ -303,7 +306,7 @@ export function consistency(h: HabitSchedule, ticked: string[], today: string, s
 			if (set.has(d)) {
 				due++;
 				done++;
-			} else if (d < today) due++;
+			} else if (d < today && !skips.has(d)) due++;
 		}
 	}
 	return due === 0 ? null : Math.round((done / due) * 100);

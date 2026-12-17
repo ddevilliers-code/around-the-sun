@@ -211,12 +211,15 @@ export async function updateTask(
 			}
 			// A repeat counts from the due date. No due date yet? It starts today.
 			let due = (changes.due_date as string | null | undefined) ?? undefined;
-			if (due === undefined) {
-				const cur = await supabase.from('tasks').select('due_date').eq('id', id).maybeSingle();
-				due = cur.data?.due_date ?? null;
-			}
+			const cur = (await supabase.from('tasks').select('due_date, repeat_kind, repeat_anchor, repeat_every, repeat_unit').eq('id', id).maybeSingle()).data;
+			if (due === undefined) due = cur?.due_date ?? null;
 			if (!due) changes.due_date = due = await todayFor(supabase);
-			Object.assign(changes, { repeat_kind: kind, repeat_days: days, repeat_anchor: due });
+			// Batch T-1: saving the form without changing the date or the repeat keeps where the repeat
+			// counts from, so "monthly on the 31st" doesn't turn into the 28th when edited in February.
+			const same =
+				!!cur?.repeat_anchor && cur.due_date === due && cur.repeat_kind === kind &&
+				(kind !== 'every' || (cur.repeat_every === changes.repeat_every && cur.repeat_unit === changes.repeat_unit));
+			Object.assign(changes, { repeat_kind: kind, repeat_days: days, repeat_anchor: same ? cur.repeat_anchor : due });
 		}
 	}
 

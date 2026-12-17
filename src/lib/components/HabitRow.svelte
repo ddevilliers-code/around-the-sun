@@ -11,8 +11,10 @@
 		minutes?: number;
 		/** Today's rating, or null when not ticked yet. */
 		rating: number | null;
+		/** Skipped today (batch T-1). */
+		skipped?: boolean;
 	}
-	let { habit, rating, minutes = 0 }: Props = $props();
+	let { habit, rating, minutes = 0, skipped = false }: Props = $props();
 
 	let timerBusy = $state(false);
 	const timing = $derived(page.data.timer?.habit_id === habit.id);
@@ -25,10 +27,12 @@
 
 	const tickWith = (r: number) => instant(() => (pending = r), clear);
 	const untick = instant(() => (pending = null), clear);
+	let saving = $state(false);
+	const skip = instant(() => (saving = true), () => (saving = false));
 </script>
 
 <li class:done={shown !== null}>
-	<span class="name">{shown !== null ? '✓ ' : ''}{habit.name}</span>
+	<span class="name">{shown !== null ? '✓ ' : ''}{habit.name}{#if skipped && shown === null}<span class="skipped"> – skipped</span>{/if}</span>
 	{#if minutes || habit.allowance_minutes}
 		<span class="time">{minutes ? `${minutes} min today` : ''}{minutes && habit.allowance_minutes ? ' of ' : ''}{habit.allowance_minutes ? `${habit.allowance_minutes} min allowed` : ''}</span>
 	{/if}
@@ -38,6 +42,10 @@
 				<input type="hidden" name="id" value={habit.id} />
 				<input type="hidden" name="rating" value={DONE_RATING} />
 				<button>Done</button>
+			</form>
+			<form method="POST" action={skipped ? '?/habitUnskip' : '?/habitSkip'} use:enhance={skip}>
+				<input type="hidden" name={skipped ? 'which' : 'id'} value={habit.id} />
+				<button disabled={saving} aria-label="{skipped ? 'Unskip' : 'Skip today'}: {habit.name}">{skipped ? 'Unskip' : 'Skip'}</button>
 			</form>
 		{/if}
 		<form method="POST" action={timing ? '/timer?/stop' : '/timer?/start'} use:enhance={timerForm}>
@@ -56,6 +64,7 @@
 <style>
 	li { list-style: none; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 	.name { font-weight: 500; }
+	.skipped { color: var(--skip); font-weight: 400; }
 	li.done .name { color: var(--accent-text); }
 	.buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.35rem; }
 	button {

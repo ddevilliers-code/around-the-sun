@@ -119,9 +119,9 @@ export interface HabitTime {
 	ticked: boolean;
 }
 
-/** Habits due on a day: their total time, and how many have no time set. */
+/** Habits due on a day, in the order given (batch T-1: your own order): total time, and how many have no time set. */
 export function habitTime(habits: HabitTime[]): { total: number; unset: number; items: HabitTime[] } {
-	const items = [...habits].sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0) || a.name.localeCompare(b.name));
+	const items = [...habits];
 	return {
 		total: items.reduce((sum, h) => sum + (h.minutes ?? 0), 0),
 		unset: items.filter((h) => !h.minutes).length,
@@ -152,6 +152,11 @@ export interface HabitBlock extends TimeSpan {
 
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
+/**
+ * Batch T-1 (Dave, 17 Dec 2026): `due` comes in your own order, and a routine splits around a
+ * habit with its own set time. Habits placed below the gym start once the gym is over; on a day
+ * the gym isn't due (or is skipped) it isn't in the list, so the routine stays in one piece.
+ */
 export function habitBlocks(
 	due: (HabitTime & { routine: string; at?: string | null })[],
 	times: Partial<Record<HabitRoutine, string | null>>
@@ -168,18 +173,49 @@ export function habitBlocks(
 		blocks.push({ own: true, routine, id: `habit-own-${i}`, title: h.name, starts: clock(start), ends: clock(Math.min(start + minutes, 24 * 60 - 1)), minutes, habits: habitTime([h]).items });
 	});
 	for (const routine of ['morning', 'midday', 'night'] as HabitRoutine[]) {
-		const mine = habitTime(due.filter((h) => h.routine === routine && !h.at));
-		if (!mine.total) continue;
 		const at = times[routine];
+		const mine = due.filter((h) => h.routine === routine);
 		if (!at) {
-			untimedMinutes += mine.total;
+			untimedMinutes += habitTime(mine.filter((h) => !h.at)).total;
 			continue;
 		}
-		const start = toMinutes(at);
-		const end = Math.min(start + mine.total, 24 * 60 - 1);
-		blocks.push({ routine, id: `habits-${routine}`, title: HABIT_BLOCK_LABEL[routine], starts: clock(start), ends: clock(end), minutes: mine.total, habits: mine.items });
+		// The parts of the routine, split at each habit with its own time.
+		const parts: { after: { name: string; end: number } | null; habits: typeof mine }[] = [{ after: null, habits: [] }];
+		for (const h of mine) {
+			if (h.at) parts.push({ after: { name: h.name, end: toMinutes(h.at.slice(0, 5)) + (h.minutes ?? 15) }, habits: [] });
+			else parts[parts.length - 1].habits.push(h);
+		}
+		let from = toMinutes(at);
+		parts.forEach((part, i) => {
+			if (part.after) from = Math.max(from, part.after.end);
+			const time = habitTime(part.habits);
+			if (!time.total) return;
+			const start = Math.min(from, 24 * 60 - 1);
+			from = start + time.total;
+			blocks.push({
+				routine,
+				id: `habits-${routine}${i ? `-${i}` : ''}`,
+				title: `${HABIT_BLOCK_LABEL[routine]}${part.after ? ` after ${part.after.name}` : ''}`,
+				starts: clock(start),
+				ends: clock(Math.min(from, 24 * 60 - 1)),
+				minutes: time.total,
+				habits: time.items
+			});
+		});
 	}
+	blocks.sort((a, b) => toMinutes(a.starts) - toMinutes(b.starts));
 	return { blocks, untimedMinutes, unset: due.filter((h) => !h.minutes).length };
+}
+
+/**
+ * Batch T-1: how many minutes the night routine runs past bedtime (0 = it fits). A bedtime
+ * after midnight is left alone: the day's sums stop at midnight too.
+ */
+export function pastBedtime(blocks: HabitBlock[], wake: string, sleep: string): number {
+	const bed = toMinutes(sleep);
+	if (bed <= toMinutes(wake)) return 0;
+	const ends = blocks.filter((b) => !b.own && b.routine === 'night').map((b) => toMinutes(b.starts) + b.minutes);
+	return ends.length ? Math.max(0, Math.max(...ends) - bed) : 0;
 }
 
 /** The three block times from a profile row ("07:00:00" → "07:00"); null = no set time. */

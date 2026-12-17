@@ -10,20 +10,22 @@
 		habit: { id: string; name: string };
 		/** Today's tick (any rating = done), or null when not ticked yet. */
 		rating: number | null;
+		/** Skipped today (batch T-1). Tapping it marks it done after all. */
+		skipped?: boolean;
 	}
-	let { habit, rating }: Props = $props();
+	let { habit, rating, skipped = false }: Props = $props();
 
 	let pending = $state<number | null | undefined>(undefined);
 	const shown = $derived(pending === undefined ? rating : pending);
 	const next = $derived(toggleDone(shown));
-	const label = $derived(`${habit.name}: ${doneLabel(shown).toLowerCase()}. Tap to ${shown ? 'untick' : 'tick done'}`);
+	const label = $derived(`${habit.name}: ${skipped && !shown ? 'skipped' : doneLabel(shown).toLowerCase()}. Tap to ${shown ? 'untick' : 'tick done'}`);
 	const save = $derived(instant(() => (pending = next), () => (pending = undefined)));
 </script>
 
 <form method="POST" action={next === null ? '?/habitUntick' : '?/habitTick'} use:enhance={save} class="tap">
 	<input type="hidden" name="id" value={habit.id} />
 	{#if next !== null}<input type="hidden" name="rating" value={next} />{/if}
-	<Mark on={!!shown} {label} title={label} big />
+	<Mark on={!!shown} {skipped} {label} title={label} big />
 	<span class="name" aria-hidden="true">{habit.name}</span>
 </form>
 

@@ -87,8 +87,9 @@ describe('Weekly and monthly habits (logic)', () => {
 	it('a habit with a set time is its own block in the day and comes out of free time', () => {
 		const day = habitBlocks(
 			[
-				{ name: 'Weekly shop', routine: 'midday', minutes: 60, ticked: false, at: '15:00:00' },
-				{ name: 'Walk', routine: 'midday', minutes: 10, ticked: false }
+				// Batch T-1: anything listed below a set-time habit comes after it, so the walk goes first.
+				{ name: 'Walk', routine: 'midday', minutes: 10, ticked: false },
+				{ name: 'Weekly shop', routine: 'midday', minutes: 60, ticked: false, at: '15:00:00' }
 			],
 			{ morning: '07:00', midday: '12:30', night: '20:30' }
 		);

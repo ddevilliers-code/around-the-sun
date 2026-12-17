@@ -128,12 +128,14 @@
 				(t) => !hidden[t.id]
 			),
 			sortBy,
-			data.categories
+			data.categories,
+			data.today
 		)
 	);
 	const unsortedSorted = $derived(sortDump(data.unsorted, sortBy, data.categories));
 	// Dated items (with a due date) sit in their own group, ordered by date (ADD-LATER 28).
-	const split = $derived(splitDated(dumpList));
+	// Batch T-1: in "Most urgent first", anything due by tomorrow goes to the top of the main list instead.
+	const split = $derived(splitDated(dumpList, sortBy === DEFAULT_DUMP_SORT ? data.today : null));
 	const datedSorted = $derived(sortDump(split.dated, sortBy === DEFAULT_DUMP_SORT ? 'due' : sortBy, data.categories));
 	// Tapping a flag or picking a category doesn't make the list jump: the order stays put
 	// until you tap Re-sort (ADD-LATER 26).
@@ -457,6 +459,7 @@
 						{[...data.habits.blocks.map((b) => `${b.title} ${duration(b.minutes)}`), ...(data.habits.untimedMinutes ? [`no set time ${duration(data.habits.untimedMinutes)} (counted as planned)`] : [])].join(' · ')}
 					</p>
 				{/if}
+				{#if data.pastBed}<p class="estimate">Night habits end {data.pastBed} min after bedtime.</p>{/if}
 				{#if data.habits.unset}
 					<p class="estimate">{data.habits.unset} habit{data.habits.unset === 1 ? ' has' : 's have'} no time set, so {data.habits.unset === 1 ? 'it adds' : 'they add'} nothing. <a href="/habits">Set a time</a></p>
 				{/if}

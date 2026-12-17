@@ -1,6 +1,7 @@
 // The Dump's sort menu (Dave, 30 Nov 2026): every way the Dump can be ordered.
 // Plain code, no database. The choice is remembered on the device, not saved anywhere.
 import { compareDump } from './ranking.ts';
+import { addDays } from './recurrence.ts';
 
 export const DUMP_SORTS = [
 	{ value: 'urgent', label: 'Most urgent first', short: 'Urgent' },
@@ -35,11 +36,15 @@ const LAST = '￿';
 const minutesOf = (t: Sortable) =>
 	t.estimate ? (t.estimate.source === 'default' ? Infinity : t.estimate.minutes) : (t.estimate_minutes ?? Infinity);
 
-/** A new, sorted copy. Ties always fall back to the usual Dump order, so the list never jumps about. */
-export function sortDump<T extends Sortable>(list: T[], how: DumpSort, categories: { id: string; name: string }[] = []): T[] {
+/** Batch T-1 (Dave, 17 Dec 2026): overdue, due today or due tomorrow. */
+export const dueVerySoon = (t: { due_date: string | null }, today: string | null) => !!today && !!t.due_date && t.due_date <= addDays(today, 1);
+
+/** A new, sorted copy. With `today`, "Most urgent first" puts anything due very soon on top, whatever its rank. Ties always fall back to the usual Dump order, so the list never jumps about. */
+export function sortDump<T extends Sortable>(list: T[], how: DumpSort, categories: { id: string; name: string }[] = [], today: string | null = null): T[] {
+	const soon = (t: T) => (dueVerySoon(t, today) ? (t.due_date as string) : LAST);
 	const catName = (id: string | null) => categories.find((c) => c.id === id)?.name.toLowerCase() ?? LAST;
 	const by: Record<DumpSort, (a: T, b: T) => number> = {
-		urgent: () => 0,
+		urgent: (a, b) => soon(a).localeCompare(soon(b)),
 		newest: (a, b) => b.created_at.localeCompare(a.created_at),
 		oldest: (a, b) => a.created_at.localeCompare(b.created_at),
 		due: (a, b) => (a.due_date ?? LAST).localeCompare(b.due_date ?? LAST),
@@ -79,8 +84,9 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
 }
 
 /** Dated items (they have a due date) sit in their own group, apart from the ranked list (ADD-LATER 28). */
-export function splitDated<T extends { due_date: string | null }>(list: T[]): { ranked: T[]; dated: T[] } {
-	return { ranked: list.filter((t) => !t.due_date), dated: list.filter((t) => !!t.due_date) };
+export function splitDated<T extends { due_date: string | null }>(list: T[], today: string | null = null): { ranked: T[]; dated: T[] } {
+	const main = (t: T) => !t.due_date || dueVerySoon(t, today);
+	return { ranked: list.filter(main), dated: list.filter((t) => !main(t)) };
 }
 
 /**

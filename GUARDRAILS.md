@@ -52,6 +52,17 @@ No rule changes. The rules that already stand, as they apply to what Q-1 adds.
 | Figures show their source; never invent figures | The combined cooking line is the lowest and highest of what the sources print, shown only when every row reads as plain minutes and °C; each source's own line stays underneath | `tests/q1.test.ts` "One combined line per food" | Built | |
 | No new outside service | The Workout tab is your own log; nothing is fetched or sent | `tests/q1.test.ts` "still no outside service" | Built | |
 
+## Batch T-1: habit order and skip (17 Dec 2026, plan approved by Dave)
+
+No rule changes. The rules that already stand, as they apply to order and skips.
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| One person can't see or change another's data (test 7) | Row-level security on `habit_skips` (0044); a skip can only point at your own habit; `sort_order` follows the habits' own row rules | `tests/t1.test.ts` "Test Bob can't see, add or take away Alice's skips, or change her order" | Built | |
+| Honest figures: a skip is never shown as done, and never hides a tick | Skips have their own table, so nothing that counts ticks can count one; a tick beats a skip | `tests/t1.test.ts` "a tick beats a skip on the same day", "skip one, then tick it" | Built | |
+| Nothing is lost: skips can be undone and are in the backup | Undo takes back only that tap's skips; `habit_skips` is in `BACKUP_TABLES` | `tests/t1.test.ts` "Undo takes back only that tap"; `tests/backup.test.ts` (a skipped day is restored) | Built | |
+| No agent gets more power | Skipping is only on the screens; the habits agent's locked list is unchanged | `src/lib/server/ai/life-apply.ts` has no skip (existing registry tests) | Built | |
+
 ## Batch S-1: connect the real Google Calendar (17 Dec 2026, plan approved by Dave)
 
 No rule changes. Tested with a pretend Google only; **the live check with Dave's real account is still to do**.

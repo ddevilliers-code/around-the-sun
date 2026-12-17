@@ -11,19 +11,21 @@ export const toggleDone = (rating: number | null | undefined): number | null => 
 
 export const doneLabel = (rating: number | null | undefined) => (rating ? 'Done' : 'Not done');
 
-export type HistoryState = 'done' | 'missed' | 'not-due' | 'today' | 'before';
+export type HistoryState = 'done' | 'skipped' | 'missed' | 'not-due' | 'today' | 'before';
 
 /**
  * One cell per day for the history grid (oldest first), ending today.
  * "before" = before the habit existed. For "times a week" habits an empty day isn't
  * a miss (any day of the week counts), so it shows as not due.
+ * Batch T-1: "skipped" is a day you chose to skip; a tick on the same day wins.
  */
 export function habitHistory(
 	h: HabitSchedule,
 	ticks: { day: string; rating: number }[],
 	today: string,
 	since: string,
-	days = 28
+	days = 28,
+	skipped: string[] = []
 ): { day: string; state: HistoryState; rating: number | null }[] {
 	const byDay = new Map(ticks.map((t) => [t.day, t.rating]));
 	return Array.from({ length: days }, (_, i) => {
@@ -34,11 +36,13 @@ export function habitHistory(
 				? 'done'
 				: day < since
 					? 'before'
-					: day === today
-						? 'today'
-						: h.repeat_kind === 'times_per_week' || !habitScheduledOn(h, day)
-							? 'not-due'
-							: 'missed';
+					: skipped.includes(day)
+						? 'skipped'
+						: day === today
+							? 'today'
+							: h.repeat_kind === 'times_per_week' || !habitScheduledOn(h, day)
+								? 'not-due'
+								: 'missed';
 		return { day, state, rating };
 	});
 }

@@ -7,6 +7,12 @@
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
 	import HabitForm from '#lib/components/HabitForm.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import { tick } from 'svelte';
+	import { flip as slide } from 'svelte/animate';
+	import type { SubmitFunction } from '$app/forms';
+	import { dragHandle } from '#lib/drag-order.ts';
+	import { moveItem } from '#lib/dump-sort.ts';
+	import { shortDate } from '#lib/days.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -23,12 +29,78 @@
 			}
 		};
 	};
+	const addFormKeep: SubmitFunction = () => async ({ update }) => update({ reset: false });
 	const isOn = (key: string, on: boolean) => flipped[key] ?? on;
 
 	// Which habit has its edit box open (tap the pen).
 	let editing = $state<string | null>(null);
 	// Delete asks twice: which habit is showing the "for good?" question.
 	let confirming = $state<string | null>(null);
+
+	// When a save or delete finishes, close only that habit's box. It used to close any open
+	// box, so tapping Edit on the next habit while one was being deleted needed a second tap.
+	const closeOnly = (id: string): SubmitFunction => () => async ({ result, update }) => {
+		await update({ reset: false });
+		if (result.type !== 'success') return;
+		if (editing === id) editing = null;
+		if (confirming === id) confirming = null;
+	};
+
+	// Batch T-1: your own order inside each routine. While dragging (or saving): that routine's
+	// habit ids in the new order. Saved through a hidden form, like the day's tasks on Plan.
+	type H = (typeof data.active)[number];
+	let order = $state<{ routine: string; ids: string[] } | null>(null);
+	let dragging = $state<string | null>(null);
+	const inRoutine = (v: string): H[] => {
+		const list = data.active.filter((h) => h.routine === v);
+		const ids = order?.routine === v ? order.ids : null;
+		return ids ? [...list].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) : list;
+	};
+	const groups = $derived(data.routines.map((r) => ({ ...r, habits: inRoutine(r.value) })).filter((r) => r.habits.length));
+	let orderForm = $state<HTMLFormElement>();
+	async function saveOrder() {
+		await tick();
+		orderForm?.requestSubmit();
+	}
+	const savedOrder: SubmitFunction = () => async ({ update }) => {
+		await update({ reset: false });
+		if (!dragging) order = null;
+	};
+	const idsOf = (v: string) => inRoutine(v).map((h) => h.id);
+	const drag = (h: H) => ({
+		id: h.id,
+		onstart: (id: string) => {
+			dragging = id;
+			order = { routine: h.routine, ids: idsOf(h.routine) };
+		},
+		onover: (over: string) => {
+			if (!order || !dragging) return;
+			const to = order.ids.indexOf(over);
+			if (to !== -1) order.ids = moveItem(order.ids, order.ids.indexOf(dragging), to);
+		},
+		ondrop: () => {
+			const before = data.active.filter((x) => x.routine === h.routine).map((x) => x.id).join();
+			dragging = null;
+			if (order && order.ids.join() !== before) saveOrder();
+			else order = null;
+		}
+	});
+	function keyMove(e: KeyboardEvent, h: H) {
+		if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+		e.preventDefault();
+		const ids = idsOf(h.routine);
+		const from = ids.indexOf(h.id);
+		const to = from + (e.key === 'ArrowUp' ? -1 : 1);
+		if (to < 0 || to >= ids.length) return;
+		order = { routine: h.routine, ids: moveItem(ids, from, to) };
+		saveOrder();
+	}
+
+	// Skip a routine or a day (batch T-1).
+	let skipDay = $state('');
+	let skipWhich = $state('all');
+	const pickedDay = $derived(skipDay || data.today);
+	const dayName = (d: string) => `${shortDate(d)}${d === data.today ? ' (today)' : ''}`;
 
 	const routineLabel = (v: string) => data.routines.find((r) => r.value === v)?.label ?? v;
 	const categoryName = (id: string) => data.categories.find((c) => c.id === id)?.name ?? '';
@@ -43,14 +115,21 @@
 		{#if data.active.length === 0}
 			<p class="small">None yet. Switch some on below, or add your own.</p>
 		{/if}
+		<form method="POST" action="?/reorder" use:enhance={savedOrder} bind:this={orderForm} hidden>
+			<input type="hidden" name="routine" value={order?.routine ?? ''} />
+			{#each order?.ids ?? [] as id (id)}<input type="hidden" name="ids" value={id} />{/each}
+		</form>
+		{#each groups as g (g.value)}
+		<h3>{g.label}</h3>
 		<ul>
-			{#each data.active as h (h.id)}
-				<li>
+			{#each g.habits as h (h.id)}
+				<li data-order-id={h.id} class:dragging={dragging === h.id} animate:slide={{ duration: 120 }}>
 					<div class="line">
+						<button type="button" class="handle hit" use:dragHandle={drag(h)} onkeydown={(e) => keyMove(e, h)} title="Drag to put in order (or use the arrow keys)" aria-label="Move up or down: {h.name}">⠿</button>
 						<div class="text">
 							<span class="name">{h.name}</span>
 							<span class="meta">
-								{routineLabel(h.routine)} · {h.schedule} · {categoryName(h.category_id)}{h.allowance_minutes ? ` · ${h.allowance_minutes} min` : ''}
+								{h.schedule} · {categoryName(h.category_id)}{h.allowance_minutes ? ` · ${h.allowance_minutes} min` : ''}
 							</span>
 						</div>
 						<span class="score">{h.consistency === null ? '–' : `${h.consistency}%`}</span>
@@ -66,10 +145,7 @@
 							method="POST"
 							action="?/update"
 							class="edit"
-							use:enhance={() => async ({ result, update }) => {
-								await update({ reset: false });
-								if (result.type === 'success') editing = null;
-							}}
+							use:enhance={closeOnly(h.id)}
 						>
 							<input type="hidden" name="id" value={h.id} />
 							<HabitForm categories={data.categories} routines={data.routines} goals={data.goals} habit={h} />
@@ -83,10 +159,7 @@
 							</div>
 						</form>
 						{#if confirming === h.id}
-							<form method="POST" action="?/delete" use:enhance={() => async ({ result, update }) => {
-								await update({ reset: false });
-								if (result.type === 'success') (editing = null), (confirming = null);
-							}} class="confirm" role="group" aria-label="Delete {h.name} for good?">
+							<form method="POST" action="?/delete" use:enhance={closeOnly(h.id)} class="confirm" role="group" aria-label="Delete {h.name} for good?">
 								<input type="hidden" name="id" value={h.id} />
 								<input type="hidden" name="confirm_name" value={h.name} />
 								<p>Delete <strong>{h.name}</strong> and all its history for good? This can’t be undone. (Switch off keeps it instead.)</p>
@@ -100,8 +173,36 @@
 				</li>
 			{/each}
 		</ul>
-		<p class="small">The % is the last 4 weeks: days done ÷ days it was due (for “times a week”, weeks the target was met). The squares are the last 4 weeks: filled = done; faint = not due.</p>
+		{/each}
+		{#if data.active.length}
+			<p class="small">Drag ⠿ to put them in your order; Today and Plan follow it. Anything below a habit with a set time, like the gym, comes after it in your day.</p>
+		{/if}
+		<p class="small">The % is the last 4 weeks: days done ÷ days it was due (for “times a week”, weeks the target was met). The squares are the last 4 weeks: filled = done; teal with a dash = skipped (left out of the %); faint = not due.</p>
 	</Fold>
+
+	{#if data.active.length}
+		<!-- Batch T-1: a night off isn't a failure. A week back (you forgot to say) or ahead (a weekend off). -->
+		<Fold key="habits-skip" title="Skip a routine or a day">
+			<p class="small">For a night off or a free weekend. Skipped habits don’t count against you. Anything already ticked stays ticked.</p>
+			<form method="POST" action="?/routineSkip" class="skip-form" use:enhance={addFormKeep}>
+				<label>Day
+					<select name="day" value={pickedDay} onchange={(e) => (skipDay = e.currentTarget.value)}>
+						{#each data.skipDays as d (d.day)}<option value={d.day}>{dayName(d.day)}{d.skipped ? ` · ${d.skipped} skipped` : ''}</option>{/each}
+					</select>
+				</label>
+				<label>What
+					<select name="which" bind:value={skipWhich}>
+						<option value="all">The whole day</option>
+						{#each data.routines as r (r.value)}<option value={r.value}>{r.label}</option>{/each}
+					</select>
+				</label>
+				<div class="buttons">
+					<button>Skip</button>
+					{#if data.skipDays.find((d) => d.day === pickedDay)?.skipped}<button formaction="?/habitUnskip" class="plain">Unskip</button>{/if}
+				</div>
+			</form>
+		</Fold>
+	{/if}
 
 	<!-- Batch Q-1: the workout log moved to its own tab. -->
 	<p class="small">Your workout log and weekly targets are now in <a href="/life/workout">Workout</a>.</p>
@@ -154,6 +255,12 @@
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
 	ul { padding: 0; margin: 0; }
 	li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+	h3 { font-size: 0.85rem; margin: 0.9rem 0 0; color: var(--muted); }
+	li.dragging { outline: 2px solid var(--accent); position: relative; z-index: 1; }
+	button.handle { flex: none; padding: 0.2rem 0.3rem; background: none; color: var(--muted); cursor: grab; }
+	.skip-form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
+	.skip-form label { display: grid; gap: 0.2rem; font-size: 0.9rem; }
+	.skip-form select { font: inherit; padding: 0.4rem 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); }
 	.line { display: flex; align-items: center; gap: 0.5rem; }
 	.text { flex: 1; min-width: 0; display: grid; }
 	button.icon { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; background: none; color: var(--muted); border-radius: var(--radius); }
@@ -165,6 +272,7 @@
 	.history { display: grid; grid-template-columns: repeat(28, 1fr); gap: 2px; margin-top: 0.4rem; max-width: 26rem; }
 	.cell { aspect-ratio: 1; border: 1px solid var(--line); }
 	.cell.done { background: var(--accent); border-color: var(--accent); }
+	.cell.skipped { border-color: var(--skip); background: linear-gradient(var(--skip), var(--skip)) center / 60% 2px no-repeat, color-mix(in srgb, var(--skip) 25%, transparent); }
 	.cell.missed { border-color: var(--muted); }
 	.cell.today { border-color: var(--accent); }
 	.cell.not-due, .cell.before { opacity: 0.3; }

@@ -396,6 +396,13 @@ Noticed, not changed:
 - **Left alone:** the Tax year fold on Invoices still shows the flat percent for older years; the Overview's "After this month's super" still uses the monthly amount; bank income tagged "Sole trader" is still tagged, it just no longer feeds the sum (`incomeWithSetAside` now only supplies the wages list).
 - **Noticed, not changed:** a payment from an earlier financial year shows no set-aside line (only this year's brackets are loaded); if the same invoice has two payments of the same amount, the line after recording one picks the newest by date.
 
+## Pass 29: 17 Dec 2026 (after batch T-1: habit order and skip)
+- **Shared, not copied:** dragging habits uses the same handle (`drag-order.ts`) and list move (`dump-sort.ts`) as the day's tasks; every screen gets your order from one place (`inOrder` in `habits.ts`).
+- **Found and fixed:** on Habits, a finished save or delete closed whichever edit box was open, so tapping Edit on the next habit too soon needed a second tap. Each now closes only its own (`closeOnly`). Looked for the same pattern elsewhere: none.
+- **Safer by design:** skips have their own table instead of a special kind of tick, so old code that counts ticks can't get it wrong.
+- **Kept small:** no add-on; the database update adds one field and one table.
+- **Left alone:** `lastSevenDays()` in `recurrence.ts` is only used by a test now (the squares use `habitHistory`); it could go in a later tidy-up.
+
 ## Pass 28: 17 Dec 2026 (after batch S-1: connect the real Google Calendar)
 - **Shared, not copied:** the sync behind the screen follows the bank feed's pattern (a small POST address and "refresh if it ran"), in one part (`GoogleSync.svelte`) used by Today, Plan, This week and Scheduled.
 - **Faster:** those four screens used to wait for Google when a sync was due; now they never do.
