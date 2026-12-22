@@ -48,3 +48,12 @@ describe('Connect reaches Google', () => {
 		expect(src).not.toContain('external: true');
 	});
 });
+
+describe('Settings → Connected accounts', () => {
+	it('no longer lists the old Basiq bank feed; Gmail and Xero stay', () => {
+		const src = readFileSync('src/routes/(app)/settings/+page.server.ts', 'utf8');
+		expect(src).not.toMatch(/name: '[^']*Basiq/);
+		expect(src).toContain("{ name: 'Gmail', status: 'Not connected yet' }");
+		expect(src).toContain("{ name: 'Xero', status: 'Not connected yet' }");
+	});
+});

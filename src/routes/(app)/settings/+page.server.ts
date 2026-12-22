@@ -109,11 +109,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			priceSource: PRICE_SOURCE,
 			byFeature: [...byFeature.entries()].map(([feature, v]) => ({ feature, ...v }))
 		},
-		// Outside accounts: none are connected yet. They arrive with the Calendar, Email and Money sections,
-		// each with a two-step Disconnect, and stay switched off until all 7 safety tests are signed off.
+		// Outside accounts that aren't built yet. (Google Calendar has its own card above; the bank feed lives in
+		// Money → Accounts. The old "Bank feed (Basiq)" line was removed in batch S-2: BankSync replaced it.)
 		accounts: [
 			{ name: 'Gmail', status: 'Not connected yet' },
-			{ name: 'Bank feed (Basiq)', status: 'Not connected yet' },
 			{ name: 'Xero', status: 'Not connected yet' }
 		]
 	};
