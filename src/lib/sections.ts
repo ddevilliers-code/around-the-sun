@@ -61,8 +61,14 @@ export const EXTRAS = [
 /** Batch Q-2: search sits in the top bar, not in the menu. */
 export const SEARCH = { href: '/search', label: 'Search' } as const;
 
-/** The phone's bottom bar: the four stages. Everything else opens from More. */
-export const PHONE_BAR = STAGES.map((s) => s.href) as readonly string[];
+/**
+ * Batch W-1 (Dave, 22 Dec 2026): Money is one tap away everywhere. It sits straight under the
+ * four stages in the side menu and has its own spot in the phone's bar. Its address is the same.
+ */
+export const PINNED = AREAS.filter((a) => a.href === '/money');
+
+/** The phone's bottom bar: the four stages, then Money. Everything else opens from More. */
+export const PHONE_BAR = [...STAGES, ...PINNED].map((s) => s.href) as readonly string[];
 
 /** Which menu line is lit for a page: Settings, Safety and Dev are their own; anything else is its section. */
 export function areaOf(pathname: string): string {

@@ -396,6 +396,13 @@ Noticed, not changed:
 - **Left alone:** the Tax year fold on Invoices still shows the flat percent for older years; the Overview's "After this month's super" still uses the monthly amount; bank income tagged "Sole trader" is still tagged, it just no longer feeds the sum (`incomeWithSetAside` now only supplies the wages list).
 - **Noticed, not changed:** a payment from an earlier financial year shows no set-aside line (only this year's brackets are loaded); if the same invoice has two payments of the same amount, the line after recording one picks the newest by date.
 
+## Pass 32: 22 Dec 2026 (after batch W-1: Money revamp, stage 1)
+- **Shared, not copied:** "Budget vs actual" on the Budget tab and the new budget graph use one sum (`budgetVsActual` in `money.ts`; it was worked out inside the page). The spending and weekly graphs reuse `spendingByCategory` and `totals`.
+- **Kept small:** no add-on (the bars are a 60-line part, `BarChart.svelte`), no database update, no new agent action: filing a whole shop is the one-row action run per row.
+- **Safer by design:** "file all" only touches rows still waiting, so a second press or a stale screen can't overwrite something sorted since.
+- **Left alone:** the Money page is one very long file (about 1,400 lines). Splitting it into one part per view is worth doing, but stage 2 will change those views, so it's better done then.
+- **Noticed, not changed:** the "Set aside" step can only tell the money was moved by looking at the tax account's balance; a "Moved it" tick per payment is still wish 107. A bill's price rise badge stays for good once seen, so it isn't counted in "Check".
+
 ## Pass 31: 22 Dec 2026 (after batch V-1: bank health)
 - **Shared, not copied:** Money, Today and the weekly review all get their bank lines from one function (`bankProblems` in `money.ts`), beside `feedProblem`.
 - **Kept small:** no add-on, no database update, no extra request to BankSync. The health is three small fields on the list the read already saved, kept only when a bank has a problem.

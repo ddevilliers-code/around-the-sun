@@ -217,6 +217,27 @@ export const actions: Actions = {
 		}
 		return { message: r.message, undo: null };
 	},
+	// Batch W-1: file a whole shop's waiting transactions in one press. The same action as one
+	// row, run and logged once per row; Undo puts them back in To sort.
+	categoriseMany: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const f = await e.request.formData();
+		try {
+			const r = await m.categoriseMany(e.locals.supabase, gate(e).run, { ids: json(f, 'ids') ?? [], category: str(f, 'category'), match: str(f, 'match'), rule: f.get('rule') === 'on' });
+			return { message: r.note, undo: null, ruleUndo: r.ruleId ? { id: r.ruleId, text: r.note } : null, manyUndo: r.filed.length ? { ids: r.filed } : null };
+		} catch (err) {
+			return fail(400, { message: err instanceof Error ? err.message : 'Not done.', undo: null });
+		}
+	},
+	undoCategoriseMany: async (e) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const f = await e.request.formData();
+		try {
+			return { message: await m.undoCategoriseMany(gate(e).run, { ids: json(f, 'ids') ?? [] }), undo: null };
+		} catch (err) {
+			return fail(400, { message: err instanceof Error ? err.message : 'Not done.', undo: null });
+		}
+	},
 	transfer: agentAction('money.set_transfer', (f) => ({ id: str(f, 'id'), on: f.get('on') === 'yes' })),
 	// "That's a transfer, don't count it" from the projection breakdown: a rule, with Undo.
 	transferRule: async (e) => {

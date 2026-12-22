@@ -22,7 +22,7 @@ describe('the four stages', () => {
 		for (const s of STAGES) expect(existsSync(resolve('src/routes/(app)', `.${s.href}`, '+page.svelte')), s.href).toBe(true);
 	});
 	it("are the phone's bottom bar; the areas open from More", () => {
-		expect([...PHONE_BAR]).toEqual(STAGES.map((s) => s.href));
+		expect([...PHONE_BAR]).toEqual([...STAGES.map((s) => s.href), '/money']); // batch W-1: Money has its own spot
 		expect(AREAS.map((a) => a.label)).toEqual(['Body & Mind', 'Money']);
 	});
 	it('the top bar names the stage you are in', () => {

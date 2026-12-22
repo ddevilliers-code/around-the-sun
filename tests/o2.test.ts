@@ -24,10 +24,10 @@ describe('the menu', () => {
 		for (const s of [...SECTIONS, ...EXTRAS]) expect(existsSync(resolve('src/routes/(app)', `.${s.href}`, '+page.svelte')), s.href).toBe(true);
 	});
 
-	it("the phone's bar has four real areas; everything else is reachable from More", () => {
-		expect(PHONE_BAR).toHaveLength(4);
+	it("the phone's bar has the four stages and Money (batch W-1); everything else is reachable from More", () => {
+		expect(PHONE_BAR).toHaveLength(5);
 		for (const h of PHONE_BAR) expect(SECTIONS.some((s) => s.href === h), h).toBe(true);
-		expect(nav).toMatch(/const inMore = \$derived\(\[\.\.\.AREAS, \.\.\.extras\]\)/);
+		expect(nav).toMatch(/const inMore = \$derived\(\[\.\.\.others, \.\.\.extras\]\)/);
 	});
 
 	it('lights the right line for where you are', () => {

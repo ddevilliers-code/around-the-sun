@@ -243,7 +243,7 @@ export type IncomeType = 'employee' | 'sole_trader' | 'other' | 'social_security
 export const INCOME_TYPES: readonly { value: IncomeType; label: string }[] = [
 	{ value: 'employee', label: 'Employee wages' },
 	{ value: 'sole_trader', label: 'Sole trader' },
-	{ value: 'other', label: 'Other (not taxed)' },
+	{ value: 'other', label: 'Other income (not taxed)' },
 	{ value: 'social_security', label: 'Social security (Centrelink)' }
 ];
 export const isIncomeType = (v: unknown): v is IncomeType => INCOME_TYPES.some((t) => t.value === v);
@@ -882,4 +882,156 @@ export function feedProblem(c: { approved_at: string | null; last_sync_at: strin
 	const since = c.last_sync_at ?? c.approved_at;
 	if (now - Date.parse(since) > FEED_STALE_HOURS * 3_600_000) return `not read since ${since.slice(0, 10)}`;
 	return null;
+}
+
+// ---- batch W-1 (Dave, 22 Dec 2026): sort by shop, graphs, this week's money -------------
+
+/** How many transactions one "file all" press may take (a slow press is worse than two presses). */
+export const SHOP_BATCH_MAX = 100;
+
+/** "woolworths adelaide" → "Woolworths Adelaide" (the cleaned words only: letters and spaces). */
+export const shopName = (key: string) => key.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
+export interface ShopSuggestion {
+	category: string;
+	/** How many of this shop's sorted transactions are in that category… */
+	used: number;
+	/** …out of how many sorted ones there are. */
+	of: number;
+}
+
+/**
+ * The category you've used most for a shop before: a count of your own past choices, never an
+ * AI guess. Splits and transfers don't count. A tie goes to the one used most recently. No
+ * history → null (no suggestion).
+ */
+export function suggestCategory(key: string, txs: Tx[]): ShopSuggestion | null {
+	if (!key) return null;
+	const counts = new Map<string, { n: number; last: string }>();
+	let of = 0;
+	for (const t of txs) {
+		if (!t.category || t.category === 'Split' || t.kind === 'transfer' || t.splits?.length) continue;
+		if (ruleWordsFor(t.description) !== key) continue;
+		of++;
+		const c = counts.get(t.category) ?? { n: 0, last: '' };
+		counts.set(t.category, { n: c.n + 1, last: t.posted_on > c.last ? t.posted_on : c.last });
+	}
+	const best = [...counts].sort((a, b) => b[1].n - a[1].n || (a[1].last < b[1].last ? 1 : -1))[0];
+	return best ? { category: best[0], used: best[1].n, of } : null;
+}
+
+export interface ShopGroup<T extends Tx = Tx> {
+	/** The words a rule for this shop would match (the cleaned payee's first two words). */
+	key: string;
+	name: string;
+	rows: T[];
+	/** Spent minus received, in cents, over the rows that count toward totals. */
+	outCents: number;
+	inCents: number;
+	/** Rows left out of the two totals (another currency). */
+	uncounted: number;
+	suggestion: ShopSuggestion | null;
+}
+
+/**
+ * Transactions still to sort, grouped by shop, the biggest group first. The shop is the same
+ * cleaned text a rule uses, so the bank's text is only ever compared, never acted on. Transfers,
+ * split and already-sorted rows stay out. Rows with no readable shop name come back apart, to be
+ * sorted one by one.
+ */
+export function groupByShop<T extends Tx>(txs: T[], countsInTotals: (t: T) => boolean = () => true): { groups: ShopGroup<T>[]; unnamed: T[] } {
+	const by = new Map<string, T[]>();
+	const unnamed: T[] = [];
+	for (const t of txs) {
+		if (t.category || t.kind === 'transfer' || t.splits?.length) continue;
+		const key = ruleWordsFor(t.description);
+		if (key.length < 2) unnamed.push(t);
+		else by.set(key, [...(by.get(key) ?? []), t]);
+	}
+	const groups = [...by].map(([key, rows]) => {
+		const counted = rows.filter(countsInTotals);
+		return {
+			key,
+			name: shopName(key),
+			rows,
+			outCents: counted.reduce((a, t) => (t.amount_cents < 0 ? a - t.amount_cents : a), 0),
+			inCents: counted.reduce((a, t) => (t.amount_cents > 0 ? a + t.amount_cents : a), 0),
+			uncounted: rows.length - counted.length,
+			suggestion: suggestCategory(key, txs)
+		};
+	});
+	groups.sort((a, b) => b.rows.length - a.rows.length || b.outCents + b.inCents - (a.outCents + a.inCents) || (a.key < b.key ? -1 : 1));
+	return { groups, unnamed };
+}
+
+/** Money in and money out for each of the last `weeks` weeks (oldest first), transfers left out. The last one is this week so far. */
+export function weeklyInOut(txs: Tx[], today: string, weeks = 8): { from: string; inCents: number; outCents: number }[] {
+	const thisWeek = weekStart(today);
+	return Array.from({ length: weeks }, (_, i) => {
+		const from = addDays(thisWeek, -7 * (weeks - 1 - i));
+		const to = addDays(from, 7);
+		const { spent, earned } = totals(txs.filter((t) => t.posted_on >= from && t.posted_on < to));
+		return { from, inCents: earned, outCents: spent };
+	});
+}
+
+/**
+ * This month against the budget, one row per category: what the budget lines allow in a month
+ * and what was really spent since `monthStart` (transfers left out, splits counted by part).
+ */
+export function budgetVsActual(lines: BudgetLine[], txs: Tx[], monthStart: string): { category: string; budget: number; actual: number }[] {
+	const actual = spendingByCategory(txs.filter((t) => t.posted_on >= monthStart));
+	const budget = new Map<string, number>();
+	for (const l of lines) if (l.flow === 'expense') budget.set(l.category || 'Other', (budget.get(l.category || 'Other') ?? 0) + perPeriod(l.amount_cents, l.frequency, 'monthly'));
+	return [...new Set([...budget.keys(), ...actual.keys()])].sort().map((c) => ({ category: c, budget: budget.get(c) ?? 0, actual: actual.get(c) ?? 0 }));
+}
+
+export interface WeekStep {
+	id: 'sort' | 'check' | 'aside' | 'look';
+	title: string;
+	/** What's left in this step. Zero is the only thing that makes it read "done". */
+	count: number;
+	line: string;
+	/** The Money tab it opens. */
+	tab: string;
+}
+
+/**
+ * "This week's money": four steps, each counted from what's recorded. Nothing is ticked by hand,
+ * so a step can't say done when it isn't.
+ */
+export function moneyWeekSteps(i: {
+	toSort: number;
+	shops: number;
+	bankProblems: number;
+	billsToCheck: number;
+	billsDue: number;
+	billsDueCents: number;
+	/** Tax, super and Centrelink top-ups worked out on payments that arrived this week. */
+	asideCents: number;
+	asidePayments: number;
+	/** Short in the tax account (0 when even or ahead). */
+	shortCents: number;
+	/** Is there a tax account with a balance to check against? Then "done" means it holds enough. */
+	checkable: boolean;
+	overBudget: number;
+	weekSpentCents: number;
+}): WeekStep[] {
+	const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+	const checkBits = [i.bankProblems ? n(i.bankProblems, 'bank problem') : '', i.billsToCheck ? n(i.billsToCheck, 'bill') + ' to check' : ''].filter(Boolean);
+	const due = i.billsDue ? `${n(i.billsDue, 'bill')} due in 14 days (${formatMoney(i.billsDueCents)})` : 'No bills due in 14 days';
+	const fresh = i.asidePayments > 0 && i.asideCents > 0;
+	// With a tax account to check, the step is done when the account holds enough (the app can't
+	// see you move money any other way). Without one, this week's payments are all it can go by.
+	const asideCount = i.checkable ? (i.shortCents > 0 ? 1 : 0) : fresh ? i.asidePayments : 0;
+	const asideBits = [
+		fresh ? `${formatMoney(i.asideCents)} worked out on ${n(i.asidePayments, 'payment')} this week (estimate)` : '',
+		i.shortCents > 0 ? `tax account short by ${formatMoney(i.shortCents)}` : i.checkable && fresh ? 'your tax account holds enough' : ''
+	].filter(Boolean);
+	return [
+		{ id: 'sort', title: 'Sort', count: i.toSort, line: i.toSort ? `${i.toSort} to sort${i.shops ? `, from ${n(i.shops, 'shop')}` : ''}` : 'Nothing to sort', tab: 'tx' },
+		{ id: 'check', title: 'Check', count: i.bankProblems + i.billsToCheck, line: checkBits.length ? `${checkBits.join(', ')} · ${due}` : `Nothing to check · ${due}`, tab: i.bankProblems && !i.billsToCheck ? 'accounts' : 'bills' },
+		{ id: 'aside', title: 'Set aside', count: asideCount, line: asideBits.length ? asideBits.join(' · ') : 'Nothing new to put aside this week', tab: 'income' },
+		{ id: 'look', title: 'Look', count: i.overBudget, line: `${i.overBudget ? `${n(i.overBudget, 'category', 'categories')} over budget this month` : 'Nothing over budget this month'} · spent ${formatMoney(i.weekSpentCents)} this week`, tab: 'budget' }
+	];
 }

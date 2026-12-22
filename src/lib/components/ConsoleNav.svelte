@@ -4,7 +4,7 @@
 	// On a phone it's a bottom bar with the four stages, plus More, which opens the rest. Replaces the section wheel. Every address is the same as before.
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { STAGES, AREAS, EXTRAS, areaOf } from '#lib/sections.ts';
+	import { STAGES, AREAS, EXTRAS, PINNED, areaOf } from '#lib/sections.ts';
 	import SectionIcon from './SectionIcon.svelte';
 
 	interface Props {
@@ -17,7 +17,9 @@
 
 	const extras = $derived(EXTRAS.filter((e) => e.href !== '/dev' || developer));
 	const here = $derived(areaOf(page.url.pathname));
-	const inMore = $derived([...AREAS, ...extras]);
+	// Batch W-1: Money is pinned (under the stages, and in the phone's bar), so it isn't listed twice.
+	const others = AREAS.filter((a) => !PINNED.some((p) => p.href === a.href));
+	const inMore = $derived([...others, ...extras]);
 	const moreIsHere = $derived(inMore.some((s) => s.href === here));
 
 	let more = $state(false);
@@ -38,8 +40,9 @@
 	<a class="brand" href="/today">Around the Sun</a>
 	<span class="group">The loop</span>
 	{#each STAGES as s, i (s.href)}{@render item({ ...s, label: `${i + 1} · ${s.label}` })}{/each}
+	{#each PINNED as s (s.href)}{@render item(s)}{/each}
 	<span class="group">Areas</span>
-	{#each AREAS as s (s.href)}{@render item(s)}{/each}
+	{#each others as s (s.href)}{@render item(s)}{/each}
 	<span class="gap"></span>
 	{#each extras as s (s.href)}{@render item(s)}{/each}
 </nav>
@@ -47,6 +50,7 @@
 <!-- Phone: the bottom bar. -->
 <nav class="bottom" aria-label="Main">
 	{#each STAGES as s (s.href)}{@render item(s, true)}{/each}
+	{#each PINNED as s (s.href)}{@render item(s, true)}{/each}
 	<button type="button" class="nav-item big" class:on={moreIsHere} aria-haspopup="dialog" aria-expanded={more} onclick={() => (more = !more)}>
 		<SectionIcon icon="more" size={22} /><span class="bar-mark" aria-hidden="true"></span>
 		<span class="label">More</span>

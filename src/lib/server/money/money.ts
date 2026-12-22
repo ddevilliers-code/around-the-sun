@@ -5,6 +5,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
 	PRESET_BRACKETS,
+	SHOP_BATCH_MAX,
 	STARTER_ACCOUNTS,
 	bankProblems,
 	billsDue,
@@ -503,6 +504,63 @@ export async function categorise(db: Db, params: Record<string, unknown>): Promi
 	if (error || !data?.length) throw new Error('Could not sort that transaction.');
 	await db.from('transaction_splits').delete().eq('transaction_id', id);
 	return category ? `Put a transaction in ${category}.` : 'Put a transaction back in To sort.';
+}
+
+/** The gate's "run one action" (each run is checked, and written to the activity log). */
+type RunAction = (action: string, params?: Record<string, unknown>) => Promise<{ status: string; message?: string; reason?: string; id?: string }>;
+
+/** Runs a job over a list a few at a time, so a big group doesn't take one slow request per row in a line. */
+async function inChunks<T, R>(items: T[], size: number, job: (item: T) => Promise<R>): Promise<R[]> {
+	const out: R[] = [];
+	for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(job))));
+	return out;
+}
+
+/**
+ * Batch W-1: file a whole shop's waiting transactions under one category. It is the same
+ * "put a transaction in a category" action as one row, run once per row through the gate, so
+ * each one is checked (pause switch, own area) and logged. Only rows still waiting are touched,
+ * so a second press, or a stale screen, never overwrites something sorted since. With `rule`,
+ * the rule is saved first (it sorts what it matches, and Undo this rule puts those back).
+ */
+export async function categoriseMany(db: Db, run: RunAction, params: Record<string, unknown>): Promise<{ note: string; filed: string[]; ruleId: string | null }> {
+	const ids = [...new Set((Array.isArray(params.ids) ? params.ids : []).map(String).filter((id) => UUID.test(id)))].slice(0, SHOP_BATCH_MAX);
+	const category = p(params.category, 40);
+	if (!ids.length) throw new Error('Nothing to file: those transactions weren’t found.');
+	if (!category || category === 'Split') throw new Error('Pick a category first.');
+	const waiting = async () => {
+		const { data, error } = await db.from('transactions').select('id').in('id', ids).eq('category', '').eq('kind', 'normal');
+		if (error) throw new Error('Could not read those transactions.');
+		return (data ?? []).map((t) => t.id as string);
+	};
+	const before = await waiting();
+	if (!before.length) throw new Error('Those are already sorted.');
+	let ruleId: string | null = null;
+	let ruleNote = '';
+	const match = p(params.match, 80).toLowerCase();
+	if (params.rule === true && match.length >= 2) {
+		const r = await run('money.add_rule', { match, category });
+		if (r.status !== 'done') throw new Error(r.reason ?? 'Could not save that rule.');
+		ruleId = r.id ?? null;
+		ruleNote = ` Rule saved for “${match}”.`;
+	}
+	const left = ruleId ? await waiting() : before;
+	const results = await inChunks(left, 6, async (id) => ({ id, r: await run('money.categorise', { id, category }) }));
+	const stopped = results.find((x) => x.r.status !== 'done');
+	const filed = results.filter((x) => x.r.status === 'done').map((x) => x.id);
+	const total = before.length - left.length + filed.length;
+	if (stopped && !total) throw new Error(stopped.r.reason ?? 'Could not sort those transactions.');
+	return { note: `Put ${plural(total, 'transaction')} in ${category}.${ruleNote}${stopped ? ` ${results.length - filed.length} couldn’t be sorted: ${stopped.r.reason ?? 'try again'}.` : ''}`, filed, ruleId };
+}
+
+/** Undo for "file all": puts those transactions back in To sort, one logged action each. */
+export async function undoCategoriseMany(run: RunAction, params: Record<string, unknown>): Promise<string> {
+	const ids = [...new Set((Array.isArray(params.ids) ? params.ids : []).map(String).filter((id) => UUID.test(id)))].slice(0, SHOP_BATCH_MAX);
+	if (!ids.length) throw new Error('Nothing to undo.');
+	const results = await inChunks(ids, 6, (id) => run('money.categorise', { id, category: '' }));
+	const done = results.filter((r) => r.status === 'done').length;
+	if (!done) throw new Error(results[0]?.reason ?? 'Could not undo that.');
+	return `Put ${plural(done, 'transaction')} back in To sort.`;
 }
 
 /** Mark (or unmark) a transaction as a transfer between your own accounts, by hand. */

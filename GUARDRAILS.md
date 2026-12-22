@@ -52,6 +52,20 @@ No rule changes. The rules that already stand, as they apply to what Q-1 adds.
 | Figures show their source; never invent figures | The combined cooking line is the lowest and highest of what the sources print, shown only when every row reads as plain minutes and °C; each source's own line stays underneath | `tests/q1.test.ts` "One combined line per food" | Built | |
 | No new outside service | The Workout tab is your own log; nothing is fetched or sent | `tests/q1.test.ts` "still no outside service" | Built | |
 
+## Batch W-1: Money revamp, stage 1 (22 Dec 2026, plan approved by Dave)
+
+No rule changes. The rules that already stand, as they apply to sorting a whole shop at once, the weekly strip and the graphs.
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| No agent gets more power (test 1) | "File all" is not a new action: `categoriseMany` in `server/money/money.ts` runs the existing `money.categorise` (and `money.add_rule` when ticked) through the gate once per row; it makes no change of its own | `tests/w1.test.ts` "no new power…", "another agent's gate can't file money rows" | Built, not live | |
+| Bank text is data, never instructions (test 4) | A shop is only the cleaned words of the bank text (`groupByShop` in `money.ts`), compared and shown, never acted on; the suggested category is a count of the person's own past choices (`suggestCategory`), no AI; flagged text keeps its warning | `tests/w1.test.ts` "a planted instruction in the bank text is only ever grouped as text", "test 4: a planted instruction in a shop name changes nothing…" | Built, not live | |
+| The kill switch stops everything (test 5) | Every row goes through the gate, which checks the pause switch first | `tests/w1.test.ts` "with everything paused, nothing is filed" | Built, not live | |
+| One person can't see another's data (test 7) | Only rows the signed-in person can read are touched (row rules on `transactions`); only rows still waiting are filed | `tests/w1.test.ts` "Test Bob can't see, file or un-file Test Alice's rows" | Built, not live | |
+| Every agent action is logged | One activity-log line per row filed and per row put back | `tests/w1.test.ts` "files exactly those rows, one log line each; Undo puts them back in To sort" | Built, not live | |
+| Never say something happened unless it did; never invent figures | The weekly steps are counted from records and none is ticked by hand (`moneyWeekSteps`); the graphs use the same sums as the figures beside them and say their source and dates | `tests/w1.test.ts` "a step reads done only at zero", "…equal to totals(), transfers left out", "this month against the budget…" | Built, not live | |
+| The app moves no money (AUD 0) | Sorting and graphs are records only; the money agent still has no pay, send or move action | `tests/w1.test.ts` "no new power…" | Built, not live | |
+
 ## Batch V-1: the app tells you when a bank stops coming through (22 Dec 2026, plan approved by Dave)
 
 No rule changes. The rules that already stand, as they apply to bank health.

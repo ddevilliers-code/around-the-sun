@@ -10,6 +10,7 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import Fold from '#lib/components/Fold.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
+	import BarChart from '#lib/components/BarChart.svelte';
 	import { remember, remembered } from '#lib/device.ts';
 	import { shortDate } from '#lib/days.ts';
 	import { addDays as addDaysIso } from '#lib/recurrence.ts';
@@ -20,6 +21,13 @@
 		accountLabel,
 		formatIn,
 		budgetSummary,
+		budgetVsActual,
+		groupByShop,
+		moneyWeekSteps,
+		spendingByCategory,
+		weeklyInOut,
+		SHOP_BATCH_MAX,
+		type WeekStep,
 		formatMoney,
 		fyLabel,
 		guessColumns,
@@ -39,13 +47,15 @@
 	let { data, form }: PageProps = $props();
 
 	// ---- which view ----
+	// Batch W-1: plainer names and one line saying what each view is for. The ids stay the same,
+	// so links (/money?tab=income) and the view this device remembered still work.
 	const TABS = [
-		{ id: 'overview', label: 'Overview' },
-		{ id: 'tx', label: 'Transactions' },
-		{ id: 'budget', label: 'Budget' },
-		{ id: 'bills', label: 'Bills' },
-		{ id: 'income', label: 'Income & tax' },
-		{ id: 'accounts', label: 'Accounts' }
+		{ id: 'overview', label: 'Dashboard', hint: 'The big picture: what’s safe to spend, what’s due, and graphs.' },
+		{ id: 'tx', label: 'Transactions', hint: 'Sort what came in and went out.' },
+		{ id: 'budget', label: 'Budget', hint: 'What you plan to earn and spend.' },
+		{ id: 'bills', label: 'Bills', hint: 'Regular payments and when they’re due.' },
+		{ id: 'income', label: 'Income & tax', hint: 'What you’ve earned this financial year and what to put aside. Personal and business are shown together here, whichever is picked above.' },
+		{ id: 'accounts', label: 'Accounts', hint: 'Your accounts, category rules and the bank feed.' }
 	] as const;
 	let tab = $state<string>('overview');
 	let area = $state<'personal' | 'business'>('personal');
@@ -54,12 +64,26 @@
 		const asked = new URLSearchParams(location.search).get('tab');
 		tab = TABS.some((t) => t.id === asked) ? (asked as string) : (remembered('ats-money-tab') ?? 'overview');
 		area = remembered('ats-money-area') === 'business' ? 'business' : 'personal';
+		if (remembered('ats-money-tx-view') === 'list') txView = 'list';
 		// The daily bank read, quietly in the background when it's due.
 		if (data.bank.syncDue) fetch('/money/sync', { method: 'POST' }).then((r) => r.json()).then((j) => j.ran && invalidateAll()).catch(() => {});
 	});
 	const pickTab = (id: string) => {
 		tab = id;
 		remember('ats-money-tab', id);
+	};
+	// Batch W-1: Transactions has two views. "By shop" files a whole shop in one press; "One by one" is the list as before.
+	let txView = $state<'shop' | 'list'>('shop');
+	const pickTxView = (v: 'shop' | 'list') => {
+		txView = v;
+		remember('ats-money-tx-view', v);
+	};
+	let tabsEl = $state<HTMLElement>();
+	/** A step of "This week's money" opens the view where that work is done. */
+	const openStep = (st: WeekStep) => {
+		pickTab(st.tab);
+		if (st.id === 'sort') pickTxView('shop');
+		tabsEl?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 	};
 	const pickArea = (a: 'personal' | 'business') => {
 		area = a;
@@ -250,21 +274,48 @@
 	const areaLines = $derived(data.lines.filter((l) => l.area === area));
 	const summary = $derived(budgetSummary(data.lines, period));
 	const monthStart = $derived(data.today.slice(0, 8) + '01');
-	const actualByCategory = $derived.by(() => {
-		const m = new Map<string, number>();
-		for (const t of areaTxs) {
-			if (accountById.get(t.account_id ?? '')?.currency !== 'AUD' && t.account_id) continue;
-			if (t.kind === 'transfer' || t.posted_on < monthStart) continue;
-			for (const p of partsOf(t)) if (p.amount_cents < 0) m.set(p.category || 'To sort', (m.get(p.category || 'To sort') ?? 0) - p.amount_cents);
-		}
-		return m;
+	// Totals are in dollars: money in another currency is shown in its list but left out of sums.
+	const audAreaTxs = $derived(areaTxs.filter((t) => !t.account_id || accountById.get(t.account_id)?.currency === 'AUD'));
+	const vsRows = $derived(budgetVsActual(areaLines, audAreaTxs, monthStart));
+
+	// ---- batch W-1: sort by shop, graphs, this week's money ----
+	const shops = $derived(groupByShop(areaTxs, (t) => !t.account_id || accountById.get(t.account_id)?.currency === 'AUD'));
+	let shopsShown = $state(20);
+	const TOP_CATEGORIES = 8;
+	const spendRows = $derived.by(() => {
+		const all = [...spendingByCategory(audAreaTxs.filter((t) => t.posted_on >= monthStart))].sort((a, b) => b[1] - a[1]);
+		const rest = all.slice(TOP_CATEGORIES).reduce((a, [, v]) => a + v, 0);
+		return [...all.slice(0, TOP_CATEGORIES).map(([label, value]) => ({ label, value })), ...(rest ? [{ label: `Everything else (${all.length - TOP_CATEGORIES})`, value: rest }] : [])];
 	});
-	const budgetByCategory = $derived.by(() => {
-		const m = new Map<string, number>();
-		for (const l of areaLines) if (l.flow === 'expense') m.set(l.category || 'Other', (m.get(l.category || 'Other') ?? 0) + perPeriod(l.amount_cents, l.frequency, 'monthly'));
-		return m;
+	const weekRows = $derived(weeklyInOut(audAreaTxs, data.today, 8).map((w, i, list) => ({ label: i === list.length - 1 ? `Week of ${day(w.from)} (so far)` : `Week of ${day(w.from)}`, value: w.inCents, second: w.outCents })));
+	const budgetRows = $derived(
+		vsRows
+			.filter((r) => r.budget > 0)
+			.sort((a, b) => b.budget - a.budget)
+			.slice(0, 10)
+			.map((r) => ({ label: r.category, value: r.actual, mark: r.budget, note: r.actual > r.budget ? `over by ${money(r.actual - r.budget)}` : `${money(r.budget - r.actual)} left`, hot: r.actual > r.budget }))
+	);
+	const dueSoon = $derived(data.due.filter((d) => inArea(d.account_id) && d.on <= addDaysIso(data.today, 14)));
+	const asideThisWeek = $derived.by(() => {
+		const parts = [...aside.rows.filter((r) => r.on >= data.weekStart).map((r) => r.tax + r.super), ...aside.benefits.filter((b) => b.on >= data.weekStart).map((b) => b.topUp)].filter((c) => c > 0);
+		return { cents: parts.reduce((a, c) => a + c, 0), payments: parts.length };
 	});
-	const vsRows = $derived([...new Set([...budgetByCategory.keys(), ...actualByCategory.keys()])].sort().map((c) => ({ category: c, budget: budgetByCategory.get(c) ?? 0, actual: actualByCategory.get(c) ?? 0 })));
+	const steps = $derived(
+		moneyWeekSteps({
+			toSort: toSort.length,
+			shops: shops.groups.length,
+			bankProblems: data.bank.problems.length + (data.bank.connection?.last_result?.startsWith('Problem') ? 1 : 0),
+			billsToCheck: data.bills.filter((b) => inArea(b.account_id) && (b.check.differs || b.check.missing)).length,
+			billsDue: dueSoon.length,
+			billsDueCents: dueSoon.reduce((a, d) => a + d.cents, 0),
+			asideCents: asideThisWeek.cents,
+			asidePayments: asideThisWeek.payments,
+			shortCents: check.state === 'short' ? Math.abs(check.diff) : 0,
+			checkable: check.state === 'short' || check.state === 'ahead' || check.state === 'even',
+			overBudget: vsRows.filter((r) => r.budget > 0 && r.actual > r.budget).length,
+			weekSpentCents: weekSpent
+		})
+	);
 
 	// ---- budget word dump (batch N-0): the AI suggests lines, you OK each one ----
 	type Suggestion = { key: string; area: string; flow: string; category: string; item: string; amount: string; frequency: string; essential: boolean; id: string | null };
@@ -321,17 +372,40 @@
 		</form>
 	{/if}
 
+	{#if form?.manyUndo}
+		<form method="POST" action="?/undoCategoriseMany" use:enhance={keep} class="row rule-undo">
+			<input type="hidden" name="ids" value={JSON.stringify(form.manyUndo.ids)} />
+			<button>Undo: put {form.manyUndo.ids.length === 1 ? 'it' : `these ${form.manyUndo.ids.length}`} back in To sort</button>
+		</form>
+	{/if}
+
 	<div class="switch" role="group" aria-label="Personal or business">
 		<button type="button" class:on={area === 'personal'} onclick={() => pickArea('personal')}>Personal</button>
 		<button type="button" class:on={area === 'business'} onclick={() => pickArea('business')}>{data.business.name || 'Business'}</button>
 	</div>
-	<nav class="tabs" aria-label="Money views">
+	<!-- Batch W-1: the weekly money session. Each step is counted from what's recorded; none is ticked by hand. -->
+	<Fold key="money-week" title={'This week’s money'} class="card week">
+		<ol class="steps">
+			{#each steps as st, i (st.id)}
+				<li class:done={st.count === 0}>
+					<button type="button" onclick={() => openStep(st)}>
+						<span class="step-top"><span class="step-n">{i + 1}</span> {st.title}{#if st.count}<span class="count">{st.count}</span>{:else}<span class="step-done">Done</span>{/if}</span>
+						<span class="small">{st.line}</span>
+					</button>
+				</li>
+			{/each}
+		</ol>
+	</Fold>
+
+	<nav class="tabs" aria-label="Money views" bind:this={tabsEl}>
 		{#each TABS as t (t.id)}
 			<button type="button" class:on={tab === t.id} onclick={() => pickTab(t.id)}>
 				{t.label}{#if t.id === 'tx' && toSort.length}<span class="count">{toSort.length}</span>{/if}
 			</button>
 		{/each}
 	</nav>
+
+	<p class="small tab-hint">{TABS.find((t) => t.id === tab)?.hint}</p>
 
 	{#if data.bank.connection?.last_result?.startsWith('Problem')}
 		<p class="status-dot" title={data.bank.connection.last_result}><span class="dot"></span> Bank feed: {data.bank.connection.last_result}</p>
@@ -408,6 +482,17 @@
 				<p><a href="/invoices">Open Invoices →</a></p>
 			</Fold>
 		{/if}
+
+		<!-- Batch W-1: graphs, drawn from recorded transactions and budget lines only. -->
+		<Fold key="money-overview-graphs" title={'Graphs'} class="card">
+			<h3 class="graph-title">Spending by category, this month</h3>
+			<BarChart label="Spending by category this month" rows={spendRows} format={money} empty="No spending recorded this month yet." />
+			<h3 class="graph-title">Money in and out, last 8 weeks</h3>
+			<BarChart label="Money in and money out for each of the last 8 weeks" rows={weekRows} format={money} names={['In', 'Out']} />
+			<h3 class="graph-title">This month against your budget</h3>
+			<BarChart label="This month’s spending against each budget category" rows={budgetRows} format={money} markName="Budget" empty="Add budget lines (Budget tab) to compare." />
+			<p class="small">From your {area === 'personal' ? 'personal' : 'business'} transactions in dollars: this month is {day(monthStart)} to {day(data.today)}, the weeks run from {day(addDaysIso(data.weekStart, -49))}. The budget is your budget lines as a monthly amount. Transfers between your own accounts are left out. Anything not sorted yet shows as “To sort”.</p>
+		</Fold>
 
 		<Fold key="money-overview-due" title={`Bills due in the next ${dueDays} days`} class="card">
 			<div class="switch small-switch" role="group" aria-label="How far ahead">
@@ -501,11 +586,63 @@
 
 	<!-- ================= TRANSACTIONS ================= -->
 	{#if tab === 'tx'}
+		<div class="switch small-switch" role="group" aria-label="How to sort">
+			<button type="button" class:on={txView === 'shop'} onclick={() => pickTxView('shop')}>By shop{#if shops.groups.length}{' '}({shops.groups.length}){/if}</button>
+			<button type="button" class:on={txView === 'list'} onclick={() => pickTxView('list')}>One by one</button>
+		</div>
+		{#if txView === 'shop'}
+			<!-- Batch W-1: a whole shop in one press. The suggestion is a count of your own past choices, never an AI guess. -->
+			{#if shops.groups.length}
+				<p class="small">{toSort.length} to sort, from {shops.groups.length} shop{shops.groups.length === 1 ? '' : 's'}. Pick a category and file the whole shop in one go. Undo appears at the top after each one.</p>
+				<ul class="shops">
+					{#each shops.groups.slice(0, shopsShown) as g (g.key)}
+						{@const batch = g.rows.slice(0, SHOP_BATCH_MAX)}
+						<li>
+							<div class="line">
+								<span class="what"><strong>{g.name}</strong>{#if g.rows.some((t) => t.flagged)}<span class="flag" title="Some of this bank text contained instructions. They were ignored: it’s just a description.">⚠</span>{/if}</span>
+								<span class="small">{g.rows.length} transaction{g.rows.length === 1 ? '' : 's'}{#if g.outCents}{' '}· {money(g.outCents)} out{/if}{#if g.inCents}{' '}· {money(g.inCents)} in{/if}{#if g.uncounted}{' '}· {g.uncounted} not in dollars{/if}</span>
+							</div>
+							<form method="POST" action="?/categoriseMany" use:enhance={keep} class="row cat">
+								<input type="hidden" name="ids" value={JSON.stringify(batch.map((t) => t.id))} />
+								<input type="hidden" name="match" value={g.key} />
+								<CategoryBox name="category" value={g.suggestion?.category ?? ''} {categories} label="Category for everything from {g.name}" empty="Category…" />
+								<label class="check small"><input type="checkbox" name="rule" /> Always for “{g.key}”</label>
+								<button class="primary">File {batch.length === 1 ? 'it' : `all ${batch.length}`}</button>
+							</form>
+							{#if g.suggestion}
+								<p class="small">Suggested: {g.suggestion.category}. {g.suggestion.used} of the {g.suggestion.of} you’ve already sorted from this shop {g.suggestion.used === 1 ? 'is' : 'are'} there (your own past choices, not an AI guess).</p>
+							{/if}
+							{#if g.rows.length > SHOP_BATCH_MAX}<p class="small">The first {SHOP_BATCH_MAX} go in one press; press again for the rest.</p>{/if}
+							<details class="add">
+								<summary>See {g.rows.length === 1 ? 'it' : `the ${g.rows.length}`}</summary>
+								<ul class="plain-list">
+									{#each g.rows as t (t.id)}
+										<li class="wrap">
+											<span>{day(t.posted_on)}</span>
+											<span class="grow">{#if t.flagged}<span class="flag" title="This text contained instructions. They were ignored: it’s just a description.">⚠</span>{/if}{t.description || '(no description)'}<span class="small"> · {accName(t.account_id)}</span></span>
+											<span class="amt" class:in={t.amount_cents > 0}>{formatIn(t.amount_cents, accountById.get(t.account_id ?? '')?.currency)}</span>
+										</li>
+									{/each}
+								</ul>
+								<p class="small">To file one of these differently, use “One by one”.</p>
+							</details>
+						</li>
+					{/each}
+				</ul>
+				{#if shops.groups.length > shopsShown}<button type="button" class="quiet" onclick={() => (shopsShown += 20)}>Show more shops ({shops.groups.length - shopsShown} left)</button>{/if}
+			{:else}
+				<p class="small">Nothing to sort by shop{toSort.length ? '' : ': everything here is sorted'}.</p>
+			{/if}
+			{#if shops.unnamed.length}
+				<p class="small">{shops.unnamed.length} more {shops.unnamed.length === 1 ? 'has' : 'have'} no shop name in the bank’s text. <button type="button" class="link" onclick={() => { onlyToSort = true; pickTxView('list'); }}>Sort {shops.unnamed.length === 1 ? 'it' : 'them'} one by one</button></p>
+			{/if}
+		{:else}
 		<div class="row tools">
 			<label class="grow"><span class="label">Search</span><input bind:value={search} placeholder="e.g. woolworths" /></label>
 			<label class="check"><input type="checkbox" bind:checked={onlyToSort} /> Only To sort ({toSort.length})</label>
 			<form method="POST" action="?/tidyUp" use:enhance={keep} class="row"><button class="quiet" title="Run your rules over everything not sorted by hand">Tidy up</button></form>
 		</div>
+		{/if}
 		<details class="add merge">
 			<summary>Move one category into another</summary>
 			<p class="small">Everything filed under the first (transactions, split parts, budget lines, rules) moves to the second. Nothing is deleted.</p>
@@ -571,6 +708,7 @@
 			{/if}
 		</details>
 
+		{#if txView === 'list'}
 		<ul class="txs">
 			{#each listed.slice(0, shownCount) as t (t.id)}
 				<li class:transfer={t.kind === 'transfer'}>
@@ -635,6 +773,7 @@
 			{/each}
 		</ul>
 		{#if listed.length > shownCount}<button type="button" class="quiet" onclick={() => (shownCount += 100)}>Show more ({listed.length - shownCount} left)</button>{/if}
+		{/if}
 	{/if}
 
 	<!-- ================= BUDGET ================= -->
@@ -894,7 +1033,7 @@
 								<button name="type" value="employee" class="quiet">Employee wages</button>
 								<button name="type" value="sole_trader" class="quiet">Sole trader</button>
 								<button name="type" value="social_security" class="quiet">Social security</button>
-								<button name="type" value="other" class="quiet">Other (not taxed)</button>
+								<button name="type" value="other" class="quiet">Other income (not taxed)</button>
 							</form>
 						</li>
 					{/each}
@@ -1212,6 +1351,19 @@
 	.tabs { display: flex; gap: 0.25rem; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 1rem; scrollbar-width: none; }
 	.tabs button { border: none; background: none; color: var(--muted); border-bottom: 2px solid transparent; border-radius: 0; white-space: nowrap; }
 	.tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+	/* Batch W-1: this week's money, the shop groups, graph headings. */
+	.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem; }
+	.steps button { width: 100%; height: 100%; text-align: left; display: flex; flex-direction: column; gap: 0.25rem; background: none; border: 1px solid var(--line); color: var(--text); padding: 0.6rem 0.7rem; }
+	.steps li.done button { color: var(--muted); }
+	.step-top { font-weight: 600; display: flex; align-items: center; gap: 0.35rem; }
+	.step-n { display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem; border: 1px solid var(--line); border-radius: 0.3rem; font-size: 0.75rem; font-weight: 500; }
+	.step-done { margin-left: 0.35rem; font-size: 0.75rem; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 0.3rem; padding: 0 0.3rem; }
+	.tab-hint { margin: -0.5rem 0 0.9rem; }
+	.shops { list-style: none; padding: 0; margin: 0.5rem 0; }
+	.shops > li { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.7rem 0.9rem; margin-bottom: 0.6rem; }
+	.shops .line { display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; margin-bottom: 0.4rem; }
+	.graph-title { font-size: 0.95rem; margin: 0.9rem 0 0.3rem; }
+	.graph-title:first-of-type { margin-top: 0.2rem; }
 	.count { margin-left: 0.35rem; font-size: 0.75rem; background: var(--accent); color: var(--on-accent); border-radius: 0.6rem; padding: 0 0.4rem; }
 	/* The cards are Fold sections (batch N-0): the style reaches into the component. */
 	main :global(.fold.card) { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.9rem 1rem; margin-bottom: 0.9rem; }

@@ -39,7 +39,7 @@ describe('Category boxes are real drop-downs', () => {
 	});
 	it('Money uses it in all five places', () => {
 		const money = read('src/routes/(app)/money/+page.svelte');
-		expect(money.match(/<CategoryBox /g)).toHaveLength(6); // five from N-2, plus the category merge (N-3)
+		expect(money.match(/<CategoryBox /g)).toHaveLength(7); // five from N-2, plus the category merge (N-3) and the By shop box (W-1)
 		expect(money).toMatch(/<CategoryBox name="category" value=\{t\.category\} \{categories\}[^>]*empty="To sort"/);
 	});
 	it('the offered list has no near-duplicates', () => {
