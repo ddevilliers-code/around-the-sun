@@ -10,6 +10,8 @@ export const SCOPES = [
 ];
 
 const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
+/** The only outside address the app may send your browser to for Google's sign-in (batch S-2). */
+export const GOOGLE_SIGN_IN_ORIGIN = new URL(AUTH).origin;
 const TOKEN = 'https://oauth2.googleapis.com/token';
 const REVOKE = 'https://oauth2.googleapis.com/revoke';
 const API = 'https://www.googleapis.com/calendar/v3';
