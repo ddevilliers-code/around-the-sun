@@ -4,9 +4,9 @@
 // takes one OK, disconnecting takes two. The pause-everything switch stops the sync.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays } from '../../recurrence.ts';
-import { bracketsLookRight, financialYear, fyLabel } from '../../money.ts';
+import { bankProblems, bracketsLookRight, financialYear, fyLabel } from '../../money.ts';
 import { isPaused } from '../safety/shared.ts';
-import { banksyncSource, currencyOf, pretendSource, splitRef, type BankSource } from './sources.ts';
+import { BANK_STATES, banksyncSource, currencyOf, pretendSource, splitRef, type BankSource } from './sources.ts';
 import { importRows, linkTransfers, syncIsDue } from './money.ts';
 import { todayFor } from '../tasks.ts';
 import { callClaude, type Sender } from '../ai/claude.ts';
@@ -28,6 +28,11 @@ export interface FoundAccount {
 	name: string;
 	currency?: string;
 	balance_cents?: number | null;
+	/** Batch V-1: the bank's health from the last read (only kept when something is wrong) and how fresh the balance is. */
+	bank_name?: string;
+	bank_state?: string;
+	bank_since?: string | null;
+	fresh_at?: string;
 }
 
 export async function getBankConnection(db: Db): Promise<Connection | null> {
@@ -42,7 +47,7 @@ export function availableProviders(env: Record<string, string | undefined>): { b
 
 /** The source for a provider, or null when it isn't set up here. Tests pass their own. */
 export function sourceFor(provider: Provider, env: Record<string, string | undefined>, today: string): BankSource | null {
-	if (provider === 'pretend') return availableProviders(env).pretend ? pretendSource(today) : null;
+	if (provider === 'pretend') return availableProviders(env).pretend ? pretendSource(today, env.PRETEND_BANK_FLAG) : null;
 	return env.BANKSYNC_API_KEY ? banksyncSource(env.BANKSYNC_API_KEY) : null;
 }
 
@@ -112,6 +117,8 @@ export async function linkAsNew(db: Db, ref: string): Promise<string> {
 	if (error) throw new Error('Could not add that account.');
 	return `Added ${f.name} and linked it to the bank.`;
 }
+
+const clipName = (v: unknown) => (typeof v === 'string' ? v : '').replace(/[^\p{L}\p{N} .&-]/gu, '').trim().slice(0, 40) || 'A bank';
 
 /** The bank feed's accounts grouped by bank (the part of the ref before the first colon). */
 export function foundByBank(found: FoundAccount[]): { bank: string; name: string; accounts: FoundAccount[] }[] {
@@ -252,11 +259,22 @@ export async function sync(db: Db, source: BankSource, today: string, budgetMs =
 		: left
 			? `Read ${read} of ${pairs.length} linked accounts: ${tx}. The other ${left} are read next time (open the app again in a few minutes).`
 			: `Read ${read} linked account${read === 1 ? '' : 's'}: ${tx}.`;
+	// Batch V-1: keep each bank's health with what was found, and say so in the read's own note.
+	const kept = found.slice(0, 60).map((f) => ({
+		ref: f.ref,
+		name: f.name,
+		currency: f.currency ?? 'AUD',
+		balance_cents: f.balance_cents,
+		...(f.bank_state && f.bank_state !== 'ok' && BANK_STATES.includes(f.bank_state) ? { bank_name: clipName(f.bank_name), bank_state: f.bank_state, bank_since: f.bank_since ?? null } : {}),
+		...(f.fresh_at ? { fresh_at: f.fresh_at } : {})
+	}));
+	const unwell = bankProblems(kept, clock()).length;
+	const said = unwell ? `${note} ${unwell} bank${unwell === 1 ? ' needs' : 's need'} attention.` : note;
 	await db
 		.from('bank_connections')
-		.update({ last_sync_at: new Date(clock()).toISOString(), last_result: note, found: found.slice(0, 60).map((f) => ({ ref: f.ref, name: f.name, currency: f.currency ?? 'AUD', balance_cents: f.balance_cents })) })
+		.update({ last_sync_at: new Date(clock()).toISOString(), last_result: said, found: kept })
 		.not('user_id', 'is', null);
-	return note;
+	return said;
 }
 
 

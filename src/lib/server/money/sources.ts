@@ -14,6 +14,42 @@ export interface SourceAccount {
 	balance_cents: number | null;
 	/** When the bank says the balance was true (ISO), if it says. */
 	as_of: string | null;
+	/** Batch V-1: the bank's short name and its health, sent only when the bank has a problem. */
+	bank_name?: string;
+	bank_state?: BankState;
+	bank_since?: string | null;
+	/** Batch V-1: when the bank's side last refreshed this balance (BankSync's `balanceAsOf`), only if it says. */
+	fresh_at?: string;
+}
+
+/** A bank connection's health, as a short known code. BankSync's own wording is never kept. */
+export type BankState = 'ok' | 'signin' | 'stalled' | 'problem';
+export const BANK_STATES: readonly BankState[] = ['ok', 'signin', 'stalled', 'problem'];
+
+const isoOf = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : null);
+const wordOf = (v: unknown): string => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 40) : '');
+/** Status words that mean the bank is fine. Anything else that isn't recognised counts as a problem. */
+const FINE = new Set(['', 'healthy', 'connected', 'ok', 'active', 'ready', 'syncing']);
+
+/**
+ * Batch V-1: one bank's health from BankSync's list of banks (the fields seen on 22 Dec 2026:
+ * `reauthPendingAt`, `connectionStatus` {status, code, detectedAt, connected}, and the guide's
+ * `status`). BankSync's answer is DATA: only a known code and a date come out of here, never
+ * its text, so nothing it says can reach the screen or be acted on.
+ */
+export function bankHealthOf(bank: Record<string, unknown>): { state: BankState; since: string | null } {
+	const reauth = isoOf(bank.reauthPendingAt);
+	if (reauth) return { state: 'signin', since: reauth };
+	const cs = bank.connectionStatus && typeof bank.connectionStatus === 'object' ? (bank.connectionStatus as Record<string, unknown>) : {};
+	const status = wordOf(cs.status);
+	const code = wordOf(cs.code);
+	const top = wordOf(bank.status);
+	const since = isoOf(cs.detectedAt);
+	const words = `${status} ${code}`;
+	if (/reauth|consent|sign.?in|login|expired|revoked/.test(words)) return { state: 'signin', since };
+	if (/stall|provider_down|stale|not_updating/.test(words)) return { state: 'stalled', since };
+	if (cs.connected === false || !FINE.has(status) || !FINE.has(top)) return { state: 'problem', since };
+	return { state: 'ok', since: null };
 }
 
 export interface SourceTx {
@@ -65,6 +101,7 @@ export function splitRef(ref: string): [string, string] {
 }
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const addDaysIso = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 // ---- pretend BankSync (made-up data only) ---------------------------------------------
 
@@ -72,7 +109,9 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2
  * A pretend bank with three made-up accounts. The descriptions include one planted
  * "instruction" on purpose: it must be stored as plain text and do nothing (test 4).
  */
-export function pretendSource(today: string): BankSource {
+export function pretendSource(today: string, flag?: string): BankSource {
+	// Batch V-1: test versions can pretend the bank is flagged (PRETEND_BANK_FLAG = signin, stalled or problem).
+	const flagged = flag === 'signin' || flag === 'stalled' || flag === 'problem' ? { bank_name: 'Pretend', bank_state: flag as BankState, bank_since: `${addDaysIso(today, -7)}T00:00:00.000Z` } : {};
 	const day = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 	const data: Record<string, SourceTx[]> = {
 		'pb:everyday': [
@@ -90,9 +129,9 @@ export function pretendSource(today: string): BankSource {
 	return Object.freeze({
 		name: 'pretend' as const,
 		accounts: async () => [
-			{ ref: 'pb:everyday', name: 'Pretend Everyday', balance_cents: 43210, as_of: `${today}T00:00:00Z` },
-			{ ref: 'pb:savings', name: 'Pretend Savings', balance_cents: 150000, as_of: `${today}T00:00:00Z` },
-			{ ref: 'pb:business', name: 'Pretend Business', balance_cents: 98765, as_of: `${today}T00:00:00Z` }
+			{ ref: 'pb:everyday', name: 'Pretend Everyday', balance_cents: 43210, as_of: `${today}T00:00:00Z`, ...flagged },
+			{ ref: 'pb:savings', name: 'Pretend Savings', balance_cents: 150000, as_of: `${today}T00:00:00Z`, ...flagged },
+			{ ref: 'pb:business', name: 'Pretend Business', balance_cents: 98765, as_of: `${today}T00:00:00Z`, ...flagged }
 		],
 		transactions: async (ref: string, from: string) => (data[ref] ?? []).filter((t) => t.posted_on >= from)
 	});
@@ -138,6 +177,9 @@ export function banksyncSource(key: string, fetchImpl: Fetch = fetch as unknown 
 			for (const bank of list((await get('/banks')).data)) {
 				if (!bankIdOk(bank.id)) continue;
 				const short = bankShortName(bank.name);
+				// Batch V-1: the bank's health rides along with its accounts, only when something is wrong.
+				const h = bankHealthOf(bank);
+				const health = h.state === 'ok' ? {} : { bank_name: short || 'A bank', bank_state: h.state, bank_since: h.since };
 				for (const acc of list((await get(`/banks/${bank.id}/accounts`)).data)) {
 					if (!idOk(acc.id)) continue;
 					// BankSync sends the balance with the account (seen 10 Dec 2026); ask separately only if it doesn't.
@@ -152,7 +194,9 @@ export function banksyncSource(key: string, fetchImpl: Fetch = fetch as unknown 
 						name: withBank(accountNameOf(acc), short),
 						currency: currencyOf(acc.currency ?? b?.currency),
 						balance_cents: toCents(b?.current ?? b?.available),
-						as_of: typeof b?.asOf === 'string' ? b.asOf : null
+						as_of: typeof b?.asOf === 'string' ? b.asOf : null,
+						...health,
+						...(isoOf(acc.balanceAsOf) ? { fresh_at: isoOf(acc.balanceAsOf)! } : {})
 					});
 				}
 			}

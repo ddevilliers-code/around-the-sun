@@ -146,6 +146,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		safeCents: money?.safeCents ?? null,
 		// A stopped bank feed shows here until it's fixed (a quiet line, no alert).
 		feedProblem: money?.feedProblem ?? null,
+		// Batch V-1: a bank that needs you to sign in again (only what you can fix shows here).
+		bankFixes: money?.bankFixes ?? [],
 		bankSyncDue: money?.syncDue ?? false
 	};
 };

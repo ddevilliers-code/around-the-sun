@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
 	PRESET_BRACKETS,
 	STARTER_ACCOUNTS,
+	bankProblems,
 	billsDue,
 	feedProblem,
 	nextPayday,
@@ -188,22 +189,24 @@ export async function moneyGlance(
 	db: Db,
 	today: string,
 	now = Date.now()
-): Promise<{ safeCents: number | null; payday: string | null; billsTomorrow: { name: string; cents: number }[]; feedProblem: string | null; syncDue: boolean }> {
+): Promise<{ safeCents: number | null; payday: string | null; billsTomorrow: { name: string; cents: number }[]; feedProblem: string | null; bankFixes: string[]; syncDue: boolean }> {
 	const [accounts, bills, settings, pay, conn] = await Promise.all([
 		loadAccounts(db),
 		loadBills(db),
 		loadSettings(db),
 		db.from('profiles').select('pay_cycle, pay_anchor').maybeSingle(),
-		db.from('bank_connections').select('approved_at, last_sync_at, last_result').maybeSingle()
+		db.from('bank_connections').select('approved_at, last_sync_at, last_result, found').maybeSingle()
 	]);
-	const c = conn.data as { approved_at: string | null; last_sync_at: string | null; last_result: string } | null;
+	const c = conn.data as { approved_at: string | null; last_sync_at: string | null; last_result: string; found?: Parameters<typeof bankProblems>[0] } | null;
+	// Batch V-1: banks you can fix yourself (a new sign-in) get a quiet line on Today.
+	const bankFixes = c?.approved_at ? bankProblems(c.found, now).filter((p) => p.fixable).map((p) => p.line) : [];
 	// The daily read is also started from Today, so a feed that's quietly stopped gets noticed
 	// (and a read that ran out of time carries on).
 	const syncDue = await syncIsDue(db, c, now);
 	const payday = nextPayday(pay.data?.pay_cycle ?? 'fortnightly', pay.data?.pay_anchor ?? null, today);
 	const safe = safeToSpend(accounts.find((a) => a.job === 'spending') ?? null, bills as Bill[], payday, today, settings.set_aside_cents);
 	const tomorrow = addDays(today, 1);
-	return { safeCents: safe.cents, payday, billsTomorrow: billsDue(bills as Bill[], tomorrow, tomorrow).map((d) => ({ name: d.bill.name, cents: d.bill.amount_cents })), feedProblem: feedProblem(c, now), syncDue };
+	return { safeCents: safe.cents, payday, billsTomorrow: billsDue(bills as Bill[], tomorrow, tomorrow).map((d) => ({ name: d.bill.name, cents: d.bill.amount_cents })), feedProblem: feedProblem(c, now), bankFixes, syncDue };
 }
 
 /** Transactions since `from`, each with its splits. Descriptions that look like instructions are flagged (never obeyed). */

@@ -396,6 +396,12 @@ Noticed, not changed:
 - **Left alone:** the Tax year fold on Invoices still shows the flat percent for older years; the Overview's "After this month's super" still uses the monthly amount; bank income tagged "Sole trader" is still tagged, it just no longer feeds the sum (`incomeWithSetAside` now only supplies the wages list).
 - **Noticed, not changed:** a payment from an earlier financial year shows no set-aside line (only this year's brackets are loaded); if the same invoice has two payments of the same amount, the line after recording one picks the newest by date.
 
+## Pass 31: 22 Dec 2026 (after batch V-1: bank health)
+- **Shared, not copied:** Money, Today and the weekly review all get their bank lines from one function (`bankProblems` in `money.ts`), beside `feedProblem`.
+- **Kept small:** no add-on, no database update, no extra request to BankSync. The health is three small fields on the list the read already saved, kept only when a bank has a problem.
+- **Safer by design:** BankSync's status never leaves `bankHealthOf` as text, only as one of four codes.
+- **Left alone:** if one bank's own request fails (BankSync answers 503 for it), the whole read still stops with "Bank feed stopped", as before; reading the other banks anyway would be a bigger change to the read. The "no fresh data" check only works where BankSync sends `balanceAsOf`; where it doesn't, the app says nothing instead of guessing.
+
 ## Pass 30: 22 Dec 2026 (after batch U-1: Centrelink counts toward your tax)
 - **Shared, not copied:** the top-up uses the same bracket sum as invoice payments (`setAsideFor` in `money.ts`); wages and social security now come from one read (`loadBankIncome`, was `loadWages`).
 - **Simpler:** `isIncomeType` now checks the one list of income types, so a new type can't be added in one place and missed in the other.

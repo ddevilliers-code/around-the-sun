@@ -19,6 +19,7 @@ import { sortBudgetDump, MAX_BUDGET_LINES } from '#lib/server/ai/budget-dump.ts'
 import { budget as aiBudget } from '#lib/server/ai/claude.ts';
 import { isPaused } from '#lib/server/safety/shared.ts';
 import {
+	bankProblems,
 	billCheck,
 	billsDue,
 	findPocketMoves,
@@ -147,6 +148,8 @@ export const load = (async ({ locals }) => {
 		business: { name: business?.name ?? '', setAsidePct: business?.set_aside_pct ?? 0, gst: business?.gst_registered ?? false, owed: inv.owedCents(invoices), overdue: invoices.filter((i) => i.status === 'sent' && i.due_date < today).length },
 		bank: {
 			connection,
+			// Batch V-1: banks the last read found flagged, or not sending fresh data (quiet lines).
+			problems: connection?.approved_at ? bankProblems(connection.found, Date.now()).map((p) => ({ bank: p.bank, line: p.line })) : [],
 			providers,
 			syncDue: await bank.syncIsDue(db, connection),
 			pendingConnect: (proposals.data ?? []).find((p) => p.action === 'money.connect') ?? null,

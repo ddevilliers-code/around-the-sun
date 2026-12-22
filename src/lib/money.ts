@@ -809,6 +809,69 @@ export const COMMON_CATEGORIES = [
 /** After this long without a good read, the feed counts as stopped (it normally reads once a day). */
 export const FEED_STALE_HOURS = 48;
 
+/** Batch V-1: a bank whose balances haven't been refreshed for this many days counts as not sending fresh data. */
+export const BANK_STALE_DAYS = 3;
+
+export interface BankProblem {
+	/** The bank's id in the feed (the part of an account ref before the first colon). */
+	bank: string;
+	name: string;
+	kind: 'signin' | 'stalled' | 'stale' | 'problem';
+	since: string | null;
+	/** The full quiet line, in the app's own words. */
+	line: string;
+	/** A few words for the weekly review. */
+	short: string;
+	/** Can you fix it yourself? Only these show on Today. */
+	fixable: boolean;
+}
+
+const dayMonth = (iso: string) => new Date(Date.parse(iso)).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Sydney' });
+
+/**
+ * Batch V-1: which banks in the feed need attention, from what the last read kept. Pure:
+ * BankSync's flag for the bank (a known code only), or, if it sent no flag, balances that the
+ * bank's side hasn't refreshed for BANK_STALE_DAYS. The wording is the app's own. Never a push
+ * alert: quiet lines on Money, Today (only what you can fix) and the weekly review.
+ */
+export function bankProblems(
+	found: { ref: string; name?: string; bank_name?: string; bank_state?: string; bank_since?: string | null; fresh_at?: string }[] | null | undefined,
+	now: number
+): BankProblem[] {
+	const groups = new Map<string, NonNullable<typeof found>>();
+	for (const f of found ?? []) {
+		if (!f || typeof f.ref !== 'string') continue;
+		const i = f.ref.indexOf(':');
+		const b = i < 0 ? f.ref : f.ref.slice(0, i);
+		groups.set(b, [...(groups.get(b) ?? []), f]);
+	}
+	const out: BankProblem[] = [];
+	for (const [bank, accounts] of groups) {
+		const flaggedAcc = accounts.find((a) => a.bank_state === 'signin' || a.bank_state === 'stalled' || a.bank_state === 'problem');
+		const clean = (v: unknown) => (typeof v === 'string' ? v : '').replace(/[^\p{L}\p{N} .&-]/gu, '').trim().slice(0, 40);
+		const name = clean(flaggedAcc?.bank_name) || clean((accounts[0]?.name ?? '').trim().split(/\s+/)[0]) || 'A bank';
+		const sinceRaw = flaggedAcc?.bank_since;
+		const since = typeof sinceRaw === 'string' && !Number.isNaN(Date.parse(sinceRaw)) ? sinceRaw : null;
+		const when = since ? dayMonth(since) : '';
+		if (flaggedAcc?.bank_state === 'signin') {
+			out.push({ bank, name, kind: 'signin', since, short: 'sign in again', fixable: true, line: `${name}: sign in again in BankSync${when ? ` (since ${when})` : ''}.` });
+		} else if (flaggedAcc?.bank_state === 'stalled') {
+			out.push({ bank, name, kind: 'stalled', since, short: 'stalled', fixable: false, line: `${name}: BankSync’s refresh has stalled${when ? ` since ${when}` : ''}. Nothing for you to do yet; if it lasts a week, ask BankSync’s support.` });
+		} else if (flaggedAcc) {
+			out.push({ bank, name, kind: 'problem', since, short: 'check it in BankSync', fixable: false, line: `${name}: has a problem BankSync didn’t explain${when ? ` (since ${when})` : ''}. Have a look at it in BankSync.` });
+		} else {
+			const fresh = accounts.map((a) => (typeof a.fresh_at === 'string' ? Date.parse(a.fresh_at) : NaN)).filter((n) => !Number.isNaN(n));
+			if (!fresh.length) continue;
+			const newest = Math.max(...fresh);
+			if (now - newest > BANK_STALE_DAYS * 86_400_000) {
+				const iso = new Date(newest).toISOString();
+				out.push({ bank, name, kind: 'stale', since: iso, short: 'no fresh data', fixable: false, line: `${name}: no fresh data since ${dayMonth(iso)}.` });
+			}
+		}
+	}
+	return out;
+}
+
 /**
  * Is the approved bank feed in trouble? Returns a short reason (shown on Today and in the
  * weekly review) or null when it's fine or not set up. Never a push alert: a quiet line.

@@ -336,6 +336,9 @@
 	{#if data.bank.connection?.last_result?.startsWith('Problem')}
 		<p class="status-dot" title={data.bank.connection.last_result}><span class="dot"></span> Bank feed: {data.bank.connection.last_result}</p>
 	{/if}
+	{#each data.bank.problems as p (p.bank)}
+		<p class="status-dot"><span class="dot"></span> {p.line}</p>
+	{/each}
 
 	{#snippet spotted()}
 		{#if areaSuggestions.length}
@@ -1142,6 +1145,12 @@
 			{#if data.bank.connection?.approved_at}
 				{@const c = data.bank.connection}
 				<p class="small">Reading from {c.provider === 'banksync' ? 'BankSync' : 'the pretend bank'} once a day. Last read: {c.last_sync_at ? new Date(c.last_sync_at).toLocaleString('en-AU') : 'not yet'}. {c.last_result}</p>
+				{#if data.bank.problems.length}
+					<ul class="plain-list small bank-health">
+						{#each data.bank.problems as p (p.bank)}<li>{p.line}</li>{/each}
+					</ul>
+					<p class="small">From the last read. The app only reads from BankSync: reconnecting a bank is done in BankSync, and the line clears on the next read once it’s fine.</p>
+				{/if}
 				{#if c.found.length}
 					<Fold key="money-accounts-bank-link" title="Link the bank’s accounts to yours" level="h3">
 					{#each cardsToSet as card (card.bank)}

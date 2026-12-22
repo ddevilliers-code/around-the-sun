@@ -49,7 +49,11 @@
 
 ## 1. Where things stand
 
-**Newest (22 Dec 2026):** batch **U-1, Centrelink counts toward your tax**, is **BEING BUILT, NOT LIVE** (branch `dev/u1-social-security`, on top of T-1; plan approved by Dave 22 Dec, plan file `concurrent-nibbling-heron`; SPEC v0.24).
+**Newest (22 Dec 2026, afternoon):** batch **V-1, the app tells you when a bank stops coming through**, is **BUILT, NOT LIVE** (branch `dev/v1-bank-health`, on top of U-1, which goes live first with its own "ship it"; plan approved by Dave 22 Dec; SPEC v0.25). No database update.
+- **What changed:** `bankHealthOf()` and `BankState` in `sources.ts` (a known code and a date from BankSync's list of banks; `fresh_at` from `balanceAsOf`); `sync()` in `bank.ts` keeps them in `found` and adds "N banks need attention" to its note; `bankProblems()` in `money.ts` (pure) makes the lines; `moneyGlance().bankFixes` (Today, sign-ins only); the weekly review's "Banks needing attention"; Money's status lines. The pretend bank takes `PRETEND_BANK_FLAG` (signin, stalled, problem) on test versions. Tests: `tests/v1.test.ts`.
+- **Not proven yet:** BankSync's real REST answer for `/banks` may name the health fields differently from what its connector showed on 22 Dec (`reauthPendingAt`, `connectionStatus`). After it's live, check Dave's first real read.
+
+**Before that (22 Dec 2026):** batch **U-1, Centrelink counts toward your tax**, is **BEING BUILT, NOT LIVE** (branch `dev/u1-social-security`, on top of T-1; plan approved by Dave 22 Dec, plan file `concurrent-nibbling-heron`; SPEC v0.24).
 - **What changed:** income type `social_security`; `grossFromNet()` in `money.ts`; `setAsides()` takes social security payments and returns `benefits` and new totals (`tax` = `invoiceTax` + `topUp`); `loadBankIncome()` (was `loadWages`); setting `social_security_withheld_pct`; Money → Income & tax has a "Centrelink this year" list; the setting is in Accounts → Allowance and set-aside. `0045_social_security_income.sql` (fingerprint 2577 / `b31742897aafde79`). Tests: `tests/u1.test.ts`.
 - **Where it stands (22 Dec, afternoon):** `0045` is on TEST (version 45). The U-1 tests and the 14 other test files that touch money, versions or backups pass (the bank feed file timed out once when 15 files ran together; it passes alone, 27 of 27). Clicked through as Test Alice at PC and phone width: tag a made-up payment, see the list and the top-up ($252 after $60,000 of wages, by hand too), change the percent to 20 and back. Pushed as `dev/u1-social-security`; GitHub's run is the full suite. Then the ship report. **REAL is on 44 until his "ship it".**
 - **Seen on REAL (look only, 22 Dec):** his Centrelink payments come into one Westpac account with the same opening words each time, so one rule covers them; one of them is tagged Employee wages already and needs re-tagging. The words are private: not in this repo.
@@ -1188,6 +1192,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 20 Dec | Batch **S-1** went **live** (Dave's "ship it"): `0043` on REAL, then `main` = `e89620c`. GitHub's run on `main` for R-1 was red (6 files: "expected 44 to be 42" and the `habit_skips` backup check) only because TEST is already on 44; same expected for S-1 until T-1 is live. Next: T-1 with its own "ship it". |
 | 22 Dec | Batch **T-1** went **live** (Dave's "ship it"): `0044` on REAL, `main` = `7b4176c`, then Dave's habit order and paper list loaded on REAL and checked (nothing doubled). REAL, TEST and the live code all on 44 again. |
 | 22 Dec | Batch **U-1** (Centrelink counts toward your tax) planned and approved; code and sum tests done; waiting on a Supabase sign-in to run `0045` on TEST. |
+| 22 Dec | **U-1**: `0045` on TEST, database tests and click-through done, pushed as `dev/u1-social-security`. Dave reconnected ING and Revolut in BankSync. Batch **V-1** (bank health) planned, approved and built on `dev/v1-bank-health`. |
 
 ---
 
