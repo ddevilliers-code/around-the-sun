@@ -396,6 +396,13 @@ Noticed, not changed:
 - **Left alone:** the Tax year fold on Invoices still shows the flat percent for older years; the Overview's "After this month's super" still uses the monthly amount; bank income tagged "Sole trader" is still tagged, it just no longer feeds the sum (`incomeWithSetAside` now only supplies the wages list).
 - **Noticed, not changed:** a payment from an earlier financial year shows no set-aside line (only this year's brackets are loaded); if the same invoice has two payments of the same amount, the line after recording one picks the newest by date.
 
+## Pass 30: 22 Dec 2026 (after batch U-1: Centrelink counts toward your tax)
+- **Shared, not copied:** the top-up uses the same bracket sum as invoice payments (`setAsideFor` in `money.ts`); wages and social security now come from one read (`loadBankIncome`, was `loadWages`).
+- **Simpler:** `isIncomeType` now checks the one list of income types, so a new type can't be added in one place and missed in the other.
+- **Fixed in passing:** the SPEC's top line still said v0.21; it now matches its change log. The one test that timed out on a slow GitHub run (`tests/m0-ask.test.ts`, nine changes and nine undos) has 60 seconds; its checks are unchanged.
+- **Kept small:** no add-on; the database update is one field and two wider checks.
+- **Left alone:** one percent covers the whole year. A percent per payment would be more exact if Dave ever changes it with Centrelink mid-year; not built until that happens. The older bank-only view (`incomeWithSetAside`) now feeds only the wages list.
+
 ## Pass 29: 17 Dec 2026 (after batch T-1: habit order and skip)
 - **Shared, not copied:** dragging habits uses the same handle (`drag-order.ts`) and list move (`dump-sort.ts`) as the day's tasks; every screen gets your order from one place (`inOrder` in `habits.ts`).
 - **Found and fixed:** on Habits, a finished save or delete closed whichever edit box was open, so tapping Edit on the next habit too soon needed a second tap. Each now closes only its own (`closeOnly`). Looked for the same pattern elsewhere: none.

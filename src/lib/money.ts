@@ -234,14 +234,33 @@ export function totals(txs: Tx[]) {
 
 // ---- rules ------------------------------------------------------------------------
 
-/** Employee wages and sole trader income count toward the tax brackets; 'other' (loan repayments, refunds, gifts) never does. */
-export type IncomeType = 'employee' | 'sole_trader' | 'other';
+/**
+ * Employee wages and sole trader income count toward the tax brackets; 'other' (loan repayments,
+ * refunds, gifts) never does. 'social_security' (Centrelink, batch U-1) counts too, at its
+ * before-tax amount: a set percent was already taken out for tax.
+ */
+export type IncomeType = 'employee' | 'sole_trader' | 'other' | 'social_security';
 export const INCOME_TYPES: readonly { value: IncomeType; label: string }[] = [
 	{ value: 'employee', label: 'Employee wages' },
 	{ value: 'sole_trader', label: 'Sole trader' },
-	{ value: 'other', label: 'Other (not taxed)' }
+	{ value: 'other', label: 'Other (not taxed)' },
+	{ value: 'social_security', label: 'Social security (Centrelink)' }
 ];
-export const isIncomeType = (v: unknown): v is IncomeType => v === 'employee' || v === 'sole_trader' || v === 'other';
+export const isIncomeType = (v: unknown): v is IncomeType => INCOME_TYPES.some((t) => t.value === v);
+
+/** Highest "tax Centrelink takes out" percent the app accepts (matches the database check). */
+export const SOCIAL_SECURITY_PCT_MAX = 50;
+/** The percent Centrelink takes out unless you change it (Dave, 22 Dec 2026: a set 10%). */
+export const SOCIAL_SECURITY_PCT_DEFAULT = 10;
+
+/**
+ * The before-tax amount of a payment that landed after a set percent was taken out for tax:
+ * $900 in the bank at 10% was $1,000. At 0% it's the bank amount.
+ */
+export function grossFromNet(netCents: number, pct: number): number {
+	const p = Math.min(Math.max(Number.isFinite(pct) ? pct : 0, 0), SOCIAL_SECURITY_PCT_MAX);
+	return netCents <= 0 ? 0 : Math.round(netCents / (1 - p / 100));
+}
 
 export interface Rule {
 	match: string;
@@ -620,9 +639,13 @@ export function setAsideFor(paymentCents: number, incomeBeforeCents: number, row
 	return Math.round(extra * (1 + bufferPct / 100));
 }
 
-/** Each income transaction this financial year, oldest first, with what to put aside (0 for employee income). */
+/**
+ * Each wage or sole trader bank transaction this financial year, oldest first, with what to put
+ * aside (0 for employee income). Social security isn't in this older bank-only view: the year's
+ * real sum is `setAsides` in tax-set-aside.ts.
+ */
 export function incomeWithSetAside(txs: Tx[], fy: number, rows: readonly Bracket[], medicare: boolean, bufferPct: number) {
-	const income = txs.filter((t) => t.kind !== 'transfer' && t.amount_cents > 0 && t.income_type && t.income_type !== 'other' && financialYear(t.posted_on) === fy).sort((a, b) => a.posted_on.localeCompare(b.posted_on));
+	const income = txs.filter((t) => t.kind !== 'transfer' && t.amount_cents > 0 && (t.income_type === 'employee' || t.income_type === 'sole_trader') && financialYear(t.posted_on) === fy).sort((a, b) => a.posted_on.localeCompare(b.posted_on));
 	let running = 0;
 	return income.map((t) => {
 		const setAside = t.income_type === 'sole_trader' ? setAsideFor(t.amount_cents, running, rows, medicare, bufferPct) : 0;

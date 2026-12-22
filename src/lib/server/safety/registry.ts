@@ -260,7 +260,7 @@ export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze
 	// every action on this list. Reading the bank is read-only (a banks:read key).
 	'money.categorise': { agent: 'money', risk: 'in_app', describe: 'Put a transaction in a category (records only: no money moves; undoable)', run: (p, { supabase }) => money.categorise(supabase, p) },
 	'money.set_transfer': { agent: 'money', risk: 'in_app', describe: 'Mark a transaction as a transfer between your own accounts, or not (records only; undoable)', run: (p, { supabase }) => money.setTransfer(supabase, p) },
-	'money.set_income_type': { agent: 'money', risk: 'in_app', describe: 'Tag income as employee wages or sole trader income (records only; undoable)', run: (p, { supabase }) => money.setIncomeType(supabase, p) },
+	'money.set_income_type': { agent: 'money', risk: 'in_app', describe: 'Tag income as employee wages, sole trader, social security or other income (records only; undoable)', run: (p, { supabase }) => money.setIncomeType(supabase, p) },
 	'money.split': { agent: 'money', risk: 'in_app', describe: 'Split a transaction across categories (records only; undoable)', run: (p, { supabase }) => money.splitTransaction(supabase, p) },
 	'money.add_rule': { agent: 'money', risk: 'in_app', describe: 'Save (or change) a category rule, or a “counts as a transfer” rule, and apply it to the transactions it matches (records only; undoable)', run: (p, { supabase }) => money.addRule(supabase, p) },
 	'money.edit_rule': { agent: 'money', risk: 'in_app', describe: 'Change a category rule; what it sorted moves with it (records only; undoable)', run: (p, { supabase }) => money.editRule(supabase, p) },

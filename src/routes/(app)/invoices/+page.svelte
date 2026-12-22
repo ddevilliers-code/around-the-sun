@@ -131,7 +131,7 @@
 		{/if}
 		{#if data.setAside.totals.received > 0}
 			<!-- Batch R-1: the ATO estimate first, your flat % and super beside it. -->
-			<p class="small aside">Put aside this financial year ({fyLabel(thisFy)}), from {formatMoney(data.setAside.totals.received)} received: <strong>{formatMoney(data.setAside.totals.tax)}</strong> for tax (ATO estimate){#if data.setAside.flatPct > 0}{` · flat ${data.setAside.flatPct}%: ${formatMoney(data.setAside.totals.flat)}`}{/if}{#if data.setAside.superPct > 0}{` · super ${data.setAside.superPct}%: ${formatMoney(data.setAside.totals.super)}`}{/if}. Estimates, not tax advice (tax rates: ATO, {data.setAside.source.date}); the app never moves money. <a href="/money?tab=income">See the sum</a></p>
+			<p class="small aside">Put aside this financial year ({fyLabel(thisFy)}), from {formatMoney(data.setAside.totals.received)} received: <strong>{formatMoney(data.setAside.totals.invoiceTax)}</strong> for tax (ATO estimate){#if data.setAside.flatPct > 0}{` · flat ${data.setAside.flatPct}%: ${formatMoney(data.setAside.totals.flat)}`}{/if}{#if data.setAside.superPct > 0}{` · super ${data.setAside.superPct}%: ${formatMoney(data.setAside.totals.super)}`}{/if}. Estimates, not tax advice (tax rates: ATO, {data.setAside.source.date}); the app never moves money. <a href="/money?tab=income">See the sum</a></p>
 		{/if}
 
 		{#if data.invoices.length}

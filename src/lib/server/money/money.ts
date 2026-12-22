@@ -27,6 +27,8 @@ import {
 	transferByRule,
 	formatIn,
 	isIncomeType,
+	SOCIAL_SECURITY_PCT_DEFAULT,
+	SOCIAL_SECURITY_PCT_MAX,
 	splitsAddUp,
 	type Bracket,
 	type Rule,
@@ -109,8 +111,10 @@ export interface MoneySettings {
 	super_in_tax_account: boolean;
 	/** What was already in the tax account for earlier years (batch R-1). */
 	tax_opening_cents: number;
+	/** The percent Centrelink takes out for tax before paying you (batch U-1). */
+	social_security_withheld_pct: number;
 }
-export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_cents: 0, tax_buffer_pct: 10, medicare: true, super_monthly_cents: 0, super_pct: 0, super_in_tax_account: true, tax_opening_cents: 0 };
+export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_cents: 0, tax_buffer_pct: 10, medicare: true, super_monthly_cents: 0, super_pct: 0, super_in_tax_account: true, tax_opening_cents: 0, social_security_withheld_pct: SOCIAL_SECURITY_PCT_DEFAULT };
 /** Highest monthly super amount the app accepts ($10,000; matches the database check). */
 export const SUPER_MONTHLY_MAX_CENTS = 1_000_000;
 
@@ -146,7 +150,7 @@ export async function loadBills(db: Db, track?: Tracker): Promise<BillRow[]> {
 	return (track ? track.rows(r, 'bills') : (r.data ?? [])) as BillRow[];
 }
 export async function loadSettings(db: Db): Promise<MoneySettings> {
-	const { data } = await db.from('money_settings').select('allowance_cents, set_aside_cents, tax_buffer_pct, medicare, super_monthly_cents, super_pct, super_in_tax_account, tax_opening_cents').maybeSingle();
+	const { data } = await db.from('money_settings').select('allowance_cents, set_aside_cents, tax_buffer_pct, medicare, super_monthly_cents, super_pct, super_in_tax_account, tax_opening_cents, social_security_withheld_pct').maybeSingle();
 	return { ...DEFAULT_SETTINGS, ...(data ?? {}) };
 }
 export async function loadRules(db: Db): Promise<(Rule & { id: string })[]> {
@@ -508,14 +512,14 @@ export async function setTransfer(db: Db, params: Record<string, unknown>): Prom
 	return on ? 'Marked a transaction as a transfer (not spending).' : 'Marked a transaction as not a transfer.';
 }
 
-/** Tag income as employee wages (tax already withheld) or sole trader (set some aside). */
+/** Tag income as employee wages (tax already withheld), sole trader (set some aside), social security (some tax already taken) or other. */
 export async function setIncomeType(db: Db, params: Record<string, unknown>): Promise<string> {
 	const id = String(params.id ?? '');
 	const type = isIncomeType(params.type) ? params.type : null;
 	if (!UUID.test(id)) throw new Error('That transaction wasn’t found.');
 	const { data, error } = await db.from('transactions').update({ income_type: type }).eq('id', id).gt('amount_cents', 0).select('id');
 	if (error || !data?.length) throw new Error('Only money coming in can be tagged as income.');
-	return type === 'employee' ? 'Tagged income as employee wages.' : type === 'sole_trader' ? 'Tagged income as sole trader income.' : type === 'other' ? 'Tagged income as other (not taxed, nothing set aside).' : 'Removed an income tag.';
+	return type === 'employee' ? 'Tagged income as employee wages.' : type === 'sole_trader' ? 'Tagged income as sole trader income.' : type === 'other' ? 'Tagged income as other (not taxed, nothing set aside).' : type === 'social_security' ? 'Tagged income as social security (counts toward your tax at its before-tax amount).' : 'Removed an income tag.';
 }
 
 /** Split one transaction across categories. The parts must add up exactly. */
@@ -539,7 +543,7 @@ export async function splitTransaction(db: Db, params: Record<string, unknown>):
 	return `Split a transaction across ${parts.length} categories.`;
 }
 
-const incomeWords = (t: string | null | undefined) => (t === 'employee' ? 'employee income' : t === 'sole_trader' ? 'sole trader income' : t === 'other' ? 'other income' : '');
+const incomeWords = (t: string | null | undefined) => (t === 'employee' ? 'employee income' : t === 'sole_trader' ? 'sole trader income' : t === 'other' ? 'other income' : t === 'social_security' ? 'social security income' : '');
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
@@ -853,10 +857,24 @@ export async function saveSettings(db: Db, f: FormData): Promise<Result> {
 	if (!Number.isInteger(superPct) || superPct < 0 || superPct > SUPER_PCT_MAX) return no(`Super must be a whole number from 0 to ${SUPER_PCT_MAX}%.`);
 	const opening = optMoney(f.get('tax_opening'));
 	if (opening === 'bad' || (opening ?? 0) < 0) return no('“Already in the tax account” doesn’t look right.');
+	// Batch U-1: the percent Centrelink takes out. A form without the field leaves it as it is.
+	const ssRaw = f.get('social_security_pct');
+	const ssPct = ssRaw === null ? null : Number(String(ssRaw).trim() || 0);
+	if (ssPct !== null && (!Number.isInteger(ssPct) || ssPct < 0 || ssPct > SOCIAL_SECURITY_PCT_MAX)) return no(`The tax Centrelink takes out must be a whole number from 0 to ${SOCIAL_SECURITY_PCT_MAX}%.`);
 	const { error } = await db
 		.from('money_settings')
 		.upsert(
-			{ allowance_cents: allowance ?? 0, set_aside_cents: setAside ?? 0, tax_buffer_pct: buffer, medicare: f.get('medicare') === 'on', super_monthly_cents: superMonthly ?? 0, super_pct: superPct, super_in_tax_account: f.get('super_in_tax_account') === 'on', tax_opening_cents: opening ?? 0 },
+			{
+				allowance_cents: allowance ?? 0,
+				set_aside_cents: setAside ?? 0,
+				tax_buffer_pct: buffer,
+				medicare: f.get('medicare') === 'on',
+				super_monthly_cents: superMonthly ?? 0,
+				super_pct: superPct,
+				super_in_tax_account: f.get('super_in_tax_account') === 'on',
+				tax_opening_cents: opening ?? 0,
+				...(ssPct === null ? {} : { social_security_withheld_pct: ssPct })
+			},
 			{ onConflict: 'user_id' }
 		);
 	return error ? no('Could not save those settings.') : ok('Saved.');

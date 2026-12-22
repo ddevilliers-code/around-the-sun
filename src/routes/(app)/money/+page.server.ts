@@ -76,7 +76,9 @@ export const load = (async ({ locals }) => {
 	// wages tagged on the bank feed only move the brackets. Read-only: nothing here moves money.
 	const inFy = (on: string) => financialYear(on) === fy;
 	const wages = audTxs.filter((t) => t.income_type === 'employee' && t.kind !== 'transfer' && t.amount_cents > 0 && inFy(t.posted_on)).map((t) => ({ on: t.posted_on, cents: t.amount_cents }));
-	const aside = buildSetAside(fy, invoices, wages, settings, business?.set_aside_pct ?? 0, brackets.active);
+	// Batch U-1: social security (Centrelink) counts at its before-tax amount, with a top-up.
+	const benefits = audTxs.filter((t) => t.income_type === 'social_security' && t.kind !== 'transfer' && t.amount_cents > 0 && inFy(t.posted_on)).map((t) => ({ id: t.id, on: t.posted_on, cents: t.amount_cents, description: t.description }));
+	const aside = buildSetAside(fy, invoices, wages, settings, business?.set_aside_pct ?? 0, brackets.active, benefits);
 	const taxAccount = accounts.find((a) => a.job === 'tax') ?? null;
 	const paidOut = taxAccount ? txs.filter((t) => t.account_id === taxAccount.id && t.amount_cents < 0 && t.kind !== 'transfer' && inFy(t.posted_on)) : [];
 	const accountCheck = taxAccountCheck({
@@ -129,6 +131,8 @@ export const load = (async ({ locals }) => {
 		taxAside: {
 			rows: aside.rows.map((r) => ({ key: r.key, invoice_id: r.invoice_id, number: r.number, client: r.client, on: r.paid_on, cents: r.cents, incomeCents: r.incomeCents, tax: r.tax, flat: r.flat, super: r.super })),
 			totals: aside.totals,
+			benefits: aside.benefits.map((b) => ({ id: b.id ?? `${b.on}:${b.cents}`, on: b.on, cents: b.cents, description: b.description ?? '', gross: b.gross, withheld: b.withheld, topUp: b.topUp })),
+			socialSecurityPct: aside.socialSecurityPct,
 			flatPct: aside.flatPct,
 			superPct: aside.superPct,
 			// The same money seen on the bank feed, to catch a payment not recorded on its invoice.

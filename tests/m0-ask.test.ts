@@ -215,7 +215,9 @@ describe('Ask changes food, habits, the calendar and invoices (pretend AI, Test 
 		expect(await one('events', 'day, starts, ends', seeded.dentist)).toEqual({ day: addDays(today, 1), starts: '15:00:00', ends: '16:00:00' });
 		expect(await one('work_blocks', 'title', seeded.block)).toEqual({ title: 'M0 Website' });
 		expect((await alice.from('invoice_payments').select('id').eq('invoice_id', seeded.invoice)).data).toEqual([]);
-	});
+		// Nine changes and nine undos, each its own trips to the database: on a slow day 30 seconds
+		// wasn't enough (GitHub, 21 Dec 2026, the whole run was slow). The checks are unchanged.
+	}, 60_000);
 
 	it('deleting an event and marking an invoice paid also undo', async () => {
 		const r = await voiceRequest(alice, true, 'application/json', json({ job: 'applyEdits', life: [{ kind: 'event_delete', id: seeded.dentist, params: {} }, { kind: 'invoice_paid', id: seeded.invoice, params: { day: today } }, { kind: 'block_delete', id: seeded.block, params: {} }] }));

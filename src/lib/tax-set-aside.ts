@@ -1,7 +1,7 @@
 // Batch R-1 (Dave, 14 Dec 2026): what to put aside for tax and super each time an invoice is paid.
 // Invoice payments are the one record of sole trader income (Dave: all of it is invoiced here).
 // Pure sums, no database. Estimates, not tax advice: the app shows figures and never moves money.
-import { setAsideFor, type Bracket } from './money.ts';
+import { grossFromNet, setAsideFor, type Bracket } from './money.ts';
 import { financialYear, setAsideCents, type InvoiceStatus } from './invoices.ts';
 
 /** The parts of an invoice the sum needs. */
@@ -65,6 +65,30 @@ export interface SetAsideOptions {
 	flatPct: number;
 	/** Super as a percent of each payment (0 = none). */
 	superPct: number;
+	/** The percent Centrelink takes out for tax before paying (batch U-1); 0 if left out. */
+	socialSecurityPct?: number;
+}
+
+/** One social security (Centrelink) payment as it landed in the bank. */
+export interface BenefitIn {
+	id?: string;
+	on: string;
+	/** What landed, after tax was taken out. */
+	cents: number;
+	description?: string;
+}
+
+/** A social security payment with its before-tax amount and any top-up to put aside (batch U-1). */
+export interface BenefitRow extends BenefitIn {
+	/** Before tax: what landed ÷ (1 − the percent taken out). This is what counts for the brackets. */
+	gross: number;
+	/** Already taken out for tax. */
+	withheld: number;
+	/** ATO brackets: the extra tax this payment adds on top of the year so far, plus the buffer. */
+	tax: number;
+	/** What to put aside on top of what was taken: tax − withheld, never below zero. */
+	topUp: number;
+	runningAfter: number;
 }
 
 export interface SetAsideRow extends PaymentIn {
@@ -79,15 +103,29 @@ export interface SetAsideRow extends PaymentIn {
 
 /**
  * What to put aside for each invoice payment in one financial year. Wages (tax already withheld)
- * only move you up the brackets. On the same day, wages count first, so the estimate leans high.
+ * only move you up the brackets. Social security (batch U-1) counts at its before-tax amount, and
+ * gets a top-up when the percent already taken out is less than the estimated tax on it. On the
+ * same day, wages count first, then social security, then invoices, so the estimate leans high.
  */
-export function setAsides(payments: PaymentIn[], wages: { on: string; cents: number }[], o: SetAsideOptions) {
-	type Step = { on: string; wage: boolean; cents: number; pay?: PaymentIn };
-	const steps: Step[] = [...wages.filter((w) => w.cents > 0).map((w) => ({ on: w.on, wage: true, cents: w.cents })), ...payments.map((p) => ({ on: p.paid_on, wage: false, cents: p.incomeCents, pay: p }))];
-	steps.sort((a, b) => a.on.localeCompare(b.on) || Number(b.wage) - Number(a.wage));
+export function setAsides(payments: PaymentIn[], wages: { on: string; cents: number }[], o: SetAsideOptions, benefits: BenefitIn[] = []) {
+	// order: 0 wages, 1 social security, 2 invoice payments
+	type Step = { on: string; order: 0 | 1 | 2; cents: number; pay?: PaymentIn; benefit?: BenefitIn };
+	const ssPct = o.socialSecurityPct ?? 0;
+	const steps: Step[] = [
+		...wages.filter((w) => w.cents > 0).map((w) => ({ on: w.on, order: 0 as const, cents: w.cents })),
+		...benefits.filter((b) => b.cents > 0).map((b) => ({ on: b.on, order: 1 as const, cents: grossFromNet(b.cents, ssPct), benefit: b })),
+		...payments.map((p) => ({ on: p.paid_on, order: 2 as const, cents: p.incomeCents, pay: p }))
+	];
+	steps.sort((a, b) => a.on.localeCompare(b.on) || a.order - b.order);
 	let running = 0;
 	const rows: SetAsideRow[] = [];
+	const benefitRows: BenefitRow[] = [];
 	for (const s of steps) {
+		if (s.benefit) {
+			const withheld = s.cents - s.benefit.cents;
+			const tax = setAsideFor(s.cents, running, o.rows, o.medicare, o.bufferPct);
+			benefitRows.push({ ...s.benefit, gross: s.cents, withheld, tax, topUp: Math.max(0, tax - withheld), runningAfter: running + s.cents });
+		}
 		if (s.pay) {
 			rows.push({
 				...s.pay,
@@ -100,10 +138,29 @@ export function setAsides(payments: PaymentIn[], wages: { on: string; cents: num
 		running += s.cents;
 	}
 	const sum = (pick: (r: SetAsideRow) => number) => rows.reduce((a, r) => a + pick(r), 0);
-	const wageCents = steps.filter((s) => s.wage).reduce((a, s) => a + s.cents, 0);
+	const wageCents = steps.filter((s) => s.order === 0).reduce((a, s) => a + s.cents, 0);
+	const ben = (pick: (r: BenefitRow) => number) => benefitRows.reduce((a, r) => a + pick(r), 0);
+	const invoiceTax = sum((r) => r.tax);
+	const topUp = ben((r) => r.topUp);
 	return {
 		rows,
-		totals: { wages: wageCents, income: sum((r) => r.incomeCents), received: sum((r) => r.cents), tax: sum((r) => r.tax), flat: sum((r) => r.flat), super: sum((r) => r.super), bracketIncome: running }
+		benefits: benefitRows,
+		totals: {
+			wages: wageCents,
+			income: sum((r) => r.incomeCents),
+			received: sum((r) => r.cents),
+			/** Everything to put aside for tax: on invoice payments, plus social security top-ups. */
+			tax: invoiceTax + topUp,
+			invoiceTax,
+			flat: sum((r) => r.flat),
+			super: sum((r) => r.super),
+			/** Social security: before tax, what landed, what was already taken, and the top-ups. */
+			socialSecurity: ben((r) => r.gross),
+			socialSecurityLanded: ben((r) => r.cents),
+			withheld: ben((r) => r.withheld),
+			topUp,
+			bracketIncome: running
+		}
 	};
 }
 

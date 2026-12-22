@@ -820,7 +820,14 @@
 			<dl class="sum">
 				<dt>Employee wages (tax already withheld; from the bank feed)</dt><dd>{money(aside.totals.wages)}</dd>
 				<dt>Sole trader income (no tax withheld; from invoice payments)</dt><dd>{money(aside.totals.income)}</dd>
+				{#if aside.benefits.length}
+					<dt>Social security, before tax ({money(aside.totals.socialSecurityLanded)} landed + {money(aside.totals.withheld)} already taken at {aside.socialSecurityPct}%)</dt><dd>{money(aside.totals.socialSecurity)}</dd>
+				{/if}
 				<dt>Total for the brackets</dt><dd>{money(aside.totals.bracketIncome)}</dd>
+				{#if aside.benefits.length}
+					<dt>Tax to set aside on invoice payments (ATO estimate)</dt><dd>{money(aside.totals.invoiceTax)}</dd>
+					<dt>Top-ups on social security (ATO estimate, after the {aside.socialSecurityPct}% already taken)</dt><dd>{money(aside.totals.topUp)}</dd>
+				{/if}
 				<dt>To set aside for tax so far (ATO estimate)</dt><dd><strong>{money(aside.totals.tax)}</strong></dd>
 				{#if aside.flatPct > 0}<dt>Your flat {aside.flatPct}%, to compare</dt><dd>{money(aside.totals.flat)}</dd>{/if}
 				{#if aside.superPct > 0}
@@ -848,7 +855,7 @@
 			{:else}
 				<dl class="sum">
 					{#if check.counted.opening}<dt>Already there for earlier years</dt><dd>{money(check.counted.opening)}</dd>{/if}
-					<dt>Tax to set aside this year (ATO estimate)</dt><dd>{money(check.counted.tax)}</dd>
+					<dt>Tax to set aside this year (ATO estimate{aside.benefits.length ? ', with social security top-ups' : ''})</dt><dd>{money(check.counted.tax)}</dd>
 					{#if check.counted.super}<dt>Super kept in the same account</dt><dd>{money(check.counted.super)}</dd>{/if}
 					{#if check.counted.paidOut}<dt>Paid out of the account this year</dt><dd>−{money(check.counted.paidOut)}</dd>{/if}
 					<dt>Should be in {taxAcc ? accountLabel(taxAcc) : 'the tax account'}</dt><dd><strong>{money(check.should)}</strong></dd>
@@ -883,6 +890,7 @@
 								<input type="hidden" name="id" value={u.id} />
 								<button name="type" value="employee" class="quiet">Employee wages</button>
 								<button name="type" value="sole_trader" class="quiet">Sole trader</button>
+								<button name="type" value="social_security" class="quiet">Social security</button>
 								<button name="type" value="other" class="quiet">Other (not taxed)</button>
 							</form>
 						</li>
@@ -905,6 +913,22 @@
 				</ul>
 			{:else}<p class="small">No invoice payments recorded this financial year yet. Record one on its invoice and the amounts to put aside show here.</p>{/if}
 		</Fold>
+
+		<!-- Batch U-1: Centrelink counts at its before-tax amount, with a top-up. Read-only. -->
+		{#if aside.benefits.length}
+			<Fold key="money-income-benefits" title={'Centrelink this year'} class="card">
+				<ul class="plain-list">
+					{#each [...aside.benefits].reverse() as b (b.id)}
+						<li class="wrap">
+							<span>{day(b.on)}</span>
+							<span class="grow">{b.description || 'Social security'}<br /><span class="small">Before tax {money(b.gross)} · already taken {money(b.withheld)} · {b.topUp > 0 ? `put aside a top-up of ${money(b.topUp)} (ATO estimate)` : 'no top-up needed (ATO estimate)'}</span></span>
+							<span class="amt in">{money(b.cents)}</span>
+						</li>
+					{/each}
+				</ul>
+				<p class="small">The app takes it that Centrelink took {aside.socialSecurityPct}% out for tax before paying you (your setting, in Accounts → Allowance and set-aside), so the before-tax amount is what landed ÷ {(1 - aside.socialSecurityPct / 100).toFixed(2)}. The top-up is the estimated tax on that payment, less what was already taken. Everything tagged Social security is treated as taxable: if a payment isn’t, tag it “Other (not taxed)”. Estimates, not tax advice (tax rates: ATO, {data.brackets.active.source_date}). You move the money yourself: the app never does.</p>
+			</Fold>
+		{/if}
 
 		{#if data.income.some((i) => i.type === 'employee')}
 			<Fold key="money-income-wages" title={'Wages this year'} class="card">
@@ -1029,6 +1053,7 @@
 				<label><span class="label">Super each month (put aside, paid before 30 June)</span><input name="super_monthly" inputmode="decimal" value={(data.settings.super_monthly_cents / 100).toFixed(2)} /></label>
 				<label><span class="label">Super: % of each invoice payment (0 = use the monthly amount)</span><input name="super_pct" type="number" min="0" max="30" step="1" inputmode="numeric" value={data.settings.super_pct} /></label>
 				<label><span class="label">Already in the tax account for earlier years</span><input name="tax_opening" inputmode="decimal" value={(data.settings.tax_opening_cents / 100).toFixed(2)} /></label>
+				<label><span class="label">Tax Centrelink takes out: % of each payment</span><input name="social_security_pct" type="number" min="0" max="50" step="1" inputmode="numeric" value={data.settings.social_security_withheld_pct} /></label>
 				<label><span class="label">Tax safety buffer</span><select name="tax_buffer_pct" value={String(data.settings.tax_buffer_pct)}><option value="5">5%</option><option value="10">10%</option><option value="20">20%</option></select></label>
 				<label class="check"><input type="checkbox" name="medicare" checked={data.settings.medicare} /> Include the 2% Medicare levy</label>
 				<label class="check"><input type="checkbox" name="super_in_tax_account" checked={data.settings.super_in_tax_account} /> I keep super in the tax account too</label>

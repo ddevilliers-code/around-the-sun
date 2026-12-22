@@ -146,7 +146,7 @@ describe('Income type “Other”', () => {
 		const out = incomeWithSetAside([t('wage', 100000, 'employee'), t('gift', 500000, 'other'), t('job', 100000, 'sole_trader')], financialYear('2026-08-01'), rows, false, 0);
 		expect(out.map((o) => o.tx.id)).toEqual(['wage', 'job']);
 		expect(out[1].runningAfter).toBe(200000);
-		expect(INCOME_TYPES.map((i) => i.value)).toEqual(['employee', 'sole_trader', 'other']);
+		expect(INCOME_TYPES.map((i) => i.value)).toEqual(['employee', 'sole_trader', 'other', 'social_security']); // the fourth came with batch U-1
 	});
 });
 
