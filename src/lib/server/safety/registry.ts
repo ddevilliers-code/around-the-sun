@@ -256,7 +256,7 @@ export const ACTIONS: Readonly<Record<string, Readonly<ActionDef>>> = deepFreeze
 	'invoices.add_payment': { agent: 'invoices', risk: 'in_app', describe: 'Record a part-payment on a sent invoice, as you said and confirmed (records only: no money moves; undoable)', run: (p, { supabase }) => life.addInvoicePayment(supabase, p) },
 	// ---- Batch D-1 (Dave's plan v2, 9 Dec 2026): the money agent ----
 	// It RECORDS and SORTS your money inside the app. It has NO action that moves money, pays,
-	// transfers or buys anything (AUD 0 autonomous spending): tests/money-agent.test.ts checks
+	// transfers or buys anything (AUD 0 autonomous spending): tests/money-db.test.ts checks
 	// every action on this list. Reading the bank is read-only (a banks:read key).
 	'money.categorise': { agent: 'money', risk: 'in_app', describe: 'Put a transaction in a category (records only: no money moves; undoable)', run: (p, { supabase }) => money.categorise(supabase, p) },
 	'money.set_transfer': { agent: 'money', risk: 'in_app', describe: 'Mark a transaction as a transfer between your own accounts, or not (records only; undoable)', run: (p, { supabase }) => money.setTransfer(supabase, p) },

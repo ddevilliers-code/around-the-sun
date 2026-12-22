@@ -58,7 +58,7 @@ No rule changes. The rules that already stand, as they apply to social security 
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|
-| AUD 0 autonomous spending: the app shows figures and moves no money | The top-up is a read-only sum (`setAsides` in `tax-set-aside.ts`); the money agent has no pay, send or move action, and gained none | `tests/u1.test.ts` "the money agent gained no new action"; `tests/money-agent.test.ts` | Built, not live | |
+| AUD 0 autonomous spending: the app shows figures and moves no money | The top-up is a read-only sum (`setAsides` in `tax-set-aside.ts`); the money agent has no pay, send or move action, and gained none | `tests/u1.test.ts` "the money agent gained no new action"; `tests/money-db.test.ts` | Built, not live | |
 | Honest figures: estimates are labelled, with source and date; nothing invented | The Centrelink list says "ATO estimate", shows the ATO source date, and says the percent is your setting; the before-tax amount is only what landed ÷ (1 − your percent) | `tests/u1.test.ts` "the Money screen says it is an estimate…", "$900 in the bank at 10% was $1,000" | Built, not live | |
 | One person can't see or change another's data (test 7) | The new field is on `money_settings` (row rules from 0031); tags are on `transactions` | `tests/u1.test.ts` "Test Bob sees none of Test Alice's Centrelink payments…" | Built, not live | |
 | Bad values are refused by the database, not just the screen | Checks in `0045`: percent 0 to 50; income type one of four | `tests/u1.test.ts` "refuses a percent outside 0 to 50…", "the database refuses an income type it doesn't know" | Built, not live | |
