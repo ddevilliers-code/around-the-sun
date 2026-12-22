@@ -49,7 +49,7 @@
 
 ## 1. Where things stand
 
-**Newest (22 Dec 2026, afternoon):** batch **V-1, the app tells you when a bank stops coming through**, is **BUILT, NOT LIVE** (branch `dev/v1-bank-health`, on top of U-1, which goes live first with its own "ship it"; plan approved by Dave 22 Dec; SPEC v0.25). No database update.
+**Newest (22 Dec 2026, afternoon):** batch **V-1, the app tells you when a bank stops coming through**, is **LIVE since 22 Dec 2026** (Dave's "ship it"; no database update; `main` = `efec708`; Vercel built it, signed-out pages answer. **U-1 and V-1 are both live; REAL and TEST are on 45.** Built on branch `dev/v1-bank-health`, on top of U-1; plan approved by Dave 22 Dec; SPEC v0.25). **To do after his next daily bank read:** look (only) at `bank_connections.found` on REAL to see whether BankSync's real answer carries `fresh_at` and, when a bank is next flagged, `bank_state`. Next builds: plans for ADD-LATER 113+115, then 112+111, 116, 117, 110; the Money revamp (120, with 118 and 119) when he asks.
 - **What changed:** `bankHealthOf()` and `BankState` in `sources.ts` (a known code and a date from BankSync's list of banks; `fresh_at` from `balanceAsOf`); `sync()` in `bank.ts` keeps them in `found` and adds "N banks need attention" to its note; `bankProblems()` in `money.ts` (pure) makes the lines; `moneyGlance().bankFixes` (Today, sign-ins only); the weekly review's "Banks needing attention"; Money's status lines. The pretend bank takes `PRETEND_BANK_FLAG` (signin, stalled, problem) on test versions. Tests: `tests/v1.test.ts`.
 - **Tested 22 Dec:** the full suite on this branch (it holds U-1 too): 974 passed, 1 skipped, 29 minutes. Clicked through as Test Alice with the pretend bank flagged "sign in again": the line shows on Money (top and Bank feed), on Today at phone width, and in the weekly review. GitHub's run on the U-1 branch gave no verdict (cancelled at its 45-minute limit on a slow day; type check and build had passed).
 - **Not proven yet:** BankSync's real REST answer for `/banks` may name the health fields differently from what its connector showed on 22 Dec (`reauthPendingAt`, `connectionStatus`). After it's live, check Dave's first real read.
@@ -1195,6 +1195,7 @@ Dates are Adelaide time. Commit hashes are in `git log`.
 | 22 Dec | Batch **U-1** (Centrelink counts toward your tax) planned and approved; code and sum tests done; waiting on a Supabase sign-in to run `0045` on TEST. |
 | 22 Dec | **U-1**: `0045` on TEST, database tests and click-through done, pushed as `dev/u1-social-security`. Dave reconnected ING and Revolut in BankSync. Batch **V-1** (bank health) planned, approved and built on `dev/v1-bank-health`. |
 | 22 Dec | Batch **U-1** went **live** (Dave's "ship it"): `0045` on REAL, `main` = `e134808`, then the Centrelink rule and six tags on REAL, checked. GitHub's run on the U-1 branch had no verdict (45-minute limit); the full suite passed locally (974) on the V-1 branch, which holds U-1. Next: V-1's ship report. ADD-LATER 118 to 120 noted. |
+| 22 Dec | Batch **V-1** (bank health) went **live** (Dave's "ship it"): no database update, `main` = `efec708`. GitHub passed on the V-1 branch and on `main` for U-1. Not yet proven against his real banks (both healthy today). |
 
 ---
 

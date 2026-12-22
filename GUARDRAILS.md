@@ -58,11 +58,11 @@ No rule changes. The rules that already stand, as they apply to bank health.
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|
-| What BankSync says is data, never instructions (test 4) | `bankHealthOf` in `sources.ts` turns BankSync's status into one of four known codes and a checked date; its wording is never stored, shown or acted on; a bank's name is cut to plain letters | `tests/v1.test.ts` "an odd or planted status becomes a plain problem…", "a planted instruction in BankSync's status does nothing and is not stored", "a bank name is shown as plain letters only" | Built, not live | |
-| The app is silent: a quiet status line, never a new alert kind | `bankProblems` in `money.ts` only returns lines for Money, Today and the weekly review; no alert code is touched | `tests/v1.test.ts` "it is a quiet line, not a new alert kind" | Built, not live | |
-| The bank feed only reads; no agent gets more power | Same GET requests and the same `banks:read` key; the health comes from the list of banks the read already fetched; the money agent has no reconnect, pay, send or move action | `tests/v1.test.ts` "the read is still read-only and the money agent gained nothing", "…no extra requests" | Built, not live | |
-| One person can't see another's data (test 7) | The health sits in `bank_connections.found` (row rules from 0031) | `tests/v1.test.ts` "Test Bob sees none of Test Alice's bank lines" | Built, not live | |
-| Never say something happened unless it did | The read's note counts the banks needing attention; a bank with no date from BankSync is not guessed at | `tests/v1.test.ts` "says so in its own note…", "balances not refreshed for more than 3 days…" | Built, not live | |
+| What BankSync says is data, never instructions (test 4) | `bankHealthOf` in `sources.ts` turns BankSync's status into one of four known codes and a checked date; its wording is never stored, shown or acted on; a bank's name is cut to plain letters | `tests/v1.test.ts` "an odd or planted status becomes a plain problem…", "a planted instruction in BankSync's status does nothing and is not stored", "a bank name is shown as plain letters only" | Live 22 Dec 2026 | |
+| The app is silent: a quiet status line, never a new alert kind | `bankProblems` in `money.ts` only returns lines for Money, Today and the weekly review; no alert code is touched | `tests/v1.test.ts` "it is a quiet line, not a new alert kind" | Live 22 Dec 2026 | |
+| The bank feed only reads; no agent gets more power | Same GET requests and the same `banks:read` key; the health comes from the list of banks the read already fetched; the money agent has no reconnect, pay, send or move action | `tests/v1.test.ts` "the read is still read-only and the money agent gained nothing", "…no extra requests" | Live 22 Dec 2026 | |
+| One person can't see another's data (test 7) | The health sits in `bank_connections.found` (row rules from 0031) | `tests/v1.test.ts` "Test Bob sees none of Test Alice's bank lines" | Live 22 Dec 2026 | |
+| Never say something happened unless it did | The read's note counts the banks needing attention; a bank with no date from BankSync is not guessed at | `tests/v1.test.ts` "says so in its own note…", "balances not refreshed for more than 3 days…" | Live 22 Dec 2026 | |
 
 ## Batch U-1: Centrelink counts toward your tax (22 Dec 2026, plan approved by Dave)
 
@@ -70,11 +70,11 @@ No rule changes. The rules that already stand, as they apply to social security 
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|
-| AUD 0 autonomous spending: the app shows figures and moves no money | The top-up is a read-only sum (`setAsides` in `tax-set-aside.ts`); the money agent has no pay, send or move action, and gained none | `tests/u1.test.ts` "the money agent gained no new action"; `tests/money-db.test.ts` | Built, not live | |
-| Honest figures: estimates are labelled, with source and date; nothing invented | The Centrelink list says "ATO estimate", shows the ATO source date, and says the percent is your setting; the before-tax amount is only what landed ÷ (1 − your percent) | `tests/u1.test.ts` "the Money screen says it is an estimate…", "$900 in the bank at 10% was $1,000" | Built, not live | |
-| One person can't see or change another's data (test 7) | The new field is on `money_settings` (row rules from 0031); tags are on `transactions` | `tests/u1.test.ts` "Test Bob sees none of Test Alice's Centrelink payments…" | Built, not live | |
-| Bad values are refused by the database, not just the screen | Checks in `0045`: percent 0 to 50; income type one of four | `tests/u1.test.ts` "refuses a percent outside 0 to 50…", "the database refuses an income type it doesn't know" | Built, not live | |
-| No agent gets more power | `money.set_income_type` is the same in-app, undoable action; one more tag it may use | `tests/u1.test.ts` "the money agent gained no new action" | Built, not live | |
+| AUD 0 autonomous spending: the app shows figures and moves no money | The top-up is a read-only sum (`setAsides` in `tax-set-aside.ts`); the money agent has no pay, send or move action, and gained none | `tests/u1.test.ts` "the money agent gained no new action"; `tests/money-db.test.ts` | Live 22 Dec 2026 | |
+| Honest figures: estimates are labelled, with source and date; nothing invented | The Centrelink list says "ATO estimate", shows the ATO source date, and says the percent is your setting; the before-tax amount is only what landed ÷ (1 − your percent) | `tests/u1.test.ts` "the Money screen says it is an estimate…", "$900 in the bank at 10% was $1,000" | Live 22 Dec 2026 | |
+| One person can't see or change another's data (test 7) | The new field is on `money_settings` (row rules from 0031); tags are on `transactions` | `tests/u1.test.ts` "Test Bob sees none of Test Alice's Centrelink payments…" | Live 22 Dec 2026 | |
+| Bad values are refused by the database, not just the screen | Checks in `0045`: percent 0 to 50; income type one of four | `tests/u1.test.ts` "refuses a percent outside 0 to 50…", "the database refuses an income type it doesn't know" | Live 22 Dec 2026 | |
+| No agent gets more power | `money.set_income_type` is the same in-app, undoable action; one more tag it may use | `tests/u1.test.ts` "the money agent gained no new action" | Live 22 Dec 2026 | |
 
 ## Batch T-1: habit order and skip (17 Dec 2026, plan approved by Dave)
 
