@@ -133,7 +133,7 @@ export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_c
 export const SUPER_MONTHLY_MAX_CENTS = 1_000_000;
 
 const ACCOUNT_COLS = 'id, name, nickname, currency, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position, parent_id, created_at';
-const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position';
+const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position, next_due';
 const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id, kept_amount_cents, created_at';
 const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, rule_id, source, pending, transfer_pair';
 

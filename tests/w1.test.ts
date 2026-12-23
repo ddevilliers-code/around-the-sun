@@ -238,7 +238,8 @@ describe('W-1: built as planned (the code itself)', () => {
 		expect(server.slice(server.indexOf('categoriseMany: async'), server.indexOf('transfer: agentAction'))).toContain('gate(e).run');
 	});
 	it('no database update in this batch', () => {
-		expect(DB_VERSION).toBe(45);
+		// 45 when W-1 went live. The next update, 0046, belongs to batch X-1 (tests/x1-db.test.ts).
+		expect(DB_VERSION).toBeGreaterThanOrEqual(45);
 	});
 	it('plainer words: the tax label no longer clashes with the category "Other"; Income & tax says it shows both', () => {
 		expect(INCOME_TYPES.find((t) => t.value === 'other')?.label).toBe('Other income (not taxed)');
