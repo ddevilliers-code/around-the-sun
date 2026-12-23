@@ -46,7 +46,7 @@
 		{@const c = a.job === 'cash' ? cashOf(a.id) : null}
 		<div class="acct" id={a.id === data.cash[0]?.id ? 'cash' : undefined}>
 			<div class="line">
-				<span class="who"><strong>{a.label}</strong>{#if a.real} <span class="quiet">{a.real}</span>{/if}<span class="quiet"> · {JOB_WORD[a.job]}{a.job === 'tax' ? ' · can’t touch' : ''}</span></span>
+				<span class="who"><strong>{a.label}</strong>{#if a.real}{' '}<span class="quiet">{a.real}</span>{/if}{' '}<span class="quiet">· {JOB_WORD[a.job]}{a.job === 'tax' ? ' · can’t touch' : ''}</span></span>
 				<span class="fig bal">{c && c.expected !== null ? formatIn(c.expected, a.currency) : (a.balance ?? '—')}</span>
 			</div>
 			{#if c}
@@ -71,7 +71,7 @@
 				<details class="pockets">
 					<summary>{ps.length} other currenc{ps.length === 1 ? 'y' : 'ies'}</summary>
 					{#each ps as p (p.id)}
-						<div class="line pocket"><span class="who">{p.label}<span class="quiet"> · {p.currency !== 'AUD' ? 'not in the totals' : p.currency}</span></span><span class="fig">{p.balance ?? '—'}</span></div>
+						<div class="line pocket"><span class="who">{p.label}{' '}<span class="quiet">· {p.currency !== 'AUD' ? 'not in the totals' : p.currency}</span></span><span class="fig">{p.balance ?? '—'}</span></div>
 					{/each}
 				</details>
 			{/if}
@@ -114,7 +114,7 @@
 				</p>
 			{/if}
 			<p>
-				<strong>This week:</strong> spent <span class="fig">{formatMoney(week.spent)}</span>{#if week.allowance} of your {formatMoney(week.allowance)} allowance. <span class="quiet">{week.spent > week.allowance ? `${formatMoney(week.spent - week.allowance)} over.` : `${formatMoney(week.allowance - week.spent)} left.`}</span>{:else}. <span class="quiet">Set your weekly allowance on <a href="/money/setup">Setup</a>.</span>{/if}
+				<strong>This week:</strong> spent <span class="fig">{formatMoney(week.spent)}</span>{#if week.allowance}{' '}of your {formatMoney(week.allowance)} allowance.{' '}<span class="quiet">{week.spent > week.allowance ? `${formatMoney(week.spent - week.allowance)} over.` : `${formatMoney(week.allowance - week.spent)} left.`}</span>{:else}.{' '}<span class="quiet">Set your weekly allowance on <a href="/money/setup">Setup</a>.</span>{/if}
 				<span class="quiet">{data.spendingName ? `From ${data.spendingName}, since ${day(week.start)}.` : ''}</span>
 			</p>
 		</div>

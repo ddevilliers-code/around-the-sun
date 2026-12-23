@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	amountAt,
+	bestSpelling,
 	billFor,
 	boxFlag,
 	boxWords,
@@ -448,6 +449,17 @@ describe('X-1 sums: ways to look at the month', () => {
 		expect(shareRows({ side: 'personal', month: DEC, ledger, bills, top: 20 }).rows.map((r) => r.label)).toEqual(['Rent', 'Groceries', 'Gifts', 'Eating out', 'Utilities', 'Car', 'Health & Fitness', 'Home', 'Phone', 'Subscriptions', 'To sort']);
 		expect(shareRows({ side: 'business', month: DEC, ledger, bills }).total).toBe(business.spent);
 	});
+	it('a category typed two ways gets one name, whatever order the rows load in', () => {
+		// "Groceries" ($45 of a split) and "groceries" ($150): the capital wins, not whichever came first.
+		const backwards = buildLedger({ accounts, bills, txs: [...txs].reverse() });
+		expect(shareRows({ side: 'personal', month: DEC, ledger: backwards, bills }).rows).toEqual(shareRows({ side: 'personal', month: DEC, ledger, bills }).rows);
+		expect(bestSpelling(new Map([['groceries', 15000], ['Groceries', 4500]]))).toBe('Groceries');
+		expect(bestSpelling(new Map([['eating out', 100], ['takeaway', 100]]))).toBe('eating out'); // no capital anywhere: most money, then A to Z
+		expect(bestSpelling(new Map([['Home', 100], ['HOME', 900]]))).toBe('HOME'); // both capitals: the one carrying more
+		// The same goes for a row with no limit in the Everyday box.
+		const flipped = sideMonth({ side: 'personal', month: DEC, today: TODAY, accounts, bills, lines: lines.filter((l) => l.id !== 'l-groc'), ledger: backwards });
+		expect(flipped.boxes.flatMap((x) => x.rows).filter((r) => r.kind === 'unbudgeted').map((r) => r.label)).toContain('Groceries');
+	});
 	it('Pace: everyday spending only, day by day, ending on the Everyday box’s spent figure', () => {
 		const p = paceSeries(personal, ledger);
 		expect(p.limit).toBe(78466);
@@ -824,9 +836,27 @@ describe('X-1: built as planned (the code itself)', () => {
 	it('a phone: both totals on top, then one switch flips the detail below', () => {
 		expect(dashPage).toContain('@media (max-width: 899px)');
 		expect(dashPage).toMatch(/\.minis \{ display: none;[^}]*\}/);
-		expect(dashPage).toMatch(/@media \(max-width: 899px\) \{[\s\S]*\.minis \{ display: grid; \}[\s\S]*\.half\.other \{ display: none; \}/);
+		expect(dashPage).toMatch(/@media \(max-width: 899px\) \{[\s\S]*\.minis \{ display: grid; order: -1; \}[\s\S]*\.half\.other \{ display: none; \}/); // both totals first
 		expect(dashPage).toContain("const AREA_KEY = 'ats-money-area';"); // the same choice Sort and Plan remember
 		expect(read(`${PARTS_DIR}/ViewsCard.svelte`)).toMatch(/@media \(max-width: 899px\) \{\s*\.col\.other \{ display: none; \}/);
+		// The four view buttons and the four weekly steps sit two by two, and the drawn graphs take the width they are given.
+		expect(read(`${PARTS_DIR}/ViewsCard.svelte`)).toContain('.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }');
+		expect(read(`${PARTS_DIR}/WeekStrip.svelte`)).toMatch(/@media \(max-width: 899px\) \{\s*\.steps \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+		for (const part of ['PaceLine', 'ViewInOut']) expect(read(`${PARTS_DIR}/${part}.svelte`), part).toContain('<div class="plot" bind:clientWidth={wide}>');
+		// Five columns of dollars (projections, on Plan) are tightened on a phone and sit in a box that
+		// scrolls on its own, so they can't push the whole page wide (it was 433 wide on a 375 phone).
+		const work = read('src/routes/(app)/money/Work.svelte');
+		expect(work).toMatch(/<div class="scroll-x">\s*<table class="proj five">/);
+		expect(work).toContain('.scroll-x { overflow-x: auto; }');
+		// Its own name: "wide" is the form rows' full-width class on this screen, and a scrolling box would clip their focus rings.
+		expect(work.match(/\.wide \{[^}]*\}/g)).toEqual(['.wide { grid-column: 1 / -1; }']);
+		expect(work).toMatch(/@media \(max-width: 899px\) \{\s*\.proj\.five \{ font-size: 0\.75rem; \}/);
+		// This version of the framework reads data-sveltekit-reset="false"; the older "noscroll" word is ignored,
+		// so the month arrows and the Plan tabs would jump to the top of the page.
+		for (const f of ['src/routes/(app)/money/+layout.svelte', 'src/routes/(app)/money/Work.svelte']) {
+			expect(read(f), f).not.toContain('data-sveltekit-noscroll');
+			expect(read(f), f).toContain('data-sveltekit-reset="false"');
+		}
 	});
 	it('a box opens to show what is inside, and stays how you left it on this device', () => {
 		const box = read(`${PARTS_DIR}/BoxRow.svelte`);
@@ -912,6 +942,12 @@ describe('X-1: built as planned (the code itself)', () => {
 		expect(setup).toContain('key="money-accounts-doubles"');
 		expect(setup).toMatch(/<form method="POST" action="\?\/moveCategory"[\s\S]{0,120}?<input type="hidden" name="from" value=\{ask\.from\} \/><input type="hidden" name="category" value=\{ask\.to\} \/>\s*<span class="small">Move everything from “\{ask\.from\}” to “\{ask\.to\}”\?<\/span>\s*<button>Yes, move it<\/button>/);
 		expect(setup).toContain('<input type="hidden" name="key" value={doubleKey(a, b)} /><button class="link">Not doubles</button>');
+		// The question's form sits inside the question, so it must not close itself as it is sent: that
+		// takes the form off the page first and nothing reaches the server (seen in the browser, 23 Dec 2026).
+		const question = setup.slice(setup.indexOf('key="money-accounts-doubles"'), setup.indexOf('key="money-accounts-rules"'));
+		expect(question).toContain('<form method="POST" action="?/moveCategory" use:enhance={movedDouble} class="row">');
+		expect(question).not.toContain('onsubmit=');
+		expect(read('src/routes/(app)/money/Work.svelte')).toMatch(/const movedDouble: SubmitFunction = async \(input\) => \{\s*const after = await keep\(input\);\s*return async \(r\) => \{\s*await after\?\.\(r\);\s*doubleAsk = null;/);
 		expect(read('src/lib/server/money/load.ts')).toContain('.filter(([a, b]) => !hidden.includes(doubleKey(a, b)))');
 	});
 });

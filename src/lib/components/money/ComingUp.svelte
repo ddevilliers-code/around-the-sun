@@ -37,7 +37,7 @@
 <style>
 	.head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
 	.head a { font-size: 0.82rem; }
-	ul { list-style: none; margin: 0 0 0.6rem; padding: 0 0 0.25rem; display: flex; gap: 0.6rem; overflow-x: auto; }
+	ul { list-style: none; margin: 0 0 0.6rem; padding: 0 0 0.25rem; display: flex; gap: 0.6rem; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 	li { flex: 1 0 8.5rem; min-width: 0; max-width: 14rem; display: flex; flex-direction: column; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.7rem 0.75rem; box-sizing: border-box; }
 	.on { font-size: 0.75rem; color: var(--muted); }
 	.name { margin-top: 0.45rem; font-size: 0.88rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

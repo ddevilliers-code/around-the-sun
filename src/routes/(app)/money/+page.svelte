@@ -139,7 +139,8 @@
 	.foot { padding: 0 0.15rem; }
 	@media (max-width: 899px) {
 		.dash { padding: 0 0.75rem 3rem; gap: 0.75rem; }
-		.minis { display: grid; }
+		/* Both totals first on a phone, above this week's steps. */
+		.minis { display: grid; order: -1; }
 		.switch { display: flex; }
 		.half.other { display: none; }
 		/* On a phone a side's accounts sit with the rest of that side's detail; what's coming up follows. */

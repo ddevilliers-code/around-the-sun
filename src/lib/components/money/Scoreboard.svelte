@@ -59,19 +59,19 @@
 	<dl class="foot">
 		<div>
 			<dt class="mlabel">{m.clock.finished ? 'Money in' : 'Money in so far'}</dt>
-			<dd title={formatMoney(s.moneyIn.total)}><span class="fig">{fmt(s.moneyIn.total)}</span>{#if s.moneyIn.total}<span class="w"> {inWords(s.moneyIn, s.side, fmt)}</span>{:else}<span class="w"> nothing has landed {when}</span>{/if}</dd>
+			<dd title={formatMoney(s.moneyIn.total)}><span class="fig">{fmt(s.moneyIn.total)}</span>{#if s.moneyIn.total}{' '}<span class="w">{inWords(s.moneyIn, s.side, fmt)}</span>{:else}{' '}<span class="w">nothing has landed {when}</span>{/if}</dd>
 		</div>
 		{#if plan.kind === 'spare'}
 			<div>
 				<dt class="mlabel">{m.clock.finished ? 'Against the plan' : 'If you stick to the plan'}</dt>
-				<dd title={formatMoney(plan.cents)}><span class="fig">{fmt(plan.cents)}</span><span class="w"> {plan.words.replace(' if you stick to the plan', '')}</span></dd>
+				<dd title={formatMoney(plan.cents)}><span class="fig">{fmt(plan.cents)}</span>{' '}<span class="w">{plan.words.replace(' if you stick to the plan', '')}</span></dd>
 			</div>
 		{:else if plan.kind === 'short'}
 			<div>
 				<dt class="mlabel">{m.clock.finished ? 'Against the plan' : 'If you stick to the plan'}</dt>
 				<dd title={formatMoney(plan.cents)}>
-					<span class="fig">{fmt(plan.cents)}</span><span class="w"> short: {plan.words}.</span>
-					{#if s.usual && !m.clock.finished}<span class="w"> A usual month brings in about {fmt(s.usual.cents)} (an estimate: the average of {usualMonths(s.usual.months)}).</span>{/if}
+					<span class="fig">{fmt(plan.cents)}</span>{' '}<span class="w">short: {plan.words}.</span>
+					{#if s.usual && !m.clock.finished}{' '}<span class="w">A usual month brings in about {fmt(s.usual.cents)} (an estimate: the average of {usualMonths(s.usual.months)}).</span>{/if}
 				</dd>
 			</div>
 		{/if}
@@ -80,13 +80,13 @@
 				<dt class="mlabel">Tax to put aside (estimate)</dt>
 				<dd>
 					{#if tax.check.state === 'short'}
-						<span class="fig">{fmt(-tax.check.diff)}</span><span class="w"> still to move. <a href="/money/tax">See Tax</a></span>
+						<span class="fig">{fmt(-tax.check.diff)}</span>{' '}<span class="w">still to move. <a href="/money/tax">See Tax</a></span>
 					{:else if tax.check.state === 'even' || tax.check.state === 'ahead'}
 						<span class="w">All put aside. <a href="/money/tax">See Tax</a></span>
 					{:else if tax.check.state === 'no_balance'}
 						<span class="w">Type your tax account’s balance on <a href="/money/setup">Setup</a> to check it.</span>
 					{:else}
-						<span class="fig">{fmt(tax.yearCents)}</span><span class="w"> this year. Give an account the Tax job on <a href="/money/setup">Setup</a> to check it’s there.</span>
+						<span class="fig">{fmt(tax.yearCents)}</span>{' '}<span class="w">this year. Give an account the Tax job on <a href="/money/setup">Setup</a> to check it’s there.</span>
 					{/if}
 				</dd>
 			</div>
@@ -94,7 +94,7 @@
 		{#if s.moneyIn.toOtherSide}
 			<div>
 				<dt class="mlabel">{s.side === 'business' ? 'Paid yourself' : 'Put into the business'}</dt>
-				<dd title={formatMoney(s.moneyIn.toOtherSide)}><span class="fig">{fmt(s.moneyIn.toOtherSide)}</span><span class="w"> moved to {other}; not a cost</span></dd>
+				<dd title={formatMoney(s.moneyIn.toOtherSide)}><span class="fig">{fmt(s.moneyIn.toOtherSide)}</span>{' '}<span class="w">moved to {other}; not a cost</span></dd>
 			</div>
 		{/if}
 	</dl>

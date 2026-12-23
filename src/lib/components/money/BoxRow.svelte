@@ -26,9 +26,18 @@
 
 	const fmt = wholeDollars;
 	// Where an even pace would be today: only Everyday has a pace, and only in the month we're in.
+	// What a closed box flags about its insides ("1 over · 1 heading over inside").
+	const flags = $derived(
+		[
+			box.over ? { tone: 'over', text: `${box.over} over` } : null,
+			box.close ? { tone: 'warn', text: `${box.close} close to the limit` } : null,
+			box.pace ? { tone: 'warn', text: `${box.pace} heading over` } : null
+		].filter((f) => f !== null)
+	);
 	const pointer = $derived(box.id === 'everyday' && box.limit > 0 && !clock.finished && clock.day > 0 ? Math.round((box.limit * clock.day) / clock.days) : null);
 	const allPaid = (r: Row) => !!r.dues?.length && r.dues.every((d) => d.paid);
-	const billAmount = (r: Row) => (r.limit > 0 && r.spent > 0 && r.spent !== r.limit ? `${exactMoney(r.spent)} of ${exactMoney(r.limit)}` : exactMoney(r.limit || r.spent));
+	/** A bill that is part paid (3 of 5 weeks), or that came in at a different amount: both figures are shown. */
+	const partPaid = (r: Row) => r.limit > 0 && r.spent > 0 && r.spent !== r.limit;
 	const loud = (r: { status: string }) => r.status === 'warn' || r.status === 'over';
 	// A row with nothing to add says its few words beside the figures; anything longer goes underneath.
 	const longWords = (r: Row) => loud(r) || !!r.lumps?.length;
@@ -42,7 +51,7 @@
 				{box.title}
 			</span>
 			<span class="of" title="{formatMoney(box.spent)} spent{box.limit > 0 ? ` of ${formatMoney(box.limit)}` : ''}">
-				<span class="fig">{fmt(box.spent)}</span>{#if box.limit > 0}<span class="word"> of </span><span class="fig lim">{fmt(box.limit)}</span>{/if}
+				<span class="fig">{fmt(box.spent)}</span>{#if box.limit > 0}{' '}<span class="word">of</span>{' '}<span class="fig lim">{fmt(box.limit)}</span>{/if}
 			</span>
 		</span>
 		<StatusBar spent={box.spent} limit={box.limit} status={box.status} {pointer} />
@@ -50,10 +59,7 @@
 			<span class="note" class:loud={loud(box)}>{#if loud(box)}<StatusIcon status={box.status} size={13} />{/if}<span>{boxNote(box, clock, year, fmt)}</span></span>
 			{#if box.over || box.close || box.pace}
 				<span class="flags">
-					{#if box.over}<span><i class="sq over"></i>{box.over} over</span>{/if}
-					{#if box.close}<span><i class="sq warn"></i>{box.close} close to the limit</span>{/if}
-					{#if box.pace}<span><i class="sq warn"></i>{box.pace} heading over</span>{/if}
-					<span>inside</span>
+					{#each flags as f, i (f.text)}<span><i class="sq {f.tone}"></i>{f.text}{i === flags.length - 1 ? ' inside' : ''}</span>{/each}
 				</span>
 			{/if}
 		</span>
@@ -62,9 +68,11 @@
 		{#each box.rows as r (r.key)}
 			{#if r.kind === 'bill'}
 				<div class="bill">
-					{#if r.status === 'over'}<StatusIcon status="over" size={13} />{:else}<i class="tick" class:paid={allPaid(r)}></i>{/if}
-					<span class="what"><strong>{r.label}</strong><span class="when"> · {rowWords(r, year, exactMoney)}</span></span>
-					<span class="fig amt" title="{formatMoney(r.spent)} paid{r.limit > 0 ? ` of ${formatMoney(r.limit)} due` : ''}">{billAmount(r)}</span>
+					{#if r.status === 'over'}<StatusIcon status="over" size={13} />{:else}<i class="tick" class:paid={allPaid(r)}>{#if allPaid(r)}<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.6 6.3l2.2 2.2 4.6-5" /></svg>{/if}</i>{/if}
+					<span class="what"><strong>{r.label}</strong>{' '}<span class="when">· {rowWords(r, year, exactMoney)}</span></span>
+					<span class="amt" title="{formatMoney(r.spent)} paid{r.limit > 0 ? ` of ${formatMoney(r.limit)} due` : ''}">
+						{#if partPaid(r)}<span class="fig">{exactMoney(r.spent)}</span>{' '}<span class="word">of</span>{' '}{/if}<span class="fig">{exactMoney(partPaid(r) ? r.limit : r.limit || r.spent)}</span>
+					</span>
 				</div>
 			{:else}
 				<div class="cat">
@@ -74,7 +82,7 @@
 							{#if loud(r)}<StatusTag status={r.status} text={statusWord(r)} />{:else if !longWords(r)}<span class="quiet">{rowWords(r, year, fmt)}</span>{/if}
 							{#if r.kind === 'tosort'}<a class="go" href="/money/sort">Sort them</a>{/if}
 							<span class="of" title="{formatMoney(r.spent)} spent{r.limit > 0 ? ` of ${formatMoney(r.limit)}` : ''}">
-								<span class="fig">{fmt(r.spent)}</span>{#if r.limit > 0}<span class="word"> of </span><span class="fig lim">{fmt(r.limit)}</span>{/if}
+								<span class="fig">{fmt(r.spent)}</span>{#if r.limit > 0}{' '}<span class="word">of</span>{' '}<span class="fig lim">{fmt(r.limit)}</span>{/if}
 							</span>
 						</span>
 					</div>
@@ -113,7 +121,8 @@
 	.bill { display: flex; align-items: baseline; gap: 0.55rem; font-size: 0.82rem; }
 	.bill :global(svg) { align-self: center; }
 	.tick { display: inline-block; flex: none; align-self: center; width: 12px; height: 12px; box-sizing: border-box; border: 1px solid var(--muted); border-radius: 2px; }
-	.tick.paid { background: var(--ok); border-color: var(--ok); }
+	.tick.paid { border-color: var(--ok); }
+	.tick svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--ok); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 	.what { flex: 1 1 auto; min-width: 0; }
 	.when { color: var(--muted); }
 	.amt { white-space: nowrap; font-weight: 500; }

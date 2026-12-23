@@ -33,18 +33,18 @@
 			{#if month}
 				<div class="month" aria-label="Month">
 					{#if month.before}
-						<a class="ib" href={month.before} aria-label="Month before" data-sveltekit-noscroll><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></a>
+						<a class="ib" href={month.before} aria-label="Month before" data-sveltekit-reset="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></a>
 					{:else}
 						<span class="ib off" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg></span>
 					{/if}
 					<span class="mname" aria-live="polite">{month.name}</span>
 					{#if month.after}
-						<a class="ib" href={month.after} aria-label="Month after" data-sveltekit-noscroll><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></a>
+						<a class="ib" href={month.after} aria-label="Month after" data-sveltekit-reset="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></a>
 					{:else}
 						<span class="ib off" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7" /></svg></span>
 					{/if}
 					{#if month.where}<span class="where">{month.where}</span>{/if}
-					{#if !month.isThisMonth}<a class="now" href="/money" data-sveltekit-noscroll>Back to this month</a>{/if}
+					{#if !month.isThisMonth}<a class="now" href="/money" data-sveltekit-reset="false">Back to this month</a>{/if}
 				</div>
 			{/if}
 		</div>

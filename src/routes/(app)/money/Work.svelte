@@ -85,6 +85,15 @@
 	/** An amount in its own account's currency (pockets aren't always dollars). */
 	const moneyIn = (cents: number, accountId: string) => formatIn(Math.abs(cents), data.accounts.find((a) => a.id === accountId)?.currency ?? 'AUD');
 	const keep = keepForm;
+	// The near-double question closes once its move has been answered. (Closing it as the form is
+	// sent takes the form off the page before it goes, so nothing is sent at all.)
+	const movedDouble: SubmitFunction = async (input) => {
+		const after = await keep(input);
+		return async (r) => {
+			await after?.(r);
+			doubleAsk = null;
+		};
+	};
 	// "Read now" shows it's working, then says what it did beside the button (batch N-1).
 	let reading = $state(false);
 	let readSaid = $state<{ text: string; bad: boolean } | null>(null);
@@ -342,7 +351,7 @@
 	{#if view === 'plan'}
 		<nav class="tabs" aria-label="Plan views">
 			{#each PLAN_TABS as t (t.id)}
-				<a href={t.href} class:on={tab === t.id} aria-current={tab === t.id ? 'page' : undefined} data-sveltekit-noscroll>{t.label}</a>
+				<a href={t.href} class:on={tab === t.id} aria-current={tab === t.id ? 'page' : undefined} data-sveltekit-reset="false">{t.label}</a>
 			{/each}
 		</nav>
 	{/if}
@@ -714,13 +723,15 @@
 				<p class="small">Not enough transactions yet. Projections come from what you actually spend and earn, so they fill in once a few weeks are in.</p>
 			{:else}
 				{#if proj.thin}<p class="small">Only {proj.weeks} week{proj.weeks === 1 ? '' : 's'} of data so far: these will settle as more comes in.</p>{/if}
-				<table class="proj">
+				<div class="scroll-x">
+				<table class="proj five">
 					<thead><tr><th></th><th>Week</th><th>Month</th><th>Quarter</th><th>Year</th></tr></thead>
 					<tbody>
 						<tr><th>Spend</th><td>{money(proj.spend.week)}</td><td>{money(proj.spend.month)}</td><td>{money(proj.spend.quarter)}</td><td>{money(proj.spend.year)}</td></tr>
 						{#if proj.earn}<tr><th>Earn</th><td>{money(proj.earn.week)}</td><td>{money(proj.earn.month)}</td><td>{money(proj.earn.quarter)}</td><td>{money(proj.earn.year)}</td></tr>{/if}
 					</tbody>
 				</table>
+				</div>
 				<p class="small">An estimate: the weekly average of your own {area === 'personal' ? 'personal' : 'business'} accounts’ transactions over the last {proj.weeks} full week{proj.weeks === 1 ? '' : 's'}, transfers left out. Not a budget.</p>
 				{#if proj.parts.length}
 					<Fold key="money-overview-projection-parts" title="What’s in the spend figure" level="h3" open={false}>
@@ -1075,7 +1086,7 @@
 						<li class="wrap">
 							<span class="grow">“{a}” and “{b}”</span>
 							{#if ask}
-								<form method="POST" action="?/moveCategory" use:enhance={keep} class="row" onsubmit={() => (doubleAsk = null)}>
+								<form method="POST" action="?/moveCategory" use:enhance={movedDouble} class="row">
 									<input type="hidden" name="from" value={ask.from} /><input type="hidden" name="category" value={ask.to} />
 									<span class="small">Move everything from “{ask.from}” to “{ask.to}”?</span>
 									<button>Yes, move it</button>
@@ -1250,7 +1261,7 @@
 	main :global(.fold.card) { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.9rem 1rem; margin-bottom: 0.9rem; }
 	.neg { color: var(--danger); }
 	.sum { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 1rem; margin: 0.4rem 0; }
-	.sum dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+	.sum dd { margin: 0; text-align: right; font-family: var(--font-fig); font-variant-numeric: tabular-nums; }
 	.plain-list, .lines, .txs { list-style: none; padding: 0; margin: 0; }
 	.plain-list li { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
 	.plain-list li.wrap { flex-wrap: wrap; align-items: center; }
@@ -1266,6 +1277,12 @@
 	.proj { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 	.proj th, .proj td { text-align: right; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 	.proj th:first-child { text-align: left; font-weight: 500; }
+	/* Five columns of dollars are wider than a phone: tighter there, and if they still don't fit the table scrolls inside its own box, never the page. */
+	.scroll-x { overflow-x: auto; }
+	@media (max-width: 899px) {
+		.proj.five { font-size: 0.75rem; }
+		.proj.five th, .proj.five td { padding: 0.3rem 0.15rem; }
+	}
 	.proj tr.over td:last-child { color: var(--danger); }
 	.lines li { border-bottom: 1px solid var(--line); }
 	.lines summary { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.5rem 0; cursor: pointer; flex-wrap: wrap; }

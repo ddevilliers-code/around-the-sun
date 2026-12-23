@@ -8,7 +8,9 @@
 	let { s, today }: { s: DashSide; today: string } = $props();
 	const fmt = wholeDollars;
 
-	const W = 520;
+	// The drawing is as wide as the space it is given (300 to 520), so labels stay readable on a phone.
+	let wide = $state(520);
+	const W = $derived(Math.min(520, Math.max(300, Math.round(wide))));
 	const H = 214;
 	const PL = 52;
 	const PR = 86;
@@ -44,6 +46,7 @@
 </script>
 
 {#if g.limit > 0 && clock.day > 0}
+	<div class="plot" bind:clientWidth={wide}>
 	<svg viewBox="0 0 {W} {H}" role="img" aria-label="{s.label} everyday spending {when}: {g.last ? `${fmt(g.last.spent)} by day ${g.last.day}; an even pace would be ${fmt(g.last.even)}` : 'nothing yet'}; the limit is {fmt(g.limit)}">
 		{#each g.grid as l (l.y)}
 			<line class="grid" x1={PL} x2={W - PR} y1={l.y} y2={l.y} />
@@ -56,19 +59,21 @@
 		<text class="lbl" x={g.even.x2 + 8} y={g.even.y2 + (g.over ? 14 : 4)}>Even pace</text>
 		{#if g.line}<polyline class="pace {status}" points={g.line} />{/if}
 		{#if g.mark && g.last}
-			<rect class="mark {status}" x={g.mark.x - 4.5} y={g.mark.y - 4.5} width="9" height="9" />
+			<rect class="nowpt {status}" x={g.mark.x - 4.5} y={g.mark.y - 4.5} width="9" height="9" />
 			<text class="fig now" x={g.mark.x + 10} y={g.mark.y + (g.over ? -2 : 16)}>{fmt(g.last.spent)}</text>
 			<text class="lbl" x={g.mark.x + 10} y={g.mark.y + (g.over ? 12 : 30)}>{clock.finished ? 'at the end' : 'today'}</text>
 		{/if}
 		{#each g.cols as c (c.x)}
-			<rect class="hit" x={c.x} y={PT} width={c.w} height={H - PT - PB}><title>{c.text}</title></rect>
+			<rect class="col" x={c.x} y={PT} width={c.w} height={H - PT - PB}><title>{c.text}</title></rect>
 		{/each}
 	</svg>
+	</div>
 {/if}
 <p class="say"><StatusIcon {status} /><span>{paceNote(s.pace, clock, fmt)}</span></p>
 <p class="mnote">Everyday spending only, day by day, from your sorted transactions. Bills are left out, so rent day doesn’t look like a blow-out.</p>
 
 <style>
+	.plot { max-width: 520px; }
 	svg { width: 100%; height: auto; display: block; }
 	.grid { stroke: var(--line); stroke-width: 1; }
 	.axis { font-size: 11px; fill: var(--muted); }
@@ -78,11 +83,12 @@
 	.pace.ok { stroke: var(--ok); }
 	.pace.warn { stroke: var(--warn); }
 	.pace.over { stroke: var(--over); }
-	.mark { fill: var(--muted); stroke: var(--panel); stroke-width: 2; }
-	.mark.ok { fill: var(--ok); }
-	.mark.warn { fill: var(--warn); }
-	.mark.over { fill: var(--over); }
+	/* (Not ".mark" or ".hit": the app has its own classes by those names, and they would resize these.) */
+	.nowpt { fill: var(--muted); stroke: var(--panel); stroke-width: 2; }
+	.nowpt.ok { fill: var(--ok); }
+	.nowpt.warn { fill: var(--warn); }
+	.nowpt.over { fill: var(--over); }
 	.now { font-size: 13px; font-weight: 600; fill: var(--text); }
-	.hit { fill: transparent; }
+	.col { fill: transparent; }
 	.say { margin: 0.6rem 0 0.25rem; font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; gap: 0.45rem; }
 </style>

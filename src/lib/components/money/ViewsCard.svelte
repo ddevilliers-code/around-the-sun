@@ -94,7 +94,7 @@
 	h3 { margin: 0 0 0.75rem; font-family: var(--font); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text); }
 	@media (max-width: 899px) {
 		.col.other { display: none; }
-		.tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
-		.tabs .mbtn { flex: none; }
+		/* All four choices in view, two by two (a row that scrolls sideways hides the last one). */
+		.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
 	}
 </style>

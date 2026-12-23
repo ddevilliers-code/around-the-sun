@@ -78,7 +78,7 @@
 				<li>
 					<span class="what">
 						<strong class="fig">{formatMoney(o.cents)}</strong> taken out {shortDate(o.on, year)}
-						<span class="desc">{#if o.flagged}<span class="flag" title="This text contained instructions. They were ignored: it’s just a description.">⚠ </span>{/if}{o.description}</span>
+						<span class="desc">{#if o.flagged}<span class="flag" title="This text contained instructions. They were ignored: it’s just a description.">⚠</span>{' '}{/if}{o.description}</span>
 					</span>
 					<form method="POST" action="?/cashFromAtm" use:enhance={keepForm}>
 						<input type="hidden" name="tx_id" value={o.id} />

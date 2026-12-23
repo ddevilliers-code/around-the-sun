@@ -21,7 +21,7 @@
 					<span class="name">{r.label}</span>
 					<span class="right">
 						{#if loud(r)}<StatusTag status={r.status} text={statusWord(r)} />{/if}
-						<span class="of" title="{formatMoney(r.spent)} spent of {formatMoney(r.limit)}"><span class="fig">{fmt(r.spent)}</span><span class="word"> of </span><span class="fig lim">{fmt(r.limit)}</span></span>
+						<span class="of" title="{formatMoney(r.spent)} spent of {formatMoney(r.limit)}"><span class="fig">{fmt(r.spent)}</span>{' '}<span class="word">of</span>{' '}<span class="fig lim">{fmt(r.limit)}</span></span>
 					</span>
 				</div>
 				<StatusBar spent={r.spent} limit={r.limit} status={r.status} />

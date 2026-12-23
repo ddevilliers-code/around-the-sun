@@ -415,10 +415,10 @@ export function sideMonth(i: { side: Area; month: string; today: string; account
 		rows[everyday ? 'everyday' : 'later'].push({ key: `cat:${key}`, label: g.label, kind: 'category', spent, limit, ...statusOf({ spent, limit, fixed: !everyday, clock }), lumps });
 	}
 	// Nothing hidden: spending with no limit still shows, in Everyday, with no colour of its own.
-	const names = new Map<string, string>();
-	for (const e of loose) if (!names.has(e.category.toLowerCase())) names.set(e.category.toLowerCase(), e.category);
+	const names = new Map<string, Map<string, number>>();
+	for (const e of loose) if (e.category) addSpelling(names, e.category, e.cents);
 	for (const [key, spent] of spentUnder) {
-		rows.everyday.push({ key: key ? `cat:${key}` : 'tosort', label: key ? (names.get(key) ?? key) : 'To sort', kind: key ? 'unbudgeted' : 'tosort', spent, limit: 0, status: 'none', reason: 'none', projected: null });
+		rows.everyday.push({ key: key ? `cat:${key}` : 'tosort', label: key ? bestSpelling(names.get(key) ?? new Map([[key, 0]])) : 'To sort', kind: key ? 'unbudgeted' : 'tosort', spent, limit: 0, status: 'none', reason: 'none', projected: null });
 	}
 
 	const firstDue = (r: Row) => r.dues?.[0]?.due ?? r.lumps?.[0]?.due ?? '9999';
@@ -537,21 +537,35 @@ export function overUnderRows(s: SideMonth): Row[] {
 }
 
 /**
+ * One name for a category that has been typed more than one way ("Groceries", "groceries"): the
+ * spelling that starts with a capital, then the one carrying the most money, then alphabetical.
+ * So the name never depends on the order the rows happen to load in.
+ */
+export function bestSpelling(spellings: Map<string, number>): string {
+	const capital = (s: string) => Number(/^\p{Lu}/u.test(s));
+	return [...spellings].sort((a, b) => capital(b[0]) - capital(a[0]) || b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? '';
+}
+/** Adds an amount under one spelling of a name (see bestSpelling). */
+function addSpelling(into: Map<string, Map<string, number>>, name: string, cents: number) {
+	const key = name.toLowerCase();
+	const m = into.get(key) ?? new Map<string, number>();
+	m.set(name, (m.get(name) ?? 0) + cents);
+	into.set(key, m);
+}
+
+/**
  * Where it went: everything spent on a side in a month, bills included, biggest first. A payment
  * counts under its category; a bill payment with no category counts under the bill's name. The
  * top few, then "Everything else". Adds up to the side's spent figure.
  */
 export function shareRows(i: { side: Area; month: string; ledger: Ledger; bills: { id: string; name: string }[]; top?: number }): { rows: { label: string; cents: number; rest?: number }[]; total: number } {
 	const billName = new Map(i.bills.map((b) => [b.id, b.name]));
-	const sums = new Map<string, { label: string; cents: number }>();
+	const spellings = new Map<string, Map<string, number>>();
 	for (const e of i.ledger.entries) {
 		if (e.side !== i.side || e.month !== i.month) continue;
-		const label = e.category || (e.billId ? (billName.get(e.billId) ?? 'Bills') : 'To sort');
-		const s = sums.get(label.toLowerCase());
-		if (s) s.cents += e.cents;
-		else sums.set(label.toLowerCase(), { label, cents: e.cents });
+		addSpelling(spellings, e.category || (e.billId ? (billName.get(e.billId) ?? 'Bills') : 'To sort'), e.cents);
 	}
-	const all = [...sums.values()].sort((a, b) => b.cents - a.cents || a.label.localeCompare(b.label));
+	const all = [...spellings.values()].map((m) => ({ label: bestSpelling(m), cents: [...m.values()].reduce((a, c) => a + c, 0) })).sort((a, b) => b.cents - a.cents || a.label.localeCompare(b.label));
 	const top = i.top ?? 6;
 	const rest = all.slice(top);
 	const restCents = rest.reduce((a, r) => a + r.cents, 0);
