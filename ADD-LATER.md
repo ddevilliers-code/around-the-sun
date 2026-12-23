@@ -499,6 +499,7 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **A card payment that was part shopping, part cash out.** "This was cash for my wallet" moves the whole amount into Cash; "Not cash" leaves all of it as spending. Dividing one payment between the two needs a small form.
     - **"I banked some cash."** Cash paid into the bank has no button of its own: today both rows are marked as a transfer by hand on Sort.
     - **Cash in "safe to spend".** Left out on purpose; Dave to say if he wants it in.
-    - **Typing a week's receipts faster:** the date goes back to today after each one. It could stay on the last day picked.
     - **A business withdrawal that goes into personal cash** shows as a plain move between accounts, not as "paid yourself".
     - **Earlier months against the limits of their time.** Earlier months are measured against today's limits; no history of old limits is kept.
+    - **A cash withdrawal the app doesn't recognise.** Only bank text with "ATM", "cash out" or "cash" beside "withdrawal" is offered as "cash for my wallet". One worded another way (say, at a bank counter) has no button: today it is marked as a transfer by hand on Sort, then counted. A row with "ATM" in its words that is really a fee is offered too: "Not cash" clears it.
+    - **Due dates suggested from the last payment.** A bill with no due date still works (it is measured against a usual month and shows "no due date set"), but it can't appear in "Coming up". The app could suggest each bill's date from when it was last paid, one press to accept.
