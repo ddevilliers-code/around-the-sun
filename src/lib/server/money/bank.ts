@@ -84,6 +84,8 @@ export async function linkAccount(db: Db, accountId: string, ref: string): Promi
 	const c = await getBankConnection(db);
 	const f = ref ? c?.found.find((x) => x.ref === ref) : undefined;
 	if (ref && !f) throw new Error('That bank account isn’t in the last list from the bank.');
+	// Batch X-1: cash is typed by you. A bank's balance and transactions would overwrite your count, so cash is never linked.
+	if (ref && (await db.from('money_accounts').select('job').eq('id', accountId).maybeSingle()).data?.job === 'cash') throw new Error('Cash is typed in by you, so it can’t be linked to a bank. Pick another account, or “Add as a new account”.');
 	await db.from('money_accounts').update({ source_ref: null }).eq('source_ref', ref || '__none__');
 	const row: Record<string, unknown> = { source_ref: ref || null };
 	if (f) row.currency = currencyOf(f.currency);

@@ -1022,6 +1022,27 @@ describe('X-1: built as planned (the code itself)', () => {
 		expect(dashActions).toContain('const gap = before ? counted - before.expected : null;');
 		expect(dashActions).not.toContain("f.get('gap')");
 	});
+	it('saving the cash account on Setup is not a count: the last count and its time are left alone', () => {
+		const server = read('src/lib/server/money/money.ts');
+		// The server: an account that is already cash, sent back with the figure it already has, keeps its count time.
+		expect(server).toMatch(/async function sameCashCount\(db: Db, id: string, bal: number \| null\): Promise<boolean> \{[\s\S]{0,260}return data\?\.job === 'cash' && \(data\.balance_cents === null \? null : Number\(data\.balance_cents\)\) === bal;/);
+		expect(server).toMatch(/if \(!\(await sameCashCount\(db, id, bal\)\)\) \{\s*row\.balance_cents = bal;\s*row\.balance_at = bal === null \? null : new Date\(\)\.toISOString\(\);\s*row\.balance_from = 'typed';\s*\}/);
+		// The screen: a cash account's form on Setup has no balance box at all, only where to count it.
+		const work = read('src/routes/(app)/money/Work.svelte');
+		expect(work).toMatch(/\{#if a\.job === 'cash'\}[\s\S]{0,260}<p class="small">Cash is counted on the Money dashboard: <a href="\/money#cash">Count it<\/a>\.[^\n]*<\/p>\s*\{:else if a\.balance_from !== 'bank' \|\| !a\.source_ref\}\s*<label><span class="label">Balance now<\/span><input name="balance"/);
+		expect(work.match(/name="balance"/g)).toHaveLength(1); // the only balance box on the working pages is that one
+		// And its figure in the list says what it is.
+		expect(work).toContain("{#if a.job === 'cash' && a.balance_cents !== null}{' '}<span class=\"small\">last count</span>{/if}");
+	});
+	it('cash is never read from a bank: a cash account can’t be linked to the feed, and an account the bank reads can’t become Cash', () => {
+		// The link is refused before anything is changed (the next line is the one that unlinks that bank account's old holder).
+		expect(read('src/lib/server/money/bank.ts')).toMatch(/if \(ref && \(await db\.from\('money_accounts'\)\.select\('job'\)\.eq\('id', accountId\)\.maybeSingle\(\)\)\.data\?\.job === 'cash'\) throw new Error\('Cash is typed in by you, so it can’t be linked to a bank\.[^']*'\);\s*await db\.from\('money_accounts'\)\.update\(\{ source_ref: null \}\)/);
+		const server = read('src/lib/server/money/money.ts');
+		expect(server).toMatch(/async function readByBank\(db: Db, id: string\): Promise<boolean> \{[\s\S]{0,220}return !!data\?\.source_ref;/);
+		expect(server).toMatch(/if \(job === 'cash' && \(await readByBank\(db, id\)\)\) return no\('Your bank reads this account, so it can’t be Cash\./);
+		// And Setup's "Link to…" list doesn't offer it.
+		expect(read('src/routes/(app)/money/Work.svelte')).toContain("{#each orderedAccounts.filter((a) => a.job !== 'cash') as a (a.id)}<option value={a.id} selected={a.id === mine?.id}>");
+	});
 	it('nothing new to pay for: no add-on, no AI, no new service', () => {
 		const deps = JSON.parse(read('package.json'));
 		expect(Object.keys(deps.dependencies).sort()).toEqual(['@anthropic-ai/sdk', '@fontsource/chakra-petch', '@fontsource/ibm-plex-mono', '@fontsource/inter-tight', '@fontsource/manrope', '@fontsource/space-grotesk', '@supabase/ssr', '@supabase/supabase-js', 'aws4fetch', 'pdf-lib', 'postgres', 'web-push']);

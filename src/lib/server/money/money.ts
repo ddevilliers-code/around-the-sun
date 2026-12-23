@@ -267,6 +267,20 @@ const optMoney = (raw: FormDataEntryValue | null): number | null | 'bad' => {
 	return c === null ? 'bad' : neg ? -c : c;
 };
 
+/** Is this an account that is already cash, sent back with the count it already has? (See saveAccount.) */
+async function sameCashCount(db: Db, id: string, bal: number | null): Promise<boolean> {
+	if (!UUID.test(id)) return false;
+	const { data } = await db.from('money_accounts').select('job, balance_cents').eq('id', id).maybeSingle();
+	return data?.job === 'cash' && (data.balance_cents === null ? null : Number(data.balance_cents)) === bal;
+}
+
+/** Is this account linked to the bank feed? (See saveAccount.) */
+async function readByBank(db: Db, id: string): Promise<boolean> {
+	if (!UUID.test(id)) return false;
+	const { data } = await db.from('money_accounts').select('source_ref').eq('id', id).maybeSingle();
+	return !!data?.source_ref;
+}
+
 export async function saveAccount(db: Db, f: FormData): Promise<Result> {
 	const id = formId(f);
 	const name = formText(f, 'name', 60);
@@ -274,6 +288,8 @@ export async function saveAccount(db: Db, f: FormData): Promise<Result> {
 	const area = String(f.get('area') ?? 'personal');
 	if (!name) return no('Give the account a name.');
 	if (!isAccountJob(job) || !isArea(area)) return no('Pick the account’s job.');
+	// Batch X-1: cash is typed by you. An account your bank reads can't be one: the bank's balance would overwrite your count.
+	if (job === 'cash' && (await readByBank(db, id))) return no('Your bank reads this account, so it can’t be Cash. Cash is money in your hand: add a cash account on the Money dashboard.');
 	const buffer = optMoney(f.get('buffer'));
 	if (buffer === 'bad' || (buffer !== null && buffer < 0)) return no('The minimum buffer doesn’t look like an amount.');
 	const nickname = formText(f, 'nickname', 40);
@@ -283,9 +299,14 @@ export async function saveAccount(db: Db, f: FormData): Promise<Result> {
 	if (f.has('balance')) {
 		const bal = optMoney(f.get('balance'));
 		if (bal === 'bad') return no('The balance doesn’t look like an amount.');
-		row.balance_cents = bal;
-		row.balance_at = bal === null ? null : new Date().toISOString();
-		row.balance_from = 'typed';
+		// Batch X-1: a cash account's balance is your last count, and the moment it was typed is
+		// what the running figure is counted from. Saving the account again with the same figure
+		// (a new nickname, say) is not a fresh count: stamping it "now" would forget the cash spent since.
+		if (!(await sameCashCount(db, id, bal))) {
+			row.balance_cents = bal;
+			row.balance_at = bal === null ? null : new Date().toISOString();
+			row.balance_from = 'typed';
+		}
 	}
 	if (f.has('parent_id')) {
 		const parent = String(f.get('parent_id') ?? '');

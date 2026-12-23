@@ -993,7 +993,7 @@
 									<input type="hidden" name="ref" value={f.ref} />
 									<select name="account_id" onchange={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Link {f.name}">
 										<option value="" disabled selected={!mine}>Link to…</option>
-										{#each orderedAccounts as a (a.id)}<option value={a.id} selected={a.id === mine?.id}>{fullLabel(a)}</option>{/each}
+										{#each orderedAccounts.filter((a) => a.job !== 'cash') as a (a.id)}<option value={a.id} selected={a.id === mine?.id}>{fullLabel(a)}</option>{/each}
 										{#if !mine}<option value="new">+ Add as a new account</option>{/if}
 									</select>
 								</form>
@@ -1003,7 +1003,7 @@
 {#snippet accountItem(a: (typeof data.accounts)[number])}
 			<li>
 				<details>
-					<summary><span class="grow">{a.parent_id ? pocketLabel(a) : accountLabel(a)} <span class="small">{#if a.nickname}{a.name} · {/if}{ACCOUNT_JOBS.find((j) => j.value === a.job)?.label}</span></span><span class="amt">{a.balance_cents === null ? '—' : formatIn(a.balance_cents, a.currency)}</span></summary>
+					<summary><span class="grow">{a.parent_id ? pocketLabel(a) : accountLabel(a)} <span class="small">{#if a.nickname}{a.name} · {/if}{ACCOUNT_JOBS.find((j) => j.value === a.job)?.label}</span></span><span class="amt">{a.balance_cents === null ? '—' : formatIn(a.balance_cents, a.currency)}{#if a.job === 'cash' && a.balance_cents !== null}{' '}<span class="small">last count</span>{/if}</span></summary>
 					<form method="POST" action="?/saveAccount" use:enhance={keep} class="grid">
 						<input type="hidden" name="id" value={a.id} />
 						<label><span class="label">Account name (as the bank calls it)</span><input name="name" value={a.name} maxlength="60" required /></label>
@@ -1016,7 +1016,10 @@
 							<label><span class="label">Pocket of (for a card with several currencies)</span><select name="parent_id" value={a.parent_id ?? ''}><option value="">— none: a main account</option>{#each data.accounts.filter((m) => isMain(m) && m.id !== a.id) as m (m.id)}<option value={m.id}>{accountLabel(m)}</option>{/each}</select></label>
 						{/if}
 						<label><span class="label">Minimum buffer (never count this as free)</span><input name="buffer" inputmode="decimal" value={(a.buffer_cents / 100).toFixed(2)} /></label>
-						{#if a.balance_from !== 'bank' || !a.source_ref}
+						{#if a.job === 'cash'}
+							<!-- Batch X-1: cash has one place to count it, which also works out the difference. Sending the old figure from here would look like a fresh count. -->
+							<p class="small">Cash is counted on the Money dashboard: <a href="/money#cash">Count it</a>.{a.balance_cents === null ? ' Not counted yet.' : ` Last count: ${money(a.balance_cents)}.`}</p>
+						{:else if a.balance_from !== 'bank' || !a.source_ref}
 							<label><span class="label">Balance now</span><input name="balance" inputmode="decimal" value={a.balance_cents === null ? '' : (a.balance_cents / 100).toFixed(2)} placeholder="e.g. 1234.56" /></label>
 						{:else}
 							<p class="small">Balance comes from the bank.</p>
