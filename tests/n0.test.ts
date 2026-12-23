@@ -69,7 +69,9 @@ describe('Everything folds', () => {
 	});
 	it('no section heading is left outside a fold, except the kill switch and the Dev board', () => {
 		// Batch O-3: the week board's column headings are a board, not sections to fold away.
-		const allowed = ['src/routes/(app)/settings/+page.svelte', 'src/routes/(app)/dev/+page.svelte', 'src/routes/(app)/week/+page.svelte'].map((p) => join(p));
+		// Batch X-1 (23 Dec 2026), added on purpose: Money's dashboard is a board too, built as drawn.
+		// Its three boxes open and close themselves (remembered per device); its cards don't fold away.
+		const allowed = ['src/routes/(app)/settings/+page.svelte', 'src/routes/(app)/dev/+page.svelte', 'src/routes/(app)/week/+page.svelte', 'src/routes/(app)/money/+page.svelte'].map((p) => join(p));
 		const left = files.filter((f) => f.includes(join('src', 'routes')) && !allowed.includes(f) && /<h2[\s>]/.test(readFileSync(f, 'utf8')));
 		expect(left).toEqual([]);
 		// The pause-everything switch stays in plain sight (a safety control is never folded away).

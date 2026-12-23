@@ -780,10 +780,12 @@ export function firstTimeChecks(i: { today: string; accounts: MonthAccount[]; bi
 	for (const b of active) if (!isFrequent(b.frequency) && !b.next_due) undated.push({ kind: 'bill', id: b.id, label: b.name, cents: b.amount_cents, frequency: b.frequency });
 	const unmatched: FirstTime['unmatched'] = [];
 	for (const b of active) {
+		// "It's paid another way" (in cash, say): you've said the app won't see its payments.
+		if (hidden.has(noPayKey(b.id))) continue;
 		if (!b.match.trim()) unmatched.push({ billId: b.id, name: b.name, why: 'nowords' });
 		// Words set, but not one payment in the history the app holds: only said for a bill that
 		// has been in the app long enough to have come out by now.
-		else if (!hidden.has(noPayKey(b.id)) && isFrequent(b.frequency) && i.historyDays >= FIRST_TIME_HISTORY_DAYS && (!b.created_on || daysBetween(b.created_on, i.today) > BILL_LATE_UNTIL) && !i.ledger.entries.some((e) => e.billId === b.id))
+		else if (isFrequent(b.frequency) && i.historyDays >= FIRST_TIME_HISTORY_DAYS && (!b.created_on || daysBetween(b.created_on, i.today) > BILL_LATE_UNTIL) && !i.ledger.entries.some((e) => e.billId === b.id))
 			unmatched.push({ billId: b.id, name: b.name, why: 'nopayments' });
 	}
 	return { looksLikeBills, undated, unmatched, count: looksLikeBills.length + undated.length + unmatched.length };

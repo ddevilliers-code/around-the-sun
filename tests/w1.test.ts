@@ -28,7 +28,7 @@ import { createGate } from '../src/lib/server/safety/gate.ts';
 import { setPaused } from '../src/lib/server/safety/user-controls.ts';
 import * as m from '../src/lib/server/money/money.ts';
 import { actions as moneyActions } from '../src/routes/(app)/money/+page.server.ts';
-import { moneyScreens, moneyServer, workView } from './money-screens.ts';
+import { OVERVIEW_NOW, moneyScreens, moneyServer, workView } from './money-screens.ts';
 import { MONEY_DOORS, OLD_TAB_HOME } from '../src/lib/money-screens.ts';
 import { todayFor } from '../src/lib/server/tasks.ts';
 
@@ -185,12 +185,17 @@ describe('W-1: built as planned (the code itself)', () => {
 
 	// What Money had on live before W-1 (main at 3df1ec9, 22 Dec 2026). Dave: "as long as
 	// everything I have in it today is still there."
-	const FOLDS_BEFORE = ['money-accounts-bank', 'money-accounts-bank-link', 'money-accounts-list', 'money-accounts-rules', 'money-accounts-settings', 'money-bills-list', 'money-budget-dump', 'money-budget-lines', 'money-budget-summary', 'money-budget-vs', 'money-income-benefits', 'money-income-brackets', 'money-income-check', 'money-income-fy', 'money-income-list', 'money-income-untagged', 'money-income-wages', 'money-overview-balances', 'money-overview-business', 'money-overview-due', 'money-overview-pocket-moves', 'money-overview-projection-parts', 'money-overview-projections', 'money-overview-safe', 'money-overview-week', 'money-spotted'];
+	const FOLDS_BEFORE = ['money-accounts-bank', 'money-accounts-bank-link', 'money-accounts-list', 'money-accounts-rules', 'money-accounts-settings', 'money-bills-list', 'money-budget-dump', 'money-budget-lines', 'money-budget-summary', 'money-budget-vs', 'money-income-benefits', 'money-income-brackets', 'money-income-check', 'money-income-fy', 'money-income-list', 'money-income-untagged', 'money-income-wages', 'money-overview-due', 'money-overview-pocket-moves', 'money-overview-projection-parts', 'money-overview-projections', 'money-spotted'];
+	// Batch X-1 (23 Dec 2026), changed on purpose: four more sections were on this list
+	// (money-overview-balances, -business, -safe, -week). The Overview tab became the dashboard,
+	// so they are dashboard parts now, not fold sections. OVERVIEW_NOW (tests/money-screens.ts) says
+	// where each one went and what it must still say, and the test below checks every row.
 	const ACTIONS_BEFORE = ['acceptBill', 'addRule', 'addTx', 'billAmount', 'billKeep', 'budgetDump', 'budgetDumpApply', 'budgetDumpUndo', 'cancel', 'categorise', 'confirm', 'connect', 'decideBrackets', 'deleteAccount', 'deleteBill', 'deleteLine', 'deleteRule', 'deleteTx', 'disconnect', 'editRule', 'hideBill', 'importRows', 'incomeType', 'link', 'moveCategory', 'pocketMove', 'refreshBrackets', 'saveAccount', 'saveBill', 'saveLine', 'settings', 'split', 'syncNow', 'tidyUp', 'transfer', 'transferRule', 'undoRule'];
 	const OPENERS_BEFORE = ['Add a bill', 'Add a budget line', 'Add a rule', 'Add a transaction by hand', 'Add an account', 'Import a bank statement (CSV)', 'Move one category into another'];
 
 	it('nothing lost: every section, view, form and action Money had is still there', () => {
 		for (const k of FOLDS_BEFORE) expect(page, k).toContain(`key="${k}"`);
+		for (const moved of OVERVIEW_NOW) for (const words of moved.says) expect(read(moved.now), `${moved.was}: ${words}`).toContain(words);
 		expect(page).toContain('key={`money-bill-quarters-${b.id}`}');
 		for (const a of ACTIONS_BEFORE) {
 			expect(page, `form for ${a}`).toContain(`action="?/${a}"`);
@@ -210,15 +215,16 @@ describe('W-1: built as planned (the code itself)', () => {
 		expect(page).toContain('One by one');
 	});
 	it('new in W-1: the weekly strip, the By shop view with Undo, and the graphs', () => {
-		expect(page).toContain('key="money-week"');
-		expect(page).toContain('key="money-overview-graphs"');
-		expect(page.match(/<BarChart /g)).toHaveLength(3);
+		// Batch X-1 (23 Dec 2026), changed on purpose: the weekly strip and the three graphs moved
+		// to the dashboard. The graphs are three of its four views (OVERVIEW_NOW has the table).
+		expect(page).toContain('<WeekStrip steps={data.steps} />');
+		for (const view of ['<ViewOver ', '<Donut ', '<PaceLine ', '<ViewInOut ']) expect(page).toContain(view);
 		expect(page).toContain('action="?/categoriseMany"');
 		expect(page).toContain('action="?/undoCategoriseMany"');
 		expect(Object.keys(moneyActions)).toEqual(expect.arrayContaining(['categoriseMany', 'undoCategoriseMany']));
 		// The suggestion says it is your own history, not AI; the graphs say where figures come from.
 		expect(page).toContain('your own past choices, not an AI guess');
-		expect(page).toContain('Transfers between your own accounts are left out.');
+		expect(page).toContain('Moves between your own accounts and other currencies are left out.');
 	});
 	it('no new power: batch sorting is the one-row action run through the gate, with no AI and no new action on the list', () => {
 		expect(Object.keys(ACTIONS).filter((a) => a.startsWith('money.') && /many|batch|shop/i.test(a))).toEqual([]);
@@ -257,10 +263,14 @@ describe('W-1: built as planned (the code itself)', () => {
 		expect(nav).toContain('const inMore = $derived([...others, ...extras]);');
 	});
 	it('the graph is drawn by the app: no chart add-on, and every figure is written in words', () => {
-		const chart = read('src/lib/components/BarChart.svelte');
-		expect(chart).toContain('<svg');
-		expect(chart).toContain('aria-hidden="true"');
-		expect(chart).toContain('{words(r)}');
+		// Batch X-1 (23 Dec 2026), changed on purpose: W-1's bar list (BarChart) gave way to the
+		// dashboard's graphs. Still drawn by the app, each with its figures said in words as well.
+		for (const part of ['Donut', 'PaceLine', 'ViewInOut']) {
+			const chart = read(`src/lib/components/money/${part}.svelte`);
+			expect(chart, part).toContain('<svg');
+			expect(chart, part).toMatch(/role="img" aria-label="\{s\.label\}/);
+			expect(chart, part).toContain('<title>');
+		}
 		const deps = JSON.parse(read('package.json'));
 		expect(Object.keys({ ...deps.dependencies, ...deps.devDependencies }).filter((d) => /chart|d3|plot|graph/i.test(d))).toEqual([]);
 	});

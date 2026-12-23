@@ -10,6 +10,7 @@ import * as bank from '#lib/server/money/bank.ts';
 import * as inv from '#lib/server/invoices.ts';
 import { buildSetAside } from '#lib/server/money/set-aside.ts';
 import { taxAccountCheck } from '#lib/tax-set-aside.ts';
+import { doubleKey, nearDoubles } from '#lib/money-month.ts';
 import { addDays } from '#lib/recurrence.ts';
 import { budget as aiBudget } from '#lib/server/ai/claude.ts';
 import { isPaused } from '#lib/server/safety/shared.ts';
@@ -108,6 +109,9 @@ export async function loadMoney({ locals }: { locals: App.Locals }) {
 		due: billsDue(billList, today, addDays(today, 90)).map((d) => ({ id: d.bill.id, name: d.bill.name, on: d.on, cents: d.bill.amount_cents, account_id: d.bill.account_id })),
 		superSoFar: superSoFar(settings.super_monthly_cents, today),
 		ai: await aiState(db),
+		// Batch X-1: category names in use that look like the same thing twice (Setup). Suggestions
+		// only: a merge is "Move one category into another", and "Not doubles" keeps a pair away.
+		nearDoubles: nearDoubles([...lines.map((l) => l.category), ...rules.map((r) => r.category), ...txs.map((t) => t.category)].filter((c) => c && c !== 'Split')).filter(([a, b]) => !hidden.includes(doubleKey(a, b))),
 		// Each spotted bill comes with its next due date, worked out from the last payment.
 		suggestions: spotBills(audTxs, bills, hidden).slice(0, 8).map((x) => ({ ...x, next_due: nextOccurrence(x.last_on, x.frequency, addDays(today, 1)) })),
 		// Personal and business apart (batch P-2), each with "what's in this number".

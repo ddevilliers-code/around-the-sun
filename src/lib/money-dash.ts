@@ -15,6 +15,26 @@ export function wholeDollars(cents: number): string {
 	return `${cents < 0 ? '-' : ''}$${Math.round(Math.abs(cents) / 100).toLocaleString('en-AU')}`;
 }
 
+/** One real amount, exactly: "$45" when it has no cents, "$17.99" when it does. */
+export const exactMoney = (cents: number) => (cents % 100 === 0 ? wholeDollars(cents) : formatMoney(cents));
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Dec" for 2026-12 (or any date in it): a graph's month label. */
+export const monthShort = (month: string) => MON[Number(month.slice(5, 7)) - 1] ?? '';
+/** "2 Nov" for 2026-11-02: a graph's week label. */
+export const dayMonth = (day: string) => `${Number(day.slice(8, 10))} ${monthShort(day)}`;
+
+/**
+ * A round step for a graph's amount lines, in cents, so there are about four of them:
+ * 1, 2 or 5 times a power of ten ("$500", "$1,000", "$2,000").
+ */
+export function axisStep(topCents: number): number {
+	const raw = Math.max(topCents, 100) / 4;
+	const pow = 10 ** Math.floor(Math.log10(raw));
+	const n = raw / pow;
+	return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * pow;
+}
+
 /** Everything the dashboard shows for one side (Personal or Business) in one month. */
 export interface DashSide {
 	side: Area;

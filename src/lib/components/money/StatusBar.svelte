@@ -32,7 +32,7 @@
 {/if}
 
 <style>
-	.bar { position: relative; height: 10px; background: color-mix(in srgb, var(--muted) 22%, var(--panel)); border-radius: 2px; }
+	.bar { position: relative; height: 10px; background: var(--track); border-radius: 2px; }
 	.bar.big { height: 12px; }
 	.bar.small { height: 6px; }
 	.fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--muted); }

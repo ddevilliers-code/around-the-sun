@@ -42,8 +42,13 @@ import {
 	type MonthLine,
 	type MonthTx
 } from '../src/lib/money-month.ts';
-import { boxNote, inWords, leftLine, paceNote, perDayLeft, planLine, usualMonths, wholeDollars } from '../src/lib/money-dash.ts';
+import { axisStep, boxNote, dayMonth, exactMoney, inWords, leftLine, monthShort, paceNote, perDayLeft, planLine, usualMonths, wholeDollars } from '../src/lib/money-dash.ts';
 import { shortDate } from '../src/lib/days.ts';
+import { readFileSync } from 'node:fs';
+import { PARTS, contrast } from '../src/lib/appearance.ts';
+import { ACTIONS } from '../src/lib/server/safety/registry.ts';
+import { MONEY_DOORS, OLD_TAB_HOME } from '../src/lib/money-screens.ts';
+import { OVERVIEW_FOLDS_GONE, OVERVIEW_NOW, moneyScreenFiles, moneyScreens, workView } from './money-screens.ts';
 
 const $ = (dollars: number) => Math.round(dollars * 100);
 const TODAY = '2026-12-23'; // a Wednesday, day 23 of 31
@@ -649,6 +654,11 @@ describe('X-1 sums: suggestions you turned down stay away', () => {
 		const f = firstTimeChecks({ today: TODAY, accounts, bills, lines: more, ledger, historyDays: 95, hidden: [sameKey('l-net', 'net')] });
 		expect(f.looksLikeBills.map((x) => [x.item, x.billName])).toEqual([['Mobile plan', 'Phone']]);
 	});
+	it('"It’s paid another way" also clears a bill with no statement words (one you pay in cash, say)', () => {
+		const withWater = [...bills, bill('nw', 'Water', '', 'p-bills', 'monthly', 60, '2026-12-20')];
+		expect(firstTimeChecks({ today: TODAY, accounts, bills: withWater, lines, ledger, historyDays: 95 }).unmatched.map((u) => u.billId)).toContain('nw');
+		expect(firstTimeChecks({ today: TODAY, accounts, bills: withWater, lines, ledger, historyDays: 95, hidden: [noPayKey('nw')] }).unmatched.map((u) => u.billId)).not.toContain('nw');
+	});
 	it('"It’s paid another way" for a bill with no payments found', () => {
 		const f = firstTimeChecks({ today: TODAY, accounts, bills, lines, ledger, historyDays: 95, hidden: [noPayKey('spotify'), 'some other key'] });
 		expect(f.unmatched).toEqual([{ billId: 'acct', name: 'Accountant', why: 'nopayments' }]);
@@ -735,5 +745,233 @@ describe('X-1: the dashboard in words', () => {
 		expect(inWords(inP, 'personal')).toBe('Centrelink $900.00 · wages $250.00 · not tagged yet $25.00 · from your business $1,500.00');
 		expect(inWords(inP, 'personal', wholeDollars)).toBe('Centrelink $900 · wages $250 · not tagged yet $25 · from your business $1,500');
 		expect(inWords(inB, 'business')).toBe('sole trader income $2,200.00');
+	});
+});
+
+describe('X-1: the graphs’ labels', () => {
+	it('one real amount, exactly: no ".00", but never rounded', () => {
+		expect(exactMoney($(45))).toBe('$45');
+		expect(exactMoney($(17.99))).toBe('$17.99');
+		expect(exactMoney($(1000))).toBe('$1,000');
+		expect(exactMoney($(1234.5))).toBe('$1,234.50');
+		expect(exactMoney(0)).toBe('$0');
+	});
+	it('short month and week labels', () => {
+		expect(monthShort('2026-12')).toBe('Dec');
+		expect(monthShort('2027-01')).toBe('Jan');
+		expect(dayMonth('2026-11-02')).toBe('2 Nov');
+		expect(dayMonth('2026-12-28')).toBe('28 Dec');
+	});
+	it('amount lines are a round step apart, about four of them', () => {
+		expect(axisStep($(3760))).toBe($(1000)); // $940 a line, rounded up to $1,000
+		expect(axisStep($(8000))).toBe($(2000));
+		expect(axisStep($(1900))).toBe($(500));
+		expect(axisStep($(400))).toBe($(100));
+		expect(axisStep($(12))).toBe($(5)); // small amounts still get a sensible step
+		expect(axisStep(0)).toBe(50); // nothing at all: 50 cents, and the graph isn't drawn
+	});
+});
+
+// ---- built as planned (the code itself) ----------------------------------------------------
+
+const read = (p: string) => readFileSync(p, 'utf8');
+const ROUTES = 'src/routes/(app)/money';
+const PARTS_DIR = 'src/lib/components/money';
+
+describe('X-1: built as planned (the code itself)', () => {
+	const screens = moneyScreens();
+	const dashPage = read(`${ROUTES}/+page.svelte`);
+	const dashServer = read('src/lib/server/money/dashboard.ts');
+	const dashActions = read('src/lib/server/money/dash-actions.ts');
+	const actions = read('src/lib/server/money/actions.ts');
+
+	it('five screens: the dashboard and four working pages, and old tab links land on the right one', () => {
+		expect(MONEY_DOORS.map((d) => d.label)).toEqual(['Sort', 'Plan', 'Tax', 'Setup']);
+		for (const d of MONEY_DOORS) expect(moneyScreenFiles(), d.href).toContain(`${ROUTES}/${d.href.split('/').pop()}/+page.svelte`);
+		expect(OLD_TAB_HOME).toEqual({ overview: '/money', tx: '/money/sort', budget: '/money/plan', bills: '/money/plan?tab=bills', income: '/money/tax', accounts: '/money/setup' });
+		const page = read(`${ROUTES}/+page.server.ts`);
+		expect(page).toContain("const old = OLD_TAB_HOME[e.url.searchParams.get('tab') ?? ''];");
+		expect(page).toContain("if (old && old !== '/money') redirect(307, old);");
+		expect(page).toContain('return loadDashboard(e);');
+	});
+	it('the old Overview: every section has a home on the dashboard (the old-to-new table)', () => {
+		// Where each one went, and the words it must still say there.
+		expect(OVERVIEW_NOW.map((r) => r.was)).toHaveLength(9);
+		for (const row of OVERVIEW_NOW) for (const words of row.says) expect(read(row.now), `${row.was} → ${row.now}: “${words}”`).toContain(words);
+		// They are dashboard parts now, so the old fold sections are gone (this table isn't a leftover)...
+		for (const k of OVERVIEW_FOLDS_GONE) expect(screens, k).not.toContain(`key="${k}"`);
+		// ...and the three sections that moved to a working page are still fold sections there.
+		expect(workView('bills')).toContain('key="money-overview-due"'); // Bills due in 7 / 30 / 90 days → Plan › Bills
+		expect(workView('budget')).toContain('key="money-overview-projections"'); // Projections → Plan › Budget
+		expect(workView('tx')).toContain('key="money-overview-pocket-moves"'); // Moved between your own pockets? → Sort
+	});
+	it('the dashboard, top to bottom, as drawn', () => {
+		const order = ['<WeekStrip steps={data.steps} />', '<FirstTimeCheck first={data.firstTime} />', '<MiniScore s={p} />', 'tap a box to open it', 'Show the detail for', '<Scoreboard s={p} today={data.today} />', '<ViewsCard sides={data.sides}', '<ComingUp coming={data.coming}', '<AccountsCard {data} side="personal"'];
+		const at = order.map((piece) => dashPage.indexOf(piece));
+		expect(at.every((i) => i >= 0), order[at.findIndex((i) => i < 0)]).toBe(true);
+		expect([...at].sort((a, b) => a - b)).toEqual(at);
+		// Both sides, side by side; the tax line only on the business side of the month we're in.
+		expect(dashPage).toContain('<Scoreboard s={b} today={data.today} tax={data.isThisMonth ? data.tax : null} />');
+		expect(dashPage).toContain('<AccountsCard {data} side="business" label={b.label} />');
+		// Four ways to look, one press to switch, remembered on this device.
+		const views = read(`${PARTS_DIR}/ViewsCard.svelte`);
+		for (const name of ['Over or under', 'Where it went', 'Pace', 'In and out', 'Last 6 months', 'Last 8 weeks']) expect(views).toContain(name);
+		expect(views).toContain("remember(VIEW_KEY, v === 'over' ? null : v);");
+		// The month stepper and the four doors are in Money's frame.
+		const frame = read(`${ROUTES}/+layout.svelte`);
+		for (const piece of ['aria-label="Month before"', 'aria-label="Month after"', '`Day ${clock.day} of ${clock.days}`', 'Back to this month', '{#each MONEY_DOORS as d (d.href)}']) expect(frame).toContain(piece);
+	});
+	it('a phone: both totals on top, then one switch flips the detail below', () => {
+		expect(dashPage).toContain('@media (max-width: 899px)');
+		expect(dashPage).toMatch(/\.minis \{ display: none;[^}]*\}/);
+		expect(dashPage).toMatch(/@media \(max-width: 899px\) \{[\s\S]*\.minis \{ display: grid; \}[\s\S]*\.half\.other \{ display: none; \}/);
+		expect(dashPage).toContain("const AREA_KEY = 'ats-money-area';"); // the same choice Sort and Plan remember
+		expect(read(`${PARTS_DIR}/ViewsCard.svelte`)).toMatch(/@media \(max-width: 899px\) \{\s*\.col\.other \{ display: none; \}/);
+	});
+	it('a box opens to show what is inside, and stays how you left it on this device', () => {
+		const box = read(`${PARTS_DIR}/BoxRow.svelte`);
+		expect(box).toContain('<details class="bx" bind:open ontoggle={toggled}>');
+		expect(box).toContain('const key = $derived(`ats-money-box-${side}-${box.id}`);');
+		expect(box).toContain("remember(key, open ? 'open' : null);");
+		// A closed box flags what is inside it.
+		for (const flag of ['{box.over} over', '{box.close} close to the limit', '{box.pace} heading over']) expect(box).toContain(flag);
+	});
+	it('colour means one thing, and is never the only signal', () => {
+		// The status colours are used only through their four names; nothing in Money's own parts uses the app's other alarm colours.
+		const own = moneyScreenFiles().filter((f) => f.startsWith(PARTS_DIR) || f.endsWith('/money/+page.svelte') || f.endsWith('/money/+layout.svelte'));
+		expect(own.length).toBeGreaterThanOrEqual(18); // the frame, the dashboard and its sixteen parts
+		for (const f of own) expect(read(f), f).not.toMatch(/var\(--(danger|hot|rank-|level-)/);
+		// A tag is its icon and its words together; the bar under a figure always has words beside it.
+		const tag = read(`${PARTS_DIR}/StatusTag.svelte`);
+		expect(tag).toContain('<StatusIcon');
+		expect(tag).toContain('{text}');
+		expect(dashPage).toContain('<StatusIcon status="ok" size={12} /> On track');
+		expect(dashPage).toContain('<StatusIcon status="warn" size={12} /> Close, or heading over');
+		expect(dashPage).toContain('<StatusIcon status="over" size={12} /> Over');
+		// Amounts that are neither good nor bad (the ring, money in) use the plain blue.
+		expect(read(`${PARTS_DIR}/Donut.svelte`)).toContain('var(--data)');
+		expect(read(`${PARTS_DIR}/ViewInOut.svelte`)).toContain('var(--data)');
+		expect(read(`${PARTS_DIR}/Donut.svelte`)).not.toMatch(/var\(--(ok|warn|over)\)/);
+		expect(read(`${PARTS_DIR}/ViewInOut.svelte`)).not.toMatch(/var\(--(ok|warn|over)\)/);
+	});
+	it('the sums are worked out on the server: no list of transactions is sent to the dashboard', () => {
+		const sent = dashServer.slice(dashServer.lastIndexOf('\treturn {'));
+		expect(sent).not.toMatch(/^\t\t(txs|transactions|shown|ledger)\b/m);
+		expect(sent).toMatch(/^\t\tsides: \{ personal: sideOf\('personal', 'Personal'\), business: sideOf\('business', business\?\.name \|\| 'Business'\) \},$/m);
+		expect(dashPage).not.toContain('data.txs');
+	});
+	it('every figure says where it comes from', () => {
+		expect(dashPage).toContain('worked out from your sorted transactions, bills and budget lines');
+		expect(read(`${PARTS_DIR}/AccountsCard.svelte`)).toContain("a.from === 'bank' ? 'from the bank' : 'typed by you'");
+		expect(read(`${PARTS_DIR}/PaceLine.svelte`)).toContain('from your sorted transactions');
+		expect(read(`${PARTS_DIR}/ComingUp.svelte`)).toContain('From your bills and dated budget lines on Plan.');
+		// Estimates are labelled: the usual month, the tax put aside. A payday has no amount.
+		expect(read(`${PARTS_DIR}/Scoreboard.svelte`)).toContain('an estimate: the average of');
+		expect(read(`${PARTS_DIR}/Scoreboard.svelte`)).toContain('Tax to put aside (estimate)');
+		expect(read(`${PARTS_DIR}/AccountsCard.svelte`)).toContain('An estimate, not tax advice.');
+		expect(read(`${PARTS_DIR}/ComingUp.svelte`)).toContain('{:else}<span class="amt none">money in</span>');
+	});
+	it('no new power: cash uses the money helper’s existing actions, through the gate', () => {
+		// The list of what the money helper may do is exactly what it was before this batch.
+		expect(Object.keys(ACTIONS).filter((a) => a.startsWith('money.')).sort()).toEqual(['money.add_bill', 'money.add_budget_line', 'money.add_rule', 'money.categorise', 'money.connect', 'money.disconnect', 'money.edit_rule', 'money.import', 'money.merge_category', 'money.refresh_brackets', 'money.set_income_type', 'money.set_transfer', 'money.split', 'money.sync', 'money.tidy_up', 'money.undo_budget_line', 'money.undo_rule']);
+		expect(Object.keys(ACTIONS).filter((a) => a.startsWith('money.') && /cash|atm|pay|send|move/i.test(a))).toEqual([]);
+		// Cash rows only ever go in through the gate; the file never writes a transaction itself.
+		expect([...dashActions.matchAll(/run\('([a-z._]+)'/g)].map((m) => m[1]).sort()).toEqual(['money.categorise', 'money.import', 'money.set_transfer', 'money.set_transfer']);
+		expect(dashActions).not.toMatch(/from\('transactions'\)\s*\.(insert|update|upsert|delete)/);
+		expect(dashActions).not.toMatch(/\.delete\(/);
+		for (const a of ['cashSpent: cashAction(dash.spendCash)', 'cashCount: cashAction(dash.countCash)', 'cashFromAtm: cashAction(dash.cashFromAtm)']) expect(actions).toContain(a);
+		expect(actions).toMatch(/function cashAction\([\s\S]{0,400}gate\(e\)\.run/);
+		// The count itself only touches a cash account; the server works the gap out, never the page.
+		expect(dashActions).toContain(".eq('id', acc.id).eq('job', 'cash')");
+		expect(dashActions).toContain('const gap = before ? counted - before.expected : null;');
+		expect(dashActions).not.toContain("f.get('gap')");
+	});
+	it('nothing new to pay for: no add-on, no AI, no new service', () => {
+		const deps = JSON.parse(read('package.json'));
+		expect(Object.keys(deps.dependencies).sort()).toEqual(['@anthropic-ai/sdk', '@fontsource/chakra-petch', '@fontsource/ibm-plex-mono', '@fontsource/inter-tight', '@fontsource/manrope', '@fontsource/space-grotesk', '@supabase/ssr', '@supabase/supabase-js', 'aws4fetch', 'pdf-lib', 'postgres', 'web-push']);
+		for (const f of [dashServer, dashActions, read('src/lib/money-month.ts'), read('src/lib/money-dash.ts')]) expect(f).not.toMatch(/anthropic|claude|server\/ai\/|fetch\(/i);
+	});
+	it('bank text stays data: the cash-out suggestion is something you press, and flagged text keeps its warning', () => {
+		expect(dashServer).toContain('looksLikeCashOut(t.description)');
+		const cash = read(`${PARTS_DIR}/CashForms.svelte`);
+		expect(cash).toContain('<form method="POST" action="?/cashFromAtm" use:enhance={keepForm}>');
+		expect(cash).toContain('This text contained instructions. They were ignored: it’s just a description.');
+		expect(cash).not.toContain('{@html');
+		expect(screens).not.toContain('{@html');
+	});
+	it('the three quick checks are one press each, and "don’t suggest again" is remembered', () => {
+		const checks = read(`${PARTS_DIR}/FirstTimeCheck.svelte`);
+		for (const a of ['action="?/linkBill"', "x.kind === 'bill' ? '?/billDue' : '?/lineDue'", 'action="?/hideBill"']) expect(checks).toContain(a);
+		expect(checks).toContain('value={sameKey(x.lineId, x.billId)}');
+		expect(checks).toContain('value={noPayKey(x.billId)}');
+		expect(checks).toContain('These totals may be a little off until you clear');
+		for (const a of ['linkBill: formAction(dash.linkBillToLine)', 'billDue: formAction(dash.setBillDue)', 'lineDue: formAction(dash.setLineDue)']) expect(actions).toContain(a);
+	});
+	it('near-double category names are suggested on Setup; each merge is "Move one category into another", asked once', () => {
+		const setup = workView('accounts');
+		expect(setup).toContain('key="money-accounts-doubles"');
+		expect(setup).toMatch(/<form method="POST" action="\?\/moveCategory"[\s\S]{0,120}?<input type="hidden" name="from" value=\{ask\.from\} \/><input type="hidden" name="category" value=\{ask\.to\} \/>\s*<span class="small">Move everything from “\{ask\.from\}” to “\{ask\.to\}”\?<\/span>\s*<button>Yes, move it<\/button>/);
+		expect(setup).toContain('<input type="hidden" name="key" value={doubleKey(a, b)} /><button class="link">Not doubles</button>');
+		expect(read('src/lib/server/money/load.ts')).toContain('.filter(([a, b]) => !hidden.includes(doubleKey(a, b)))');
+	});
+});
+
+describe('X-1: the Money look and colours', () => {
+	const css = read('src/lib/theme.css');
+	/** A colour name's two values: in the plain block (dark backgrounds) and in the block for the two light backgrounds. */
+	const token = (name: string) => ({
+		dark: new RegExp(`\\n:root \\{[^}]*?--${name}: (#[0-9a-f]{6});`).exec(css)?.[1] ?? '',
+		light: new RegExp(`\\n:root\\[data-base='paper'\\],\\n:root\\[data-base='cloud'\\] \\{[^}]*?--${name}: (#[0-9a-f]{6});`).exec(css)?.[1] ?? ''
+	});
+	const STATUS = ['ok', 'warn', 'over', 'data'];
+
+	it('green, orange, red and the plain blue: one set for dark backgrounds, one for light', () => {
+		// Changing one means running the colour checker again (the notes beside them in theme.css say what it found).
+		expect(Object.fromEntries(STATUS.map((n) => [n, token(n)]))).toEqual({
+			ok: { dark: '#34c284', light: '#009e73' },
+			warn: { dark: '#ffa32b', light: '#d07000' },
+			over: { dark: '#e5484d', light: '#b3261e' },
+			data: { dark: '#5b8def', light: '#2f5fd0' }
+		});
+		// Both light backgrounds get the light set, and nothing else in the style file sets these names.
+		for (const n of STATUS) expect(css.match(new RegExp(`--${n}: #`, 'g')), n).toHaveLength(2);
+	});
+	it('each can be seen on all six backgrounds: 3 to 1 or better against the page and against a card', () => {
+		const low: string[] = [];
+		for (const b of PARTS.base.options) for (const n of STATUS) for (const surface of [b.bg, b.panel]) if (contrast(token(n)[b.mode], surface) < 3) low.push(`${n} on ${b.value} ${surface}`);
+		expect(low).toEqual([]);
+		expect(PARTS.base.options.map((b) => b.value)).toEqual(['black', 'ink', 'forest', 'slate', 'paper', 'cloud']);
+		// On the dark backgrounds they clear the inset panels too.
+		for (const b of PARTS.base.options.filter((b) => b.mode === 'dark')) for (const n of STATUS) expect(contrast(token(n).dark, b.panel2), `${n} on ${b.value} inset`).toBeGreaterThanOrEqual(3);
+		// On the light ones green and orange don't, so the two parts drawn on inset panels carry no status mark.
+		for (const part of ['ComingUp', 'CashForms']) expect(read(`${PARTS_DIR}/${part}.svelte`), part).not.toMatch(/Status(Icon|Tag|Bar)|var\(--(ok|warn|over)\)/);
+	});
+	it('the status colours are fills, lines and icons only: words stay in the text colours', () => {
+		// The one place "color:" is set to green, orange or red is the icon itself (an SVG drawn in currentColor).
+		const users = moneyScreenFiles().filter((f) => /(?<![-a-z])color: var\(--(ok|warn|over)\)/.test(read(f)));
+		expect(users.map((f) => f.split(/[\\/]/).pop())).toEqual(['StatusIcon.svelte']);
+		// The plain blue is also the colour of a money-in amount on the working pages (green is kept for "on track"),
+		// so as text it needs 4.5 to 1 against the page and a card on every background.
+		expect(read(`${ROUTES}/Work.svelte`)).toContain('.amt.in { color: var(--data); }');
+		for (const b of PARTS.base.options) for (const surface of [b.bg, b.panel]) expect(contrast(token('data')[b.mode], surface), `blue text on ${b.value} ${surface}`).toBeGreaterThanOrEqual(4.5);
+		// Nothing on Money's screens uses the app's rank greens any more.
+		for (const f of moneyScreenFiles()) expect(read(f), f).not.toMatch(/var\(--rank-/);
+	});
+	it('inside Money the app’s accent steps back, so the only colours are green, orange, red and the plain blue', () => {
+		expect(read(`${ROUTES}/+layout.svelte`)).toContain('<div class="money-desk"');
+		const desk = /\n\.money-desk \{([^}]*)\}/.exec(css)?.[1] ?? '';
+		for (const line of ['--accent: var(--text);', '--on-accent: var(--bg);', '--accent-text: var(--text);']) expect(desk).toContain(line);
+		// A link-style button on the working pages is underlined, so it still reads as something to press.
+		expect(read(`${ROUTES}/Work.svelte`)).toMatch(/\.link \{[^}]*text-decoration: underline;/);
+	});
+	it('figures use the number typeface, which the app already carries (no add-on)', () => {
+		expect(css).toContain("--font-fig: 'IBM Plex Mono', ui-monospace, monospace;");
+		expect(css).toContain("@import '@fontsource/ibm-plex-mono/500.css';");
+		expect(css).toMatch(/\.money-desk \.fig \{\s*font-family: var\(--font-fig\);\s*font-variant-numeric: tabular-nums;/);
+		for (const [part, piece] of [['Scoreboard', '<span class="fig n">{fmt(m.spent)}</span>'], ['MiniScore', '<p class="fig n" title={formatMoney(m.spent)}>{fmt(m.spent)}</p>'], ['AccountsCard', '<span class="fig big">{formatMoney(safe.cents)}</span>']]) expect(read(`${PARTS_DIR}/${part}.svelte`), part).toContain(piece);
+	});
+	it('tidy-up: the teal "skipped on purpose" mark has its deep shade on both light backgrounds (Cloud had the bright one)', () => {
+		expect(token('skip')).toEqual({ dark: '#2ee6c8', light: '#00746a' });
+		for (const b of PARTS.base.options) for (const surface of [b.bg, b.panel, b.panel2]) expect(contrast(token('skip')[b.mode], surface), `${b.value} ${surface}`).toBeGreaterThanOrEqual(4.5);
 	});
 });

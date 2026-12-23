@@ -82,8 +82,12 @@ describe('Move one category into another', () => {
 describe('Safe to spend after super, and Settings sub-parts', () => {
 	it('shows the after-super figure beside Safe to spend, only when super is set, without changing Safe to spend', () => {
 		const money = moneyScreens();
-		expect(money).toMatch(/\{#if data\.settings\.super_monthly_cents > 0\}[\s\S]{0,200}After this month’s super/);
-		expect(money).toMatch(/<p class="big" class:neg=\{data\.safe\.cents < 0\}>\{money\(data\.safe\.cents\)\}<\/p>/);
+		// Batch X-1 (23 Dec 2026), changed on purpose: Safe to spend moved from the old Overview tab to
+		// the dashboard's Personal accounts card. Same figures and the same rule: the after-super
+		// figure sits beside it, and Safe to spend itself is shown as worked out.
+		expect(money).toMatch(/\{#if data\.superMonthly > 0\}[\s\S]{0,200}After this month’s super/);
+		expect(money).toMatch(/<span class="fig big">\{formatMoney\(safe\.cents\)\}<\/span>/);
+		expect(readFileSync('src/lib/server/money/dashboard.ts', 'utf8')).toContain('safe: safeToSpend(spending, billRows as Bill[], payday, today, settings.set_aside_cents),');
 	});
 	it('Settings sub-parts fold, and the pause switch stays in plain sight', () => {
 		const s = readFileSync('src/routes/(app)/settings/+page.svelte', 'utf8');

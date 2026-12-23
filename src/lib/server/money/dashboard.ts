@@ -8,14 +8,14 @@ import * as m from '#lib/server/money/money.ts';
 import * as bank from '#lib/server/money/bank.ts';
 import * as inv from '#lib/server/invoices.ts';
 import { buildSetAside } from '#lib/server/money/set-aside.ts';
+import { expectedCash } from '#lib/server/money/dash-actions.ts';
 import { taxAccountCheck } from '#lib/tax-set-aside.ts';
 import { addDays, daysBetween } from '#lib/recurrence.ts';
 import { DEFAULT_DAY_END, DEFAULT_TIME_ZONE, todayIn } from '#lib/days.ts';
-import { accountLabel, bankProblems, billCheck, billsDue, financialYear, formatIn, groupByShop, moneyWeekSteps, nextPayday, safeToSpend, weekFrom, type Area, type Bill } from '#lib/money.ts';
+import { COMMON_CATEGORIES, accountLabel, bankProblems, billCheck, billsDue, financialYear, formatIn, groupByShop, isAccountJob, moneyWeekSteps, nextPayday, safeToSpend, weekFrom, type Area, type Bill } from '#lib/money.ts';
 import {
 	accountsLookup,
 	buildLedger,
-	cashExpected,
 	comingUp,
 	firstTimeChecks,
 	isMonth,
@@ -40,6 +40,9 @@ import type { DashSide } from '#lib/money-dash.ts';
 export const MONTHS_AHEAD = 12;
 /** Cash withdrawals older than this aren't offered as "cash for my wallet" any more. */
 export const CASH_OUT_DAYS = 60;
+
+/** What the dashboard's screen parts are given. */
+export type DashData = Awaited<ReturnType<typeof loadDashboard>>;
 
 /** Everything the dashboard shows. `?m=2026-11` picks another month; anything else is this month. */
 export async function loadDashboard({ locals, url }: { locals: App.Locals; url: URL }) {
@@ -117,16 +120,15 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 
 	// ---- cash: what should be in your hand since the last count ----
 	const cashAccounts = accounts.filter((a) => a.job === 'cash');
-	let cashRows: { account_id: string; posted_on: string; amount_cents: number; created_at: string | null }[] = [];
-	if (cashAccounts.length) {
-		const r = await db.from('transactions').select('account_id, posted_on, amount_cents, created_at').in('account_id', cashAccounts.map((a) => a.id)).gte('posted_on', from);
-		cashRows = (track.rows(r, 'cash') as typeof cashRows).map((t) => ({ ...t, amount_cents: Number(t.amount_cents) }));
-	}
-	const cash = cashAccounts.map((a) => {
-		const countedOn = a.balance_cents !== null && a.balance_at ? dayOf(a.balance_at) : null;
-		const e = cashExpected({ accountId: a.id, countedCents: a.balance_cents, countedOn, countedAt: a.balance_at, txs: cashRows });
-		return { id: a.id, area: look.side(a.id), countedCents: a.balance_cents, countedOn, since: e?.since ?? 0, expected: e?.expected ?? null, daysSince: countedOn ? Math.max(0, daysBetween(countedOn, today)) : null };
-	});
+	const cash = await Promise.all(
+		cashAccounts.map(async (a) => {
+			const countedOn = a.balance_cents !== null && a.balance_at ? dayOf(a.balance_at) : null;
+			const e = await expectedCash(db, a, dayOf);
+			if (e === 'unreadable') track.rows({ data: null, error: e }, 'cash');
+			const known = e && e !== 'unreadable' ? e : null;
+			return { id: a.id, area: look.side(a.id), countedCents: a.balance_cents, countedOn, since: known?.since ?? 0, expected: known?.expected ?? null, daysSince: countedOn ? Math.max(0, daysBetween(countedOn, today)) : null };
+		})
+	);
 	// The longest-uncounted cash is what the weekly strip goes by.
 	const cashStep = cash.length ? { daysSinceCount: cash.some((c) => c.daysSince === null) ? null : Math.max(...cash.map((c) => c.daysSince ?? 0)) } : null;
 	// Money out that reads like a cash withdrawal, not sorted yet: offered as "cash for my wallet".
@@ -190,7 +192,7 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 			id: a.id,
 			label: accountLabel(a),
 			real: a.nickname ? a.name : '',
-			job: a.job,
+			job: isAccountJob(a.job) ? a.job : ('other' as const),
 			area: look.side(a.id),
 			parent_id: a.parent_id && look.by.has(a.parent_id) ? a.parent_id : null,
 			currency: a.currency,
@@ -200,6 +202,8 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 		})),
 		cash,
 		cashOuts,
+		// For the "Spent cash" form's category box: the usual list plus the ones you use.
+		categories: [...new Set([...COMMON_CATEGORIES, ...lineRows.map((l) => l.category), ...txs.map((t) => t.category)].filter((c) => c && c !== 'Split'))].sort(),
 		safe: safeToSpend(spending, billRows as Bill[], payday, today, settings.set_aside_cents),
 		spendingName: spending ? accountLabel(spending) : '',
 		week: { start: weekStart, spent: weekSpent, allowance: settings.allowance_cents },

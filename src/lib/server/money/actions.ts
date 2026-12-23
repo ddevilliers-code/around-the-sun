@@ -6,6 +6,7 @@ import { createGate } from '#lib/server/safety/gate.ts';
 import { confirmProposal, rejectProposal } from '#lib/server/safety/user-controls.ts';
 import * as m from '#lib/server/money/money.ts';
 import * as bank from '#lib/server/money/bank.ts';
+import * as dash from '#lib/server/money/dash-actions.ts';
 import { UUID } from '#lib/checks.ts';
 import { sortBudgetDump, MAX_BUDGET_LINES } from '#lib/server/ai/budget-dump.ts';
 import { COMMON_CATEGORIES } from '#lib/money.ts';
@@ -20,6 +21,15 @@ function agentAction(action: string, params: (f: FormData) => Record<string, unk
 		if (r.status === 'done') return { message: r.message, undo: null };
 		if (r.status === 'proposed') return { message: 'Check it below, then press Yes.', undo: null };
 		return fail(400, { message: r.reason, undo: null });
+	};
+}
+
+/** A cash action: its rows go in through the money helper's gate (checked, logged, stopped by the pause switch). */
+function cashAction(work: (db: RequestEvent['locals']['supabase'], run: dash.RunAction, f: FormData) => Promise<{ ok: boolean; message: string }>) {
+	return async (e: RequestEvent) => {
+		if (!e.locals.user) redirect(303, '/login');
+		const r = await work(e.locals.supabase, gate(e).run, await e.request.formData());
+		return r.ok ? { message: r.message, undo: null } : fail(400, { message: r.message, undo: null });
 	};
 }
 
@@ -126,6 +136,15 @@ export const moneyActions: Actions = {
 		return r.status === 'done' ? { message: r.message.includes('Imported 0') ? 'That one is already there.' : 'Added.', undo: null } : fail(400, { message: r.status === 'blocked' || r.status === 'failed' ? r.reason : 'Not done.', undo: null });
 	},
 	refreshBrackets: agentAction('money.refresh_brackets', () => ({})),
+
+	// ---- batch X-1: cash in your hand (typed records; the money helper's existing actions only) ----
+	cashSpent: cashAction(dash.spendCash),
+	cashCount: cashAction(dash.countCash),
+	cashFromAtm: cashAction(dash.cashFromAtm),
+	// ---- batch X-1: the dashboard's three quick checks ----
+	linkBill: formAction(dash.linkBillToLine),
+	billDue: formAction(dash.setBillDue),
+	lineDue: formAction(dash.setLineDue),
 
 	// ---- the budget word dump (batch N-0): the AI suggests, you OK each line ----
 	budgetDump: async (e) => {

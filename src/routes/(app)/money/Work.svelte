@@ -11,7 +11,6 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import Fold from '#lib/components/Fold.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
-	import BarChart from '#lib/components/BarChart.svelte';
 	import { remember, remembered } from '#lib/device.ts';
 	import { shortDate } from '#lib/days.ts';
 	import { addDays as addDaysIso } from '#lib/recurrence.ts';
@@ -26,9 +25,6 @@
 		budgetSummary,
 		budgetVsActual,
 		groupByShop,
-		moneyWeekSteps,
-		spendingByCategory,
-		weeklyInOut,
 		SHOP_BATCH_MAX,
 		formatMoney,
 		fyLabel,
@@ -44,18 +40,17 @@
 		type CsvRow
 	} from '#lib/money.ts';
 	import { setAsideLine } from '#lib/tax-set-aside.ts';
-	import WeekStrip from '#lib/components/money/WeekStrip.svelte';
+	import { doubleKey } from '#lib/money-month.ts';
 	import { page } from '$app/state';
 	import type { ActionData, PageData } from './sort/$types';
 
-	let { data, form, view }: { data: PageData; form: ActionData; view: 'overview' | 'tx' | 'plan' | 'income' | 'accounts' } = $props();
+	let { data, form, view }: { data: PageData; form: ActionData; view: 'tx' | 'plan' | 'income' | 'accounts' } = $props();
 
 	// ---- which view ----
 	// Batch X-1: Money is five screens now. This file holds the four working ones (Sort, Plan, Tax,
 	// Setup) as they were when they were tabs of one page; the page that opens it says which one.
 	// Plan has two tabs (Budget, Bills and subscriptions), picked by the address so a link can open either.
 	const VIEWS = {
-		overview: { hint: '' },
 		tx: { hint: 'Sort what came in and went out.' },
 		plan: { hint: '' },
 		income: { hint: 'What you’ve earned this financial year and what to put aside. Personal and business are shown together here.' },
@@ -174,17 +169,15 @@
 	let mergeFrom = $state('');
 	let mergeTo = $state('');
 	let mergeAsk = $state(false);
+	// Batch X-1: a near-double pair is merged the same way, asked once, the name you keep is "to".
+	let doubleAsk = $state<{ from: string; to: string } | null>(null);
 	const categories = $derived([...new Set([...COMMON_CATEGORIES, ...data.lines.map((l) => l.category), ...data.rules.map((r) => r.category), ...data.txs.map((t) => t.category)].filter((c) => c && c !== 'Split'))].sort());
 
-	// ---- overview ----
+	// ---- shared by the views ----
 	const areaTxs = $derived(data.txs.filter((t) => inArea(t.account_id)));
 	const toSort = $derived(areaTxs.filter((t) => !t.category && t.kind !== 'transfer'));
 	const pocketMoves = $derived(data.pocketMoves.filter((mv) => inArea(mv.out.account_id)));
-	const spendingAcc = $derived(data.accounts.find((a) => a.job === 'spending'));
 	const taxAcc = $derived(data.accounts.find((a) => a.job === 'tax'));
-	const weekSpent = $derived(
-		data.txs.filter((t) => t.account_id === spendingAcc?.id && t.posted_on >= data.weekStart && t.amount_cents < 0 && t.kind !== 'transfer').reduce((a, t) => a - t.amount_cents, 0)
-	);
 	// Bills due: 7, 30 or 90 days ahead (batch N-0), remembered on this device.
 	const DUE_RANGES = [7, 30, 90] as const;
 	let dueDays = $state<7 | 30 | 90>(7);
@@ -199,7 +192,6 @@
 	const dueUntil = $derived(addDaysIso(data.today, dueDays));
 	const areaBillsDue = $derived(data.due.filter((d) => inArea(d.account_id) && d.on <= dueUntil));
 	const dueTotal = $derived(areaBillsDue.reduce((a, d) => a + d.cents, 0));
-	const areaAccounts = $derived(data.accounts.filter((a) => isMain(a) && a.area === area));
 	const areaSuggestions = $derived(data.suggestions.filter((s) => inArea(s.account_id)));
 	// Projections follow the Personal / Business switch (batch P-2).
 	const proj = $derived(data.projections[area]);
@@ -276,43 +268,9 @@
 	const audAreaTxs = $derived(areaTxs.filter((t) => !t.account_id || accountById.get(t.account_id)?.currency === 'AUD'));
 	const vsRows = $derived(budgetVsActual(repeating(areaLines), audAreaTxs, monthStart));
 
-	// ---- batch W-1: sort by shop, graphs, this week's money ----
+	// ---- batch W-1: sort by shop ----
 	const shops = $derived(groupByShop(areaTxs, (t) => !t.account_id || accountById.get(t.account_id)?.currency === 'AUD'));
 	let shopsShown = $state(20);
-	const TOP_CATEGORIES = 8;
-	const spendRows = $derived.by(() => {
-		const all = [...spendingByCategory(audAreaTxs.filter((t) => t.posted_on >= monthStart))].sort((a, b) => b[1] - a[1]);
-		const rest = all.slice(TOP_CATEGORIES).reduce((a, [, v]) => a + v, 0);
-		return [...all.slice(0, TOP_CATEGORIES).map(([label, value]) => ({ label, value })), ...(rest ? [{ label: `Everything else (${all.length - TOP_CATEGORIES})`, value: rest }] : [])];
-	});
-	const weekRows = $derived(weeklyInOut(audAreaTxs, data.today, 8).map((w, i, list) => ({ label: i === list.length - 1 ? `Week of ${day(w.from)} (so far)` : `Week of ${day(w.from)}`, value: w.inCents, second: w.outCents })));
-	const budgetRows = $derived(
-		vsRows
-			.filter((r) => r.budget > 0)
-			.sort((a, b) => b.budget - a.budget)
-			.slice(0, 10)
-			.map((r) => ({ label: r.category, value: r.actual, mark: r.budget, note: r.actual > r.budget ? `over by ${money(r.actual - r.budget)}` : `${money(r.budget - r.actual)} left`, hot: r.actual > r.budget }))
-	);
-	const dueSoon = $derived(data.due.filter((d) => inArea(d.account_id) && d.on <= addDaysIso(data.today, 14)));
-	const asideThisWeek = $derived.by(() => {
-		const parts = [...aside.rows.filter((r) => r.on >= data.weekStart).map((r) => r.tax + r.super), ...aside.benefits.filter((b) => b.on >= data.weekStart).map((b) => b.topUp)].filter((c) => c > 0);
-		return { cents: parts.reduce((a, c) => a + c, 0), payments: parts.length };
-	});
-	const steps = $derived(
-		moneyWeekSteps({
-			toSort: toSort.length,
-			shops: shops.groups.length,
-			bankProblems: data.bank.problems.length + (data.bank.connection?.last_result?.startsWith('Problem') ? 1 : 0),
-			billsToCheck: data.bills.filter((b) => inArea(b.account_id) && (b.check.differs || b.check.missing)).length,
-			billsDue: dueSoon.length,
-			billsDueCents: dueSoon.reduce((a, d) => a + d.cents, 0),
-			asideCents: asideThisWeek.cents,
-			asidePayments: asideThisWeek.payments,
-			shortCents: check.state === 'short' ? Math.abs(check.diff) : 0,
-			checkable: check.state === 'short' || check.state === 'ahead' || check.state === 'even',
-			cash: null
-		})
-	);
 
 	// ---- budget word dump (batch N-0): the AI suggests lines, you OK each one ----
 	type Suggestion = { key: string; area: string; flow: string; category: string; item: string; amount: string; frequency: string; essential: boolean; id: string | null };
@@ -381,13 +339,6 @@
 			<button type="button" class:on={area === 'business'} onclick={() => pickArea('business')}>{data.business.name || 'Business'}</button>
 		</div>
 	{/if}
-	{#if view === 'overview'}
-		<!-- Batch W-1: the weekly money session. Each step is counted from what's recorded; none is ticked by hand. -->
-		<Fold key="money-week" title={'This week’s money'} class="card week">
-			<WeekStrip {steps} />
-		</Fold>
-	{/if}
-
 	{#if view === 'plan'}
 		<nav class="tabs" aria-label="Plan views">
 			{#each PLAN_TABS as t (t.id)}
@@ -428,94 +379,6 @@
 			</Fold>
 		{/if}
 	{/snippet}
-
-	<!-- ================= OVERVIEW ================= -->
-	{#if tab === 'overview'}
-		{#if area === 'personal'}
-			<Fold key="money-overview-safe" title={'Safe to spend till payday'} class="card safe">
-				{#if data.safe.cents === null}
-					<p class="small">{data.safe.why}</p>
-				{:else}
-					<p class="big" class:neg={data.safe.cents < 0}>{money(data.safe.cents)}</p>
-					<details>
-						<summary>How it’s worked out</summary>
-						<dl class="sum">
-							<dt>{spendingAcc ? accountLabel(spendingAcc) : ''} balance</dt><dd>{money(data.safe.balance ?? 0)}</dd>
-							<dt>Bills due from it before payday</dt><dd>−{money(data.safe.billsCents)}</dd>
-							<dt>Minimum buffer</dt><dd>−{money(data.safe.buffer)}</dd>
-							<dt>Set aside</dt><dd>−{money(data.safe.setAside)}</dd>
-						</dl>
-					</details>
-					{#if data.settings.super_monthly_cents > 0}
-						<!-- Batch N-3: shown beside it, never taken off without you seeing it. -->
-						<p class="small after-super">After this month’s super ({money(data.settings.super_monthly_cents)}, from Income & tax): <strong class:neg={data.safe.cents - data.settings.super_monthly_cents < 0}>{money(data.safe.cents - data.settings.super_monthly_cents)}</strong></p>
-					{/if}
-					<p class="small">
-						{data.safe.payday ? `Next payday ${day(data.safe.payday)}.` : data.safe.why}
-						{data.safe.typed ? `Based on the balance you entered${data.safe.balanceAt ? ` on ${day(data.safe.balanceAt.slice(0, 10))}` : ''}.` : `Balance from the bank${data.safe.balanceAt ? `, ${day(data.safe.balanceAt.slice(0, 10))}` : ''}.`}
-					</p>
-				{/if}
-			</Fold>
-			<Fold key="money-overview-week" title={'This week'} class="card">
-				<p>
-					Spent <strong>{money(weekSpent)}</strong>{#if data.settings.allowance_cents} of your {money(data.settings.allowance_cents)} allowance{/if}.
-					{#if data.settings.allowance_cents}<span class="small">{weekSpent > data.settings.allowance_cents ? `${money(weekSpent - data.settings.allowance_cents)} over.` : `${money(data.settings.allowance_cents - weekSpent)} left.`}</span>{/if}
-				</p>
-				{#if !data.settings.allowance_cents}<p class="small">Set your weekly allowance in Accounts.</p>{/if}
-			</Fold>
-		{:else}
-			<Fold key="money-overview-business" title={data.business.name || 'Business'} class="card">
-				<dl class="sum">
-					<dt>Owed to you (invoices sent, not paid)</dt><dd>{money(data.business.owed)}</dd>
-					<dt>Overdue invoices</dt><dd>{data.business.overdue}</dd>
-					<dt>Tax to set aside this year (estimate)</dt><dd>{money(aside.totals.tax)}</dd>
-				</dl>
-				<p><a href="/invoices">Open Invoices →</a></p>
-			</Fold>
-		{/if}
-
-		<!-- Batch W-1: graphs, drawn from recorded transactions and budget lines only. -->
-		<Fold key="money-overview-graphs" title={'Graphs'} class="card">
-			<h3 class="graph-title">Spending by category, this month</h3>
-			<BarChart label="Spending by category this month" rows={spendRows} format={money} empty="No spending recorded this month yet." />
-			<h3 class="graph-title">Money in and out, last 8 weeks</h3>
-			<BarChart label="Money in and money out for each of the last 8 weeks" rows={weekRows} format={money} names={['In', 'Out']} />
-			<h3 class="graph-title">This month against your budget</h3>
-			<BarChart label="This month’s spending against each budget category" rows={budgetRows} format={money} markName="Budget" empty="Add budget lines (Budget tab) to compare." />
-			<p class="small">From your {area === 'personal' ? 'personal' : 'business'} transactions in dollars: this month is {day(monthStart)} to {day(data.today)}, the weeks run from {day(addDaysIso(data.weekStart, -49))}. The budget is your budget lines as a monthly amount. Transfers between your own accounts are left out. Anything not sorted yet shows as “To sort”.</p>
-		</Fold>
-
-		<Fold key="money-overview-balances" title={'Balances'} class="card">
-			<ul class="plain-list">
-				{#each areaAccounts as a (a.id)}
-					<li class:wrap={pocketsOf(a.id).length > 0}>
-						<span class="grow">{accountLabel(a)}{#if a.nickname} <span class="small real">{a.name}</span>{/if}{#if a.job === 'tax'} <span class="badge">can’t touch</span>{/if}</span>
-						<span class="amt">{a.balance_cents === null ? '—' : formatIn(a.balance_cents, a.currency)}</span>
-						<span class="small">{a.currency !== 'AUD' ? 'not in the totals · ' : ''}{a.balance_at ? `${a.balance_from === 'bank' ? 'bank' : 'typed'}, ${day(a.balance_at.slice(0, 10))}` : ''}</span>
-						{#if pocketsOf(a.id).length}
-							{@const ps = pocketsOf(a.id)}
-							<details class="pockets">
-								<summary>{ps.length} other currenc{ps.length === 1 ? 'y' : 'ies'}</summary>
-								<ul class="plain-list">
-									{#each ps as p (p.id)}
-										<li>
-											<span class="grow">{pocketLabel(p)}</span>
-											<span class="amt">{p.balance_cents === null ? '—' : formatIn(p.balance_cents, p.currency)}</span>
-											<span class="small">{p.currency !== 'AUD' ? 'not in the totals' : ''}</span>
-										</li>
-									{/each}
-								</ul>
-							</details>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		</Fold>
-
-		{#if toSort.length}
-			<p><a href="/money/sort">{toSort.length} transaction{toSort.length === 1 ? '' : 's'} to sort →</a></p>
-		{/if}
-	{/if}
 
 	<!-- ================= TRANSACTIONS ================= -->
 	{#if tab === 'tx'}
@@ -1201,6 +1064,34 @@
 			</form>
 		</Fold>
 
+		{#if data.nearDoubles.length}
+			<!-- Batch X-1 (wish 119): names that look like the same category twice. Suggestions only:
+			     each merge is "Move one category into another", asked once, and you pick which name wins. -->
+			<Fold key="money-accounts-doubles" title={`Category names that look the same (${data.nearDoubles.length})`} class="card">
+				<p class="small">Two names for the same thing split your spending across two rows. Keep one and everything filed under the other (transactions, split parts, budget lines, rules) moves to it. Nothing is deleted.</p>
+				<ul class="plain-list">
+					{#each data.nearDoubles as [a, b] (`${a}|${b}`)}
+						{@const ask = doubleAsk && doubleAsk.from !== doubleAsk.to && ((doubleAsk.from === a && doubleAsk.to === b) || (doubleAsk.from === b && doubleAsk.to === a)) ? doubleAsk : null}
+						<li class="wrap">
+							<span class="grow">“{a}” and “{b}”</span>
+							{#if ask}
+								<form method="POST" action="?/moveCategory" use:enhance={keep} class="row" onsubmit={() => (doubleAsk = null)}>
+									<input type="hidden" name="from" value={ask.from} /><input type="hidden" name="category" value={ask.to} />
+									<span class="small">Move everything from “{ask.from}” to “{ask.to}”?</span>
+									<button>Yes, move it</button>
+									<button type="button" class="quiet" onclick={() => (doubleAsk = null)}>Cancel</button>
+								</form>
+							{:else}
+								<button type="button" class="quiet" onclick={() => (doubleAsk = { from: b, to: a })}>Keep “{a}”</button>
+								<button type="button" class="quiet" onclick={() => (doubleAsk = { from: a, to: b })}>Keep “{b}”</button>
+								<form method="POST" action="?/hideBill" use:enhance={keep}><input type="hidden" name="key" value={doubleKey(a, b)} /><button class="link">Not doubles</button></form>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</Fold>
+		{/if}
+
 		<Fold key="money-accounts-rules" title={'Category rules'} class="card">
 			{#if data.rules.length}
 				<ul class="plain-list">
@@ -1339,7 +1230,8 @@
 	button { font: inherit; cursor: pointer; border-radius: var(--radius); padding: 0.45rem 0.85rem; min-height: 2.5rem; }
 	.primary { border: none; background: var(--accent); color: var(--on-accent); }
 	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
-	.link { background: none; border: none; color: var(--accent); padding: 0.2rem 0.3rem; min-height: 2rem; }
+	/* Batch X-1: inside Money the accent is the text colour, so a link-style button is underlined to still read as pressable. */
+	.link { background: none; border: none; color: var(--accent); padding: 0.2rem 0.3rem; min-height: 2rem; text-decoration: underline; text-underline-offset: 0.15em; }
 	.danger { color: var(--danger); }
 	.danger-fill { background: var(--danger); color: #fff; border: none; }
 	.warn { color: var(--danger); font-size: 0.85rem; }
@@ -1349,24 +1241,24 @@
 	.tabs { display: flex; gap: 0.25rem; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 1rem; scrollbar-width: none; }
 	.tabs a { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 2.5rem; padding: 0.45rem 0.85rem; text-decoration: none; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
 	.tabs a.on { color: var(--text); border-bottom-color: var(--accent); }
-	/* Batch W-1: the shop groups and graph headings. (The weekly strip is its own part: WeekStrip.) */
+	/* Batch W-1: the shop groups. */
 	.tab-hint { margin: 0 0 0.9rem; }
 	.shops { list-style: none; padding: 0; margin: 0.5rem 0; }
 	.shops > li { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.7rem 0.9rem; margin-bottom: 0.6rem; }
 	.shops .line { display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; margin-bottom: 0.4rem; }
-	.graph-title { font-size: 0.95rem; margin: 0.9rem 0 0.3rem; }
-	.graph-title:first-of-type { margin-top: 0.2rem; }
 	/* The cards are Fold sections (batch N-0): the style reaches into the component. */
 	main :global(.fold.card) { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.9rem 1rem; margin-bottom: 0.9rem; }
-	.big { font-size: 2.2rem; font-weight: 700; margin: 0.2rem 0; font-variant-numeric: tabular-nums; }
 	.neg { color: var(--danger); }
 	.sum { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 1rem; margin: 0.4rem 0; }
 	.sum dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 	.plain-list, .lines, .txs { list-style: none; padding: 0; margin: 0; }
 	.plain-list li { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
 	.plain-list li.wrap { flex-wrap: wrap; align-items: center; }
-	.amt { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-	.amt.in { color: var(--rank-lo); }
+	/* Batch X-1: amounts use Money's number typeface (the words inside one keep the app's own). Money
+	   in is the plain blue: inside Money, green is kept for "on track". */
+	.amt { font-family: var(--font-fig); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+	.amt .small { font-family: var(--font); }
+	.amt.in { color: var(--data); }
 	.badge { font-size: 0.7rem; border: 1px solid var(--line); border-radius: 0.3rem; padding: 0 0.3rem; margin-left: 0.3rem; color: var(--muted); white-space: nowrap; }
 	.badge.hot, .hot-text { color: var(--hot-text); border-color: var(--hot-text); }
 	.status-dot { font-size: 0.85rem; color: var(--muted); display: flex; gap: 0.4rem; align-items: center; }

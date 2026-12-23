@@ -40,7 +40,7 @@ describe('Category boxes are real drop-downs', () => {
 	});
 	it('Money uses it in all five places', () => {
 		const money = moneyScreens();
-		expect(money.match(/<CategoryBox /g)).toHaveLength(7); // five from N-2, plus the category merge (N-3) and the By shop box (W-1)
+		expect(money.match(/<CategoryBox /g)).toHaveLength(8); // five from N-2, plus the category merge (N-3), the By shop box (W-1) and Spent cash (X-1)
 		expect(money).toMatch(/<CategoryBox name="category" value=\{t\.category\} \{categories\}[^>]*empty="To sort"/);
 	});
 	it('the offered list has no near-duplicates', () => {

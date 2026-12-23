@@ -427,12 +427,14 @@ h2 {
 }
 
 /* ---- Money (batch X-1; Dave, 23 Dec 2026: "red, orange, and green"). Inside Money, colour says
-   one thing only: how spending is going against its limit. --ok = on track, --warn = heading
-   over or close to the limit, --over = over. Each is always shown with its own icon and words,
-   never colour alone. --data is the one plain colour for amounts that are neither good nor bad
+   one thing only: how you're going against a limit (or, for tax, a target). --ok = on track,
+   --warn = heading over or close to the limit, --over = over. Each is always shown with its own
+   icon and words, never colour alone. --data is the one plain colour for amounts that are neither good nor bad
    (where it went, money in). Checked with the dataviz validator on every background: on the four
-   dark panels the worst colour-blind separation is 8.7 and contrast is 3:1 or better; on white
-   the worst is 9.4 (tests/x1.test.ts keeps the contrast). --font-fig is the number typeface. ---- */
+   dark backgrounds the worst colour-blind separation is 8.7; on the two light ones it is 10.5.
+   Each is 3:1 or better against the page and against a card on all six backgrounds, which is
+   where these marks are drawn (tests/x1.test.ts keeps that); on a light background they are not
+   for the inset panels (--panel-2). --font-fig is the number typeface. ---- */
 :root {
 	--ok: #34c284;
 	--warn: #ffa32b;
@@ -443,9 +445,75 @@ h2 {
 :root[data-base='paper'],
 :root[data-base='cloud'] {
 	--ok: #009e73;
-	--warn: #d97706;
+	--warn: #d07000;
 	--over: #b3261e;
 	--data: #2f5fd0;
+}
+/* The Money desk: inside Money the app's own accent steps back (it stays on the app menu), so
+   the only colours are green / orange / red and the plain blue. Buttons and the chosen tab are
+   the text colour on the background: the strongest pair on every background. */
+.money-desk {
+	--accent: var(--text);
+	--on-accent: var(--bg);
+	--accent-text: var(--text);
+	--accent-soft: color-mix(in srgb, var(--text) 10%, transparent);
+	--track: color-mix(in srgb, var(--muted) 22%, var(--panel));
+}
+.money-desk .fig {
+	font-family: var(--font-fig);
+	font-variant-numeric: tabular-nums;
+}
+.money-desk .mcard {
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	padding: 1rem;
+	box-sizing: border-box;
+	min-width: 0;
+}
+.money-desk .mlabel {
+	margin: 0;
+	font-family: var(--font);
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+.money-desk .mnote {
+	margin: 0;
+	font-size: 0.8rem;
+	color: var(--muted);
+}
+.money-desk .mbtn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	box-sizing: border-box;
+	min-height: 2.5rem;
+	padding: 0 0.8rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--panel-2);
+	color: var(--text);
+	font: inherit;
+	font-size: 0.85rem;
+	font-weight: 700;
+	text-decoration: none;
+	cursor: pointer;
+}
+.money-desk .mbtn:hover {
+	border-color: var(--muted);
+}
+.money-desk .mbtn.on {
+	background: var(--text);
+	border-color: var(--text);
+	color: var(--bg);
+}
+.money-desk .mbtn:focus-visible {
+	outline: 2px solid var(--text);
+	outline-offset: 2px;
 }
 .mark.skipped {
 	border-color: var(--skip);
