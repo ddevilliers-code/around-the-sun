@@ -396,6 +396,19 @@ Noticed, not changed:
 - **Left alone:** the Tax year fold on Invoices still shows the flat percent for older years; the Overview's "After this month's super" still uses the monthly amount; bank income tagged "Sole trader" is still tagged, it just no longer feeds the sum (`incomeWithSetAside` now only supplies the wages list).
 - **Noticed, not changed:** a payment from an earlier financial year shows no set-aside line (only this year's brackets are loaded); if the same invoice has two payments of the same amount, the line after recording one picks the newest by date.
 
+## Pass 33: 23 Dec 2026 (batch X-1: the Money dashboard and cash; written before it went live)
+- **Shared, not copied:** the four working pages (Sort, Plan, Tax, Setup) are one file (`Work.svelte`) behind four thin pages, with one loader (`loadMoney`) and one set of actions (`server/money/actions.ts`). The dashboard has its own loader (`loadDashboard`) and every sum lives in one file of plain functions (`money-month.ts`), so the browser gets figures, not a list of transactions. One function each decides a colour (`statusOf`), its icon (`StatusIcon`) and its words (`statusWord`). "Don't suggest again" for the quick checks, near-double names and "Not cash" reuses the bills' list with prefixed keys instead of a new table. The eight batch tests that read the Money page as text now read it through one helper (`tests/money-screens.ts`).
+- **Kept small:** no add-on (the donut, pace line and bars are drawn by the app), no new agent action (cash uses three the money agent already had), and the database update is one field and two longer allowed-lists.
+- **Removed:** `BarChart.svelte` (W-1's bars). The dashboard's views draw their own, so its test was rewritten, not dropped.
+- **Safer by design:** on the day of a count the cash figure can only go down, so a wrong guess about timing shows as "more than expected" (a message), never as a shortfall that could be recorded as spending. The app never decides by itself that a cash row is a move between accounts. A count with "record the difference" is saved whole or not at all.
+- **Fixed in passing:** the five-column projections table ran off a phone's screen (live since W-1): it now scrolls in its own box. A category typed two ways ("groceries", "Groceries") was two rows in the sums: one spelling now wins, by rule. The teal "skipped on purpose" mark had its bright shade on the Cloud background: it has the deep one now.
+- **Left alone:** `Work.svelte` is still one long file (about 1,350 lines). X-2 rewrites the Plan page, so splitting it is better done then.
+- **Noticed, not changed (outside this plan):**
+  - `FoodList.svelte` still uses the link options `data-sveltekit-noscroll` and `data-sveltekit-keepfocus`. This version of SvelteKit (3.4) no longer reads them, so the food list jumps to the top when a letter or page is picked. The fix is `data-sveltekit-reset="false"` on those links.
+  - The matcher for moves between your own accounts compares amounts, not currencies: 100 out of a US-dollar pocket and 100 into an Australian account within three days would be matched as one move.
+  - The "looks like a bill you already have" check takes the first bill by name when two bills have the same amount and frequency.
+  - A business withdrawal moved into personal Cash shows as a plain move, not as "paid yourself".
+
 ## Pass 32: 22 Dec 2026 (after batch W-1: Money revamp, stage 1)
 - **Shared, not copied:** "Budget vs actual" on the Budget tab and the new budget graph use one sum (`budgetVsActual` in `money.ts`; it was worked out inside the page). The spending and weekly graphs reuse `spendingByCategory` and `totals`.
 - **Kept small:** no add-on (the bars are a 60-line part, `BarChart.svelte`), no database update, no new agent action: filing a whole shop is the one-row action run per row.
