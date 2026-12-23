@@ -771,6 +771,18 @@ describe('X-1 sums: this week against your allowance, with cash', () => {
 		expect(read('src/lib/server/money/dash-actions.ts')).toContain('description: tidy(`Cash from ${accountLabel(from)} · ${cashRef(txId)}`) });');
 		expect(read('src/lib/components/money/AccountsCard.svelte')).toContain("{week.cashOut ? ` Includes ${formatMoney(week.cashOut)} taken out as cash for your wallet.` : ''}");
 	});
+	it('a count’s difference is never dropped or doubled: a second equal shortfall the same day gets its own row, and the count is stamped after every difference row', () => {
+		const dash = read('src/lib/server/money/dash-actions.ts');
+		// The same day, amount and words are already there: only a shortfall that still stands gets a new row.
+		expect(dash).toContain('for (let n = 2; added.ok && !added.added; n++) {');
+		expect(dash).toContain('if (!now || counted - now.expected >= 0) break;');
+		expect(dash).toContain('added = await addTyped(db, run, acc.id, { posted_on: today, amount_cents: short, description: `${GAP_WORDS} (${n})` });');
+		// It can't go round for ever, and a refusal saves nothing.
+		expect(dash).toContain('if (n > GAP_ROWS_A_DAY) return no(');
+		// Stamped after the newest difference row of today, whoever added it.
+		expect(dash).toContain(".like('description', `${GAP_WORDS}%`).order('created_at', { ascending: false }).limit(1).maybeSingle();");
+		expect(dash).toContain('if (newest) stamp = new Date(Math.max(stamp.getTime(), newest + 1000));');
+	});
 	it('pockets under a card are only called "other currencies" when every one of them is', () => {
 		expect(read('src/lib/components/money/AccountsCard.svelte')).toContain("<summary>{ps.every((p) => p.currency !== 'AUD') ? `${ps.length} other currenc${ps.length === 1 ? 'y' : 'ies'}` : `${ps.length} pocket${ps.length === 1 ? '' : 's'}`}</summary>");
 	});

@@ -21,6 +21,9 @@ const why = (r: { reason?: string }, otherwise: string) => r.reason ?? otherwise
 /** Bank and typed text is tidied the same way the import tidies it, so the row can be found again. */
 const tidy = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 300);
 const keyOf = (row: { posted_on: string; amount_cents: number; description: string }) => keysForImport([row])[0].dedupe_key;
+/** The words on the row that records a count's difference, and how many such rows one day can hold. */
+const GAP_WORDS = 'Cash spent, not recorded';
+const GAP_ROWS_A_DAY = 9;
 
 interface CashAccount {
 	id: string;
@@ -103,7 +106,9 @@ export async function spendCash(db: Db, run: RunAction, f: FormData): Promise<Re
  * minus the cash rows since. The gap is worked out here, never taken from the page. With
  * "record the difference" ticked and less in your hand than expected, the difference goes in as
  * cash spent, left to sort. More than expected only gets a message: the app doesn't make up income.
- * Either way your count becomes the new starting figure.
+ * Either way your count becomes the new starting figure. A difference is never dropped and never
+ * doubled: a second count the same day that is short by the same amount gets a row of its own,
+ * and the same press arriving twice adds one row, not two.
  */
 export async function countCash(db: Db, run: RunAction, f: FormData): Promise<Result> {
 	const acc = await cashAccount(db, String(f.get('account_id') ?? ''));
@@ -118,12 +123,29 @@ export async function countCash(db: Db, run: RunAction, f: FormData): Promise<Re
 	let stamp = new Date();
 	let said = '';
 	if (gap !== null && gap < 0 && f.get('record_gap') === 'on') {
-		const added = await addTyped(db, run, acc.id, { posted_on: today, amount_cents: gap, description: 'Cash spent, not recorded' });
+		let short = gap;
+		let added = await addTyped(db, run, acc.id, { posted_on: today, amount_cents: short, description: GAP_WORDS });
+		// A row like it is already there from today. Is this the same press arriving twice, or a second
+		// count that came up short by the same amount? Read the figure again. When the same press
+		// arrived twice, its twin's row has already been taken off the figure, so nothing is missing
+		// any more. When the shortfall still stands, it is a new difference: it gets a row of its own.
+		for (let n = 2; added.ok && !added.added; n++) {
+			const fresh = await cashAccount(db, acc.id);
+			const now = fresh ? await expectedCash(db, fresh, dayOf) : null;
+			if (now === 'unreadable') return no('Could not read your cash records. Your count wasn’t saved.');
+			if (!now || counted - now.expected >= 0) break;
+			if (n > GAP_ROWS_A_DAY) return no('That difference is already recorded several times today. Your count wasn’t saved: add what was spent with ＋ Spent cash, then count again.');
+			short = counted - now.expected;
+			added = await addTyped(db, run, acc.id, { posted_on: today, amount_cents: short, description: `${GAP_WORDS} (${n})` });
+		}
 		if (!added.ok) return no(`${added.reason} Your count wasn’t saved either.`);
-		// The count is stamped after that row, so the row is never taken off the new count again.
-		if (added.created_at) stamp = new Date(Math.max(stamp.getTime(), Date.parse(added.created_at) + 1000));
+		// The count is stamped after every difference row of today (this press's own, and its twin's
+		// when the same press arrived twice), so none of them is taken off the new count again.
+		const { data: last } = await db.from('transactions').select('created_at').eq('account_id', acc.id).eq('posted_on', today).like('description', `${GAP_WORDS}%`).order('created_at', { ascending: false }).limit(1).maybeSingle();
+		const newest = Math.max(Date.parse(last?.created_at ?? '') || 0, Date.parse(added.created_at ?? '') || 0);
+		if (newest) stamp = new Date(Math.max(stamp.getTime(), newest + 1000));
 		const where = added.category ? `filed under ${added.category} by one of your rules` : 'waiting on Sort';
-		said = added.added ? ` The ${formatMoney(-gap)} difference is recorded as cash spent, ${where}.` : ` A ${formatMoney(-gap)} difference was already recorded today, so it wasn’t added twice.`;
+		said = added.added ? ` The ${formatMoney(-short)} difference is recorded as cash spent, ${where}.` : ` A ${formatMoney(-gap)} difference was already recorded today, so it wasn’t added twice.`;
 	} else if (gap !== null && gap < 0) said = ` That’s ${formatMoney(-gap)} less than the app expected (${formatMoney(before!.expected)}). Nothing was recorded for the difference.`;
 	// More than expected: the count is simply the new starting figure. Nothing is made up to explain it.
 	else if (gap !== null && gap > 0) said = ` That’s ${formatMoney(gap)} more than the app expected (${formatMoney(before!.expected)}). Your count is the new starting figure. If someone paid you in cash, add it by hand on Sort so it counts as money in.`;

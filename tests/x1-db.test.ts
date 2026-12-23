@@ -247,6 +247,38 @@ describe('X-1: cash in your hand (TEST database)', () => {
 		expect((await account(cash)).balance_cents).toBe(4500);
 		expect(await cashRows()).toBe(n);
 	}, 120_000);
+
+	it('a second count the same day, short by the same amount again: that difference gets its own row and still counts as spending', async () => {
+		await tick();
+		const n = await cashRows();
+		const spent = (await view(alice, 'alice')).sides.personal.month.spent;
+		// $45 expected, $30 in her hand: $15 short, and a $15 difference from earlier today is already there.
+		expect(said(await moneyActions.cashCount(ev(alice, 'alice', { account_id: cash, amount: '30', record_gap: 'on' })))).toBe(`Counted $30.00 in Cash on ${shortDate(today)}. The $15.00 difference is recorded as cash spent, waiting on Sort.`);
+		expect(await cashRows()).toBe(n + 1);
+		expect(await rows('Cash spent, not recorded%')).toMatchObject([
+			{ description: 'Cash spent, not recorded', amount_cents: -1500 },
+			{ description: 'Cash spent, not recorded (2)', account_id: cash, posted_on: today, amount_cents: -1500, category: '', source: 'typed' }
+		]);
+		const after = await view(alice, 'alice');
+		expect(after.sides.personal.month.spent).toBe(spent + 1500);
+		// The new count already allows for both differences: neither is taken off it again.
+		expect(after.cash.find((c) => c.id === cash)).toMatchObject({ countedCents: 3000, since: 0, expected: 3000 });
+	}, 180_000);
+
+	it('the same count arriving twice at once (a double tap): one difference row, not two, and the figure is right', async () => {
+		await tick();
+		const n = await cashRows();
+		const press = () => moneyActions.cashCount(ev(alice, 'alice', { account_id: cash, amount: '22', record_gap: 'on' }));
+		const answers = (await Promise.all([press(), press()])).map(said);
+		const head = `Counted $22.00 in Cash on ${shortDate(today)}.`;
+		for (const a of answers) expect(a.startsWith(head), a).toBe(true);
+		// One of them recorded the $8 difference. The other found it already there (or already allowed for).
+		expect(answers.filter((a) => a === `${head} The $8.00 difference is recorded as cash spent, waiting on Sort.`)).toHaveLength(1);
+		expect(answers.filter((a) => a === `${head} A $8.00 difference was already recorded today, so it wasn’t added twice.` || a === `${head} That matches what the app expected.`)).toHaveLength(1);
+		expect(await cashRows()).toBe(n + 1);
+		expect((await rows('Cash spent, not recorded%')).map((t) => t.amount_cents)).toEqual([-1500, -1500, -800]);
+		expect(await cashNow()).toMatchObject({ countedCents: 2200, since: 0, expected: 2200 });
+	}, 180_000);
 });
 
 describe('X-1: the cash account on Setup (TEST database)', () => {
@@ -412,18 +444,18 @@ describe('X-1: cash out of an ATM (TEST database)', () => {
 		expect((await alice.from('money_rules').insert({ match: 'zzx cashpoint', category: 'ZZX Cash out' })).error).toBeNull();
 		try {
 			// It arrives the way the bank's rows do, and the rule files it on the way in.
-			expect(await m.importRows(alice, spending, [{ posted_on: today, amount_cents: -2600, description: 'ZZX CASHPOINT WITHDRAWAL 77' }], 'csv')).toEqual({ added: 1, skipped: 0 });
+			expect(await m.importRows(alice, spending, [{ posted_on: today, amount_cents: -2600, description: 'ZZX CASHPOINT CASH WITHDRAWAL 77' }], 'csv')).toEqual({ added: 1, skipped: 0 });
 		} finally {
 			await alice.from('money_rules').delete().eq('match', 'zzx cashpoint');
 		}
-		const [ruled] = await rows('ZZX CASHPOINT WITHDRAWAL 77');
+		const [ruled] = await rows('ZZX CASHPOINT CASH WITHDRAWAL 77');
 		expect(ruled).toMatchObject({ category: 'ZZX Cash out', kind: 'normal' });
 		// Filed BEFORE there was a cash account: left as you had it. Not sorted at all: offered whenever it was.
 		expect((await alice.from('transactions').insert([bankRow(-1100, 'ZZX ATM WITHDRAWAL FILED EARLIER', { posted_on: addDays(today, -3), category: 'ZZX Cash out' }), bankRow(-1200, 'ZZX ATM WITHDRAWAL UNSORTED EARLIER', { posted_on: addDays(today, -3) })])).error).toBeNull();
 		const [unsorted] = await rows('ZZX ATM WITHDRAWAL UNSORTED EARLIER');
 		const offers = (await view(alice, 'alice')).cashOuts;
 		expect(offers.map((o) => [o.description, o.category])).toEqual([
-			['ZZX CASHPOINT WITHDRAWAL 77', 'ZZX Cash out'],
+			['ZZX CASHPOINT CASH WITHDRAWAL 77', 'ZZX Cash out'],
 			['ZZX ATM WITHDRAWAL UNSORTED EARLIER', '']
 		]);
 
@@ -433,7 +465,7 @@ describe('X-1: cash out of an ATM (TEST database)', () => {
 		const after = await view(alice, 'alice');
 		expect(after.cashOuts).toEqual([]);
 		expect(after.sides.personal.month.spent).toBe(spent);
-		expect((await rows('ZZX CASHPOINT WITHDRAWAL 77'))[0]).toMatchObject({ category: 'ZZX Cash out', kind: 'normal' });
+		expect((await rows('ZZX CASHPOINT CASH WITHDRAWAL 77'))[0]).toMatchObject({ category: 'ZZX Cash out', kind: 'normal' });
 	}, 180_000);
 });
 
