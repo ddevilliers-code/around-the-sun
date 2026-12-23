@@ -187,6 +187,8 @@
 	const toSort = $derived(areaTxs.filter((t) => !t.category && t.kind !== 'transfer'));
 	const pocketMoves = $derived(data.pocketMoves.filter((mv) => inArea(mv.out.account_id)));
 	const taxAcc = $derived(data.accounts.find((a) => a.job === 'tax'));
+	// Batch X-1: the app never marks a cash row as a transfer by itself, so the transfer rules say so.
+	const hasCash = $derived(data.accounts.some((a) => a.job === 'cash'));
 	// Bills due: 7, 30 or 90 days ahead (batch N-0), remembered on this device.
 	const DUE_RANGES = [7, 30, 90] as const;
 	let dueDays = $state<7 | 30 | 90>(7);
@@ -1132,6 +1134,7 @@
 										{#if marked.count > marked.rows.length}<p class="small">Showing the newest {marked.rows.length} of {marked.count}.</p>{/if}
 										<p class="small">These count as transfers, not spending. “Undo rule” puts them all back.</p>
 									{:else}<p class="small">Nothing yet. It will mark matching transactions as they arrive.</p>{/if}
+									{#if hasCash}<p class="small">Cash you typed in is left alone by this rule: it only counts as a transfer when you mark it yourself.</p>{/if}
 								</details>
 							{/if}
 							<form method="POST" action="?/undoRule" use:enhance={keep}><input type="hidden" name="id" value={r.id} /><button class="link danger" title="Remove the rule and put what it sorted back in To sort">Undo rule</button></form>

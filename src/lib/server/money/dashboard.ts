@@ -16,10 +16,10 @@ import { COMMON_CATEGORIES, accountLabel, bankProblems, billCheck, billsDue, fin
 import {
 	accountsLookup,
 	buildLedger,
+	cashOutOffers,
 	comingUp,
 	firstTimeChecks,
 	isMonth,
-	looksLikeCashOut,
 	moneyIn,
 	monthBounds,
 	monthLabel,
@@ -38,9 +38,6 @@ import type { DashSide } from '#lib/money-dash.ts';
 
 /** How far ahead the month stepper goes (to see what falls due). */
 export const MONTHS_AHEAD = 12;
-/** Cash withdrawals older than this aren't offered as "cash for my wallet" any more. */
-export const CASH_OUT_DAYS = 60;
-
 /** What the dashboard's screen parts are given. */
 export type DashData = Awaited<ReturnType<typeof loadDashboard>>;
 
@@ -131,14 +128,19 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 	);
 	// The longest-uncounted cash is what the weekly strip goes by.
 	const cashStep = cash.length ? { daysSinceCount: cash.some((c) => c.daysSince === null) ? null : Math.max(...cash.map((c) => c.daysSince ?? 0)) } : null;
-	// Money out that reads like a cash withdrawal, not sorted yet: offered as "cash for my wallet".
-	const cashIds = new Set(cashAccounts.map((a) => a.id));
-	const cashOuts = cashAccounts.length
-		? audTxs
-				.filter((t) => t.amount_cents < 0 && t.kind !== 'transfer' && !t.category && !cashIds.has(t.account_id) && t.posted_on >= addDays(today, -CASH_OUT_DAYS) && looksLikeCashOut(t.description))
-				.slice(0, 5)
-				.map((t) => ({ id: t.id, on: t.posted_on, cents: -t.amount_cents, description: t.description, flagged: t.flagged, area: look.side(t.account_id) }))
-		: [];
+	// Money out that reads like a cash withdrawal: offered as "cash for my wallet" (the rule, with
+	// its hand-worked tests, is cashOutOffers). Only ever a suggestion with a button.
+	const cashSince = cashAccounts.length ? cashAccounts.map((a) => (a.created_at ? dayOf(a.created_at) : today)).sort()[0] : null;
+	const cashOuts = cashOutOffers({ today, cashSince, cashAccountIds: cashAccounts.map((a) => a.id), txs, inDollars: look.inDollars, hidden }).map((t) => ({
+		id: t.id,
+		on: t.posted_on,
+		cents: -t.amount_cents,
+		description: t.description,
+		flagged: t.flagged,
+		area: look.side(t.account_id),
+		// Filed already (by you or a rule): shown, so you can see it is counted as spending for now.
+		category: t.category
+	}));
 
 	// ---- this week's money ----
 	const shown = txs.slice(0, 1500);

@@ -67,6 +67,8 @@ export interface AccountRow {
 	position: number;
 	/** The main account this is a pocket of (Wise ZAR inside Wise), or null for a main account. Batch D-4. */
 	parent_id: string | null;
+	/** When the account was added (batch X-1: cash taken out is offered as "for my wallet" from the day a cash account exists). */
+	created_at?: string;
 }
 export interface LineRow {
 	id: string;
@@ -130,7 +132,7 @@ export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_c
 /** Highest monthly super amount the app accepts ($10,000; matches the database check). */
 export const SUPER_MONTHLY_MAX_CENTS = 1_000_000;
 
-const ACCOUNT_COLS = 'id, name, nickname, currency, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position, parent_id';
+const ACCOUNT_COLS = 'id, name, nickname, currency, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position, parent_id, created_at';
 const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position';
 const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id, kept_amount_cents, created_at';
 const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, rule_id, source, pending, transfer_pair';
@@ -665,12 +667,26 @@ async function addTransferRule(db: Db, match: string): Promise<{ note: string; i
 	return { id: saved.data.id, note: `“${match}” now counts as a transfer, not spending.${n ? ` ${plural(n, 'transaction')} changed.` : ''}` };
 }
 
-/** Marks what your "counts as a transfer" rules match. Only transactions not set by hand. */
+/**
+ * Batch X-1: the ids of your cash accounts. Cash is typed in by you, so the app never decides by
+ * itself that a cash row is a move between your own accounts: not by matching amounts
+ * (linkTransfers) and not by a "counts as a transfer" rule (applyTransferRules). Only you do,
+ * with "This was cash for my wallet" or by hand on Sort. Otherwise a cash purchase could be
+ * matched with an unrelated amount coming into a bank account, and both would silently drop out
+ * of the sums. An account list that can't be read changes nothing: no account is left out.
+ */
+async function cashAccountIds(db: Db): Promise<string[]> {
+	const { data } = await db.from('money_accounts').select('id').eq('job', 'cash');
+	return (data ?? []).map((a) => a.id);
+}
+
+/** Marks what your "counts as a transfer" rules match. Only transactions not set by hand, and never cash (see cashAccountIds). */
 export async function applyTransferRules(db: Db): Promise<number> {
 	const rules = (await loadRules(db)).filter((r) => r.as_transfer);
 	if (!rules.length) return 0;
-	const { data } = await db.from('transactions').select('id, description').eq('kind', 'normal').eq('kind_by_hand', false).order('posted_on', { ascending: false }).limit(5000);
-	const ids = (data ?? []).filter((t) => transferByRule(t.description, rules)).map((t) => t.id);
+	const cash = new Set(await cashAccountIds(db));
+	const { data } = await db.from('transactions').select('id, account_id, description').eq('kind', 'normal').eq('kind_by_hand', false).order('posted_on', { ascending: false }).limit(5000);
+	const ids = (data ?? []).filter((t) => !cash.has(t.account_id) && transferByRule(t.description, rules)).map((t) => t.id);
 	let n = 0;
 	for (let i = 0; i < ids.length; i += 200) {
 		const { data: done } = await db.from('transactions').update({ kind: 'transfer' }).in('id', ids.slice(i, i + 200)).eq('kind_by_hand', false).select('id');
@@ -833,10 +849,10 @@ export async function applyRules(db: Db): Promise<number> {
 	return n;
 }
 
-/** Finds transfers between your own accounts among recent transactions and marks both sides. */
+/** Finds transfers between your own accounts among recent transactions and marks both sides. Cash is never matched (see cashAccountIds). */
 export async function linkTransfers(db: Db, from: string): Promise<number> {
 	const { data } = await db.from('transactions').select('id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand').gte('posted_on', from).eq('kind', 'normal').eq('kind_by_hand', false).limit(5000);
-	const pairs = findTransfers(((data ?? []) as Tx[]).map((t) => ({ ...t, amount_cents: Number(t.amount_cents) })));
+	const pairs = findTransfers(((data ?? []) as Tx[]).map((t) => ({ ...t, amount_cents: Number(t.amount_cents) })), await cashAccountIds(db));
 	for (const [a, b] of pairs) {
 		await db.from('transactions').update({ kind: 'transfer', transfer_pair: b }).eq('id', a);
 		await db.from('transactions').update({ kind: 'transfer', transfer_pair: a }).eq('id', b);

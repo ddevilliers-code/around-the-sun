@@ -169,10 +169,14 @@ export function keysForImport<T extends { bank_id?: string | null; posted_on: st
 /**
  * Transfers between your own accounts: money out of one matched with the same amount into
  * another of yours within 3 days. Returns pairs of ids. Rows you set by hand are left alone.
+ * So is every row in the accounts named in `leaveOut` (batch X-1: your cash accounts). Cash is
+ * typed in by you, so a cash row is never matched by a guess from its amount: a $50 cash
+ * purchase and an unrelated $50 coming into a bank account that week are not one move.
  */
 export const TRANSFER_DAYS = 3;
-export function findTransfers(txs: Tx[]): [string, string][] {
-	const free = txs.filter((t) => !t.kind_by_hand && t.kind === 'normal');
+export function findTransfers(txs: Tx[], leaveOut: string[] = []): [string, string][] {
+	const out = new Set(leaveOut);
+	const free = txs.filter((t) => !t.kind_by_hand && t.kind === 'normal' && !out.has(t.account_id));
 	const outs = free.filter((t) => t.amount_cents < 0).sort((a, b) => a.posted_on.localeCompare(b.posted_on));
 	const ins = free.filter((t) => t.amount_cents > 0);
 	const used = new Set<string>();

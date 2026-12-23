@@ -721,10 +721,17 @@ export function comingUp(i: { today: string; days?: number; accounts: MonthAccou
 // ---- cash ---------------------------------------------------------------------------------------
 
 /**
- * What should be in your hand: the last count, plus and minus the cash rows since then. "Since"
- * is: dated after the day you counted, or dated that same day and typed in after the count.
- * (Rows dated before that day, or already typed in when you counted, were already gone from your
- * hand, or already in it.) Without the times, only rows dated after the count day are taken.
+ * What should be in your hand: the last count, plus and minus the cash rows since then.
+ *  - Dated after the day you counted: taken, in or out.
+ *  - Dated that same day: only money OUT typed in after the count is taken off. Money IN dated
+ *    that day is taken as already in your hand when you counted. (For cash out of an ATM the
+ *    bank gives a day, not a time, and the usual order is: take it out, count that evening,
+ *    press the button when the bank's row arrives. Adding it then would count it twice.)
+ *  - Dated before that day, or typed in before the count: already gone from your hand, or in it.
+ * So on the day of a count the app only ever takes cash off, never adds it. When that guess is
+ * wrong, the next count finds MORE than expected (only a message), never a shortfall that could
+ * be recorded as spending that didn't happen. Without the times, only rows dated after the
+ * count day are taken.
  */
 export function cashExpected(i: {
 	accountId: string;
@@ -737,13 +744,52 @@ export function cashExpected(i: {
 	if (i.countedCents === null || !i.countedOn) return null;
 	const on = i.countedOn;
 	const at = i.countedAt ? Date.parse(i.countedAt) : NaN;
-	const after = (t: { posted_on: string; created_at?: string | null }) => t.posted_on > on || (t.posted_on === on && !Number.isNaN(at) && !!t.created_at && Date.parse(t.created_at) > at);
+	const after = (t: { posted_on: string; amount_cents: number; created_at?: string | null }) =>
+		t.posted_on > on || (t.posted_on === on && t.amount_cents < 0 && !Number.isNaN(at) && !!t.created_at && Date.parse(t.created_at) > at);
 	const since = i.txs.reduce((a, t) => (t.account_id === i.accountId && after(t) ? a + t.amount_cents : a), 0);
 	return { counted: i.countedCents, countedOn: on, since, expected: i.countedCents + since };
 }
 
 /** Bank text that reads like cash taken out ("ATM WITHDRAWAL", "CASH OUT"). Only ever a suggestion with a button. */
 export const looksLikeCashOut = (description: string) => /\b(atm|cash ?out|cash withdrawal|cash wdl|wdl|withdrawal)\b/i.test(description);
+
+/** How far back a withdrawal is still offered as "cash for my wallet", and how many at a time. */
+export const CASH_OUT_DAYS = 60;
+export const CASH_OUT_MAX = 5;
+/** What "Not cash" remembers, so that withdrawal isn't offered again. */
+export const notCashKey = (txId: string) => `notcash:${txId}`;
+
+/**
+ * Money out that reads like cash taken out, offered as "This was cash for my wallet". Only ever
+ * a suggestion with two buttons (that, or "Not cash"); the bank's text is only compared as text.
+ *  - Not sorted yet: any from the last 60 days.
+ *  - Already filed under a category (by you, or by one of your rules as it arrived): only from
+ *    the day you added your first cash account. From then on what the cash bought is recorded
+ *    too, so a withdrawal left as spending would be counted twice.
+ * Never offered: moves between your own accounts, cash records themselves, splits (you divided
+ * those yourself), money in another currency, and any you answered "Not cash". Newest first.
+ */
+export function cashOutOffers<T extends { id: string; account_id: string; posted_on: string; amount_cents: number; description: string; category: string; kind: string }>(i: {
+	today: string;
+	/** The day the first cash account was added. Null: there is no cash account, so nothing is offered. */
+	cashSince: string | null;
+	cashAccountIds: string[];
+	txs: T[];
+	inDollars: (accountId: string) => boolean;
+	hidden?: string[];
+	max?: number;
+}): T[] {
+	if (!i.cashSince) return [];
+	const since = i.cashSince;
+	const cash = new Set(i.cashAccountIds);
+	const hidden = new Set(i.hidden ?? []);
+	const from = addDays(i.today, -CASH_OUT_DAYS);
+	return i.txs
+		.filter((t) => t.amount_cents < 0 && t.kind !== 'transfer' && t.category !== 'Split' && !cash.has(t.account_id) && i.inDollars(t.account_id))
+		.filter((t) => t.posted_on >= from && (!t.category || t.posted_on >= since) && looksLikeCashOut(t.description) && !hidden.has(notCashKey(t.id)))
+		.sort((a, b) => b.posted_on.localeCompare(a.posted_on) || a.description.localeCompare(b.description) || a.id.localeCompare(b.id))
+		.slice(0, i.max ?? CASH_OUT_MAX);
+}
 
 // ---- the first-time check -------------------------------------------------------------------------
 

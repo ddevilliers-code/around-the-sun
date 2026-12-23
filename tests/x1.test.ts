@@ -9,13 +9,17 @@ import {
 	boxFlag,
 	boxWords,
 	buildLedger,
+	CASH_OUT_DAYS,
+	CASH_OUT_MAX,
 	cashExpected,
+	cashOutOffers,
 	clockFor,
 	comingUp,
 	doubleKey,
 	firstTimeChecks,
 	lineRemainder,
 	looksLikeCashOut,
+	notCashKey,
 	matchPayments,
 	moneyIn,
 	moneyInBetween,
@@ -45,6 +49,7 @@ import {
 } from '../src/lib/money-month.ts';
 import { axisStep, boxNote, dayMonth, exactMoney, inWords, leftLine, monthShort, paceNote, perDayLeft, planLine, usualMonths, wholeDollars } from '../src/lib/money-dash.ts';
 import { shortDate } from '../src/lib/days.ts';
+import { findTransfers, type Tx } from '../src/lib/money.ts';
 import { readFileSync } from 'node:fs';
 import { PARTS, contrast } from '../src/lib/appearance.ts';
 import { ACTIONS } from '../src/lib/server/safety/registry.ts';
@@ -647,16 +652,117 @@ describe('X-1 sums: cash typed in on the day of a count', () => {
 		{ account_id: 'cash', posted_on: '2026-12-21', amount_cents: $(-25), created_at: '2026-12-21T00:10:00Z' },
 		{ account_id: 'cash', posted_on: '2026-12-19', amount_cents: $(-40), created_at: '2026-12-21T00:20:00Z' } // an old receipt typed in late: dated before the count
 	];
-	it('a row dated the count day counts only if it was typed in after the count', () => {
+	it('money out dated the count day counts only if it was typed in after the count', () => {
+		// 180 − 15 (typed after the count) − 25 (the next day) = 140.
 		expect(cashExpected({ ...counted, txs: rows })).toEqual({ counted: $(180), countedOn: '2026-12-20', since: $(-40), expected: $(140) });
 	});
 	it('without the time of the count, only rows dated after that day count', () => {
 		expect(cashExpected({ ...counted, countedAt: null, txs: rows })?.expected).toBe($(155));
 		expect(cashExpected({ ...counted, countedAt: 'not a time', txs: rows })?.expected).toBe($(155));
 	});
+	it('money IN dated the count day is never added, even when its row arrives after the count: the count is taken to include it', () => {
+		// Took $100 out of an ATM at lunch, counted $180 that evening (the $100 is in it), and pressed
+		// "this was cash for my wallet" the next morning when the bank's row arrived. The row is dated
+		// the 20th. Adding it would make the app expect $280 and call the next count $100 short.
+		const atm = { account_id: 'cash', posted_on: '2026-12-20', amount_cents: $(100), created_at: '2026-12-21T00:30:00Z' };
+		expect(cashExpected({ ...counted, txs: [...rows, atm] })).toEqual({ counted: $(180), countedOn: '2026-12-20', since: $(-40), expected: $(140) });
+		// Cash that came in the day after the count is added: 140 + 60 = 200.
+		const next = { account_id: 'cash', posted_on: '2026-12-21', amount_cents: $(60), created_at: '2026-12-21T03:00:00Z' };
+		expect(cashExpected({ ...counted, txs: [...rows, atm, next] })).toEqual({ counted: $(180), countedOn: '2026-12-20', since: $(20), expected: $(200) });
+		// So on the day of a count the figure can only go down: no row dated that day ever raises it.
+		const sameDay = [-30, -15, 100, 45].map((d, n) => ({ account_id: 'cash', posted_on: '2026-12-20', amount_cents: $(d), created_at: `2026-12-20T0${5 + n}:00:00Z` }));
+		expect(cashExpected({ ...counted, txs: sameDay })?.expected).toBe($(180 - 30 - 15));
+	});
 	it('bank text that reads like cash taken out is only ever a suggestion', () => {
 		expect(['ATM WITHDRAWAL 1234 ADELAIDE', 'CASH OUT WOOLWORTHS 55', 'WDL ATM CBA RUNDLE MALL', 'Cash Withdrawal'].every(looksLikeCashOut)).toBe(true);
 		expect(['WOOLWORTHS 1234', 'CASHREWARDS PTY', 'MATMATA CAFE', 'TRANSFER TO SAVINGS'].some(looksLikeCashOut)).toBe(false);
+	});
+});
+describe('X-1 sums: which withdrawals are offered as "cash for my wallet"', () => {
+	// Today is 23 December. The cash account was added on 10 December.
+	const out = (id: string, posted_on: string, extra: Record<string, unknown> = {}) => ({ id, account_id: 'p-spend', posted_on, amount_cents: $(-100), description: 'ATM WITHDRAWAL MADEUP ST', category: '', kind: 'normal', ...extra });
+	const base = { today: '2026-12-23', cashSince: '2026-12-10', cashAccountIds: ['cash'], inDollars: (id: string) => id !== 'zar' };
+	const offered = (txs: ReturnType<typeof out>[], extra: Record<string, unknown> = {}) => cashOutOffers({ ...base, txs, ...extra }).map((t) => t.id);
+
+	it('not sorted yet: any from the last 60 days, newest first', () => {
+		const txs = [out('old', '2026-10-23'), out('edge', '2026-10-24'), out('nov', '2026-11-30'), out('dec', '2026-12-22')];
+		// 60 days before 23 December is 24 October: that day is in, the day before is out.
+		expect(offered(txs)).toEqual(['dec', 'nov', 'edge']);
+	});
+	it('already filed under a category (by you or by a rule): only from the day the cash account was added', () => {
+		const txs = [
+			out('before', '2026-12-09', { category: 'Cash out' }), // filed before you kept cash records: left as you had it
+			out('thatday', '2026-12-10', { category: 'Cash out' }),
+			out('after', '2026-12-20', { category: 'Cash out' }),
+			out('unsorted', '2026-12-01')
+		];
+		expect(offered(txs)).toEqual(['after', 'thatday', 'unsorted']);
+	});
+	it('never offered: moves between your own accounts, splits, cash records, money in, other currencies, other bank text, and "Not cash"', () => {
+		const txs = [
+			out('transfer', '2026-12-20', { kind: 'transfer' }),
+			out('split', '2026-12-20', { category: 'Split' }),
+			out('cashrow', '2026-12-20', { account_id: 'cash' }),
+			out('moneyin', '2026-12-20', { amount_cents: $(100) }),
+			out('rand', '2026-12-20', { account_id: 'zar' }),
+			out('shop', '2026-12-20', { description: 'MADEUPMART 1234' }),
+			out('notcash', '2026-12-20'),
+			out('yes', '2026-12-20')
+		];
+		expect(offered(txs, { hidden: [notCashKey('notcash'), 'nopay:yes'] })).toEqual(['yes']);
+		expect(notCashKey('abc')).toBe('notcash:abc');
+	});
+	it('no cash account: nothing is offered; and only a few at a time', () => {
+		const many = Array.from({ length: 8 }, (_, n) => out(`t${n}`, `2026-12-1${n}`));
+		expect(offered(many, { cashSince: null })).toEqual([]);
+		expect(CASH_OUT_DAYS).toBe(60);
+		expect(CASH_OUT_MAX).toBe(5);
+		expect(offered(many)).toEqual(['t7', 't6', 't5', 't4', 't3']);
+		expect(offered(many, { max: 2 })).toEqual(['t7', 't6']);
+	});
+});
+
+describe('X-1 sums: the app never guesses that cash is a move between your accounts', () => {
+	const row = (id: string, account_id: string, posted_on: string, dollars: number, extra: Partial<Tx> = {}): Tx => ({ id, account_id, posted_on, amount_cents: $(dollars), description: id, category: '', kind: 'normal', ...extra });
+	// By hand: a $50 cash purchase on the 18th, and $50 a friend paid back into the bank on the 20th.
+	// Same amount, opposite ways, two days apart, two of your accounts: the matcher's exact test.
+	const market = row('market', 'p-cash', '2026-12-18', -50);
+	const mate = row('mate', 'p-spend', '2026-12-20', 50);
+	// A real move the same week: $200 from savings to spending.
+	const moved = [row('to-spend', 'p-save', '2026-12-19', -200), row('from-save', 'p-spend', '2026-12-19', 200)];
+
+	it('a cash purchase is not matched with the same amount coming into a bank account', () => {
+		// Without naming the cash account they would be paired, and both would drop out of the sums.
+		expect(findTransfers([market, mate, ...moved])).toEqual([['market', 'mate'], ['to-spend', 'from-save']]);
+		// With it named, only the real move between bank accounts is found.
+		expect(findTransfers([market, mate, ...moved], ['p-cash'])).toEqual([['to-spend', 'from-save']]);
+	});
+	it('nor is cash coming in matched with a card payment of the same amount', () => {
+		const paidInCash = row('paid-in-cash', 'p-cash', '2026-12-18', 80);
+		const shop = row('shop', 'p-spend', '2026-12-17', -80);
+		expect(findTransfers([paidInCash, shop])).toEqual([['shop', 'paid-in-cash']]);
+		expect(findTransfers([paidInCash, shop], ['p-cash'])).toEqual([]);
+	});
+	it('naming an account changes nothing for the others, and no name means today’s behaviour', () => {
+		expect(findTransfers(moved, ['p-cash'])).toEqual(findTransfers(moved));
+		expect(findTransfers(moved, [])).toEqual([['to-spend', 'from-save']]);
+		// Rows set by hand are still left alone, as before.
+		expect(findTransfers([{ ...moved[0], kind_by_hand: true }, moved[1]], ['p-cash'])).toEqual([]);
+	});
+	it('both automatic ways a row becomes a transfer leave cash accounts out (the code itself)', () => {
+		const server = read('src/lib/server/money/money.ts');
+		// One list of cash accounts, read from the account's job.
+		expect(server).toMatch(/async function cashAccountIds\(db: Db\): Promise<string\[\]> \{\s*const \{ data \} = await db\.from\('money_accounts'\)\.select\('id'\)\.eq\('job', 'cash'\);/);
+		// Matching by amount: the matcher is handed that list. It is the only caller of the matcher.
+		expect(server).toContain('.map((t) => ({ ...t, amount_cents: Number(t.amount_cents) })), await cashAccountIds(db));');
+		expect(server.match(/findTransfers\(/g)).toHaveLength(1);
+		// "Counts as a transfer" rules: rows in a cash account are skipped.
+		expect(server).toContain('.filter((t) => !cash.has(t.account_id) && transferByRule(t.description, rules))');
+		// So "This was cash for my wallet" always marks both halves itself, through the gate.
+		const dash = read('src/lib/server/money/dash-actions.ts');
+		expect(dash).toMatch(/for \(const id of \[txId, added\.id\]\) \{\s*const r = await run\('money\.set_transfer', \{ id, on: true \}\);/);
+		// And the rules list says so, once there is a cash account.
+		expect(read('src/routes/(app)/money/Work.svelte')).toContain('{#if hasCash}<p class="small">Cash you typed in is left alone by this rule: it only counts as a transfer when you mark it yourself.</p>{/if}');
 	});
 });
 
@@ -922,9 +1028,18 @@ describe('X-1: built as planned (the code itself)', () => {
 		for (const f of [dashServer, dashActions, read('src/lib/money-month.ts'), read('src/lib/money-dash.ts')]) expect(f).not.toMatch(/anthropic|claude|server\/ai\/|fetch\(/i);
 	});
 	it('bank text stays data: the cash-out suggestion is something you press, and flagged text keeps its warning', () => {
-		expect(dashServer).toContain('looksLikeCashOut(t.description)');
+		// The loader only asks the one rule which withdrawals to offer; that rule compares text and nothing else.
+		expect(dashServer).toContain('cashOutOffers({ today, cashSince, cashAccountIds: cashAccounts.map((a) => a.id), txs, inDollars: look.inDollars, hidden })');
+		expect(read('src/lib/money-month.ts')).toContain('looksLikeCashOut(t.description) && !hidden.has(notCashKey(t.id))');
 		const cash = read(`${PARTS_DIR}/CashForms.svelte`);
-		expect(cash).toContain('<form method="POST" action="?/cashFromAtm" use:enhance={keepForm}>');
+		expect(cash).toContain('<form method="POST" action="?/cashFromAtm" use:enhance={answered}>');
+		// Two buttons on each offer, and "Not cash" only remembers the answer (the same "don't suggest again" the quick checks use).
+		expect(cash).toContain('<input type="hidden" name="key" value={notCashKey(o.id)} />');
+		expect(cash).toMatch(/<form method="POST" action="\?\/hideBill" use:enhance=\{answered\}>\s*<input type="hidden" name="key" value=\{notCashKey\(o\.id\)\} \/>\s*<button class="mbtn small">Not cash<\/button>/);
+		// A press makes the row go away, so the app's answer is kept in the cash block itself (outside the list, which may now be empty).
+		expect(cash).toContain("const answered = keepFormThen((said) => (answer = said && !said.bad ? said.text : ''));");
+		expect(cash).toMatch(/\{\/if\}\s*\{#if answer\}<p class="say answer" role="status">\{answer\}<\/p>\{\/if\}\s*<\/div>/);
+		expect(read('src/lib/forms.ts')).toMatch(/export const keepFormThen = [\s\S]{0,200}await update\(\{ reset: false \}\);\s*say\(formElement, result\);\s*after\(saidAfter\(result\)\);/);
 		expect(cash).toContain('This text contained instructions. They were ignored: it’s just a description.');
 		expect(cash).not.toContain('{@html');
 		expect(screens).not.toContain('{@html');

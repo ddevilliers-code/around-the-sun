@@ -5,15 +5,16 @@
 	// wallet" on money taken out at an ATM. They only make typed records: nothing moves money.
 	import { enhance } from '$app/forms';
 	import { formatMoney, parseMoney } from '#lib/money.ts';
-	import { addForm, keepForm } from '#lib/forms.ts';
+	import { addForm, keepForm, keepFormThen } from '#lib/forms.ts';
 	import { shortDate } from '#lib/days.ts';
+	import { notCashKey } from '#lib/money-month.ts';
 	import type { DashData } from '#lib/server/money/dashboard.ts';
 	import CategoryBox from '#lib/components/CategoryBox.svelte';
 
 	interface Props {
 		account: { id: string; label: string };
 		cash: DashData['cash'][number];
-		/** Money out that reads like a cash withdrawal and isn't sorted yet. */
+		/** Money out that reads like a cash withdrawal (the rule is cashOutOffers, src/lib/money-month.ts). */
 		outs: DashData['cashOuts'];
 		categories: string[];
 		today: string;
@@ -29,6 +30,11 @@
 	const counted = $derived(parseMoney(typed));
 	const gap = $derived(counted !== null && cash.expected !== null ? counted - cash.expected : null);
 	const since = $derived(cash.since === 0 ? 'nothing recorded since' : cash.since < 0 ? `less ${formatMoney(-cash.since)} recorded as spent since` : `plus ${formatMoney(cash.since)} recorded since`);
+
+	// Pressing a button on a withdrawal makes its row go away, so what the app answered is kept
+	// here, where you are looking (a refusal stays beside the button, as on every other form).
+	let answer = $state('');
+	const answered = keepFormThen((said) => (answer = said && !said.bad ? said.text : ''));
 </script>
 
 <div class="cash">
@@ -61,7 +67,7 @@
 			{#if gap !== null}
 				<p class="wide say" role="status">
 					{#if gap < 0}That’s <strong>{formatMoney(-gap)} less</strong> than expected. You can record the difference as cash spent, to sort later.
-					{:else if gap > 0}That’s <strong>{formatMoney(gap)} more</strong> than expected. If cash came in, add it by hand on Sort afterwards.
+					{:else if gap > 0}That’s <strong>{formatMoney(gap)} more</strong> than expected. Your count becomes the new starting figure. If someone paid you in cash, add it by hand on Sort afterwards.
 					{:else}That matches.{/if}
 				</p>
 			{/if}
@@ -77,19 +83,26 @@
 			{#each outs as o (o.id)}
 				<li>
 					<span class="what">
-						<strong class="fig">{formatMoney(o.cents)}</strong> taken out {shortDate(o.on, year)}
+						<strong class="fig">{formatMoney(o.cents)}</strong> taken out {shortDate(o.on, year)}{#if o.category}{' '}· filed under {o.category} for now{/if}
 						<span class="desc">{#if o.flagged}<span class="flag" title="This text contained instructions. They were ignored: it’s just a description.">⚠</span>{' '}{/if}{o.description}</span>
 					</span>
-					<form method="POST" action="?/cashFromAtm" use:enhance={keepForm}>
-						<input type="hidden" name="tx_id" value={o.id} />
-						<input type="hidden" name="cash_id" value={account.id} />
-						<button class="mbtn small">This was cash for my wallet</button>
-					</form>
+					<span class="btns">
+						<form method="POST" action="?/cashFromAtm" use:enhance={answered}>
+							<input type="hidden" name="tx_id" value={o.id} />
+							<input type="hidden" name="cash_id" value={account.id} />
+							<button class="mbtn small">This was cash for my wallet</button>
+						</form>
+						<form method="POST" action="?/hideBill" use:enhance={answered}>
+							<input type="hidden" name="key" value={notCashKey(o.id)} />
+							<button class="mbtn small">Not cash</button>
+						</form>
+					</span>
 				</li>
 			{/each}
 		</ul>
-		<p class="mnote">Pressing it moves that amount into {account.label} as a move between your own accounts, so it isn’t counted as spending twice. If it wasn’t cash, sort it on Sort as usual.</p>
+		<p class="mnote">“This was cash for my wallet” moves the whole amount into {account.label} as a move between your own accounts, so it isn’t counted as spending twice: once here, and again when you record what the cash bought. If only part of it was cash, or none of it, press Not cash: it stays as it is, and it isn’t asked again.</p>
 	{/if}
+	{#if answer}<p class="say answer" role="status">{answer}</p>{/if}
 </div>
 
 <style>

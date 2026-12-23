@@ -58,12 +58,16 @@ export async function expectedCash(db: Db, acc: { id: string; balance_cents: num
 	return cashExpected({ accountId: acc.id, countedCents: acc.balance_cents, countedOn, countedAt: acc.balance_at, txs });
 }
 
-/** Adds one typed row to an account through the gate. Says whether it was new, and finds it. */
-async function addTyped(db: Db, run: RunAction, accountId: string, row: { posted_on: string; amount_cents: number; description: string }): Promise<{ ok: true; id: string | null; created_at: string | null; added: boolean } | { ok: false; reason: string }> {
+/**
+ * Adds one typed row to an account through the gate. Says whether it was new, finds it, and
+ * reads the category it ended up with (one of your rules may have filed it as it went in), so
+ * the message afterwards only says what really happened.
+ */
+async function addTyped(db: Db, run: RunAction, accountId: string, row: { posted_on: string; amount_cents: number; description: string }): Promise<{ ok: true; id: string | null; created_at: string | null; category: string; added: boolean } | { ok: false; reason: string }> {
 	const r = await run('money.import', { account_id: accountId, rows: [row], source: 'typed' });
 	if (r.status !== 'done') return { ok: false, reason: why(r, 'Not done.') };
-	const { data } = await db.from('transactions').select('id, created_at').eq('account_id', accountId).eq('dedupe_key', keyOf(row)).maybeSingle();
-	return { ok: true, id: data?.id ?? null, created_at: data?.created_at ?? null, added: !(r.message ?? '').includes('Imported 0') };
+	const { data } = await db.from('transactions').select('id, created_at, category').eq('account_id', accountId).eq('dedupe_key', keyOf(row)).maybeSingle();
+	return { ok: true, id: data?.id ?? null, created_at: data?.created_at ?? null, category: data?.category ?? '', added: !(r.message ?? '').includes('Imported 0') };
 }
 
 /**
@@ -85,11 +89,13 @@ export async function spendCash(db: Db, run: RunAction, f: FormData): Promise<Re
 	const added = await addTyped(db, run, acc.id, row);
 	if (!added.ok) return no(added.reason);
 	if (!added.added) return no('That one is already there: same day, amount and words. If it’s a second one, add a word to tell them apart (like “coffee 2”).');
-	if (category && added.id) {
-		const c = await run('money.categorise', { id: added.id, category });
-		if (c.status !== 'done') return ok(`Added ${formatMoney(cents)} of cash spent, but it wasn’t filed (${why(c, 'try again on Sort')}). It’s waiting on Sort.`);
+	if (category) {
+		const c = added.id ? await run('money.categorise', { id: added.id, category }) : { status: 'lost', reason: 'it couldn’t be found again' };
+		if (c.status !== 'done') return ok(`Added ${formatMoney(cents)} of cash spent, but it wasn’t filed under ${category} (${why(c, 'try again on Sort')}). Check it on Sort.`);
+		return ok(`Cash spent: ${formatMoney(cents)}, filed under ${category}.`);
 	}
-	return ok(`Cash spent: ${formatMoney(cents)}${category ? `, filed under ${category}` : ', waiting on Sort'}.`);
+	// No category picked: it waits on Sort, unless one of your rules filed it as it went in.
+	return ok(`Cash spent: ${formatMoney(cents)}${added.category ? `, filed under ${added.category} by one of your rules` : ', waiting on Sort'}.`);
 }
 
 /**
@@ -97,6 +103,7 @@ export async function spendCash(db: Db, run: RunAction, f: FormData): Promise<Re
  * minus the cash rows since. The gap is worked out here, never taken from the page. With
  * "record the difference" ticked and less in your hand than expected, the difference goes in as
  * cash spent, left to sort. More than expected only gets a message: the app doesn't make up income.
+ * Either way your count becomes the new starting figure.
  */
 export async function countCash(db: Db, run: RunAction, f: FormData): Promise<Result> {
 	const acc = await cashAccount(db, String(f.get('account_id') ?? ''));
@@ -115,9 +122,11 @@ export async function countCash(db: Db, run: RunAction, f: FormData): Promise<Re
 		if (!added.ok) return no(`${added.reason} Your count wasn’t saved either.`);
 		// The count is stamped after that row, so the row is never taken off the new count again.
 		if (added.created_at) stamp = new Date(Math.max(stamp.getTime(), Date.parse(added.created_at) + 1000));
-		said = added.added ? ` The ${formatMoney(-gap)} difference is recorded as cash spent, waiting on Sort.` : ` A ${formatMoney(-gap)} difference was already recorded today, so it wasn’t added twice.`;
+		const where = added.category ? `filed under ${added.category} by one of your rules` : 'waiting on Sort';
+		said = added.added ? ` The ${formatMoney(-gap)} difference is recorded as cash spent, ${where}.` : ` A ${formatMoney(-gap)} difference was already recorded today, so it wasn’t added twice.`;
 	} else if (gap !== null && gap < 0) said = ` That’s ${formatMoney(-gap)} less than the app expected (${formatMoney(before!.expected)}). Nothing was recorded for the difference.`;
-	else if (gap !== null && gap > 0) said = ` That’s ${formatMoney(gap)} more than the app expected (${formatMoney(before!.expected)}). If cash came in, add it by hand on Sort.`;
+	// More than expected: the count is simply the new starting figure. Nothing is made up to explain it.
+	else if (gap !== null && gap > 0) said = ` That’s ${formatMoney(gap)} more than the app expected (${formatMoney(before!.expected)}). Your count is the new starting figure. If someone paid you in cash, add it by hand on Sort so it counts as money in.`;
 	else if (gap === 0) said = ' That matches what the app expected.';
 	else said = ' From now on the app keeps a running figure from what you record.';
 
@@ -150,20 +159,23 @@ export async function cashFromAtm(db: Db, run: RunAction, f: FormData): Promise<
 	if (!added.ok) return no(added.reason);
 	if (!added.id) return no('The cash record couldn’t be found after adding it. Check Sort before trying again.');
 
-	// The import pairs up moves between your own accounts by itself. If it paired these two with
-	// each other, that's the job done. If it paired either with something else, that is undone.
-	const [a, c] = [(await read(txId)).data, (await read(added.id)).data];
-	const paired = a?.kind === 'transfer' && c?.kind === 'transfer' && a.transfer_pair === c.id && c.transfer_pair === a.id;
-	if (!paired) {
-		for (const wrong of [a?.transfer_pair, c?.transfer_pair]) {
-			if (wrong && wrong !== txId && wrong !== added.id) await run('money.set_transfer', { id: wrong, on: false });
-		}
-		for (const id of [txId, added.id]) {
-			const r = await run('money.set_transfer', { id, on: true });
-			if (r.status !== 'done') return no(`${why(r, 'Not done.')} The cash record was added: mark both as a transfer on Sort.`);
-		}
+	// The app never matches a cash record by a guess (findTransfers leaves cash accounts out), so
+	// both halves are marked here, by hand: your press is what makes this a move between accounts.
+	// If adding the record made the import match the bank row with some other row, that guess is undone.
+	const guessed = (await read(txId)).data?.transfer_pair;
+	if (guessed && guessed !== added.id) await run('money.set_transfer', { id: guessed, on: false });
+	for (const id of [txId, added.id]) {
+		const r = await run('money.set_transfer', { id, on: true });
+		if (r.status !== 'done') return no(`${why(r, 'Not done.')} The cash record was added: mark both as a transfer on Sort.`);
 	}
-	return ok(`Moved ${formatMoney(cents)} into ${accountLabel(acc)} as a move between your own accounts. It counts as spending when you record what the cash bought.`);
+	// Cash taken out on or before the day of your last count isn't added to the cash figure: that
+	// count is taken to include it (the rule is cashExpected's). Said, so the figure not moving is no surprise.
+	let counted = '';
+	if (acc.balance_cents !== null && acc.balance_at) {
+		const countedOn = (await clock(db)).dayOf(acc.balance_at);
+		if (out.posted_on <= countedOn) counted = ` Your last count (${shortDate(countedOn)}) is taken to include it, so the figure for cash in your hand stays the same.`;
+	}
+	return ok(`Moved ${formatMoney(cents)} into ${accountLabel(acc)} as a move between your own accounts. It counts as spending when you record what the cash bought.${counted}`);
 }
 
 // ---- the three quick checks ---------------------------------------------------------------

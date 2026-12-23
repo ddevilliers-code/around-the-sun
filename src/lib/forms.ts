@@ -59,6 +59,19 @@ export const saveForm: SubmitFunction = ({ formElement }) => async ({ update, re
  */
 export const keepForm: SubmitFunction = saveForm;
 
+/**
+ * keepForm, and then the result is handed back (batch X-1). For a form that goes away when it
+ * works (a suggestion you answered): the words beside a button that is no longer there are never
+ * seen, and the note at the top of a long screen is off the phone's screen. So the screen keeps
+ * the answer itself, somewhere that stays (see CashForms.svelte).
+ */
+export const keepFormThen = (after: (said: { text: string; bad: boolean } | null) => void): SubmitFunction =>
+	({ formElement }) => async ({ update, result }) => {
+		await update({ reset: false });
+		say(formElement, result);
+		after(saidAfter(result));
+	};
+
 /** For "add" forms that clear after saving (like plain `use:enhance`), plus the same confirmation. */
 export const addForm: SubmitFunction = ({ formElement }) => async ({ update, result }) => {
 	await update();
