@@ -21,6 +21,8 @@
 	const pocketsOf = (id: string) => data.accounts.filter((a) => a.parent_id === id);
 	const cashOf = (id: string) => data.cash.find((c) => c.id === id) ?? null;
 	const hasCash = $derived(mine.some((a) => a.job === 'cash'));
+	// Any cash account at all, on either side: then the allowance line says cash is kept out of it.
+	const hasAnyCash = $derived(data.cash.length > 0);
 	// Cash taken out at an ATM is offered on this side's cash, or on the only cash there is.
 	const cashSides = $derived(new Set(data.cash.map((c) => c.area)));
 	const outs = $derived(data.cashOuts.filter((o) => o.area === side || !cashSides.has(o.area)));
@@ -115,7 +117,7 @@
 			{/if}
 			<p>
 				<strong>This week:</strong> spent <span class="fig">{formatMoney(week.spent)}</span>{#if week.allowance}{' '}of your {formatMoney(week.allowance)} allowance.{' '}<span class="quiet">{week.spent > week.allowance ? `${formatMoney(week.spent - week.allowance)} over.` : `${formatMoney(week.allowance - week.spent)} left.`}</span>{:else}.{' '}<span class="quiet">Set your weekly allowance on <a href="/money/setup">Setup</a>.</span>{/if}
-				<span class="quiet">{data.spendingName ? `From ${data.spendingName}, since ${day(week.start)}.` : ''}{week.cashOut ? ` Includes ${formatMoney(week.cashOut)} taken out as cash for your wallet.` : ''}</span>
+				<span class="quiet">{data.spendingName ? `From ${data.spendingName}, since ${day(week.start)}.` : ''}{hasAnyCash ? ' Cash isn’t counted in it: not when you take it out for your wallet, and not when you spend it.' : ''}</span>
 			</p>
 		</div>
 	{:else}

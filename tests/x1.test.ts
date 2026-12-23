@@ -732,44 +732,40 @@ describe('X-1 sums: which withdrawals are offered as "cash for my wallet"', () =
 	});
 });
 
-describe('X-1 sums: this week against your allowance, with cash', () => {
-	// The week starts Monday 21 December. The withdrawal's id starts "aaaaaaaa".
+describe('X-1 sums: this week against your allowance, with cash kept out of it', () => {
+	// Dave, 24 Dec 2026: "let's just keep the cash out of it". The week starts Monday 21 December.
 	const ATM = 'aaaaaaaa-1111-4111-8111-111111111111';
 	const row = (id: string, account_id: string, posted_on: string, dollars: number, description: string, kind = 'normal') => ({ id, account_id, posted_on, amount_cents: $(dollars), description, kind });
-	const base = { spendingId: 'p-spend', weekStart: '2026-12-21', cashAccountIds: ['cash'] };
+	const base = { spendingId: 'p-spend', weekStart: '2026-12-21' };
 	const card = [row('c1', 'p-spend', '2026-12-21', -40, 'MADEUPMART'), row('c2', 'p-spend', '2026-12-22', -12, 'MADEUP CAFE')]; // $52 on the card
 
-	it('as before there was cash: money out of the spending account this week, moves between accounts left out', () => {
+	it('money out of the spending account this week, moves between accounts left out', () => {
 		const txs = [...card, row('old', 'p-spend', '2026-12-20', -30, 'LAST WEEK'), row('in', 'p-spend', '2026-12-22', 900, 'PAY'), row('other', 'p-bills', '2026-12-22', -80, 'POWER'), row('save', 'p-spend', '2026-12-22', -200, 'TO SAVINGS', 'transfer')];
-		expect(allowanceWeek({ ...base, txs })).toEqual({ spent: $(52), cashOut: 0 });
-		// A $100 withdrawal nobody has pressed yet is spending to sort, as it always was: 52 + 100.
-		expect(allowanceWeek({ ...base, txs: [...txs, row(ATM, 'p-spend', '2026-12-22', -100, 'ATM WITHDRAWAL MADEUP ST')] })).toEqual({ spent: $(152), cashOut: 0 });
+		expect(allowanceWeek({ ...base, txs })).toEqual({ spent: $(52) });
+		// A $100 withdrawal nobody has pressed yet is an ordinary payment to sort, so it counts: 52 + 100.
+		expect(allowanceWeek({ ...base, txs: [...txs, row(ATM, 'p-spend', '2026-12-22', -100, 'ATM WITHDRAWAL MADEUP ST')] })).toEqual({ spent: $(152) });
 	});
-	it('"This was cash for my wallet" does not hand the allowance back: the $100 still counts, and what it buys is not counted again', () => {
+	it('"This was cash for my wallet" takes the $100 out of the allowance, and what the cash buys is not counted either', () => {
 		const wallet = [row(ATM, 'p-spend', '2026-12-22', -100, 'ATM WITHDRAWAL MADEUP ST', 'transfer'), row('w', 'cash', '2026-12-22', 100, `Cash from Spending · ${cashRef(ATM)}`, 'transfer')];
 		expect(cashRef(ATM)).toBe('ref aaaaaaaa');
-		expect(allowanceWeek({ ...base, txs: [...card, ...wallet] })).toEqual({ spent: $(152), cashOut: $(100) });
-		// $30 of that cash spent on lunch comes out of Cash, not out of the spending account: still 152.
-		expect(allowanceWeek({ ...base, txs: [...card, ...wallet, row('lunch', 'cash', '2026-12-23', -30, 'Lunch')] })).toEqual({ spent: $(152), cashOut: $(100) });
+		expect(allowanceWeek({ ...base, txs: [...card, ...wallet] })).toEqual({ spent: $(52) });
+		// $30 of that cash spent on lunch comes out of Cash, not out of the spending account: still 52.
+		expect(allowanceWeek({ ...base, txs: [...card, ...wallet, row('lunch', 'cash', '2026-12-23', -30, 'Lunch')] })).toEqual({ spent: $(52) });
+		// Cash is never the account you spend from, so a cash account's rows can't reach the sum.
+		expect(allowanceWeek({ ...base, txs: [row('lunch', 'cash', '2026-12-23', -30, 'Lunch'), row('gap', 'cash', '2026-12-23', -10, 'Cash spent, not recorded')] })).toEqual({ spent: 0 });
 	});
-	it('only a withdrawal that really went into Cash counts: the mark and the amount must both match', () => {
-		const atm = row(ATM, 'p-spend', '2026-12-22', -100, 'ATM WITHDRAWAL MADEUP ST', 'transfer');
-		const none = { spent: $(52), cashOut: 0 };
-		expect(allowanceWeek({ ...base, txs: [...card, atm] })).toEqual(none); // a move with no cash record: left out, as any move is
-		expect(allowanceWeek({ ...base, txs: [...card, atm, row('w', 'cash', '2026-12-22', 100, 'Cash from Spending · ref bbbbbbbb', 'transfer')] })).toEqual(none); // another withdrawal's record
-		expect(allowanceWeek({ ...base, txs: [...card, atm, row('w', 'cash', '2026-12-22', 60, `Cash from Spending · ${cashRef(ATM)}`, 'transfer')] })).toEqual(none); // not the same amount
-		expect(allowanceWeek({ ...base, txs: [...card, atm, row('w', 'p-save', '2026-12-22', 100, `Cash from Spending · ${cashRef(ATM)}`, 'transfer')] })).toEqual(none); // not in a cash account
-		expect(allowanceWeek({ ...base, txs: [...card, atm, row('w', 'cash', '2026-12-22', 100, `Cash from Spending · ${cashRef(ATM)}`)] })).toEqual(none); // the cash record is no longer marked as a move
-		// Taken out last week: not this week's allowance.
-		expect(allowanceWeek({ ...base, txs: [...card, { ...atm, posted_on: '2026-12-19' }, row('w', 'cash', '2026-12-19', 100, `Cash from Spending · ${cashRef(ATM)}`, 'transfer')] })).toEqual(none);
-		expect(allowanceWeek({ ...base, spendingId: null, txs: [...card, atm] })).toEqual({ spent: 0, cashOut: 0 });
+	it('with no account to spend from there is nothing to add up', () => {
+		expect(allowanceWeek({ ...base, spendingId: null, txs: card })).toEqual({ spent: 0 });
 	});
-	it('the code itself: the dashboard uses this sum, the cash record is written with the same mark, and the screen says what is included', () => {
+	it('the code itself: the dashboard uses this sum, the cash record keeps its mark, and the screen says cash is kept out', () => {
 		const board = read('src/lib/server/money/dashboard.ts');
-		expect(board).toContain("const allowance = allowanceWeek({ spendingId: spending?.id ?? null, weekStart, cashAccountIds: cashAccounts.map((a) => a.id), txs });");
-		expect(board).toContain('week: { start: weekStart, spent: allowance.spent, cashOut: allowance.cashOut, allowance: settings.allowance_cents },');
+		expect(board).toContain('const allowance = allowanceWeek({ spendingId: spending?.id ?? null, weekStart, txs });');
+		expect(board).toContain('week: { start: weekStart, spent: allowance.spent, allowance: settings.allowance_cents },');
 		expect(read('src/lib/server/money/dash-actions.ts')).toContain('description: tidy(`Cash from ${accountLabel(from)} · ${cashRef(txId)}`) });');
-		expect(read('src/lib/components/money/AccountsCard.svelte')).toContain("{week.cashOut ? ` Includes ${formatMoney(week.cashOut)} taken out as cash for your wallet.` : ''}");
+		const card = read('src/lib/components/money/AccountsCard.svelte');
+		expect(card).toContain("{hasAnyCash ? ' Cash isn’t counted in it: not when you take it out for your wallet, and not when you spend it.' : ''}");
+		// Nothing is left of the old rule (cash taken out counted against the allowance).
+		expect(card + board + read('src/lib/money-month.ts')).not.toContain('cashOut:');
 	});
 	it('a count’s difference is never dropped or doubled: a second equal shortfall the same day gets its own row, and the count is stamped after every difference row', () => {
 		const dash = read('src/lib/server/money/dash-actions.ts');

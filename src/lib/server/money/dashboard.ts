@@ -170,8 +170,8 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 
 	// ---- safe to spend and this week's allowance (as before; the personal side) ----
 	const spending = accounts.find((a) => a.job === 'spending') ?? null;
-	// Cash taken out of it for your wallet still uses up the allowance, as it did before there was a cash account.
-	const allowance = allowanceWeek({ spendingId: spending?.id ?? null, weekStart, cashAccountIds: cashAccounts.map((a) => a.id), txs });
+	// Cash is kept out of the allowance (Dave, 24 Dec 2026): taking it out is a move between your own accounts, and what it buys comes out of Cash.
+	const allowance = allowanceWeek({ spendingId: spending?.id ?? null, weekStart, txs });
 
 	// ---- three short lists to clear, so the totals can be trusted ----
 	const earliest = txs.reduce((a, t) => (t.posted_on < a ? t.posted_on : a), today);
@@ -210,7 +210,7 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 		categories: [...new Set([...COMMON_CATEGORIES, ...lineRows.map((l) => l.category), ...txs.map((t) => t.category)].filter((c) => c && c !== 'Split'))].sort(),
 		safe: safeToSpend(spending, billRows as Bill[], payday, today, settings.set_aside_cents),
 		spendingName: spending ? accountLabel(spending) : '',
-		week: { start: weekStart, spent: allowance.spent, cashOut: allowance.cashOut, allowance: settings.allowance_cents },
+		week: { start: weekStart, spent: allowance.spent, allowance: settings.allowance_cents },
 		superMonthly: settings.super_monthly_cents,
 		tax: {
 			check,
