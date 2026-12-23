@@ -396,7 +396,7 @@
 						<p class="small aside">{data.payments.length ? 'The rest' : 'Paid'} {longDate(restAside.paid_on)}, {formatMoney(restAside.cents)}: {setAsideLine(restAside, data.setAside, formatMoney)}</p>
 					{/if}
 					{#if data.setAside?.rows.length}
-						<p class="small">Estimates, not tax advice. Tax rates: ATO ({data.setAside.source.date}). You move the money yourself: the app never does. The full sum is in <a href="/money?tab=income">Money → Income & tax</a>.</p>
+						<p class="small">Estimates, not tax advice. Tax rates: ATO ({data.setAside.source.date}). You move the money yourself: the app never does. The full sum is in <a href="/money/tax">Money → Tax</a>.</p>
 					{/if}
 					{#if inv.status === 'sent'}
 						<form method="POST" action="?/addPayment" use:enhance={paymentForm} class="paid wrap">

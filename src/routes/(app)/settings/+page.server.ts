@@ -110,7 +110,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			byFeature: [...byFeature.entries()].map(([feature, v]) => ({ feature, ...v }))
 		},
 		// Outside accounts that aren't built yet. (Google Calendar has its own card above; the bank feed lives in
-		// Money → Accounts. The old "Bank feed (Basiq)" line was removed in batch S-2: BankSync replaced it.)
+		// Money → Setup. The old "Bank feed (Basiq)" line was removed in batch S-2: BankSync replaced it.)
 		accounts: [
 			{ name: 'Gmail', status: 'Not connected yet' },
 			{ name: 'Xero', status: 'Not connected yet' }

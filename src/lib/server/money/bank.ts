@@ -255,7 +255,7 @@ export async function sync(db: Db, source: BankSource, today: string, budgetMs =
 	const left = pairs.length - read;
 	const tx = `${added} new transaction${added === 1 ? '' : 's'}`;
 	const note = !pairs.length
-		? `Found ${found.length} bank account${found.length === 1 ? '' : 's'}: link them to yours in Money → Accounts.`
+		? `Found ${found.length} bank account${found.length === 1 ? '' : 's'}: link them to yours in Money → Setup.`
 		: left
 			? `Read ${read} of ${pairs.length} linked accounts: ${tx}. The other ${left} are read next time (open the app again in a few minutes).`
 			: `Read ${read} linked account${read === 1 ? '' : 's'}: ${tx}.`;

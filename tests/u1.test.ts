@@ -15,7 +15,8 @@ import { DB_VERSION } from '../src/lib/db-version.ts';
 import { ACTIONS } from '../src/lib/server/safety/registry.ts';
 import * as m from '../src/lib/server/money/money.ts';
 import { loadSetAside } from '../src/lib/server/money/set-aside.ts';
-import { load as moneyLoad } from '../src/routes/(app)/money/+page.server.ts';
+import { loadMoney as moneyLoad } from '../src/lib/server/money/load.ts';
+import { moneyScreens } from './money-screens.ts';
 import { todayFor } from '../src/lib/server/tasks.ts';
 
 const read = (p: string) => readFileSync(p, 'utf8');
@@ -98,10 +99,10 @@ describe('U-1: built as planned (the code itself)', () => {
 		expect(ACTIONS['money.set_income_type'].describe).toMatch(/records only/);
 	});
 	it('the Money screen says it is an estimate, shows the ATO source date, the percent, and that the app never moves money', () => {
-		const money = read('src/routes/(app)/money/+page.svelte');
+		const money = moneyScreens();
 		expect(money).toMatch(/Centrelink this year/);
 		expect(money).toMatch(/Estimates, not tax advice \(tax rates: ATO, \{data\.brackets\.active\.source_date\}\)/);
-		expect(money).toMatch(/your setting, in Accounts/);
+		expect(money).toMatch(/your setting, in <a href="\/money\/setup">Setup<\/a>/); // batch X-1: Accounts became the Setup screen
 		expect(money).toMatch(/tag it “Other \(not taxed\)”/);
 		expect(money).toMatch(/You move the money yourself: the app never does/);
 		expect(money).toMatch(/name="social_security_pct"/);

@@ -28,6 +28,8 @@ import { createGate } from '../src/lib/server/safety/gate.ts';
 import { setPaused } from '../src/lib/server/safety/user-controls.ts';
 import * as m from '../src/lib/server/money/money.ts';
 import { actions as moneyActions } from '../src/routes/(app)/money/+page.server.ts';
+import { moneyScreens, moneyServer, workView } from './money-screens.ts';
+import { MONEY_DOORS, OLD_TAB_HOME } from '../src/lib/money-screens.ts';
 import { todayFor } from '../src/lib/server/tasks.ts';
 
 const read = (p: string) => readFileSync(p, 'utf8');
@@ -166,8 +168,8 @@ describe('W-1: this week’s money (logic)', () => {
 });
 
 describe('W-1: built as planned (the code itself)', () => {
-	const page = read('src/routes/(app)/money/+page.svelte');
-	const server = read('src/routes/(app)/money/+page.server.ts');
+	const page = moneyScreens();
+	const server = moneyServer();
 	const nav = read('src/lib/components/ConsoleNav.svelte');
 
 	// What Money had on live before W-1 (main at 3df1ec9, 22 Dec 2026). Dave: "as long as
@@ -184,10 +186,13 @@ describe('W-1: built as planned (the code itself)', () => {
 			expect(Object.keys(moneyActions), `action ${a}`).toContain(a);
 		}
 		for (const o of OPENERS_BEFORE) expect(page, o).toContain(`<summary>${o}</summary>`);
-		for (const id of ['overview', 'tx', 'budget', 'bills', 'income', 'accounts']) {
-			expect(page, id).toContain(`{ id: '${id}', label:`);
-			expect(page, id).toContain(`{#if tab === '${id}'}`);
-		}
+		// Batch X-1 (23 Dec 2026), changed on purpose: the six tabs of one page became five screens.
+		// Each old tab has a home, an old link to it still lands there, and its content is still
+		// one block of the working-pages file (tests/x1.test.ts has the full old-to-new table).
+		expect(Object.keys(OLD_TAB_HOME)).toEqual(['overview', 'tx', 'budget', 'bills', 'income', 'accounts']);
+		expect(Object.values(OLD_TAB_HOME)).toEqual(['/money', '/money/sort', '/money/plan', '/money/plan?tab=bills', '/money/tax', '/money/setup']);
+		expect(MONEY_DOORS.map((d) => d.href)).toEqual(['/money/sort', '/money/plan', '/money/tax', '/money/setup']);
+		for (const id of ['tx', 'budget', 'bills', 'income', 'accounts'] as const) expect(workView(id).length, id).toBeGreaterThan(500);
 		// The row-by-row list and its tools are still there, as "One by one".
 		expect(page).toContain('<ul class="txs">');
 		expect(page).toContain('Only To sort');
@@ -221,7 +226,7 @@ describe('W-1: built as planned (the code itself)', () => {
 	it('plainer words: the tax label no longer clashes with the category "Other"; Income & tax says it shows both', () => {
 		expect(INCOME_TYPES.find((t) => t.value === 'other')?.label).toBe('Other income (not taxed)');
 		expect(page).not.toContain('>Other (not taxed)<');
-		expect(page).toContain("{ id: 'overview', label: 'Dashboard'");
+		// (W-1 renamed the first tab "Dashboard". From X-1 the dashboard is Money's own first screen.)
 		expect(page).toContain('Personal and business are shown together here');
 	});
 	it('the menu: Money is in the phone bar and directly under the stages on a PC; every address is the same', () => {

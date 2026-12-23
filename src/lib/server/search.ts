@@ -75,8 +75,8 @@ export async function searchAll(db: SupabaseClient, query: string): Promise<{ gr
 			const rows = [...direct.rows, ...byClient.rows].filter((i) => !seen.has(text(i.id)) && seen.add(text(i.id))).slice(0, SEARCH_PER_GROUP);
 			return { key: 'invoices', label: 'Invoices', hits: rows.map((i) => ({ title: `Invoice ${text(i.number)}`, note: invoiceNote(i), href: `/invoices/${text(i.id)}` })) };
 		})(),
-		group('bills', 'Bills', find(db, 'bills', 'id, name, payee, next_due', ['name', 'payee'], words, (q) => q.order('name')), (b) => ({ title: text(b.name), note: b.next_due ? `next due ${shortDate(text(b.next_due))}` : '', href: '/money' })),
-		group('budget', 'Budget lines', find(db, 'budget_lines', 'id, item, category, area', ['item', 'category', 'notes'], words, (q) => q.order('item')), (l) => ({ title: text(l.item), note: [text(l.category), text(l.area)].filter(Boolean).join(' · '), href: '/money' }))
+		group('bills', 'Bills', find(db, 'bills', 'id, name, payee, next_due', ['name', 'payee'], words, (q) => q.order('name')), (b) => ({ title: text(b.name), note: b.next_due ? `next due ${shortDate(text(b.next_due))}` : '', href: '/money/plan?tab=bills' })),
+		group('budget', 'Budget lines', find(db, 'budget_lines', 'id, item, category, area', ['item', 'category', 'notes'], words, (q) => q.order('item')), (l) => ({ title: text(l.item), note: [text(l.category), text(l.area)].filter(Boolean).join(' · '), href: '/money/plan' }))
 	]);
 	return { groups: groups.filter((g) => g.hits.length), couldNotLoad: failed };
 }

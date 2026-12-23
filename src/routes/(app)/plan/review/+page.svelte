@@ -48,7 +48,7 @@
 	<Notice {form} />
 	<p class="lit-today"><span class="mark on" aria-hidden="true"></span> {data.litToday} lit today{data.litToday ? '. Nice.' : ' so far.'}</p>
 	{#if data.billsTomorrow.length}
-		<p class="bills"><a href="/money">Bills due tomorrow:</a> {data.billsTomorrow.map((b) => `${b.name} ${formatMoney(b.cents)}`).join(', ')}</p>
+		<p class="bills"><a href="/money/plan?tab=bills">Bills due tomorrow:</a> {data.billsTomorrow.map((b) => `${b.name} ${formatMoney(b.cents)}`).join(', ')}</p>
 	{/if}
 
 	<div class="cols">

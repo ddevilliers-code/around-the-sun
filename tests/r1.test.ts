@@ -14,7 +14,8 @@ import { ACTIONS } from '../src/lib/server/safety/registry.ts';
 import * as inv from '../src/lib/server/invoices.ts';
 import * as m from '../src/lib/server/money/money.ts';
 import { justPaidLine, loadSetAside } from '../src/lib/server/money/set-aside.ts';
-import { load as moneyLoad } from '../src/routes/(app)/money/+page.server.ts';
+import { loadMoney as moneyLoad } from '../src/lib/server/money/load.ts';
+import { moneyScreens } from './money-screens.ts';
 import { todayFor } from '../src/lib/server/tasks.ts';
 
 const read = (p: string) => readFileSync(p, 'utf8');
@@ -125,7 +126,7 @@ describe('R-1: what it can and can’t do', () => {
 		expect(one).toMatch(/the app never does/);
 		const list = read('src/routes/(app)/invoices/+page.svelte');
 		expect(list).toMatch(/Estimates, not tax advice/);
-		const money = read('src/routes/(app)/money/+page.svelte');
+		const money = moneyScreens();
 		expect(money).toMatch(/Tax account check/);
 		expect(money).toMatch(/The app only compares: you move the money/);
 	});

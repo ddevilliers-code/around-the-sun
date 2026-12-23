@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { COMMON_CATEGORIES } from '../src/lib/money.ts';
+import { moneyScreens } from './money-screens.ts';
 
 const files: string[] = [];
 const walk = (d: string) => {
@@ -38,7 +39,7 @@ describe('Category boxes are real drop-downs', () => {
 		expect(box).toMatch(/maxlength="40"/);
 	});
 	it('Money uses it in all five places', () => {
-		const money = read('src/routes/(app)/money/+page.svelte');
+		const money = moneyScreens();
 		expect(money.match(/<CategoryBox /g)).toHaveLength(7); // five from N-2, plus the category merge (N-3) and the By shop box (W-1)
 		expect(money).toMatch(/<CategoryBox name="category" value=\{t\.category\} \{categories\}[^>]*empty="To sort"/);
 	});

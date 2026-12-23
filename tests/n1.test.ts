@@ -9,6 +9,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient, ensureTestUsers, signInAs, type TestUser } from './test-supabase.ts';
 import { form } from './form-data.ts';
 import { actions } from '../src/routes/(app)/money/+page.server.ts';
+import { moneyScreens, moneyServer } from './money-screens.ts';
 import { ACTIONS } from '../src/lib/server/safety/registry.ts';
 import { COMMON_CATEGORIES, INCOME_TYPES, financialYear, incomeWithSetAside, type Tx } from '../src/lib/money.ts';
 import { BACKUP_TABLES } from '../src/lib/server/backup/format.ts';
@@ -181,9 +182,9 @@ describe('Every save says so', () => {
 		expect(saidAfter({ type: 'failure', status: 400, data: { message: 'No.' } } as never)).toEqual({ text: 'No.', bad: true });
 	});
 	it('“Read now” always answers', () => {
-		const server = readFileSync('src/routes/(app)/money/+page.server.ts', 'utf8');
+		const server = moneyServer();
 		expect(server).toMatch(/Finished reading\. \$\{r\}/);
-		expect(readFileSync('src/routes/(app)/money/+page.svelte', 'utf8')).toMatch(/reading \? 'Reading…' : 'Read now'/);
+		expect(moneyScreens()).toMatch(/reading \? 'Reading…' : 'Read now'/);
 	});
 });
 

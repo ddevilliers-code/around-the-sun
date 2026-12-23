@@ -1,0 +1,33 @@
+<script lang="ts">
+	// "This week's money" (batch W-1; its own part from batch X-1). Each step is counted from
+	// what's recorded and links to the screen where that work is done. Nothing is ticked by hand,
+	// so a step can't say done when it isn't.
+	let { steps }: { steps: { id: string; title: string; count: number; line: string; href: string; badge?: string }[] } = $props();
+</script>
+
+<ol class="steps">
+	{#each steps as st, i (st.id)}
+		<li class:done={st.count === 0}>
+			<a href={st.href}>
+				<span class="step-top"
+					><span class="step-n">{i + 1}</span>
+					{st.title}{#if st.count}<span class="count">{st.badge ?? st.count}</span>{:else}<span class="step-done">Done</span>{/if}</span
+				>
+				<span class="small">{st.line}</span>
+			</a>
+		</li>
+	{/each}
+</ol>
+
+<style>
+	.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem; }
+	.steps a { box-sizing: border-box; width: 100%; height: 100%; min-height: 2.75rem; text-align: left; display: flex; flex-direction: column; gap: 0.25rem; text-decoration: none; background: none; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); padding: 0.6rem 0.7rem; }
+	.steps a:hover { border-color: var(--muted); }
+	.steps a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.steps li.done a { color: var(--muted); }
+	.step-top { font-weight: 600; display: flex; align-items: center; gap: 0.35rem; }
+	.step-n { display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem; border: 1px solid var(--line); border-radius: 0.3rem; font-size: 0.75rem; font-weight: 500; }
+	.step-done { margin-left: 0.35rem; font-size: 0.75rem; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 0.3rem; padding: 0 0.3rem; }
+	.count { margin-left: 0.35rem; font-size: 0.75rem; font-weight: 600; background: var(--text); color: var(--bg); border-radius: 0.3rem; padding: 0 0.4rem; font-variant-numeric: tabular-nums; }
+	.small { font-size: 0.85rem; color: var(--muted); }
+</style>

@@ -7,6 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminClient, ensureTestUsers, signInAs, type TestUser } from './test-supabase.ts';
 import { form } from './form-data.ts';
 import { actions } from '../src/routes/(app)/money/+page.server.ts';
+import { moneyScreens } from './money-screens.ts';
 import { ACTIONS } from '../src/lib/server/safety/registry.ts';
 
 let ids: Record<TestUser, string>;
@@ -72,7 +73,7 @@ describe('Move one category into another', () => {
 		expect(msg(await actions.moveCategory(ev(alice, 'alice', form({ from: 'ZZQ Old', category: 'ZZQ New' }))))).toMatch(/Nothing is filed under “ZZQ Old”/);
 	});
 	it('the screen asks once before it moves anything', () => {
-		const money = readFileSync('src/routes/(app)/money/+page.svelte', 'utf8');
+		const money = moneyScreens();
 		expect(money).toMatch(/<button type="button" class="quiet" disabled=\{!mergeFrom \|\| !mergeTo \|\| mergeFrom === mergeTo\} onclick=\{\(\) => \(mergeAsk = true\)\}>Move…<\/button>/);
 		expect(money).toMatch(/\{:else\}\s*<span class="small">Move everything from “\{mergeFrom\}” to “\{mergeTo\}”\?<\/span>\s*<button>Yes, move it<\/button>/);
 	});
@@ -80,7 +81,7 @@ describe('Move one category into another', () => {
 
 describe('Safe to spend after super, and Settings sub-parts', () => {
 	it('shows the after-super figure beside Safe to spend, only when super is set, without changing Safe to spend', () => {
-		const money = readFileSync('src/routes/(app)/money/+page.svelte', 'utf8');
+		const money = moneyScreens();
 		expect(money).toMatch(/\{#if data\.settings\.super_monthly_cents > 0\}[\s\S]{0,200}After this month’s super/);
 		expect(money).toMatch(/<p class="big" class:neg=\{data\.safe\.cents < 0\}>\{money\(data\.safe\.cents\)\}<\/p>/);
 	});

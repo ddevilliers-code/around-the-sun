@@ -34,8 +34,8 @@
 	{#if data.plannedLastNight}<p class="planned">PLANNED LAST NIGHT ✓</p>{/if}
 	{#if data.isSunday}<a class="weekly attention" href="/review">It’s Sunday: your weekly review →</a>{/if}
 	{#if data.safeCents !== null}<a class="safe" class:low={data.safeCents < 0} href="/money">Safe to spend till payday: {formatMoney(data.safeCents)}</a>{/if}
-	{#if data.feedProblem}<a class="weekly attention" href="/money">Bank feed stopped ({data.feedProblem}): tap to fix →</a>{/if}
-	{#each data.bankFixes as line (line)}<a class="weekly attention" href="/money">{line} →</a>{/each}
+	{#if data.feedProblem}<a class="weekly attention" href="/money/setup">Bank feed stopped ({data.feedProblem}): tap to fix →</a>{/if}
+	{#each data.bankFixes as line (line)}<a class="weekly attention" href="/money/setup">{line} →</a>{/each}
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 	{#if data.checkin}

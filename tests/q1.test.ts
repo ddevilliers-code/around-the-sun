@@ -15,7 +15,9 @@ import { ALERT_KINDS, alertText, lastSentLine } from '../src/lib/alerts.ts';
 import { COOK_TIMES, cookRangeKey, cookRanges, type CookTime } from '../src/lib/cooking-times.ts';
 import { ACTIONS } from '../src/lib/server/safety/registry.ts';
 import { loadAlerts } from '../src/lib/server/alerts/actions.ts';
-import { actions as moneyActions, load as moneyLoad } from '../src/routes/(app)/money/+page.server.ts';
+import { actions as moneyActions } from '../src/routes/(app)/money/+page.server.ts';
+import { loadMoney as moneyLoad } from '../src/lib/server/money/load.ts';
+import { moneyScreens } from './money-screens.ts';
 import { actions as workoutActions } from '../src/routes/(app)/life/workout/+page.server.ts';
 import { actions as habitActions } from '../src/routes/(app)/habits/+page.server.ts';
 import { actions as weekActions } from '../src/routes/(app)/week/+page.server.ts';
@@ -223,7 +225,7 @@ describe('Category rules: the transfer switch and what it marked', () => {
 	it('the money agent gained no action, and still has none that pays, sends or moves money', () => {
 		const money = Object.keys(ACTIONS).filter((a) => a.startsWith('money.'));
 		expect(money.filter((a) => /pay|send|move_money|transfer_money|withdraw/i.test(a))).toEqual([]);
-		expect(read('src/routes/(app)/money/+page.svelte')).toContain('Count as a transfer');
+		expect(moneyScreens()).toContain('Count as a transfer');
 	});
 });
 

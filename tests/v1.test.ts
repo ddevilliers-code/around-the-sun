@@ -12,7 +12,8 @@ import { bankHealthOf, banksyncSource, pretendSource } from '../src/lib/server/m
 import * as bank from '../src/lib/server/money/bank.ts';
 import { moneyGlance } from '../src/lib/server/money/money.ts';
 import { loadWeeklyReview } from '../src/lib/server/review.ts';
-import { load as moneyLoad } from '../src/routes/(app)/money/+page.server.ts';
+import { loadMoney as moneyLoad } from '../src/lib/server/money/load.ts';
+import { moneyScreens } from './money-screens.ts';
 import { todayFor } from '../src/lib/server/tasks.ts';
 import { ACTIONS } from '../src/lib/server/safety/registry.ts';
 
@@ -144,7 +145,7 @@ describe('V-1: built as planned (the code itself)', () => {
 	it('it is a quiet line, not a new alert kind', () => {
 		for (const f of ['src/lib/server/money/bank.ts', 'src/lib/money.ts']) expect(read(f)).not.toMatch(/sendPush|web-push|notify\(/);
 		expect(read('src/routes/(app)/today/+page.svelte')).toMatch(/data\.bankFixes/);
-		expect(read('src/routes/(app)/money/+page.svelte')).toMatch(/data\.bank\.problems/);
+		expect(moneyScreens()).toMatch(/data\.bank\.problems/);
 	});
 	it('the pretend bank can pretend a flag on test versions', async () => {
 		const day = '2026-12-22';
