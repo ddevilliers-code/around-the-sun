@@ -207,7 +207,8 @@ describe('W-1: built as planned (the code itself)', () => {
 		// one block of the working-pages file (tests/x1.test.ts has the full old-to-new table).
 		expect(Object.keys(OLD_TAB_HOME)).toEqual(['overview', 'tx', 'budget', 'bills', 'income', 'accounts']);
 		expect(Object.values(OLD_TAB_HOME)).toEqual(['/money', '/money/sort', '/money/plan', '/money/plan?tab=bills', '/money/tax', '/money/setup']);
-		expect(MONEY_DOORS.map((d) => d.href)).toEqual(['/money/sort', '/money/plan', '/money/tax', '/money/setup']);
+		// Batch Y-1 (Dave, 24 Dec 2026: "Invoice tab's missing"): Invoices is a door too, beside Tax.
+		expect(MONEY_DOORS.map((d) => d.href)).toEqual(['/money/sort', '/money/plan', '/money/tax', '/invoices', '/money/setup']);
 		for (const id of ['tx', 'budget', 'bills', 'income', 'accounts'] as const) expect(workView(id).length, id).toBeGreaterThan(500);
 		// The row-by-row list and its tools are still there, as "One by one".
 		expect(page).toContain('<ul class="txs">');

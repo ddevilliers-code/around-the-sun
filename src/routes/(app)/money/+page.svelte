@@ -78,7 +78,9 @@
 	<div class="lead">
 		<span class="mlabel">{when} · tap a box to open it</span>
 		<span class="key" aria-label="What the colours mean">
-			<span><StatusIcon status="ok" size={12} /> On track</span>
+			<!-- Batch Y-1: each side has its own colour for "on track" (Personal green, the business blue). -->
+			<span class="side-personal"><StatusIcon status="ok" size={12} /> On track, {p.label}</span>
+			<span class="side-business"><StatusIcon status="ok" size={12} /> On track, {b.label}</span>
 			<span><StatusIcon status="warn" size={12} /> Close, or heading over</span>
 			<span><StatusIcon status="over" size={12} /> Over</span>
 		</span>
@@ -96,8 +98,8 @@
 	<div class="switch">
 		<span class="mlabel">Show the detail for</span>
 		<span class="sides" role="group" aria-label="Show the detail for">
-			<button type="button" class="mbtn" class:on={show === 'personal'} aria-pressed={show === 'personal'} onclick={() => pickSide('personal')}>{p.label}</button>
-			<button type="button" class="mbtn" class:on={show === 'business'} aria-pressed={show === 'business'} onclick={() => pickSide('business')}>{b.label}</button>
+			<button type="button" class="mbtn side-personal side-mark" class:on={show === 'personal'} aria-pressed={show === 'personal'} onclick={() => pickSide('personal')}>{p.label}</button>
+			<button type="button" class="mbtn side-business side-mark" class:on={show === 'business'} aria-pressed={show === 'business'} onclick={() => pickSide('business')}>{b.label}</button>
 		</span>
 	</div>
 
@@ -116,7 +118,7 @@
 	</div>
 
 	<p class="mnote foot">
-		Green means on track, orange means close to the limit or heading over, red means over; each has its own mark and words. The small pointer above an Everyday bar is where an even pace would be today.
+		On track is green on the personal side and blue on the business side. Orange means close to the limit or heading over and red means over, on both; each has its own mark and words. The small pointer above an Everyday bar is where an even pace would be today.
 		Figures are whole dollars here (hover, or open a box, for cents), worked out from your sorted transactions, bills and budget lines. Moves between your own accounts and other currencies are left out.
 		A payment that matches a bill counts under that bill and nowhere else.
 	</p>

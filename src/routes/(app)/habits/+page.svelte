@@ -123,7 +123,7 @@
 		<h3>{g.label}</h3>
 		<ul>
 			{#each g.habits as h (h.id)}
-				<li data-order-id={h.id} class:dragging={dragging === h.id} animate:slide={{ duration: 120 }}>
+				<li data-order-id={h.id} data-hit={h.id} class:dragging={dragging === h.id} animate:slide={{ duration: 120 }}>
 					<div class="line">
 						<button type="button" class="handle hit" use:dragHandle={drag(h)} onkeydown={(e) => keyMove(e, h)} title="Drag to put in order (or use the arrow keys)" aria-label="Move up or down: {h.name}">⠿</button>
 						<div class="text">
@@ -237,7 +237,7 @@
 		<Fold key="habits-switched-off" title="Switched off">
 			<ul>
 				{#each data.inactive as h (h.id)}
-					<li class="off">
+					<li class="off" data-hit={h.id}>
 						<span>{h.name}</span>
 						<form method="POST" action="?/active" use:enhance={addForm}>
 							<input type="hidden" name="id" value={h.id} />

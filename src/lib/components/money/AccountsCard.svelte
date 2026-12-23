@@ -34,9 +34,9 @@
 	const week = $derived(data.week);
 </script>
 
-<section class="mcard" aria-label="{label} accounts">
+<section class="mcard side-edge" class:side-personal={side === 'personal'} class:side-business={side === 'business'} aria-label="{label} accounts">
 	<div class="head">
-		<h2 class="mlabel">{label} accounts</h2>
+		<h2 class="mlabel side-mark">{label} accounts</h2>
 		{#if data.bank.problems.length || data.bank.feedProblem}
 			<a class="feed" href="/money/setup"><StatusIcon status="warn" size={12} /> Bank feed needs a look</a>
 		{:else if data.bank.approved && data.bank.lastRead}

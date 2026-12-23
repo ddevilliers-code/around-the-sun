@@ -115,7 +115,7 @@
 
 {#if !gone}
 	<!-- Batch L-1: a small glow when the frog is done (none if the phone asks for less motion). -->
-	<li class:done={isDone} class:frog={isFrog} class:celebrate={celebrating}>
+	<li data-hit={task.id} class:done={isDone} class:frog={isFrog} class:celebrate={celebrating}>
 		<!-- The key information on one line; small icons beside it; editing opens underneath. -->
 		<div class="line">
 			<form method="POST" action="?/tick" class="tick" use:enhance={markDone}>

@@ -3,8 +3,13 @@
 	// Tap the heading to fold or unfold it. Remembered on this device only (not saved anywhere else).
 	// `level="h3"` makes a smaller fold inside a bigger one. `keep` hides the inside instead of
 	// removing it, for forms that must keep what you typed while folded.
-	import { onMount, tick, type Snippet } from 'svelte';
+	// Batch Y-1: the address can name sections to open ("?fold=settings-alerts"), which is how
+	// search lands on one; and a search result being shown inside a fold opens it. Both are for
+	// this visit only: neither is remembered.
+	import { onMount, tick, untrack, type Snippet } from 'svelte';
+	import { page } from '$app/state';
 	import { remember, remembered } from '#lib/device.ts';
+	import { onReveal } from '#lib/show-hit.ts';
 	import { foldAll } from '#lib/fold-all.svelte.ts';
 	import SafePart from './SafePart.svelte';
 
@@ -32,8 +37,11 @@
 
 	const uid = $props.id();
 	const bodyId = `fold-${uid}`;
+	/** The sections the address names, as written ("a,b"). */
+	const named = $derived(page.url.searchParams.get('fold') ?? '');
+	const isNamed = (list: string) => list.split(',').includes(key);
 	// svelte-ignore state_referenced_locally
-	let isOpen = $state(open);
+	let isOpen = $state(open || isNamed(untrack(() => named)));
 	let section = $state<HTMLElement>();
 	const storeKey = $derived(`ats-fold-${key}`);
 	onMount(() => {
@@ -42,11 +50,22 @@
 		if (show) {
 			isOpen = true;
 			if (level === 'h3') tick().then(() => section?.scrollIntoView({ block: 'start' }));
-		} else if (saved === 'open') isOpen = true;
+		} else if (isNamed(named)) isOpen = true;
+		else if (saved === 'open') isOpen = true;
 		else if (saved === 'closed') isOpen = false;
 		return () => {
 			foldAll.folds -= 1;
 		};
+	});
+	// A later page change that names this section (a second search from the same page) opens it too.
+	// Only when what's named changes, so folding it yourself afterwards sticks.
+	// svelte-ignore state_referenced_locally
+	let seenNamed = named;
+	$effect(() => {
+		const list = named;
+		if (list === seenNamed) return;
+		seenNamed = list;
+		if (isNamed(list)) isOpen = true;
 	});
 	// The page's Collapse all / Expand all (not on first draw: only when the button is pressed).
 	// svelte-ignore state_referenced_locally
@@ -64,7 +83,7 @@
 	}
 </script>
 
-<section bind:this={section} class="fold {cls}" class:sub={level === 'h3'} data-fold={key}>
+<section bind:this={section} class="fold {cls}" class:sub={level === 'h3'} data-fold={key} use:onReveal={() => (isOpen = true)}>
 	<div class="head">
 		<svelte:element this={level}>
 			<button type="button" onclick={toggle} aria-expanded={isOpen} aria-controls={bodyId}>

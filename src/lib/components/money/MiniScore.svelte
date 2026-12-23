@@ -12,8 +12,8 @@
 	const m = $derived(s.month);
 </script>
 
-<section class="mcard mini" aria-label={s.label}>
-	<h2>{s.label}</h2>
+<section class="mcard mini side-edge" class:side-personal={s.side === 'personal'} class:side-business={s.side === 'business'} aria-label={s.label}>
+	<h2 class="side-mark">{s.label}</h2>
 	<p class="fig n" title={formatMoney(m.spent)}>{fmt(m.spent)}</p>
 	{#if m.limit > 0}
 		<p class="of">spent of <span class="fig">{fmt(m.limit)}</span> budgeted</p>

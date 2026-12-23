@@ -434,12 +434,28 @@ h2 {
    dark backgrounds the worst colour-blind separation is 8.7; on the two light ones it is 10.5.
    Each is 3:1 or better against the page and against a card on all six backgrounds, which is
    where these marks are drawn (tests/x1.test.ts keeps that); on a light background they are not
-   for the inset panels (--panel-2). --font-fig is the number typeface. ---- */
+   for the inset panels (--panel-2). --font-fig is the number typeface.
+   Batch Y-1 (Dave, 24 Dec 2026: the business "should be in blue. Everything for like the green
+   bar should be blue"): each side of Money has its own colour for "on track". Personal is the
+   green (--ok); the business is --biz, the blue that used to be the plain colour, so the same
+   four colours were checked again, every pair, on every background, with the same result.
+   Orange and red mean the same on both sides. Plain amounts (where it went, money in) take
+   their side's colour (--data), so blue only ever means the business; with no side they are the
+   text colour. --pers and --pers-ink are the personal green for marks and for words (the green
+   for marks is too light for words on a light background; this one is 4.5:1 or better there).
+   --pers-on and --biz-on are each side's square on a chosen button, which is drawn the other
+   way round (the text colour as its background): 4.8:1 or better on every background. ---- */
 :root {
 	--ok: #34c284;
 	--warn: #ffa32b;
 	--over: #e5484d;
-	--data: #5b8def;
+	--biz: #5b8def;
+	--pers: var(--ok);
+	--pers-ink: var(--ok);
+	--pers-on: #00735a;
+	--biz-on: #2f5fd0;
+	--data: var(--text);
+	--in-ink: var(--text);
 	--font-fig: 'IBM Plex Mono', ui-monospace, monospace;
 }
 :root[data-base='paper'],
@@ -447,11 +463,14 @@ h2 {
 	--ok: #009e73;
 	--warn: #d07000;
 	--over: #b3261e;
-	--data: #2f5fd0;
+	--biz: #2f5fd0;
+	--pers-ink: #00735a;
+	--pers-on: #34c284;
+	--biz-on: #5b8def;
 }
 /* The Money desk: inside Money the app's own accent steps back (it stays on the app menu), so
-   the only colours are green / orange / red and the plain blue. Buttons and the chosen tab are
-   the text colour on the background: the strongest pair on every background. */
+   the only colours are each side's own (green, blue) and orange / red. Buttons and the chosen
+   tab are the text colour on the background: the strongest pair on every background. */
 .money-desk {
 	--accent: var(--text);
 	--on-accent: var(--bg);
@@ -514,6 +533,45 @@ h2 {
 .money-desk .mbtn:focus-visible {
 	outline: 2px solid var(--text);
 	outline-offset: 2px;
+}
+/* Batch Y-1: a side of Money. Inside it "on track" and plain amounts wear the side's colour. */
+.money-desk .side-personal,
+.money-desk.side-personal {
+	--side: var(--pers);
+	--side-on: var(--pers-on);
+	--ok: var(--pers);
+	--data: var(--pers);
+	--in-ink: var(--pers-ink);
+}
+.money-desk .side-business,
+.money-desk.side-business {
+	--side: var(--biz);
+	--side-on: var(--biz-on);
+	--ok: var(--biz);
+	--data: var(--biz);
+	--in-ink: var(--biz);
+}
+/* A side's card: its colour along the top edge. */
+.money-desk .side-edge {
+	border-top: 4px solid var(--side);
+}
+/* A side's name: a small square of its colour in front (a square, never a dot or a pill). */
+.money-desk .side-mark::before {
+	content: '';
+	display: inline-block;
+	flex: none;
+	width: 0.62em;
+	height: 0.62em;
+	margin-right: 0.5em;
+	background: var(--side);
+}
+.money-desk .mbtn.side-mark::before,
+.money-desk .doors .side-mark::before {
+	margin-right: 0;
+}
+.money-desk .side-mark.on::before,
+.money-desk .side-mark[aria-current='page']::before {
+	background: var(--side-on);
 }
 .mark.skipped {
 	border-color: var(--skip);
@@ -707,4 +765,14 @@ form[data-said][data-said-bad]::after {
 [data-voice-target] {
 	outline: 1px dashed var(--accent);
 	outline-offset: 2px;
+}
+
+/* ---- Batch Y-1: the thing a search result opened, outlined for a few seconds so the eye
+   finds it (src/lib/show-hit.ts puts this on and takes it off). ---- */
+.hit-now {
+	outline: 2px solid var(--text);
+	outline-offset: 3px;
+	border-radius: var(--radius);
+	/* A row too tall for the screen is scrolled to its top: this keeps that top clear of the bar above. */
+	scroll-margin-top: 4.5rem;
 }

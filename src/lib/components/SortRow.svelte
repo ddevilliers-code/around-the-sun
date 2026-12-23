@@ -108,7 +108,7 @@
 </script>
 
 {#if !gone}
-	<li class:done={doneNow}>
+	<li data-hit={task.id} class:done={doneNow}>
 		<div class="line">
 			{#if bumpTo}
 				<button type="button" class="bump" onclick={() => toggle('bump')} title="Sort and move to {bumpTo}" aria-label="Sort and move to {bumpTo}: {title}" aria-expanded={open === 'bump'}>←</button>

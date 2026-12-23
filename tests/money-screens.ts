@@ -44,7 +44,8 @@ export const OVERVIEW_NOW: { was: string; now: string; says: string[] }[] = [
 	{ was: 'money-overview-graphs: spending by category, this month', now: `${PARTS}/Donut.svelte`, says: ['Everything spent', 'bills included', 'Biggest first'] },
 	{ was: 'money-overview-graphs: money in and out, last 8 weeks', now: `${PARTS}/ViewInOut.svelte`, says: ['Money in', 'Money out', 'The figures', 'Moves between your own accounts and other currencies are left out.'] },
 	{ was: 'money-overview-graphs: this month against your budget', now: `${PARTS}/ViewOver.svelte`, says: ['Everything with a limit', 'Red and orange always come first.'] },
-	{ was: 'the "N transactions to sort" link', now: `${ROUTES}/+layout.svelte`, says: ["d.href === '/money/sort' && waiting", '{waiting} to sort'] }
+	// Batch Y-1: Money's header (title, way back, doors) is its own part now, shared with the Invoices pages.
+	{ was: 'the "N transactions to sort" link', now: `${PARTS}/MoneyHead.svelte`, says: ["d.href === '/money/sort' && waiting", '{waiting} to sort'] }
 ];
 /** The old Overview's fold sections that are dashboard parts now (so they are no longer `<Fold key=…>`). */
 export const OVERVIEW_FOLDS_GONE = ['money-week', 'money-overview-safe', 'money-overview-week', 'money-overview-business', 'money-overview-balances', 'money-overview-graphs'];

@@ -28,14 +28,64 @@ export function likePattern(word: string): string {
 	return `%${plain}%`;
 }
 
+/**
+ * The words as the lookups use them, in one line: the first four, with the signs the lookups
+ * drop gone (batch Y-1). A list that opens "filtered to what this search found" looks for
+ * exactly these, so the row that was found is always in it. tests/y1.test.ts checks this
+ * never drifts from `likePattern`.
+ */
+export function wordsAsSearched(query: string): string {
+	return searchWords(query)
+		.map((w) => w.replace(/[,()"'*]/g, ''))
+		.filter(Boolean)
+		.join(' ');
+}
+
+/** Every word typed is somewhere in the text, in any order, whatever the capitals. Nothing typed: nothing is left out. */
+export function hasEveryWord(text: string, typed: string): boolean {
+	const hay = text.toLowerCase();
+	return typed.trim().toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+}
+
 export interface SearchHit {
 	title: string;
 	/** A few quiet words beside it: a date, "done", a category. */
 	note: string;
 	href: string;
+	/** Bank text that reads like an instruction (batch Y-1). It is only ever shown, with a warning mark; never acted on. */
+	flagged?: boolean;
 }
 export interface SearchGroup {
 	key: string;
 	label: string;
 	hits: SearchHit[];
+}
+
+/** How many of your things the suggestions under the box show (batch Y-1). */
+export const SUGGEST_MAX = 8;
+/** How long the box waits after a keystroke before asking for your things (the app's places show at once). */
+export const SUGGEST_PAUSE_MS = 150;
+
+export interface Suggestion extends SearchHit {
+	/** The group it came from ("Bills"). */
+	group: string;
+}
+
+/**
+ * A short list drawn from every group in turn (the first of each, then the second of each),
+ * so one busy group doesn't crowd out the rest. It comes back with each group's lines together,
+ * in the groups' own order.
+ */
+export function suggestFrom(groups: SearchGroup[], max = SUGGEST_MAX): Suggestion[] {
+	const take = groups.map(() => 0);
+	let left = max;
+	for (let i = 0; left > 0 && groups.some((g) => g.hits.length > i); i++) {
+		groups.forEach((g, n) => {
+			if (g.hits[i] && left > 0) {
+				take[n] += 1;
+				left -= 1;
+			}
+		});
+	}
+	return groups.flatMap((g, n) => g.hits.slice(0, take[n]).map((h) => ({ ...h, group: g.label })));
 }

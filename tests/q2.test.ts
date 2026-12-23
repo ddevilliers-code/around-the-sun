@@ -38,8 +38,11 @@ describe('Search: where it lives and what it can do', () => {
 		expect([...STAGES, ...AREAS, ...EXTRAS].map((s) => s.href)).not.toContain('/search');
 		expect(areaLabel('/search')).toBe('Search');
 		expect(areaOf('/search')).toBe(SEARCH.href);
+		// Batch Y-1: the box is its own part now (it offers suggestions while you type). It is still a
+		// plain form underneath, so it works before the page's scripts load.
 		const frame = read('src/routes/(app)/+layout.svelte');
-		expect(frame).toMatch(/<form method="GET" action="\/search" role="search"/);
+		expect(frame).toContain('<SearchBox />');
+		expect(read('src/lib/components/SearchBox.svelte')).toMatch(/<form method="GET" action="\/search" role="search"/);
 		expect(frame).toContain('class="find-link" href="/search"');
 	});
 	it('is read-only: the screen has no actions, and the lookups never write', () => {
@@ -49,8 +52,14 @@ describe('Search: where it lives and what it can do', () => {
 		expect(read('src/routes/(app)/search/+page.svelte')).not.toMatch(/method="POST"/);
 	});
 	it('no AI, no outside service, nothing kept: no web call, no AI code, no agent action', () => {
-		for (const f of ['src/lib/server/search.ts', 'src/lib/search.ts', 'src/routes/(app)/search/+page.server.ts', 'src/routes/(app)/search/+page.svelte']) {
-			expect(read(f), f).not.toMatch(/fetch\(|https?:\/\/|\/ai\/|anthropic|localStorage|remember\(/i);
+		// Batch Y-1: bank transactions are searched too, and bank text that reads like an instruction keeps
+		// its warning mark. The check that spots it is a plain list of patterns that happens to live in the
+		// AI folder: that one import line is allowed, and nothing else from there (tests/y1.test.ts checks
+		// it calls no AI). The files the search grew in Y-1 are held to the same promise.
+		const flagCheck = "import { looksLikeInstructions } from './ai/dump-sorter.ts';";
+		expect(read('src/lib/server/search.ts').split(flagCheck)).toHaveLength(2);
+		for (const f of ['src/lib/server/search.ts', 'src/lib/search.ts', 'src/lib/search-places.ts', 'src/lib/search-links.ts', 'src/lib/show-hit.ts', 'src/routes/(app)/search/+page.server.ts', 'src/routes/(app)/search/+page.svelte', 'src/routes/(app)/search/suggest/+server.ts']) {
+			expect(read(f).replace(flagCheck, ''), f).not.toMatch(/fetch\(|https?:\/\/|\/ai\/|anthropic|localStorage|remember\(/i);
 		}
 		expect(Object.keys(ACTIONS).filter((a) => /search/i.test(a))).toEqual([]);
 		expect(existsSync('supabase/migrations/0042_search.sql')).toBe(false);
@@ -104,8 +113,11 @@ describe('Search: yours only', () => {
 		expect(r.groups.map((g) => g.key)).toEqual(expect.arrayContaining(['tasks', 'events', 'shopping']));
 		expect(titles(r, 'tasks').sort()).toEqual([`Alice ${WORD} 100% done_soon`, `Alice ${WORD} task one`]);
 		expect(titles(r, 'events')).toEqual([`Alice ${WORD} dentist`]);
-		expect(r.groups.find((g) => g.key === 'events')!.hits[0].href).toMatch(/^\/calendar\?d=\d{4}-\d{2}-\d{2}$/);
-		expect(r.groups.find((g) => g.key === 'shopping')!.hits[0]).toMatchObject({ title: `${WORD} milk`, href: '/food#shopping' });
+		// Batch Y-1: a link opens the thing itself: it names the row (show=) and, where needed, the section to open (fold=).
+		expect(r.groups.find((g) => g.key === 'events')!.hits[0].href).toMatch(/^\/calendar\?m=\d{4}-\d{2}&d=\d{4}-\d{2}-\d{2}&show=[0-9a-f-]{36}$/);
+		const milk = r.groups.find((g) => g.key === 'shopping')!.hits[0];
+		expect(milk.title).toBe(`${WORD} milk`);
+		expect(milk.href).toMatch(/^\/food\?show=[0-9a-f-]{36}&fold=food-shopping,food-shopping-[a-z_]+$/);
 		for (const g of r.groups) for (const h of g.hits) expect(h.href.startsWith('/'), h.href).toBe(true);
 	});
 	it('never returns another person’s things, whichever way round', async () => {

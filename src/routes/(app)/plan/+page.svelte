@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { keepForm } from '#lib/forms.ts';
+	import { onReveal } from '#lib/show-hit.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import { crossfade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
@@ -236,7 +237,7 @@
 </script>
 
 {#snippet dumpRow(t: T)}
-		<li in:receive={{ key: t.id }} out:send={{ key: t.id }}>
+		<li data-hit={t.id} in:receive={{ key: t.id }} out:send={{ key: t.id }}>
 			<div class="row">
 				<form method="POST" action={act('planOn')} use:enhance={move(t.id, 'day')} class="bump">
 					<input type="hidden" name="id" value={t.id} />
@@ -307,7 +308,8 @@
 		</button>
 	</div>
 
-	<div class="columns" data-side={side}>
+	<!-- Batch Y-1: a search result on the other side (a phone shows one at a time) brings that side up, for this visit. -->
+	<div class="columns" data-side={side} use:onReveal={(el) => (side = el.closest('.dump') ? 'dump' : 'day')}>
 		<!-- LEFT: the day -->
 		<section class="day" aria-label="The day">
 			<Fold key="plan-day" title={data.which === 'tomorrow' ? 'Tomorrow' : 'Today'} keep>
@@ -384,6 +386,7 @@
 				{#each dayList as t (t.id)}
 					{@const plain = !isFrog(t) && !isLittle(t)}
 					<li
+						data-hit={t.id}
 						in:receive={{ key: t.id }}
 						out:send={{ key: t.id }}
 						animate:flip={{ duration: dragging ? 120 : 250 }}
@@ -536,7 +539,7 @@
 					<summary>Waiting on someone ({data.waiting.length})</summary>
 					<ul class="tasks">
 						{#each data.waiting.filter((t) => !hidden[t.id]) as t (t.id)}
-							<li class="shelf-row">
+							<li class="shelf-row" data-hit={t.id}>
 								<span class="t">{t.title} <span class="small muted">· waiting on {t.waiting_on}</span></span>
 								<form method="POST" action={act('stopWaiting')} use:enhance={hide(t.id)}><input type="hidden" name="id" value={t.id} /><button class="plain">Not waiting now</button></form>
 							</li>
@@ -549,7 +552,7 @@
 					<summary>Someday ({data.someday.length})</summary>
 					<ul class="tasks">
 						{#each data.someday.filter((t) => !hidden[t.id]) as t (t.id)}
-							<li class="shelf-row">
+							<li class="shelf-row" data-hit={t.id}>
 								<span class="t">{t.title}</span>
 								<form method="POST" action={act('someday')} use:enhance={hide(t.id)}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="on" value="off" /><button class="plain">Back to the Dump</button></form>
 							</li>

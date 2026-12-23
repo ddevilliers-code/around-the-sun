@@ -1,8 +1,10 @@
 <script lang="ts">
 	// "Where it went" (batch X-1; Dave asked for pie charts): one side's spending for the month
-	// as a ring, biggest first, bills included. One plain blue, stepping lighter down the list,
-	// because these amounts are neither good nor bad. Every slice is also written out beside it
-	// with its amount and share, so nothing depends on telling the blues apart.
+	// as a ring, biggest first, bills included. One colour, stepping lighter down the list,
+	// because these amounts are neither good nor bad: the side's own colour (batch Y-1: green
+	// for Personal, blue for the business, so blue only ever means the business). Every slice
+	// is also written out beside it with its amount and share, so nothing depends on telling
+	// the steps apart.
 	import { formatMoney } from '#lib/money.ts';
 	import { monthWords, wholeDollars, type DashSide } from '#lib/money-dash.ts';
 
@@ -13,7 +15,7 @@
 	const WIDTH = 24;
 	const AROUND = 2 * Math.PI * R;
 	const GAP = 3;
-	/** How much of the blue each step keeps (the rest is the card's own colour). */
+	/** How much of the side's colour each step keeps (the rest is the card's own colour). */
 	const STEPS = [100, 82, 66, 52, 41, 32];
 	const tone = (i: number, rest: boolean) => (rest ? 'color-mix(in srgb, var(--muted) 55%, var(--panel))' : `color-mix(in srgb, var(--data) ${STEPS[Math.min(i, STEPS.length - 1)]}%, var(--panel))`);
 	const share = (cents: number, total: number) => {

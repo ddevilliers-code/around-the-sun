@@ -75,7 +75,7 @@
 			<Fold key={`food-shopping-${g.aisle}`} title={g.label} note={`// ${g.items.length}`} level="h3">
 			<ul class="items">
 				{#each g.items as i (i.id)}
-					<li>
+					<li data-hit={i.id}>
 						<form method="POST" action="?/setBought" use:enhance={keepForm} class="tick">
 							<input type="hidden" name="id" value={i.id} />
 							<button name="bought" value="true" class="box hit" aria-label="Bought {i.name}"></button>
@@ -117,7 +117,7 @@
 			<Fold key={`food-pantry-${g.aisle}`} title={g.label} note={`// ${g.items.length}`} level="h3">
 			<ul class="items">
 				{#each g.items as p (p.id)}
-					<li>
+					<li data-hit={p.id}>
 						<span class="name">{p.name}{#each richIn([p.name]) as t (t.vitamin)}<span class="vit" title="AFCD figures">{t.label}</span>{/each}</span>
 						<form method="POST" action="?/setPantryLevel" use:enhance={keepForm} class="levels">
 							<input type="hidden" name="id" value={p.id} />

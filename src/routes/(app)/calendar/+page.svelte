@@ -2,6 +2,7 @@
 	// Calendar tab (batch C part 1): plan the month. Each day shows its work blocks and
 	// events as small bars; tap a day to see it underneath and add work or an event there.
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import { keepForm } from '#lib/forms.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
@@ -37,8 +38,11 @@
 	// Batch P-1: habits with a set time, on the days they fall.
 	const habitsOn = (d: string) => data.timedHabits.filter((h) => habitScheduledOn(h, d));
 	const endOf = (at: string, minutes: number | null) => { const m = Number(at.slice(0, 2)) * 60 + Number(at.slice(3, 5)) + (minutes ?? 0); return `${String(Math.floor(Math.min(m, 1439) / 60)).padStart(2, '0')}:${String(Math.min(m, 1439) % 60).padStart(2, '0')}`; };
-	// Dated tasks (batch D-2): due, planned for the day, or a coming repeat.
-	const tasksOn = (d: string) => data.tasks.filter((x) => x.day === d && !(x.task.done_at && x.kind !== 'due'));
+	// Dated tasks (batch D-2): due, planned for the day, or a coming repeat. A finished one shows
+	// on its due day only, except the one a search result sent you here for (batch Y-1): that one
+	// shows on the day it was planned for too, so the result has something to open.
+	const asked = $derived(page.url.searchParams.get('show') ?? '');
+	const tasksOn = (d: string) => data.tasks.filter((x) => x.day === d && !(x.task.done_at && x.kind !== 'due' && x.task.id !== asked));
 	// Everything for one day cell, in one list, so a busy day shows 4 bars and "+N more".
 	const barsOn = (d: string) => [
 		...blocksOn(d).map((b) => ({ key: 'b' + b.id, cls: `work ${b.kind}${b.done_at ? ' done' : ''}`, text: `${b.title} ${b.starts ? `${hm(b.starts)}–${hm(b.ends)}` : ''}` })),
@@ -148,7 +152,7 @@
 		{#if eventsOn(data.picked).length}
 			<ul class="events">
 				{#each eventsOn(data.picked) as e (e.id)}
-					<li>
+					<li data-hit={e.id}>
 						<span class="when">{e.starts.slice(0, 5)}–{e.ends.slice(0, 5)}</span>
 						<span class="t">{e.title}</span>
 						<form method="POST" action={act('removeEvent')} use:enhance={quiet}>
@@ -177,7 +181,7 @@
 			<Fold key="calendar-due" title="Due / planned" level="h3" class="sub" keep>
 			<ul class="tasks">
 				{#each tasksOn(data.picked) as x (x.task.id + x.kind)}
-					<li class:done={!!x.task.done_at} class:ghost={x.kind === 'repeat'}>
+					<li data-hit={x.task.id} class:done={!!x.task.done_at} class:ghost={x.kind === 'repeat'}>
 						<div class="trow">
 							{#if x.kind !== 'repeat'}
 								<form method="POST" action={act('tick')} use:enhance={quiet} class="tickf">

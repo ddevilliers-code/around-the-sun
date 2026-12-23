@@ -27,9 +27,9 @@
 	const other = $derived(s.side === 'personal' ? 'the business' : 'your personal accounts');
 </script>
 
-<section class="mcard score" aria-label="{s.label}, {when}">
+<section class="mcard score side-edge" class:side-personal={s.side === 'personal'} class:side-business={s.side === 'business'} aria-label="{s.label}, {when}">
 	<div class="head">
-		<h2>{s.label}</h2>
+		<h2 class="side-mark">{s.label}</h2>
 		<StatusTag status={m.status} text={sideWords(m, fmt)} />
 	</div>
 
@@ -48,7 +48,7 @@
 	</div>
 
 	<!-- On a phone the two totals sit side by side above; this card then starts at the boxes. -->
-	<p class="mlabel phone-head">{s.label}: three boxes, tap one to open it</p>
+	<p class="mlabel phone-head side-mark">{s.label}: three boxes, tap one to open it</p>
 
 	<div class="boxes">
 		{#each m.boxes as b (b.id)}

@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { keepForm } from '#lib/forms.ts';
+	import { onReveal } from '#lib/show-hit.ts';
 	import { shortDate } from '#lib/days.ts';
 	import { hoursText } from '#lib/week-board.ts';
 	import Mark from '#lib/components/Mark.svelte';
@@ -19,6 +20,7 @@
 	// Batch P-1: the Scheduled tab (the calendar) links back to a column with ?col=.
 	const asked = page.url.searchParams.get('col');
 	let col = $state<'backlog' | 'week' | 'today' | 'done'>(asked === 'backlog' || asked === 'today' || asked === 'done' ? asked : 'week');
+	const COLS = ['backlog', 'week', 'today', 'done'] as const;
 	const tabs = $derived([
 		{ id: 'backlog', label: 'Backlog', n: data.backlog.length },
 		{ id: 'week', label: 'This week', n: data.thisWeek.length },
@@ -65,7 +67,7 @@
 {/snippet}
 
 {#snippet card(t: Card, where: 'backlog' | 'leftover' | 'week' | 'today')}
-	<li class="card" class:dragging={dragging?.id === t.id} draggable="true"
+	<li class="card" data-hit={t.id} class:dragging={dragging?.id === t.id} draggable="true"
 		ondragstart={(e) => { dragging = { id: t.id, from: where }; e.dataTransfer?.setData('text/plain', t.title); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }}
 		ondragend={() => (dragging = over = null)}>
 		<div class="top">
@@ -140,7 +142,8 @@
 	</form>
 	<p class="small pc-only">On a PC you can also drag a card to another column.</p>
 
-	<div class="board" data-col={col}>
+	<!-- Batch Y-1: a search result in another column (a phone shows one at a time) brings that column up. -->
+	<div class="board" data-col={col} use:onReveal={(el) => { const c = COLS.find((k) => el.closest(`.col.${k}`)); if (c) col = c; }}>
 		<section class="col backlog" class:over={over === 'backlog'} ondragover={(e) => dragOver(e, 'backlog')} ondragleave={() => (over = null)} ondrop={(e) => drop(e, 'backlog')} aria-label="Backlog">
 			<h2>Backlog <span class="n">{data.backlog.length}</span></h2>
 			{#if data.toSort}<p class="small"><a href="/capture">{data.toSort} still to sort</a> before {data.toSort === 1 ? 'it' : 'they'} can be picked.</p>{/if}
@@ -162,7 +165,7 @@
 			{#if !data.done.length}<p class="small">Things you finish this week light up here.</p>{/if}
 			<ul>
 				{#each data.done as t (t.id)}
-					<li class="card lit-card"><div class="top"><span class="mark on" aria-hidden="true"></span><span class="title">{t.title}</span></div></li>
+					<li class="card lit-card" data-hit={t.id}><div class="top"><span class="mark on" aria-hidden="true"></span><span class="title">{t.title}</span></div></li>
 				{/each}
 			</ul>
 		</section>

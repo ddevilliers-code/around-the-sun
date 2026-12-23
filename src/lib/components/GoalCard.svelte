@@ -59,7 +59,7 @@
 </script>
 
 {#if !leaving}
-	<li class:missed={goal.status === 'missed'}>
+	<li data-hit={goal.id} class:missed={goal.status === 'missed'}>
 		<!-- The key information on one line; small icons beside it; editing opens underneath. -->
 		<div class="line">
 			<div class="text">

@@ -1,89 +1,18 @@
 <script lang="ts">
-	// Money's frame (batch X-1, 23 Dec 2026): the title, the way back to the dashboard and the
-	// four doors (Sort, Plan, Tax, Setup). The dashboard and the working pages sit inside it.
-	// On the dashboard the title also carries the month stepper ("December 2026 · Day 23 of 31").
+	// Money's frame (batch X-1, 23 Dec 2026): the dashboard and the working pages sit inside it,
+	// under the title and the doors (src/lib/components/money/MoneyHead.svelte).
 	import { page } from '$app/state';
-	import { MONEY_DOORS } from '#lib/money-screens.ts';
+	import { doorFor } from '#lib/money-screens.ts';
+	import MoneyHead from '#lib/components/money/MoneyHead.svelte';
 
 	let { children } = $props();
-	const here = $derived(page.url.pathname.replace(/\/$/, ''));
-	const door = $derived(MONEY_DOORS.find((d) => here === d.href || here.startsWith(`${d.href}/`)));
-	const title = $derived(door?.label ?? 'Money');
-	const waiting = $derived(Number(page.data.toSortAll ?? 0));
-
-	// The dashboard's month, from its own loader (the working pages don't have one).
-	const month = $derived.by(() => {
-		const d = page.data;
-		if (door || typeof d.monthName !== 'string') return null;
-		const thisMonth = String(d.today ?? '').slice(0, 7);
-		const to = (m: unknown) => (typeof m !== 'string' ? null : m === thisMonth ? '/money' : `/money?m=${m}`);
-		const clock = d.sides?.personal?.month?.clock as { day: number; days: number; finished: boolean } | undefined;
-		const where = !clock ? '' : clock.finished ? 'Finished' : clock.day <= 0 ? 'Still to come' : `Day ${clock.day} of ${clock.days}`;
-		return { name: d.monthName as string, before: to(d.before), after: to(d.after), where, isThisMonth: !!d.isThisMonth };
-	});
+	const door = $derived(doorFor(page.url.pathname));
 </script>
 
 <svelte:head><title>{door ? `${door.label} · Money` : 'Money'} · Around the Sun</title></svelte:head>
 
-<div class="money-desk" class:home={!door}>
-	<header class="mhead">
-		<div class="mtitle" class:with-month={!!month}>
-			{#if door}<a class="back" href="/money">← Money</a>{/if}
-			<h1>{title}</h1>
-			{#if month}
-				<div class="month" aria-label="Month">
-					{#if month.before}
-						<a class="ib" href={month.before} aria-label="Month before" data-sveltekit-reset="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></a>
-					{:else}
-						<span class="ib off" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg></span>
-					{/if}
-					<span class="mname" aria-live="polite">{month.name}</span>
-					{#if month.after}
-						<a class="ib" href={month.after} aria-label="Month after" data-sveltekit-reset="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></a>
-					{:else}
-						<span class="ib off" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7" /></svg></span>
-					{/if}
-					{#if month.where}<span class="where">{month.where}</span>{/if}
-					{#if !month.isThisMonth}<a class="now" href="/money" data-sveltekit-reset="false">Back to this month</a>{/if}
-				</div>
-			{/if}
-		</div>
-		<nav class="doors" aria-label="Money pages">
-			{#each MONEY_DOORS as d (d.href)}
-				<a href={d.href} aria-current={door?.href === d.href ? 'page' : undefined} title={d.hint}>{d.label}{#if d.href === '/money/sort' && waiting}<span class="count" aria-label="{waiting} to sort">{waiting}</span>{/if}</a>
-			{/each}
-		</nav>
-	</header>
+<!-- The dashboard is wider than the working pages; the header lines up with whichever it is over. -->
+<div class="money-desk" class:home={!door} style:--mhead-max={door ? null : '76rem'}>
+	<MoneyHead />
 	{@render children()}
 </div>
-
-<style>
-	.mhead { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; display: flex; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1rem; flex-wrap: wrap; }
-	.home .mhead { max-width: 76rem; }
-	.mtitle { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
-	.mtitle.with-month { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
-	h1 { margin: 0.6rem 0 0.5rem; }
-	.back { font-size: 0.85rem; color: var(--muted); text-decoration: none; margin-top: 0.6rem; }
-	.back + h1 { margin-top: 0; }
-	.back:hover { color: var(--text); }
-	.month { display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.1rem; }
-	.ib { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); }
-	.ib:hover { border-color: var(--muted); }
-	.ib.off { opacity: 0.35; }
-	.mname { font-size: 0.95rem; font-weight: 700; padding: 0 0.35rem; white-space: nowrap; }
-	.where { font-size: 0.8rem; color: var(--muted); margin-left: 0.5rem; white-space: nowrap; }
-	.now { font-size: 0.8rem; margin-left: 0.5rem; white-space: nowrap; }
-	.doors { display: flex; gap: 0.4rem; margin-bottom: 0.6rem; flex-wrap: wrap; }
-	.doors a { display: inline-flex; align-items: center; gap: 0.4rem; box-sizing: border-box; min-height: 2.5rem; padding: 0 0.9rem; text-decoration: none; font-weight: 600; font-size: 0.9rem; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-	.doors a:hover { border-color: var(--muted); }
-	.doors a[aria-current='page'] { background: var(--text); color: var(--bg); border-color: var(--text); }
-	.doors a:focus-visible, .back:focus-visible, .ib:focus-visible, .now:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-	.count { font-size: 0.75rem; font-weight: 700; background: var(--text); color: var(--bg); border-radius: 0.3rem; padding: 0 0.4rem; font-variant-numeric: tabular-nums; }
-	.doors a[aria-current='page'] .count { background: var(--bg); color: var(--text); }
-	@media (max-width: 560px) {
-		.mhead { padding: 0 0.75rem; }
-		.mtitle.with-month { justify-content: space-between; width: 100%; }
-		.doors { width: 100%; }
-		.doors a { flex: 1 1 0; justify-content: center; padding: 0 0.4rem; }
-	}
-</style>

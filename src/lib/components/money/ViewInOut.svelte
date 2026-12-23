@@ -1,8 +1,8 @@
 <script lang="ts">
 	// "In and out" (batch X-1): one side's money in and money out, as pairs of bars: the last six
-	// months, or the last eight weeks. Neither is good or bad, so no green or red here: money in
-	// is the plain blue, money out is grey. The latest pair is also said in words, and every
-	// figure is in a table underneath.
+	// months, or the last eight weeks. Neither is good or bad, so no orange or red here: money
+	// in is the side's own colour (batch Y-1: green for Personal, blue for the business), money
+	// out is grey. The latest pair is also said in words, and every figure is in a table underneath.
 	import { formatMoney } from '#lib/money.ts';
 	import { monthLabel } from '#lib/money-month.ts';
 	import { axisStep, dayMonth, monthShort, wholeDollars, type DashSide } from '#lib/money-dash.ts';

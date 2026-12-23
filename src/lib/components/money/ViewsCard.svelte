@@ -68,8 +68,8 @@
 	{/if}
 	<div class="cols">
 		{#each both as s (s.side)}
-			<div class="col" class:other={s.side !== show}>
-				<h3>{s.label}</h3>
+			<div class="col" class:other={s.side !== show} class:side-personal={s.side === 'personal'} class:side-business={s.side === 'business'}>
+				<h3 class="side-mark">{s.label}</h3>
 				{#if view === 'over'}
 					<ViewOver {s} {today} />
 				{:else if view === 'share'}

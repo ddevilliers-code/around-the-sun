@@ -66,7 +66,7 @@
 			<summary>Achievements ({data.achievements.length})</summary>
 			<ul>
 				{#each data.achievements as g (g.id)}
-					<li>🏆 {g.title} <span class="small">· {levelLabel(g.level)} · reached {shortDate((g.achieved_at ?? '').slice(0, 10))}</span></li>
+					<li data-hit={g.id}>🏆 {g.title} <span class="small">· {levelLabel(g.level)} · reached {shortDate((g.achieved_at ?? '').slice(0, 10))}</span></li>
 				{/each}
 			</ul>
 		</details>
@@ -76,7 +76,7 @@
 			<summary>Let go ({data.letGo.length})</summary>
 			<ul>
 				{#each data.letGo as g (g.id)}
-					<li>{g.title} <span class="small">· {levelLabel(g.level)}</span></li>
+					<li data-hit={g.id}>{g.title} <span class="small">· {levelLabel(g.level)}</span></li>
 				{/each}
 			</ul>
 		</details>

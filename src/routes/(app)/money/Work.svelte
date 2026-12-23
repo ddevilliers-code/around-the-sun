@@ -42,6 +42,7 @@
 	import { setAsideLine } from '#lib/tax-set-aside.ts';
 	import { doubleKey } from '#lib/money-month.ts';
 	import { page } from '$app/state';
+	import { cleanQuery, hasEveryWord } from '#lib/search.ts';
 	import type { ActionData, PageData } from './sort/$types';
 
 	let { data, form, view }: { data: PageData; form: ActionData; view: 'tx' | 'plan' | 'income' | 'accounts' } = $props();
@@ -61,11 +62,25 @@
 		{ id: 'bills', label: 'Bills and subscriptions', href: '/money/plan?tab=bills', hint: 'Regular payments and when they’re due.' }
 	] as const;
 	const tab = $derived<string>(view === 'plan' ? (page.url.searchParams.get('tab') === 'bills' ? 'bills' : 'budget') : view);
+	/** Sort and Plan show one side at a time (the Personal / Business switch); Tax and Setup show both together. */
+	const sided = $derived(view !== 'income' && view !== 'accounts');
 	const hint = $derived(view === 'plan' ? (PLAN_TABS.find((t) => t.id === tab)?.hint ?? '') : VIEWS[view].hint);
 	let area = $state<'personal' | 'business'>('personal');
+	// Batch Y-1: a search result's address can ask for a side ("side=business") and, on Sort, for
+	// the words that found it ("find=…"): the list opens One by one, filtered to those words.
+	// Both are for this visit: neither changes what this device remembers.
+	const askedSide = $derived.by(() => {
+		const s = page.url.searchParams.get('side');
+		return s === 'personal' || s === 'business' ? s : null;
+	});
+	const askedFind = $derived(view === 'tx' ? cleanQuery(page.url.searchParams.get('find')) : '');
 	onMount(() => {
-		area = remembered('ats-money-area') === 'business' ? 'business' : 'personal';
+		area = askedSide ?? (remembered('ats-money-area') === 'business' ? 'business' : 'personal');
 		if (remembered('ats-money-tx-view') === 'list') txView = 'list';
+		if (askedFind) {
+			search = askedFind;
+			txView = 'list';
+		}
 		// The daily bank read, quietly in the background when it's due.
 		if (data.bank.syncDue) fetch('/money/sync', { method: 'POST' }).then((r) => r.json()).then((j) => j.ran && invalidateAll()).catch(() => {});
 	});
@@ -79,6 +94,20 @@
 		area = a;
 		remember('ats-money-area', a);
 	};
+	// A later search from this same page asks again: follow it (only when what's asked changes).
+	// svelte-ignore state_referenced_locally
+	let seenAsk = `${askedSide}|${askedFind}`;
+	$effect(() => {
+		const ask = `${askedSide}|${askedFind}`;
+		if (ask === seenAsk) return;
+		seenAsk = ask;
+		if (askedSide) area = askedSide;
+		if (askedFind) {
+			search = askedFind;
+			onlyToSort = false;
+			txView = 'list';
+		}
+	});
 
 	const money = formatMoney;
 	const day = (d: string) => shortDate(d);
@@ -217,8 +246,8 @@
 	const listed = $derived(
 		areaTxs.filter((t) => {
 			if (onlyToSort && (t.category || t.kind === 'transfer')) return false;
-			const q = search.trim().toLowerCase();
-			return !q || t.description.toLowerCase().includes(q) || t.category.toLowerCase().includes(q);
+			// Every word must be in the bank's words or the category, in any order (batch Y-1: the same as search).
+			return hasEveryWord(`${t.description} ${t.category}`, search);
 		})
 	);
 
@@ -326,7 +355,8 @@
 	const freqLabel = (f: string) => LINE_FREQUENCIES.find((x) => x.value === f)?.label ?? f;
 </script>
 
-<main>
+<!-- Batch Y-1: Sort and Plan show one side at a time, so the page wears that side's colour (Personal green, the business blue). -->
+<main class:side-personal={sided && area === 'personal'} class:side-business={sided && area === 'business'}>
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 	{#if form?.ruleUndo}
@@ -344,10 +374,10 @@
 		</form>
 	{/if}
 
-	{#if view !== 'income' && view !== 'accounts'}
+	{#if sided}
 		<div class="switch" role="group" aria-label="Personal or business">
-			<button type="button" class:on={area === 'personal'} onclick={() => pickArea('personal')}>Personal</button>
-			<button type="button" class:on={area === 'business'} onclick={() => pickArea('business')}>{data.business.name || 'Business'}</button>
+			<button type="button" class="side-personal side-mark" class:on={area === 'personal'} onclick={() => pickArea('personal')}>Personal</button>
+			<button type="button" class="side-business side-mark" class:on={area === 'business'} onclick={() => pickArea('business')}>{data.business.name || 'Business'}</button>
 		</div>
 	{/if}
 	{#if view === 'plan'}
@@ -518,7 +548,7 @@
 		{#if txView === 'list'}
 		<ul class="txs">
 			{#each listed.slice(0, shownCount) as t (t.id)}
-				<li class:transfer={t.kind === 'transfer'}>
+				<li data-hit={t.id} class:transfer={t.kind === 'transfer'}>
 					<div class="line">
 						<span class="when">{day(t.posted_on)}</span>
 						<span class="what">{#if t.flagged}<span class="flag" title="This text contained instructions. They were ignored: it’s just a description.">⚠</span>{/if}{t.description || '(no description)'}<span class="small"> · {accName(t.account_id)}</span></span>
@@ -689,7 +719,7 @@
 		<Fold key="money-budget-lines" title={`${area === 'personal' ? 'Personal' : data.business.name || 'Business'} budget lines`} class="card">
 			<ul class="lines">
 				{#each areaLines as l (l.id)}
-					<li>
+					<li data-hit={l.id}>
 						<details>
 							<summary>
 								<span class="grow">{l.item} <span class="small">{l.category}{l.essential ? ' · essential' : ''}</span></span>
@@ -784,7 +814,7 @@
 			<ul class="lines">
 				{#each areaBills as b (b.id)}
 					{@const line = data.lines.find((l) => l.id === b.budget_line_id)}
-					<li class:stopped={!b.active}>
+					<li data-hit={b.id} class:stopped={!b.active}>
 						<details>
 							<summary>
 								<span class="grow">{b.name}{#if b.check.differs}<span class="badge" title="The last real payment isn’t the amount you entered">amount differs</span>{/if}{#if b.rise}<span class="badge hot" title="Up from {money(b.rise.from)} on {day(b.rise.on)}">price up {Math.round((b.rise.to / b.rise.from - 1) * 100)}%</span>{/if}
@@ -1271,11 +1301,12 @@
 	.plain-list, .lines, .txs { list-style: none; padding: 0; margin: 0; }
 	.plain-list li { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
 	.plain-list li.wrap { flex-wrap: wrap; align-items: center; }
-	/* Batch X-1: amounts use Money's number typeface (the words inside one keep the app's own). Money
-	   in is the plain blue: inside Money, green is kept for "on track". */
+	/* Batch X-1: amounts use Money's number typeface (the words inside one keep the app's own).
+	   Batch Y-1: money in wears the colour of the side you're looking at (a green or the blue that
+	   reads as words on every background); on Tax and Setup, where both sides sit together, it is plain. */
 	.amt { font-family: var(--font-fig); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 	.amt .small { font-family: var(--font); }
-	.amt.in { color: var(--data); }
+	.amt.in { color: var(--in-ink); }
 	.badge { font-size: 0.7rem; border: 1px solid var(--line); border-radius: 0.3rem; padding: 0 0.3rem; margin-left: 0.3rem; color: var(--muted); white-space: nowrap; }
 	.badge.hot, .hot-text { color: var(--hot-text); border-color: var(--hot-text); }
 	.status-dot { font-size: 0.85rem; color: var(--muted); display: flex; gap: 0.4rem; align-items: center; }

@@ -966,8 +966,11 @@ describe('X-1: built as planned (the code itself)', () => {
 	const actions = read('src/lib/server/money/actions.ts');
 
 	it('five screens: the dashboard and four working pages, and old tab links land on the right one', () => {
-		expect(MONEY_DOORS.map((d) => d.label)).toEqual(['Sort', 'Plan', 'Tax', 'Setup']);
-		for (const d of MONEY_DOORS) expect(moneyScreenFiles(), d.href).toContain(`${ROUTES}/${d.href.split('/').pop()}/+page.svelte`);
+		// Batch Y-1 (Dave, 24 Dec 2026: "Invoice tab's missing"), changed on purpose: Invoices is a fifth
+		// door, beside Tax. Its pages keep their own address and show Money's header (tests/y1.test.ts).
+		expect(MONEY_DOORS.map((d) => d.label)).toEqual(['Sort', 'Plan', 'Tax', 'Invoices', 'Setup']);
+		for (const d of MONEY_DOORS.filter((d) => d.href.startsWith('/money/'))) expect(moneyScreenFiles(), d.href).toContain(`${ROUTES}/${d.href.split('/').pop()}/+page.svelte`);
+		expect(MONEY_DOORS.filter((d) => !d.href.startsWith('/money/')).map((d) => d.href)).toEqual(['/invoices']);
 		expect(OLD_TAB_HOME).toEqual({ overview: '/money', tx: '/money/sort', budget: '/money/plan', bills: '/money/plan?tab=bills', income: '/money/tax', accounts: '/money/setup' });
 		const page = read(`${ROUTES}/+page.server.ts`);
 		expect(page).toContain("const old = OLD_TAB_HOME[e.url.searchParams.get('tab') ?? ''];");
@@ -997,8 +1000,9 @@ describe('X-1: built as planned (the code itself)', () => {
 		const views = read(`${PARTS_DIR}/ViewsCard.svelte`);
 		for (const name of ['Over or under', 'Where it went', 'Pace', 'In and out', 'Last 6 months', 'Last 8 weeks']) expect(views).toContain(name);
 		expect(views).toContain("remember(VIEW_KEY, v === 'over' ? null : v);");
-		// The month stepper and the four doors are in Money's frame.
-		const frame = read(`${ROUTES}/+layout.svelte`);
+		// The month stepper and the doors are in Money's header (batch Y-1: its own part, which Money's frame shows).
+		expect(read(`${ROUTES}/+layout.svelte`)).toContain('<MoneyHead />');
+		const frame = read(`${PARTS_DIR}/MoneyHead.svelte`);
 		for (const piece of ['aria-label="Month before"', 'aria-label="Month after"', '`Day ${clock.day} of ${clock.days}`', 'Back to this month', '{#each MONEY_DOORS as d (d.href)}']) expect(frame).toContain(piece);
 	});
 	it('a phone: both totals on top, then one switch flips the detail below', () => {
@@ -1021,7 +1025,7 @@ describe('X-1: built as planned (the code itself)', () => {
 		expect(work).toMatch(/@media \(max-width: 899px\) \{\s*\.proj\.five \{ font-size: 0\.75rem; \}/);
 		// This version of the framework reads data-sveltekit-reset="false"; the older "noscroll" word is ignored,
 		// so the month arrows and the Plan tabs would jump to the top of the page.
-		for (const f of ['src/routes/(app)/money/+layout.svelte', 'src/routes/(app)/money/Work.svelte']) {
+		for (const f of [`${PARTS_DIR}/MoneyHead.svelte`, 'src/routes/(app)/money/Work.svelte']) {
 			expect(read(f), f).not.toContain('data-sveltekit-noscroll');
 			expect(read(f), f).toContain('data-sveltekit-reset="false"');
 		}
@@ -1046,7 +1050,8 @@ describe('X-1: built as planned (the code itself)', () => {
 		expect(dashPage).toContain('<StatusIcon status="ok" size={12} /> On track');
 		expect(dashPage).toContain('<StatusIcon status="warn" size={12} /> Close, or heading over');
 		expect(dashPage).toContain('<StatusIcon status="over" size={12} /> Over');
-		// Amounts that are neither good nor bad (the ring, money in) use the plain blue.
+		// Amounts that are neither good nor bad (the ring, money in) use --data: from batch Y-1 that is the
+		// side's own colour (green for Personal, blue for the business), never orange or red.
 		expect(read(`${PARTS_DIR}/Donut.svelte`)).toContain('var(--data)');
 		expect(read(`${PARTS_DIR}/ViewInOut.svelte`)).toContain('var(--data)');
 		expect(read(`${PARTS_DIR}/Donut.svelte`)).not.toMatch(/var\(--(ok|warn|over)\)/);
@@ -1166,15 +1171,18 @@ describe('X-1: the Money look and colours', () => {
 		dark: new RegExp(`\\n:root \\{[^}]*?--${name}: (#[0-9a-f]{6});`).exec(css)?.[1] ?? '',
 		light: new RegExp(`\\n:root\\[data-base='paper'\\],\\n:root\\[data-base='cloud'\\] \\{[^}]*?--${name}: (#[0-9a-f]{6});`).exec(css)?.[1] ?? ''
 	});
-	const STATUS = ['ok', 'warn', 'over', 'data'];
+	// Batch Y-1 (Dave, 24 Dec 2026: the business "should be in blue"), changed on purpose: the blue that
+	// was the plain colour (--data) is the business's own now (--biz). The four values are the same, so
+	// what the colour checker found still holds. tests/y1.test.ts has the rest of the two-sides rule.
+	const STATUS = ['ok', 'warn', 'over', 'biz'];
 
-	it('green, orange, red and the plain blue: one set for dark backgrounds, one for light', () => {
+	it('green, orange, red and the business blue: one set for dark backgrounds, one for light', () => {
 		// Changing one means running the colour checker again (the notes beside them in theme.css say what it found).
 		expect(Object.fromEntries(STATUS.map((n) => [n, token(n)]))).toEqual({
 			ok: { dark: '#34c284', light: '#009e73' },
 			warn: { dark: '#ffa32b', light: '#d07000' },
 			over: { dark: '#e5484d', light: '#b3261e' },
-			data: { dark: '#5b8def', light: '#2f5fd0' }
+			biz: { dark: '#5b8def', light: '#2f5fd0' }
 		});
 		// Both light backgrounds get the light set, and nothing else in the style file sets these names.
 		for (const n of STATUS) expect(css.match(new RegExp(`--${n}: #`, 'g')), n).toHaveLength(2);
@@ -1193,14 +1201,21 @@ describe('X-1: the Money look and colours', () => {
 		// The one place "color:" is set to green, orange or red is the icon itself (an SVG drawn in currentColor).
 		const users = moneyScreenFiles().filter((f) => /(?<![-a-z])color: var\(--(ok|warn|over)\)/.test(read(f)));
 		expect(users.map((f) => f.split(/[\\/]/).pop())).toEqual(['StatusIcon.svelte']);
-		// The plain blue is also the colour of a money-in amount on the working pages (green is kept for "on track"),
-		// so as text it needs 4.5 to 1 against the page and a card on every background.
-		expect(read(`${ROUTES}/Work.svelte`)).toContain('.amt.in { color: var(--data); }');
-		for (const b of PARTS.base.options) for (const surface of [b.bg, b.panel]) expect(contrast(token('data')[b.mode], surface), `blue text on ${b.value} ${surface}`).toBeGreaterThanOrEqual(4.5);
+		// A money-in amount on the working pages is the one place a side's colour is used for words (batch Y-1:
+		// the colour of the side you're looking at), so each needs 4.5 to 1 against the page and a card on
+		// every background. The business blue does as it is; the personal green has a darker one for words
+		// on the two light backgrounds (--pers-ink).
+		expect(read(`${ROUTES}/Work.svelte`)).toContain('.amt.in { color: var(--in-ink); }');
+		const persInk = { dark: token('ok').dark, light: /--pers-ink: (#[0-9a-f]{6});/.exec(css)?.[1] ?? '' };
+		expect(css).toContain('--pers-ink: var(--ok);'); // on dark backgrounds the green itself reads as words
+		for (const b of PARTS.base.options) for (const surface of [b.bg, b.panel]) {
+			expect(contrast(token('biz')[b.mode], surface), `blue words on ${b.value} ${surface}`).toBeGreaterThanOrEqual(4.5);
+			expect(contrast(persInk[b.mode], surface), `green words on ${b.value} ${surface}`).toBeGreaterThanOrEqual(4.5);
+		}
 		// Nothing on Money's screens uses the app's rank greens any more.
 		for (const f of moneyScreenFiles()) expect(read(f), f).not.toMatch(/var\(--rank-/);
 	});
-	it('inside Money the app’s accent steps back, so the only colours are green, orange, red and the plain blue', () => {
+	it('inside Money the app’s accent steps back, so the only colours are each side’s own (green, blue), orange and red', () => {
 		expect(read(`${ROUTES}/+layout.svelte`)).toContain('<div class="money-desk"');
 		const desk = /\n\.money-desk \{([^}]*)\}/.exec(css)?.[1] ?? '';
 		for (const line of ['--accent: var(--text);', '--on-accent: var(--bg);', '--accent-text: var(--text);']) expect(desk).toContain(line);
