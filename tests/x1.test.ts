@@ -11,18 +11,23 @@ import {
 	cashExpected,
 	clockFor,
 	comingUp,
+	doubleKey,
 	firstTimeChecks,
 	lineRemainder,
+	looksLikeCashOut,
 	matchPayments,
 	moneyIn,
+	moneyInBetween,
 	monthBounds,
 	monthLabel,
 	monthlyInOut,
 	nearDoubles,
+	noPayKey,
 	occurrencesIn,
 	overUnderRows,
 	paceSeries,
 	rowWords,
+	sameKey,
 	shareRows,
 	shiftMonth,
 	sideMonth,
@@ -31,11 +36,13 @@ import {
 	statusOf,
 	statusWord,
 	usualMonthIn,
+	weeklyInOutSide,
 	type MonthAccount,
 	type MonthBill,
 	type MonthLine,
 	type MonthTx
 } from '../src/lib/money-month.ts';
+import { boxNote, inWords, leftLine, paceNote, perDayLeft, planLine, usualMonths, wholeDollars } from '../src/lib/money-dash.ts';
 import { shortDate } from '../src/lib/days.ts';
 
 const $ = (dollars: number) => Math.round(dollars * 100);
@@ -579,5 +586,154 @@ describe('X-1 sums: the first-time check and near-double names', () => {
 		);
 		expect(nearDoubles(['Groceries', 'Grocery'])).toEqual([['Groceries', 'Grocery']]);
 		expect(nearDoubles(['Rent', 'Car', 'Gifts'])).toEqual([]);
+	});
+});
+
+describe('X-1 sums: the last eight weeks', () => {
+	// 23 December 2026 is a Wednesday, so the weeks start on Mondays 2 November to 21 December.
+	it('money in and out, week by week, by the day it landed or was paid', () => {
+		expect(weeklyInOutSide({ side: 'personal', today: TODAY, accounts, txs, ledger })).toEqual([
+			{ from: '2026-11-02', inCents: 0, outCents: 0 },
+			{ from: '2026-11-09', inCents: $(800), outCents: $(300) },
+			{ from: '2026-11-16', inCents: 0, outCents: 0 },
+			{ from: '2026-11-23', inCents: 0, outCents: $(45) }, // the phone bill, on the day it was paid
+			{ from: '2026-11-30', inCents: 0, outCents: $(500) }, // rent 400, gym 20, Woolworths 60, cafe 20
+			{ from: '2026-12-07', inCents: $(900), outCents: $(149) }, // internet 79, Kmart 33, gym 20, Netflix 17
+			{ from: '2026-12-14', inCents: $(1775), outCents: $(515) }, // in: wages 250, refund 25, from the business 1,500
+			{ from: '2026-12-21', inCents: 0, outCents: $(12) }
+		]);
+	});
+	it('the business side: the move to personal is neither money in nor a cost', () => {
+		const weeks = weeklyInOutSide({ side: 'business', today: TODAY, accounts, txs, ledger });
+		expect(weeks.filter((w) => w.inCents || w.outCents)).toEqual([
+			{ from: '2026-11-30', inCents: $(2200), outCents: 0 },
+			{ from: '2026-12-07', inCents: 0, outCents: $(175) }, // Figma 45 (from the pocket), ads 130
+			{ from: '2026-12-14', inCents: 0, outCents: $(67) } // domain 32, Xero 35
+		]);
+		expect(weeks.reduce((a, w) => a + w.outCents, 0)).toBe(business.spent);
+		expect(weeklyInOutSide({ side: 'business', today: TODAY, weeks: 2, accounts, txs, ledger }).map((w) => w.from)).toEqual(['2026-12-14', '2026-12-21']);
+	});
+	it('money in between two days follows the month’s rules (other currencies and one-sided moves left out)', () => {
+		const week = moneyInBetween({ side: 'personal', from: '2026-12-14', to: '2026-12-20', accounts, txs });
+		expect([week.landed, week.fromOtherSide, week.total]).toEqual([$(275), $(1500), $(1775)]);
+		expect(moneyInBetween({ side: 'personal', from: '2026-12-01', to: '2026-12-31', accounts, txs })).toEqual(moneyIn({ side: 'personal', month: DEC, accounts, txs }));
+	});
+});
+
+describe('X-1 sums: cash typed in on the day of a count', () => {
+	// Counted $180 on 20 December at 1:00 pm Adelaide time (02:30 UTC).
+	const counted = { accountId: 'cash', countedCents: $(180), countedOn: '2026-12-20', countedAt: '2026-12-20T02:30:00Z' };
+	const rows = [
+		{ account_id: 'cash', posted_on: '2026-12-20', amount_cents: $(-30), created_at: '2026-12-20T01:00:00Z' }, // typed in before the count: already gone
+		{ account_id: 'cash', posted_on: '2026-12-20', amount_cents: $(-15), created_at: '2026-12-20T05:00:00Z' }, // typed in after the count, same day
+		{ account_id: 'cash', posted_on: '2026-12-20', amount_cents: $(-5) }, // no time known: taken as already gone
+		{ account_id: 'cash', posted_on: '2026-12-21', amount_cents: $(-25), created_at: '2026-12-21T00:10:00Z' },
+		{ account_id: 'cash', posted_on: '2026-12-19', amount_cents: $(-40), created_at: '2026-12-21T00:20:00Z' } // an old receipt typed in late: dated before the count
+	];
+	it('a row dated the count day counts only if it was typed in after the count', () => {
+		expect(cashExpected({ ...counted, txs: rows })).toEqual({ counted: $(180), countedOn: '2026-12-20', since: $(-40), expected: $(140) });
+	});
+	it('without the time of the count, only rows dated after that day count', () => {
+		expect(cashExpected({ ...counted, countedAt: null, txs: rows })?.expected).toBe($(155));
+		expect(cashExpected({ ...counted, countedAt: 'not a time', txs: rows })?.expected).toBe($(155));
+	});
+	it('bank text that reads like cash taken out is only ever a suggestion', () => {
+		expect(['ATM WITHDRAWAL 1234 ADELAIDE', 'CASH OUT WOOLWORTHS 55', 'WDL ATM CBA RUNDLE MALL', 'Cash Withdrawal'].every(looksLikeCashOut)).toBe(true);
+		expect(['WOOLWORTHS 1234', 'CASHREWARDS PTY', 'MATMATA CAFE', 'TRANSFER TO SAVINGS'].some(looksLikeCashOut)).toBe(false);
+	});
+});
+
+describe('X-1 sums: suggestions you turned down stay away', () => {
+	const more = [...lines, line('l-net', 'personal', 'Utilities', 'Internet', 85, 'monthly'), line('l-mob', 'personal', 'Phone', 'Mobile plan', 45, 'monthly')];
+	it('"Not the same" for a budget line and a bill', () => {
+		const f = firstTimeChecks({ today: TODAY, accounts, bills, lines: more, ledger, historyDays: 95, hidden: [sameKey('l-net', 'net')] });
+		expect(f.looksLikeBills.map((x) => [x.item, x.billName])).toEqual([['Mobile plan', 'Phone']]);
+	});
+	it('"It’s paid another way" for a bill with no payments found', () => {
+		const f = firstTimeChecks({ today: TODAY, accounts, bills, lines, ledger, historyDays: 95, hidden: [noPayKey('spotify'), 'some other key'] });
+		expect(f.unmatched).toEqual([{ billId: 'acct', name: 'Accountant', why: 'nopayments' }]);
+		expect(f.count).toBe(2); // the undated insurance, and the accountant
+	});
+	it('"Not doubles" is remembered whichever way round the two names are written', () => {
+		expect(doubleKey('Bank Fees', 'Bank/Card Fees')).toBe(doubleKey(' bank/card fees', 'BANK FEES'));
+		expect(doubleKey('Bank Fees', 'Bank/Card Fees')).not.toBe(doubleKey('Bank Fees', 'Banking & Fees'));
+	});
+});
+
+describe('X-1: the dashboard in words', () => {
+	const inP = moneyIn({ side: 'personal', month: DEC, accounts, txs });
+	const inB = moneyIn({ side: 'business', month: DEC, accounts, txs });
+	it('whole dollars on the dashboard, and never "$0" for a few cents', () => {
+		expect([248000, 174566, 149, 150, 0].map(wholeDollars)).toEqual(['$2,480', '$1,746', '$1', '$2', '$0']);
+		expect([50, -50, -66700].map(wholeDollars)).toEqual(['$0.50', '-$0.50', '-$667']);
+	});
+	it('the line under a side’s bar', () => {
+		// Personal: $1,745.66 budgeted, $1,221.00 spent.
+		expect(leftLine(personal, TODAY)).toBe('$524.66 left this month');
+		expect(leftLine(personal, TODAY, wholeDollars)).toBe('$525 left this month');
+		// Business: $305 budgeted, $242 spent, but Everyday is $175 of $160.
+		expect(leftLine(business, TODAY)).toBe('$63.00 left overall, but Everyday is over by $15.00');
+		expect(leftLine({ ...personal, reason: 'over', spent: $(1800) }, TODAY)).toBe('Over by $54.34 this month');
+		expect(leftLine({ ...personal, clock: clockFor('2026-11', TODAY) }, TODAY)).toBe('$524.66 under in November 2026');
+		const none = sideMonth({ side: 'personal', month: DEC, today: TODAY, accounts, bills: [], lines: [], ledger: buildLedger({ accounts, bills: [], txs }) });
+		expect(leftLine(none, TODAY)).toBe('$1,176.00 spent this month, with no budget to measure it against');
+		expect(leftLine({ ...none, spent: 0 }, TODAY)).toBe('Nothing spent this month');
+	});
+	it('"if you stick to the plan": money in against the budget, with no judgement before the money is in', () => {
+		expect(planLine(inP, personal)).toEqual({ kind: 'spare', cents: $(929.34), words: 'spare if you stick to the plan' }); // 2,675.00 in, 1,745.66 planned
+		expect(planLine(inB, business)).toEqual({ kind: 'spare', cents: $(1895), words: 'spare if you stick to the plan' }); // 2,200 in, 305 planned
+		expect(planLine({ ...inP, total: $(1000) }, personal)).toEqual({ kind: 'short', cents: $(745.66), words: 'less has landed so far than the plan needs' });
+		expect(planLine({ ...inP, total: $(1000) }, { ...personal, clock: clockFor('2026-11', TODAY) }).words).toBe('less came in than the plan needed');
+		// More spent than budgeted: what's spare is measured against what was really spent.
+		expect(planLine(inP, { ...personal, spent: $(1800) })).toEqual({ kind: 'spare', cents: $(875), words: 'spare after what’s been spent' });
+		expect(planLine(inP, { ...personal, limit: 0 }).kind).toBe('none');
+	});
+	it('the months a usual-month estimate was averaged over', () => {
+		expect(usualMonths(['2026-10', '2026-11'])).toBe('October and November');
+		expect(usualMonths(['2026-09', '2026-10', '2026-11'])).toBe('September, October and November');
+		expect(usualMonths(['2026-11'])).toBe('November');
+		expect(usualMonths([])).toBe('');
+	});
+	it('the pace line in words: two figures compared, nothing guessed', () => {
+		// Personal everyday: $440 spent by day 23; an even pace to $784.66 is $582.17 by then.
+		expect(paceNote(paceSeries(personal, ledger), personal.clock)).toBe('$142.17 under an even pace.');
+		// Business everyday: $175 spent; an even pace to $160 is $118.71 by day 23.
+		expect(paceNote(paceSeries(business, ledger), business.clock)).toBe('$56.29 over an even pace, and past the month’s limit.');
+		const one = (spent: number) => ({ limit: $(100), points: [{ day: 1, spent: $(spent), even: $(100) }] });
+		expect(paceNote(one(120), clockFor('2026-11', TODAY))).toBe('Finished $20.00 over the everyday limit.');
+		expect(paceNote(one(80), clockFor('2026-11', TODAY))).toBe('Finished $20.00 under the everyday limit.');
+		expect(paceNote(one(80), clockFor('2027-01', TODAY))).toBe('This month hasn’t started yet.');
+		expect(paceNote({ limit: $(310), points: [{ day: 1, spent: $(10), even: $(10) }] }, clockFor(DEC, '2026-12-01'))).toBe('Right on an even pace.');
+		expect(paceNote({ limit: 0, points: [] }, personal.clock)).toBe('No everyday limit on this side yet, so there is no pace to compare with.');
+	});
+	it('what is left a day', () => {
+		// $784.66 less $440 is $344.66, over the 8 days left after day 23.
+		expect(perDayLeft($(440), $(784.66), personal.clock)).toBe('about $43.08 a day for 8 days');
+		expect(perDayLeft($(440), $(784.66), personal.clock, wholeDollars)).toBe('about $43 a day for 8 days');
+		expect(perDayLeft($(440), $(784.66), clockFor(DEC, '2026-12-30'))).toBe('about $344.66 a day for 1 day');
+		expect(perDayLeft($(440), $(784.66), clockFor(DEC, '2026-12-31'))).toBe(''); // the last day
+		expect(perDayLeft($(800), $(784.66), personal.clock)).toBe(''); // nothing left
+		expect(perDayLeft($(440), $(784.66), clockFor('2026-11', TODAY))).toBe(''); // a finished month
+	});
+	it('the line under a closed box', () => {
+		// Bills: gym on the 24th and 31st and Spotify on the 27th are still to come: $60.
+		expect(boxNote(box(personal, 'bills'), personal.clock, 2026)).toBe(`$60.00 still to come: Gym ${day('2026-12-24')}, Spotify ${day('2026-12-27')} and 1 more`);
+		expect(boxNote(box(personal, 'bills'), personal.clock, 2026, wholeDollars)).toBe(`$60 still to come: Gym ${day('2026-12-24')}, Spotify ${day('2026-12-27')} and 1 more`);
+		expect(boxNote(box(business, 'bills'), business.clock, 2026)).toBe(`$80.00 still to come: Accountant ${day('2026-12-28')}`);
+		expect(boxNote(box(personal, 'everyday'), personal.clock, 2026)).toBe('$344.66 left, about $43.08 a day for 8 days');
+		expect(boxNote(box(personal, 'later'), personal.clock, 2026)).toBe('$120.00 left');
+		expect(boxNote(box(business, 'everyday'), business.clock, 2026)).toBe('Over by $15.00');
+		expect(boxNote(box(business, 'later'), business.clock, 2026)).toBe('Over by $2.00'); // the domain name came in at $32, not $30
+		const rentOnly = { ...box(personal, 'bills'), rows: box(personal, 'bills').rows.filter((r) => r.label === 'Rent') };
+		expect(boxNote(rentOnly, personal.clock, 2026)).toBe('All paid for this month');
+	});
+	it('a due date more than four days old with no payment is "not seen yet"', () => {
+		const late = side('personal', DEC, '2026-12-31'); // the gym payment of the 24th never came
+		expect(boxNote(box(late, 'bills'), late.clock, 2026)).toBe(`$60.00 still to come: Gym ${day('2026-12-24')}, Spotify ${day('2026-12-27')} and 1 more · 1 not seen yet`);
+	});
+	it('where the money in came from', () => {
+		expect(inWords(inP, 'personal')).toBe('Centrelink $900.00 · wages $250.00 · not tagged yet $25.00 · from your business $1,500.00');
+		expect(inWords(inP, 'personal', wholeDollars)).toBe('Centrelink $900 · wages $250 · not tagged yet $25 · from your business $1,500');
+		expect(inWords(inB, 'business')).toBe('sole trader income $2,200.00');
 	});
 });

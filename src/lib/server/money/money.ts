@@ -21,6 +21,7 @@ import {
 	isArea,
 	isFlow,
 	isFrequency,
+	isLineFrequency,
 	keysForImport,
 	parseMoney,
 	ruleFor,
@@ -33,6 +34,8 @@ import {
 	SOCIAL_SECURITY_PCT_MAX,
 	splitsAddUp,
 	type Bracket,
+	type Frequency,
+	type LineFrequency,
 	type Rule,
 	type Tx
 } from '../../money.ts';
@@ -72,11 +75,14 @@ export interface LineRow {
 	category: string;
 	item: string;
 	amount_cents: number;
-	frequency: 'weekly' | 'fortnightly' | 'monthly' | 'quarterly' | 'yearly';
+	/** How often; 'once' is a one-off cost on a date (batch X-1; budget lines only, never bills). */
+	frequency: LineFrequency;
 	essential: boolean;
 	account_id: string | null;
 	notes: string;
 	position: number;
+	/** When a quarterly, yearly or one-off cost falls due (batch X-1; null = no date yet). */
+	next_due?: string | null;
 }
 export interface BillRow {
 	id: string;
@@ -84,7 +90,7 @@ export interface BillRow {
 	payee: string;
 	match: string;
 	account_id: string | null;
-	frequency: LineRow['frequency'];
+	frequency: Frequency;
 	amount_cents: number;
 	next_due: string | null;
 	active: boolean;
@@ -92,6 +98,8 @@ export interface BillRow {
 	budget_line_id: string | null;
 	/** "Keep mine": the real payment amount you've already seen and chosen not to copy (batch P-2). */
 	kept_amount_cents: number | null;
+	/** When the bill was added to the app. */
+	created_at?: string;
 }
 export interface TxRow extends Tx {
 	/** The rule that sorted it (null: sorted by hand, or not sorted). */
@@ -99,6 +107,8 @@ export interface TxRow extends Tx {
 	source: string;
 	pending: boolean;
 	flagged: boolean;
+	/** The other half of a move between your own accounts, when the app found both (batch X-1 reads it). */
+	transfer_pair?: string | null;
 }
 export interface MoneySettings {
 	allowance_cents: number;
@@ -122,8 +132,8 @@ export const SUPER_MONTHLY_MAX_CENTS = 1_000_000;
 
 const ACCOUNT_COLS = 'id, name, nickname, currency, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position, parent_id';
 const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position';
-const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id, kept_amount_cents';
-const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, rule_id, source, pending';
+const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id, kept_amount_cents, created_at';
+const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, rule_id, source, pending, transfer_pair';
 
 /** How far back the Money screens read transactions (a little over a year, for the quarterly comparison). */
 export const HISTORY_DAYS = 400;
@@ -342,22 +352,28 @@ function lineRow(f: FormData) {
 	const amount = parseMoney(f.get('amount'));
 	const account = String(f.get('account_id') ?? '');
 	if (!item) return { problem: 'What is it? (e.g. Rent)' };
-	if (!isArea(area) || !isFlow(flow) || !isFrequency(frequency)) return { problem: 'Pick personal or business, income or expense, and how often.' };
+	if (!isArea(area) || !isFlow(flow) || !isLineFrequency(frequency)) return { problem: 'Pick personal or business, income or expense, and how often.' };
 	if (!amount) return { problem: 'The amount doesn’t look right.' };
 	if (account && !UUID.test(account)) return { problem: 'Pick one of your accounts.' };
-	return {
-		row: {
-			item,
-			area,
-			flow,
-			frequency,
-			amount_cents: amount,
-			category: formText(f, 'category', 40),
-			essential: f.get('essential') === 'on',
-			account_id: account || null,
-			notes: formText(f, 'notes', 200)
-		}
+	// Batch X-1: a one-off cost is a cost on a date, so it needs one, and it is never income.
+	const due = String(f.get('next_due') ?? '');
+	if (due && !isIsoDate(due)) return { problem: 'The due date doesn’t look right.' };
+	if (frequency === 'once' && flow !== 'expense') return { problem: 'A one-off line is for a cost. For money in, pick how often it comes.' };
+	if (frequency === 'once' && !due) return { problem: 'A one-off cost needs the date it’s due.' };
+	const row: Record<string, unknown> & { item: string } = {
+		item,
+		area,
+		flow,
+		frequency,
+		amount_cents: amount,
+		category: formText(f, 'category', 40),
+		essential: f.get('essential') === 'on',
+		account_id: account || null,
+		notes: formText(f, 'notes', 200)
 	};
+	// Only a form that has the date field changes the date (the word dump's lines have none).
+	if (f.has('next_due')) row.next_due = due || null;
+	return { row };
 }
 
 export async function saveLine(db: Db, f: FormData): Promise<Result> {

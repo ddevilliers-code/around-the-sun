@@ -8,15 +8,19 @@ export { formatMoney, parseMoney, financialYear, fyLabel } from './invoices.ts';
 
 // ---- accounts ----------------------------------------------------------------------
 
-export type AccountJob = 'business' | 'bills' | 'tax' | 'spending' | 'savings' | 'other';
+export type AccountJob = 'business' | 'bills' | 'tax' | 'spending' | 'savings' | 'other' | 'cash';
 export const ACCOUNT_JOBS: { value: AccountJob; label: string }[] = [
 	{ value: 'business', label: 'Business: income in, business costs out' },
 	{ value: 'bills', label: 'Bills and direct debits' },
 	{ value: 'tax', label: 'Tax money: can’t touch' },
 	{ value: 'spending', label: 'Spending: my allowance' },
 	{ value: 'savings', label: 'Savings' },
-	{ value: 'other', label: 'Other' }
+	{ value: 'other', label: 'Other' },
+	// Batch X-1: money in your hand. No bank reads it: you type what you spent and count it.
+	{ value: 'cash', label: 'Cash: typed in by you' }
 ];
+/** One word for an account's job, beside its name on the dashboard. */
+export const JOB_WORD: Record<AccountJob, string> = { business: 'Business', bills: 'Bills', tax: 'Tax', spending: 'Spending', savings: 'Savings', other: 'Other', cash: 'Cash, typed in by you' };
 /**
  * Money in a given currency: Australian dollars as usual ($12.50), anything else with its code
  * (ZAR 21.34, USD 5.00). Amounts are stored as hundredths of the currency, like cents.

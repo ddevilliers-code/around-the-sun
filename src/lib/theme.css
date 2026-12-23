@@ -27,6 +27,7 @@
 @import '@fontsource/space-grotesk/700.css';
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
 @import '@fontsource/ibm-plex-mono/700.css';
 
 /* ---- Part 1: accent colour. Each has a bright shade (for dark backgrounds) and a deep
@@ -415,12 +416,36 @@ h2 {
 :root[data-mark='tick'] .mark.on svg {
 	display: block;
 }
-/* Batch T-1: skipped on purpose (Dave: "instead of a green, it's like a teal"), with a dash. */
+/* Batch T-1: skipped on purpose (Dave: "instead of a green, it's like a teal"), with a dash.
+   (Batch X-1: the deep teal is for both light backgrounds; Cloud had been left on the bright one.) */
 :root {
 	--skip: #2ee6c8;
 }
-:root[data-base='paper'] {
+:root[data-base='paper'],
+:root[data-base='cloud'] {
 	--skip: #00746a;
+}
+
+/* ---- Money (batch X-1; Dave, 23 Dec 2026: "red, orange, and green"). Inside Money, colour says
+   one thing only: how spending is going against its limit. --ok = on track, --warn = heading
+   over or close to the limit, --over = over. Each is always shown with its own icon and words,
+   never colour alone. --data is the one plain colour for amounts that are neither good nor bad
+   (where it went, money in). Checked with the dataviz validator on every background: on the four
+   dark panels the worst colour-blind separation is 8.7 and contrast is 3:1 or better; on white
+   the worst is 9.4 (tests/x1.test.ts keeps the contrast). --font-fig is the number typeface. ---- */
+:root {
+	--ok: #34c284;
+	--warn: #ffa32b;
+	--over: #e5484d;
+	--data: #5b8def;
+	--font-fig: 'IBM Plex Mono', ui-monospace, monospace;
+}
+:root[data-base='paper'],
+:root[data-base='cloud'] {
+	--ok: #009e73;
+	--warn: #d97706;
+	--over: #b3261e;
+	--data: #2f5fd0;
 }
 .mark.skipped {
 	border-color: var(--skip);

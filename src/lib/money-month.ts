@@ -12,7 +12,7 @@
 //    only in the month they fall due.
 //  - Green, orange and red say one thing only: how spending is going against its limit.
 //  - Transfers between your own accounts and money in other currencies are left out, as before.
-import { addDays, addMonths, daysBetween } from './recurrence.ts';
+import { addDays, addMonths, daysBetween, weekStart } from './recurrence.ts';
 import { BILL_EARLY_DAYS, BILL_LATE_DAYS, BILL_LATE_UNTIL, PER_YEAR, formatMoney, partsOf, perPeriod, type Area, type Flow, type Frequency, type IncomeType, type LineFrequency, type Tx } from './money.ts';
 import { shortDate } from './days.ts';
 
@@ -460,12 +460,14 @@ export function sideMonth(i: { side: Area; month: string; today: string; account
 // ---- in words (colour is never the only signal) -------------------------------------------------
 
 const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+/** How an amount is written: with cents (the default), or in whole dollars on the dashboard. */
+export type Fmt = (cents: number) => string;
 const STATUS_WORD: Record<Status, string> = { ok: 'On track', warn: 'Heading over', over: 'Over', none: 'No limit' };
 /** The short word beside each colour's icon. */
 export const statusWord = (r: { status: Status; reason: Reason | SideReason }) => (r.reason === 'close' || r.reason === 'box-close' ? 'Close' : STATUS_WORD[r.status]);
 
 /** One row in words: "Over by $82.00", "$45.00 left", "Paid Thu 3 Dec", "Due Mon 28 Dec". */
-export function rowWords(r: Row, year: number): string {
+export function rowWords(r: Row, year: number, fmt: Fmt = formatMoney): string {
 	const day = (d: string) => shortDate(d, year);
 	if (r.kind === 'tosort') return 'Not sorted yet';
 	if (r.kind === 'unbudgeted') return 'Not in your budget';
@@ -481,14 +483,14 @@ export function rowWords(r: Row, year: number): string {
 		else if (dues.length > 1) bits.push(`${paid.length} of ${dues.length} paid${next ? (next.late ? ` · not seen yet (was due ${day(next.due)})` : ` · next due ${day(next.due)}`) : ''}`);
 		else if (!extra) bits.push('Not due this month');
 		if (extra) bits.push(extra);
-		if (r.status === 'over') bits.push(`${formatMoney(r.spent - r.limit)} more than you entered`);
+		if (r.status === 'over') bits.push(`${fmt(r.spent - r.limit)} more than you entered`);
 		return bits.join(' · ');
 	}
-	const lump = r.lumps?.length ? ` · includes ${r.lumps.map((l) => `${l.item} (${formatMoney(l.cents)}, due ${day(l.due)})`).join(', ')}` : '';
-	if (r.reason === 'over') return `Over by ${formatMoney(r.spent - r.limit)}${lump}`;
-	if (r.reason === 'close') return (r.spent === r.limit ? 'At the limit' : `${formatMoney(r.limit - r.spent)} left · close to the limit`) + lump;
-	if (r.reason === 'pace') return `${formatMoney(r.limit - r.spent)} left · heading for about ${formatMoney(r.projected ?? 0)} at this rate (estimate)${lump}`;
-	if (r.reason === 'ok') return `${formatMoney(r.limit - r.spent)} left${lump}`;
+	const lump = r.lumps?.length ? ` · includes ${r.lumps.map((l) => `${l.item} (${fmt(l.cents)}, due ${day(l.due)})`).join(', ')}` : '';
+	if (r.reason === 'over') return `Over by ${fmt(r.spent - r.limit)}${lump}`;
+	if (r.reason === 'close') return (r.spent === r.limit ? 'At the limit' : `${fmt(r.limit - r.spent)} left · close to the limit`) + lump;
+	if (r.reason === 'pace') return `${fmt(r.limit - r.spent)} left · heading for about ${fmt(r.projected ?? 0)} at this rate (estimate)${lump}`;
+	if (r.reason === 'ok') return `${fmt(r.limit - r.spent)} left${lump}`;
 	return 'Nothing planned this month';
 }
 
@@ -496,22 +498,22 @@ export function rowWords(r: Row, year: number): string {
 export const boxFlag = (b: Box) => [b.over ? `${b.over} over` : '', b.close ? `${b.close} close to the limit` : '', b.pace ? `${b.pace} heading over` : ''].filter(Boolean).join(' · ');
 
 /** One box's total in words. */
-export function boxWords(b: Box): string {
+export function boxWords(b: Box, fmt: Fmt = formatMoney): string {
 	if (!b.limit) return b.spent ? 'No limit this month' : b.id === 'later' ? 'Nothing due this month' : 'Nothing here yet';
-	if (b.reason === 'over') return `Over by ${formatMoney(b.spent - b.limit)}`;
-	if (b.reason === 'close') return b.spent === b.limit ? 'At the limit' : `${formatMoney(b.limit - b.spent)} left · close to the limit`;
-	if (b.reason === 'pace') return `${formatMoney(b.limit - b.spent)} left · heading for about ${formatMoney(b.projected ?? 0)} at this rate (estimate)`;
-	return `${formatMoney(b.limit - b.spent)} left`;
+	if (b.reason === 'over') return `Over by ${fmt(b.spent - b.limit)}`;
+	if (b.reason === 'close') return b.spent === b.limit ? 'At the limit' : `${fmt(b.limit - b.spent)} left · close to the limit`;
+	if (b.reason === 'pace') return `${fmt(b.limit - b.spent)} left · heading for about ${fmt(b.projected ?? 0)} at this rate (estimate)`;
+	return `${fmt(b.limit - b.spent)} left`;
 }
 
 /** A side's state in words: "On track", "Over in Everyday", "Over by $40.00". */
-export function sideWords(s: SideMonth): string {
+export function sideWords(s: SideMonth, fmt: Fmt = formatMoney): string {
 	const where = s.where ? BOX_TITLES[s.where] : '';
 	switch (s.reason) {
 		case 'nobudget':
 			return 'No budget on this side yet';
 		case 'over':
-			return `Over by ${formatMoney(s.spent - s.limit)}`;
+			return `Over by ${fmt(s.spent - s.limit)}`;
 		case 'box-over':
 			return `Over in ${where}`;
 		case 'box-close':
@@ -600,12 +602,18 @@ export interface MoneyIn {
  * the business, and never as a cost. The app only knows that where it found both halves of the move.
  */
 export function moneyIn(i: { side: Area; month: string; accounts: MonthAccount[]; txs: MonthTx[] }): MoneyIn {
+	const b = monthBounds(i.month);
+	return moneyInBetween({ side: i.side, from: b.from, to: b.to, accounts: i.accounts, txs: i.txs });
+}
+
+/** The same, between two days (both included). */
+export function moneyInBetween(i: { side: Area; from: string; to: string; accounts: MonthAccount[]; txs: MonthTx[] }): MoneyIn {
 	const { side, inDollars } = accountsLookup(i.accounts);
 	const byId = new Map(i.txs.map((t) => [t.id, t]));
 	const types = new Map<IncomeType | 'untagged', { cents: number; payments: number }>();
 	const out: MoneyIn = { landed: 0, payments: 0, byType: [], fromOtherSide: 0, toOtherSide: 0, total: 0 };
 	for (const t of i.txs) {
-		if (monthOf(t.posted_on) !== i.month || side(t.account_id) !== i.side || !inDollars(t.account_id)) continue;
+		if (t.posted_on < i.from || t.posted_on > i.to || side(t.account_id) !== i.side || !inDollars(t.account_id)) continue;
 		if (t.kind === 'transfer') {
 			const other = t.transfer_pair ? byId.get(t.transfer_pair) : undefined;
 			if (!other || side(other.account_id) === i.side) continue;
@@ -647,6 +655,25 @@ export function monthlyInOut(i: { side: Area; month: string; months?: number; ac
 	});
 }
 
+/**
+ * In and out for each of the last `weeks` weeks, Monday to Sunday (oldest first; the last one is
+ * the week `today` is in). The same rules as the months, except that a week has no "month it was
+ * due": money out counts on the day it was paid.
+ */
+export function weeklyInOutSide(i: { side: Area; today: string; weeks?: number; accounts: MonthAccount[]; txs: MonthTx[]; ledger: Ledger }): { from: string; inCents: number; outCents: number }[] {
+	const count = i.weeks ?? 8;
+	const thisWeek = weekStart(i.today);
+	return Array.from({ length: count }, (_, k) => {
+		const from = addDays(thisWeek, -7 * (count - 1 - k));
+		const to = addDays(from, 6);
+		return {
+			from,
+			inCents: moneyInBetween({ side: i.side, from, to, accounts: i.accounts, txs: i.txs }).total,
+			outCents: i.ledger.entries.reduce((a, e) => (e.side === i.side && e.on >= from && e.on <= to ? a + e.cents : a), 0)
+		};
+	});
+}
+
 // ---- coming up ----------------------------------------------------------------------------------
 
 export interface Upcoming {
@@ -680,15 +707,29 @@ export function comingUp(i: { today: string; days?: number; accounts: MonthAccou
 // ---- cash ---------------------------------------------------------------------------------------
 
 /**
- * What should be in your hand: the last count, plus and minus the cash rows dated after the day
- * you counted. (Rows dated on or before that day were already gone, or already there, when you counted.)
+ * What should be in your hand: the last count, plus and minus the cash rows since then. "Since"
+ * is: dated after the day you counted, or dated that same day and typed in after the count.
+ * (Rows dated before that day, or already typed in when you counted, were already gone from your
+ * hand, or already in it.) Without the times, only rows dated after the count day are taken.
  */
-export function cashExpected(i: { accountId: string; countedCents: number | null; countedOn: string | null; txs: { account_id: string; posted_on: string; amount_cents: number }[] }): { counted: number; countedOn: string; since: number; expected: number } | null {
+export function cashExpected(i: {
+	accountId: string;
+	countedCents: number | null;
+	countedOn: string | null;
+	/** When the count was typed in (a full timestamp). */
+	countedAt?: string | null;
+	txs: { account_id: string; posted_on: string; amount_cents: number; created_at?: string | null }[];
+}): { counted: number; countedOn: string; since: number; expected: number } | null {
 	if (i.countedCents === null || !i.countedOn) return null;
 	const on = i.countedOn;
-	const since = i.txs.reduce((a, t) => (t.account_id === i.accountId && t.posted_on > on ? a + t.amount_cents : a), 0);
+	const at = i.countedAt ? Date.parse(i.countedAt) : NaN;
+	const after = (t: { posted_on: string; created_at?: string | null }) => t.posted_on > on || (t.posted_on === on && !Number.isNaN(at) && !!t.created_at && Date.parse(t.created_at) > at);
+	const since = i.txs.reduce((a, t) => (t.account_id === i.accountId && after(t) ? a + t.amount_cents : a), 0);
 	return { counted: i.countedCents, countedOn: on, since, expected: i.countedCents + since };
 }
+
+/** Bank text that reads like cash taken out ("ATM WITHDRAWAL", "CASH OUT"). Only ever a suggestion with a button. */
+export const looksLikeCashOut = (description: string) => /\b(atm|cash ?out|cash withdrawal|cash wdl|wdl|withdrawal)\b/i.test(description);
 
 // ---- the first-time check -------------------------------------------------------------------------
 
@@ -696,6 +737,11 @@ export function cashExpected(i: { accountId: string; countedCents: number | null
 export const FIRST_TIME_HISTORY_DAYS = 62;
 
 const words = (s: string) => s.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+/** What "Not the same" and "It's paid another way" remember, so a suggestion you turned down stays away. */
+export const sameKey = (lineId: string, billId: string) => `same:${lineId}:${billId}`;
+export const noPayKey = (billId: string) => `nopay:${billId}`;
+/** ... and "Not doubles" for a pair of category names. */
+export const doubleKey = (a: string, b: string) => `double:${[a.trim().toLowerCase(), b.trim().toLowerCase()].sort().join('|')}`;
 
 export interface FirstTime {
 	/** Budget lines that look like a bill you already have: link them, so nothing is counted twice. */
@@ -711,8 +757,9 @@ export interface FirstTime {
  * Three short lists to clear so the dashboard's totals can be trusted. Suggestions only: nothing
  * is linked or changed until you press.
  */
-export function firstTimeChecks(i: { today: string; accounts: MonthAccount[]; bills: MonthBill[]; lines: MonthLine[]; ledger: Ledger; historyDays: number }): FirstTime {
+export function firstTimeChecks(i: { today: string; accounts: MonthAccount[]; bills: MonthBill[]; lines: MonthLine[]; ledger: Ledger; historyDays: number; hidden?: string[] }): FirstTime {
 	const { side } = accountsLookup(i.accounts);
+	const hidden = new Set(i.hidden ?? []);
 	const active = i.bills.filter((b) => b.active);
 	const linkedLines = new Set(active.map((b) => b.budget_line_id).filter(Boolean));
 	const looksLikeBills: FirstTime['looksLikeBills'] = [];
@@ -721,12 +768,12 @@ export function firstTimeChecks(i: { today: string; accounts: MonthAccount[]; bi
 		const item = words(l.item);
 		const f = l.frequency;
 		const bill = active.find((b) => {
-			if (b.budget_line_id || side(b.account_id) !== l.area) return false;
+			if (b.budget_line_id || side(b.account_id) !== l.area || hidden.has(sameKey(l.id, b.id))) return false;
 			const name = words(b.name);
 			const sameName = item.length >= 3 && name.length >= 3 && (item === name || item.includes(name) || name.includes(item));
 			return sameName || (b.frequency === f && b.amount_cents === l.amount_cents);
 		});
-		if (bill) looksLikeBills.push({ lineId: l.id, item: l.item, lineCents: l.amount_cents, frequency: l.frequency, billId: bill.id, billName: bill.name, billCents: bill.amount_cents });
+		if (bill && !hidden.has(sameKey(l.id, bill.id))) looksLikeBills.push({ lineId: l.id, item: l.item, lineCents: l.amount_cents, frequency: l.frequency, billId: bill.id, billName: bill.name, billCents: bill.amount_cents });
 	}
 	const undated: FirstTime['undated'] = [];
 	for (const l of i.lines) if (l.flow === 'expense' && !isFrequent(l.frequency) && !l.next_due && lineRemainder(l, i.bills) > 0) undated.push({ kind: 'line', id: l.id, label: l.item, cents: lineRemainder(l, i.bills), frequency: l.frequency });
@@ -736,7 +783,7 @@ export function firstTimeChecks(i: { today: string; accounts: MonthAccount[]; bi
 		if (!b.match.trim()) unmatched.push({ billId: b.id, name: b.name, why: 'nowords' });
 		// Words set, but not one payment in the history the app holds: only said for a bill that
 		// has been in the app long enough to have come out by now.
-		else if (isFrequent(b.frequency) && i.historyDays >= FIRST_TIME_HISTORY_DAYS && (!b.created_on || daysBetween(b.created_on, i.today) > BILL_LATE_UNTIL) && !i.ledger.entries.some((e) => e.billId === b.id))
+		else if (!hidden.has(noPayKey(b.id)) && isFrequent(b.frequency) && i.historyDays >= FIRST_TIME_HISTORY_DAYS && (!b.created_on || daysBetween(b.created_on, i.today) > BILL_LATE_UNTIL) && !i.ledger.entries.some((e) => e.billId === b.id))
 			unmatched.push({ billId: b.id, name: b.name, why: 'nopayments' });
 	}
 	return { looksLikeBills, undated, unmatched, count: looksLikeBills.length + undated.length + unmatched.length };

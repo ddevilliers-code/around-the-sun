@@ -19,6 +19,8 @@
 		ACCOUNT_JOBS,
 		COMMON_CATEGORIES,
 		FREQUENCIES,
+		LINE_FREQUENCIES,
+		repeating,
 		accountLabel,
 		formatIn,
 		budgetSummary,
@@ -265,11 +267,14 @@
 	// ---- budget ----
 	let period = $state<'weekly' | 'monthly' | 'yearly'>('monthly');
 	const areaLines = $derived(data.lines.filter((l) => l.area === area));
-	const summary = $derived(budgetSummary(data.lines, period));
+	// Batch X-1: a one-off cost (on a date) isn't an amount "per month", so it stays out of the
+	// per-period sums and is listed with its date instead.
+	const summary = $derived(budgetSummary(repeating(data.lines), period));
+	const oneOffs = $derived(data.lines.filter((l) => l.frequency === 'once' && l.flow === 'expense'));
 	const monthStart = $derived(data.today.slice(0, 8) + '01');
 	// Totals are in dollars: money in another currency is shown in its list but left out of sums.
 	const audAreaTxs = $derived(areaTxs.filter((t) => !t.account_id || accountById.get(t.account_id)?.currency === 'AUD'));
-	const vsRows = $derived(budgetVsActual(areaLines, audAreaTxs, monthStart));
+	const vsRows = $derived(budgetVsActual(repeating(areaLines), audAreaTxs, monthStart));
 
 	// ---- batch W-1: sort by shop, graphs, this week's money ----
 	const shops = $derived(groupByShop(areaTxs, (t) => !t.account_id || accountById.get(t.account_id)?.currency === 'AUD'));
@@ -349,7 +354,7 @@
 	// ---- bills ----
 	const areaBills = $derived(data.bills.filter((b) => inArea(b.account_id)));
 	const proposalProvider = (p: { params: unknown }) => ((p.params as { provider?: string } | null)?.provider === 'banksync' ? 'BankSync' : 'the pretend bank (test only)');
-	const freqLabel = (f: string) => FREQUENCIES.find((x) => x.value === f)?.label ?? f;
+	const freqLabel = (f: string) => LINE_FREQUENCIES.find((x) => x.value === f)?.label ?? f;
 </script>
 
 <main>
@@ -780,6 +785,9 @@
 				<dt>Essential</dt><dd>{money(summary.essential)}</dd>
 				<dt>Optional</dt><dd>{money(summary.optional)}</dd>
 			</dl>
+			{#if oneOffs.length}
+				<p class="small">Not in these sums: {oneOffs.length} one-off cost{oneOffs.length === 1 ? '' : 's'} ({money(oneOffs.reduce((a, l) => a + l.amount_cents, 0))}). A one-off counts in the month it falls due, on the Money dashboard.</p>
+			{/if}
 		</Fold>
 
 		<Fold key="money-budget-vs" title={'Budget vs actual (this month)'} class="card">
@@ -795,7 +803,8 @@
 			<label><span class="label">Item</span><input name="item" value={l?.item ?? ''} maxlength="80" required /></label>
 			<div class="field"><span class="label">Category</span><CategoryBox name="category" value={l?.category ?? ''} {categories} label="Category" /></div>
 			<label><span class="label">Amount</span><input name="amount" inputmode="decimal" value={l ? (l.amount_cents / 100).toFixed(2) : ''} required /></label>
-			<label><span class="label">How often</span><select name="frequency" value={l?.frequency ?? 'monthly'}>{#each FREQUENCIES as f (f.value)}<option value={f.value}>{f.label}</option>{/each}</select></label>
+			<label><span class="label">How often</span><select name="frequency" value={l?.frequency ?? 'monthly'}>{#each LINE_FREQUENCIES as f (f.value)}<option value={f.value}>{f.label}</option>{/each}</select></label>
+			<label><span class="label">Due date (quarterly, yearly and one-off costs)</span><input type="date" name="next_due" value={l?.next_due ?? ''} /></label>
 			<label><span class="label">Income or expense</span><select name="flow" value={l?.flow ?? 'expense'}><option value="expense">Expense</option><option value="income">Income</option><option value="transfer">Transfer</option></select></label>
 			<label><span class="label">Personal or business</span><select name="area" value={l?.area ?? area}><option value="personal">Personal</option><option value="business">{data.business.name || 'Business'}</option></select></label>
 			<label><span class="label">Account</span><select name="account_id" value={l?.account_id ?? ''}><option value="">—</option>{#each orderedAccounts as a (a.id)}<option value={a.id}>{fullLabel(a)}</option>{/each}</select></label>
@@ -811,7 +820,11 @@
 							<summary>
 								<span class="grow">{l.item} <span class="small">{l.category}{l.essential ? ' · essential' : ''}</span></span>
 								<span class="amt" class:in={l.flow === 'income'}>{money(l.amount_cents)} <span class="small">{freqLabel(l.frequency).toLowerCase()}</span></span>
-								<span class="amt small">{money(perPeriod(l.amount_cents, l.frequency, period))}/{period.replace('ly', '')}</span>
+								{#if l.frequency === 'once'}
+									<span class="amt small">{l.next_due ? `due ${day(l.next_due)}` : 'no date yet'}</span>
+								{:else}
+									<span class="amt small">{money(perPeriod(l.amount_cents, l.frequency, period))}/{period.replace('ly', '')}</span>
+								{/if}
 							</summary>
 							<form method="POST" action="?/saveLine" use:enhance={keep} class="grid">
 								<input type="hidden" name="id" value={l.id} />
@@ -887,7 +900,7 @@
 			<label><span class="label">Next due</span><input type="date" name="next_due" value={b?.next_due ?? ''} /></label>
 			<label><span class="label">Account</span><select name="account_id" value={b?.account_id ?? ''}><option value="">—</option>{#each orderedAccounts as a (a.id)}<option value={a.id}>{fullLabel(a)}</option>{/each}</select></label>
 			<label><span class="label">Words on the bank statement (to find its payments)</span><input name="match" value={b?.match ?? ''} maxlength="80" placeholder="e.g. netflix" /></label>
-			<label><span class="label">Budget line</span><select name="budget_line_id" value={b?.budget_line_id ?? ''}><option value="">—</option>{#each data.lines.filter((l) => l.flow === 'expense') as l (l.id)}<option value={l.id}>{l.item}</option>{/each}</select></label>
+			<label><span class="label">Budget line</span><select name="budget_line_id" value={b?.budget_line_id ?? ''}><option value="">—</option>{#each data.lines.filter((l) => l.flow === 'expense' && l.frequency !== 'once') as l (l.id)}<option value={l.id}>{l.item}</option>{/each}</select></label>
 			<label class="check"><input type="checkbox" name="variable" checked={b?.variable ?? false} /> Changes each time (e.g. power): compare quarters</label>
 			<label class="check"><input type="checkbox" name="active" value="off" checked={b ? !b.active : false} /> Stopped</label>
 		{/snippet}
