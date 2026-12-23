@@ -1,0 +1,774 @@
+// Money's month (batch X-1, 23 Dec 2026): what the dashboard shows for one calendar month.
+// Pure functions only: no database, no network, so every rule here has a hand-worked test
+// (tests/x1.test.ts). Whole cents. A transaction's money out is negative; every figure worked
+// out here (spent, limit) is positive.
+//
+// The rules, as Dave approved them:
+//  - Counted once. A payment that matches a bill counts under that bill and nowhere else.
+//    Everything else counts under its category.
+//  - A bill counts in the month it was due, even when the payment lands a few days either side.
+//  - Three boxes. Bills: bills that come monthly or more often. Everyday: categories budgeted
+//    weekly, fortnightly or monthly. Now and then: quarterly, yearly and one-off costs, counted
+//    only in the month they fall due.
+//  - Green, orange and red say one thing only: how spending is going against its limit.
+//  - Transfers between your own accounts and money in other currencies are left out, as before.
+import { addDays, addMonths, daysBetween } from './recurrence.ts';
+import { BILL_EARLY_DAYS, BILL_LATE_DAYS, BILL_LATE_UNTIL, PER_YEAR, formatMoney, partsOf, perPeriod, type Area, type Flow, type Frequency, type IncomeType, type LineFrequency, type Tx } from './money.ts';
+import { shortDate } from './days.ts';
+
+export interface MonthAccount {
+	id: string;
+	area: Area;
+	currency: string;
+	parent_id?: string | null;
+	job?: string;
+}
+export interface MonthBill {
+	id: string;
+	name: string;
+	match: string;
+	account_id: string | null;
+	frequency: Frequency;
+	amount_cents: number;
+	next_due: string | null;
+	active: boolean;
+	budget_line_id?: string | null;
+	/** The day it was added to the app (YYYY-MM-DD). */
+	created_on?: string | null;
+}
+export interface MonthLine {
+	id: string;
+	area: Area;
+	flow: Flow;
+	category: string;
+	item: string;
+	amount_cents: number;
+	frequency: LineFrequency;
+	/** When a quarterly, yearly or one-off cost falls due (null: no date yet). */
+	next_due?: string | null;
+}
+export interface MonthTx extends Tx {
+	/** The other half of a move between your own accounts, when the app found both. */
+	transfer_pair?: string | null;
+}
+
+// ---- months and dates -------------------------------------------------------------------
+
+/** "2026-12" for a day in December 2026. */
+export const monthOf = (day: string) => day.slice(0, 7);
+export const isMonth = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+export const shiftMonth = (month: string, n: number) => addMonths(`${month}-01`, n).slice(0, 7);
+
+/** A month's first and last day, and how many days it has. */
+export function monthBounds(month: string): { from: string; to: string; days: number } {
+	const from = `${month}-01`;
+	const to = addDays(addMonths(from, 1), -1);
+	return { from, to, days: Number(to.slice(8)) };
+}
+
+/** "December 2026". */
+export function monthLabel(month: string): string {
+	const [y, m] = month.split('-').map(Number);
+	return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-AU', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+}
+
+/** Where today sits in a month: day 23 of 31. A finished month is on its last day; a month to come is on day 0. */
+export interface Clock {
+	month: string;
+	from: string;
+	to: string;
+	days: number;
+	day: number;
+	finished: boolean;
+}
+export function clockFor(month: string, today: string): Clock {
+	const b = monthBounds(month);
+	const now = monthOf(today);
+	return { month, ...b, day: month < now ? b.days : month === now ? Number(today.slice(8)) : 0, finished: month < now };
+}
+
+/**
+ * Every date something repeating falls on between two days (inclusive), worked out from one known
+ * date of it: backward as well as forward. (A bill's "next due" may already have moved on past the
+ * month being looked at.) Monthly steps keep the day of the month ("the 31st" is the last day of
+ * a shorter month).
+ */
+export function occurrencesIn(anchor: string, freq: Frequency, from: string, to: string): string[] {
+	const out: string[] = [];
+	if (from > to) return out;
+	if (freq === 'weekly' || freq === 'fortnightly') {
+		const step = freq === 'weekly' ? 7 : 14;
+		for (let k = Math.ceil(daysBetween(anchor, from) / step), i = 0; i < 400; k++, i++) {
+			const d = addDays(anchor, k * step);
+			if (d > to) break;
+			out.push(d);
+		}
+		return out;
+	}
+	const months = freq === 'monthly' ? 1 : freq === 'quarterly' ? 3 : 12;
+	const apart = (Number(from.slice(0, 4)) - Number(anchor.slice(0, 4))) * 12 + (Number(from.slice(5, 7)) - Number(anchor.slice(5, 7)));
+	for (let k = Math.floor(apart / months) - 1, i = 0; i < 400; k++, i++) {
+		const d = addMonths(anchor, k * months);
+		if (d > to) break;
+		if (d >= from) out.push(d);
+	}
+	return out;
+}
+
+/** An amount at one frequency as an amount at another ($37 a month is $111 a quarter). */
+export const amountAt = (cents: number, from: Frequency, to: Frequency) => Math.round((cents * PER_YEAR[from]) / PER_YEAR[to]);
+
+/**
+ * Which side an account's money is on (its own, or its card's for a pocket; personal when a row
+ * has no account), and whether it is in dollars (other currencies stay out of every sum).
+ */
+export function accountsLookup(accounts: MonthAccount[]) {
+	const by = new Map(accounts.map((a) => [a.id, a]));
+	const side = (id: string | null | undefined): Area => {
+		const a = id ? by.get(id) : undefined;
+		const main = a?.parent_id ? by.get(a.parent_id) : undefined;
+		return (main ?? a)?.area ?? 'personal';
+	};
+	const inDollars = (id: string | null | undefined) => !id || by.get(id)?.currency === 'AUD';
+	return { side, inDollars, by };
+}
+
+// ---- the ledger: every dollar out, counted once -----------------------------------------------
+
+/**
+ * The bill a payment belongs to, if any: a switched-on bill whose statement words are in the
+ * description. When several fit, the longest words win ("netflix premium" beats "netflix"),
+ * then the bill whose amount is closest.
+ */
+export function billFor<B extends { match: string; active: boolean; amount_cents: number }>(t: Tx, bills: B[]): B | null {
+	if (t.amount_cents >= 0 || t.kind === 'transfer') return null;
+	const d = t.description.toLowerCase();
+	let best: B | null = null;
+	let bestLen = 0;
+	for (const b of bills) {
+		const m = b.match.trim().toLowerCase();
+		if (!b.active || !m || !d.includes(m)) continue;
+		if (!best || m.length > bestLen || (m.length === bestLen && Math.abs(b.amount_cents + t.amount_cents) < Math.abs(best.amount_cents + t.amount_cents))) {
+			best = b;
+			bestLen = m.length;
+		}
+	}
+	return best;
+}
+
+/**
+ * Which due date each payment of a bill was for: its nearest one, from BILL_EARLY_DAYS before the
+ * date to BILL_LATE_UNTIL after it, each due date used once. A payment that fits none gets null
+ * and counts in the month it was paid.
+ */
+export function matchPayments(bill: { frequency: Frequency; next_due: string | null }, payments: { id: string; posted_on: string }[]): Map<string, string | null> {
+	const out = new Map<string, string | null>();
+	const used = new Set<string>();
+	for (const p of [...payments].sort((a, b) => a.posted_on.localeCompare(b.posted_on) || a.id.localeCompare(b.id))) {
+		let best: string | null = null;
+		if (bill.next_due) {
+			for (const d of occurrencesIn(bill.next_due, bill.frequency, addDays(p.posted_on, -BILL_LATE_UNTIL), addDays(p.posted_on, BILL_EARLY_DAYS))) {
+				if (used.has(d)) continue;
+				if (best === null || Math.abs(daysBetween(d, p.posted_on)) < Math.abs(daysBetween(best, p.posted_on))) best = d;
+			}
+		}
+		if (best) used.add(best);
+		out.set(p.id, best);
+	}
+	return out;
+}
+
+/** One amount of money out, placed on a side, in a month, under a bill or a category. */
+export interface Entry {
+	txId: string;
+	side: Area;
+	/** The month it counts in: the month its bill was due, otherwise the month it was paid. */
+	month: string;
+	on: string;
+	cents: number;
+	billId: string | null;
+	/** The due date a bill payment was for (null: none fitted, or not a bill). */
+	due: string | null;
+	/** As filed on the transaction ('' = not sorted yet). */
+	category: string;
+}
+export interface Ledger {
+	entries: Entry[];
+	/** For each bill: due date → the payment found for it. */
+	paid: Map<string, Map<string, { cents: number; on: string }>>;
+}
+
+/**
+ * Every dollar out, counted once. A payment that matches a bill is one entry under that bill, on
+ * the bill's side, in the month it was due. Anything else is one entry per part (a split counts
+ * by its parts) under its category, on its account's side, in the month it was paid.
+ */
+export function buildLedger(i: { accounts: MonthAccount[]; bills: MonthBill[]; txs: MonthTx[] }): Ledger {
+	const { side, inDollars } = accountsLookup(i.accounts);
+	const entries: Entry[] = [];
+	const paid: Ledger['paid'] = new Map();
+	const byBill = new Map<string, MonthTx[]>();
+	const claiming = i.bills.filter((b) => b.active && b.match.trim());
+	for (const t of i.txs) {
+		if (t.kind === 'transfer' || t.amount_cents >= 0 || !inDollars(t.account_id)) continue;
+		const bill = billFor(t, claiming);
+		if (bill) {
+			const list = byBill.get(bill.id);
+			if (list) list.push(t);
+			else byBill.set(bill.id, [t]);
+			continue;
+		}
+		for (const p of partsOf(t)) if (p.amount_cents < 0) entries.push({ txId: t.id, side: side(t.account_id), month: monthOf(t.posted_on), on: t.posted_on, cents: -p.amount_cents, billId: null, due: null, category: p.category.trim() });
+	}
+	for (const b of claiming) {
+		const list = byBill.get(b.id);
+		if (!list) continue;
+		const dueOf = matchPayments(b, list);
+		const mine = new Map<string, { cents: number; on: string }>();
+		for (const t of list) {
+			const due = dueOf.get(t.id) ?? null;
+			if (due) mine.set(due, { cents: -t.amount_cents, on: t.posted_on });
+			entries.push({ txId: t.id, side: side(b.account_id), month: monthOf(due ?? t.posted_on), on: t.posted_on, cents: -t.amount_cents, billId: b.id, due, category: t.category === 'Split' ? '' : t.category.trim() });
+		}
+		paid.set(b.id, mine);
+	}
+	return { entries, paid };
+}
+
+/** Everything spent on a side in a month. Each box, bar and graph adds up to this. */
+export const spentIn = (ledger: Ledger, side: Area, month: string) => ledger.entries.reduce((a, e) => (e.side === side && e.month === month ? a + e.cents : a), 0);
+
+// ---- green, orange, red -----------------------------------------------------------------------
+
+export type Status = 'ok' | 'warn' | 'over' | 'none';
+export type Reason = 'none' | 'ok' | 'close' | 'pace' | 'over';
+/** Orange from 90% of the limit used. */
+export const WARN_AT_PCT = 90;
+/** The "on course to finish over" rule waits until day 8, so one early shop isn't called a blow-out. */
+export const PACE_FROM_DAY = 8;
+/** ... and needs the month to be heading more than 5% over. */
+export const PACE_OVER_PCT = 5;
+
+/**
+ * How spending is going against a limit.
+ *  - No limit: no colour.
+ *  - More spent than the limit: red.
+ *  - A finished month, or a fixed cost (a bill, a now-and-then cost): otherwise green.
+ *  - 90% or more used: orange ("close").
+ *  - From day 8, on course to finish more than 5% over at the rate so far: orange ("pace"). An estimate.
+ */
+export function statusOf(i: { spent: number; limit: number; fixed?: boolean; clock: { day: number; days: number; finished: boolean } }): { status: Status; reason: Reason; projected: number | null } {
+	if (i.limit <= 0) return { status: 'none', reason: 'none', projected: null };
+	if (i.spent > i.limit) return { status: 'over', reason: 'over', projected: null };
+	if (i.clock.finished || i.fixed) return { status: 'ok', reason: 'ok', projected: null };
+	if (i.spent * 100 >= i.limit * WARN_AT_PCT) return { status: 'warn', reason: 'close', projected: null };
+	if (i.clock.day >= PACE_FROM_DAY) {
+		const projected = Math.round((i.spent / i.clock.day) * i.clock.days);
+		if (projected * 100 > i.limit * (100 + PACE_OVER_PCT)) return { status: 'warn', reason: 'pace', projected };
+	}
+	return { status: 'ok', reason: 'ok', projected: null };
+}
+
+// ---- the three boxes ---------------------------------------------------------------------------
+
+export type BoxId = 'bills' | 'everyday' | 'later';
+export const BOX_TITLES: Record<BoxId, string> = { bills: 'Bills', everyday: 'Everyday', later: 'Now and then' };
+
+export interface DueItem {
+	due: string;
+	paid: { cents: number; on: string } | null;
+	/** Its date passed more than BILL_LATE_DAYS ago with no payment found. */
+	late: boolean;
+}
+export interface Row {
+	key: string;
+	label: string;
+	kind: 'bill' | 'category' | 'unbudgeted' | 'tosort';
+	spent: number;
+	limit: number;
+	status: Status;
+	reason: Reason;
+	/** Where an everyday row is heading at the rate so far (only when that made it orange). */
+	projected: number | null;
+	billId?: string;
+	/** A bill: each time it falls due this month. */
+	dues?: DueItem[];
+	/** A bill: payments this month that fitted no due date. */
+	extras?: { on: string; cents: number }[];
+	/** A bill with no due date: its limit is its usual month's worth. */
+	undated?: boolean;
+	/** A category: later costs that fall due this month and raise its limit. */
+	lumps?: { item: string; cents: number; due: string }[];
+}
+export interface Box {
+	id: BoxId;
+	title: string;
+	spent: number;
+	limit: number;
+	status: Status;
+	reason: Reason;
+	projected: number | null;
+	rows: Row[];
+	/** Rows over their own limit, close to it, and heading over it. */
+	over: number;
+	close: number;
+	pace: number;
+}
+export type SideReason = 'nobudget' | 'ok' | 'over' | 'box-over' | 'box-close' | 'box-pace';
+export interface SideMonth {
+	side: Area;
+	clock: Clock;
+	spent: number;
+	limit: number;
+	status: Status;
+	reason: SideReason;
+	/** The box the words point at ("Over in Everyday"). */
+	where: BoxId | null;
+	boxes: Box[];
+}
+
+const isFrequent = (f: LineFrequency) => f === 'weekly' || f === 'fortnightly' || f === 'monthly';
+/** Lines with no category are budgeted under "Other", as the budget screens do. */
+const lineKey = (category: string) => (category.trim() || 'Other').toLowerCase();
+
+/**
+ * What's left of a budget line once the bills linked to it are taken off (never below zero), so
+ * a cost in both lists is counted once: a $120 Subscriptions line with $37 of bills linked keeps $83.
+ */
+export function lineRemainder(line: MonthLine, bills: MonthBill[]): number {
+	if (line.frequency === 'once') return line.amount_cents;
+	const f = line.frequency;
+	const linked = bills.filter((b) => b.active && b.budget_line_id === line.id).reduce((a, b) => a + amountAt(b.amount_cents, b.frequency, f), 0);
+	return Math.max(0, line.amount_cents - linked);
+}
+
+/** The dates a later cost (quarterly, yearly or one-off line) falls due between two days. */
+export function lineDueDates(line: MonthLine, from: string, to: string): string[] {
+	if (!line.next_due || isFrequent(line.frequency)) return [];
+	if (line.frequency === 'once') return line.next_due >= from && line.next_due <= to ? [line.next_due] : [];
+	return occurrencesIn(line.next_due, line.frequency, from, to);
+}
+
+/** One side's month: the big two numbers, the three boxes and what is in them. */
+export function sideMonth(i: { side: Area; month: string; today: string; accounts: MonthAccount[]; bills: MonthBill[]; lines: MonthLine[]; ledger: Ledger }): SideMonth {
+	const clock = clockFor(i.month, i.today);
+	const { side: sideOfAccount } = accountsLookup(i.accounts);
+	const mine = i.ledger.entries.filter((e) => e.side === i.side && e.month === i.month);
+	const rows: Record<BoxId, Row[]> = { bills: [], everyday: [], later: [] };
+
+	// Bills: what falls due this month against the payments found for them.
+	for (const b of i.bills) {
+		if (!b.active || sideOfAccount(b.account_id) !== i.side) continue;
+		const paid = i.ledger.paid.get(b.id);
+		// A date from before the bill was added counts only if its payment was found.
+		const dues: DueItem[] = (b.next_due ? occurrencesIn(b.next_due, b.frequency, clock.from, clock.to) : [])
+			.filter((d) => paid?.has(d) || !b.created_on || d >= b.created_on)
+			.map((due) => ({ due, paid: paid?.get(due) ?? null, late: !paid?.has(due) && daysBetween(due, i.today) > BILL_LATE_DAYS }));
+		const entries = mine.filter((e) => e.billId === b.id);
+		const spent = entries.reduce((a, e) => a + e.cents, 0);
+		const undated = !b.next_due;
+		const limit = undated ? (isFrequent(b.frequency) ? perPeriod(b.amount_cents, b.frequency, 'monthly') : 0) : dues.length * b.amount_cents;
+		if (!limit && !spent) continue;
+		rows[isFrequent(b.frequency) ? 'bills' : 'later'].push({
+			key: `bill:${b.id}`,
+			label: b.name,
+			kind: 'bill',
+			billId: b.id,
+			spent,
+			limit,
+			...statusOf({ spent, limit, fixed: true, clock }),
+			dues,
+			extras: entries.filter((e) => !e.due).map((e) => ({ on: e.on, cents: e.cents })),
+			undated
+		});
+	}
+
+	// Categories: a category lives in one box. Everyday if any of its lines is weekly to monthly;
+	// otherwise Now and then. A later cost of an everyday category raises its limit in its month.
+	const groups = new Map<string, { label: string; lines: MonthLine[] }>();
+	for (const l of i.lines) {
+		if (l.area !== i.side || l.flow !== 'expense') continue;
+		const g = groups.get(lineKey(l.category));
+		if (g) g.lines.push(l);
+		else groups.set(lineKey(l.category), { label: l.category.trim() || 'Other', lines: [l] });
+	}
+	const loose = mine.filter((e) => !e.billId);
+	const spentUnder = new Map<string, number>();
+	for (const e of loose) spentUnder.set(e.category.toLowerCase(), (spentUnder.get(e.category.toLowerCase()) ?? 0) + e.cents);
+	for (const [key, g] of groups) {
+		const everyday = g.lines.some((l) => isFrequent(l.frequency));
+		let limit = 0;
+		const lumps: NonNullable<Row['lumps']> = [];
+		for (const l of g.lines) {
+			const left = lineRemainder(l, i.bills);
+			if (isFrequent(l.frequency)) limit += perPeriod(left, l.frequency as Frequency, 'monthly');
+			else
+				for (const due of lineDueDates(l, clock.from, clock.to)) {
+					if (!left) continue;
+					lumps.push({ item: l.item, cents: left, due });
+					limit += left;
+				}
+		}
+		const spent = spentUnder.get(key) ?? 0;
+		spentUnder.delete(key);
+		if (!limit && !spent) continue;
+		rows[everyday ? 'everyday' : 'later'].push({ key: `cat:${key}`, label: g.label, kind: 'category', spent, limit, ...statusOf({ spent, limit, fixed: !everyday, clock }), lumps });
+	}
+	// Nothing hidden: spending with no limit still shows, in Everyday, with no colour of its own.
+	const names = new Map<string, string>();
+	for (const e of loose) if (!names.has(e.category.toLowerCase())) names.set(e.category.toLowerCase(), e.category);
+	for (const [key, spent] of spentUnder) {
+		rows.everyday.push({ key: key ? `cat:${key}` : 'tosort', label: key ? (names.get(key) ?? key) : 'To sort', kind: key ? 'unbudgeted' : 'tosort', spent, limit: 0, status: 'none', reason: 'none', projected: null });
+	}
+
+	const firstDue = (r: Row) => r.dues?.[0]?.due ?? r.lumps?.[0]?.due ?? '9999';
+	const order: Record<Row['kind'], number> = { bill: 0, category: 1, unbudgeted: 2, tosort: 3 };
+	const boxes = (['bills', 'everyday', 'later'] as const).map((id): Box => {
+		const list = rows[id].sort((a, b) => order[a.kind] - order[b.kind] || (a.kind === 'bill' ? firstDue(a).localeCompare(firstDue(b)) : a.kind === 'category' ? b.limit - a.limit : b.spent - a.spent) || a.label.localeCompare(b.label));
+		const spent = list.reduce((a, r) => a + r.spent, 0);
+		const limit = list.reduce((a, r) => a + r.limit, 0);
+		return {
+			id,
+			title: BOX_TITLES[id],
+			spent,
+			limit,
+			...statusOf({ spent, limit, fixed: id !== 'everyday', clock }),
+			rows: list,
+			over: list.filter((r) => r.status === 'over').length,
+			close: list.filter((r) => r.reason === 'close').length,
+			pace: list.filter((r) => r.reason === 'pace').length
+		};
+	});
+
+	// The side: red when its total is over. Orange when a box is over, close or heading over while
+	// the total is still under. A category over inside a box that's still under is only a flag on
+	// that box. A finished month is only ever green or red.
+	const spent = boxes.reduce((a, b) => a + b.spent, 0);
+	const limit = boxes.reduce((a, b) => a + b.limit, 0);
+	const bad = boxes.find((b) => b.status === 'over') ?? boxes.find((b) => b.status === 'warn') ?? null;
+	const state: Pick<SideMonth, 'status' | 'reason' | 'where'> =
+		limit <= 0
+			? { status: 'none', reason: 'nobudget', where: null }
+			: spent > limit
+				? { status: 'over', reason: 'over', where: null }
+				: bad && !clock.finished
+					? { status: 'warn', reason: bad.status === 'over' ? 'box-over' : bad.reason === 'pace' ? 'box-pace' : 'box-close', where: bad.id }
+					: { status: 'ok', reason: 'ok', where: bad?.status === 'over' ? bad.id : null };
+	return { side: i.side, clock, spent, limit, ...state, boxes };
+}
+
+// ---- in words (colour is never the only signal) -------------------------------------------------
+
+const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+const STATUS_WORD: Record<Status, string> = { ok: 'On track', warn: 'Heading over', over: 'Over', none: 'No limit' };
+/** The short word beside each colour's icon. */
+export const statusWord = (r: { status: Status; reason: Reason | SideReason }) => (r.reason === 'close' || r.reason === 'box-close' ? 'Close' : STATUS_WORD[r.status]);
+
+/** One row in words: "Over by $82.00", "$45.00 left", "Paid Thu 3 Dec", "Due Mon 28 Dec". */
+export function rowWords(r: Row, year: number): string {
+	const day = (d: string) => shortDate(d, year);
+	if (r.kind === 'tosort') return 'Not sorted yet';
+	if (r.kind === 'unbudgeted') return 'Not in your budget';
+	if (r.kind === 'bill') {
+		const dues = r.dues ?? [];
+		const paid = dues.filter((d) => d.paid);
+		const next = dues.find((d) => !d.paid);
+		// With no due date every payment is "outside its dates", so that is only said for a dated bill.
+		const extra = !r.undated && r.extras?.length ? n(r.extras.length, 'payment') + ' outside its dates' : '';
+		const bits: string[] = [];
+		if (r.undated) bits.push(r.spent ? 'Paid this month · no due date set' : 'No due date set');
+		else if (dues.length === 1) bits.push(dues[0].paid ? `Paid ${day(dues[0].paid.on)}` : dues[0].late ? `Not seen yet (was due ${day(dues[0].due)})` : `Due ${day(dues[0].due)}`);
+		else if (dues.length > 1) bits.push(`${paid.length} of ${dues.length} paid${next ? (next.late ? ` · not seen yet (was due ${day(next.due)})` : ` · next due ${day(next.due)}`) : ''}`);
+		else if (!extra) bits.push('Not due this month');
+		if (extra) bits.push(extra);
+		if (r.status === 'over') bits.push(`${formatMoney(r.spent - r.limit)} more than you entered`);
+		return bits.join(' · ');
+	}
+	const lump = r.lumps?.length ? ` · includes ${r.lumps.map((l) => `${l.item} (${formatMoney(l.cents)}, due ${day(l.due)})`).join(', ')}` : '';
+	if (r.reason === 'over') return `Over by ${formatMoney(r.spent - r.limit)}${lump}`;
+	if (r.reason === 'close') return (r.spent === r.limit ? 'At the limit' : `${formatMoney(r.limit - r.spent)} left · close to the limit`) + lump;
+	if (r.reason === 'pace') return `${formatMoney(r.limit - r.spent)} left · heading for about ${formatMoney(r.projected ?? 0)} at this rate (estimate)${lump}`;
+	if (r.reason === 'ok') return `${formatMoney(r.limit - r.spent)} left${lump}`;
+	return 'Nothing planned this month';
+}
+
+/** What a closed box flags about its rows: "1 over · 1 heading over" ('' when nothing to flag). */
+export const boxFlag = (b: Box) => [b.over ? `${b.over} over` : '', b.close ? `${b.close} close to the limit` : '', b.pace ? `${b.pace} heading over` : ''].filter(Boolean).join(' · ');
+
+/** One box's total in words. */
+export function boxWords(b: Box): string {
+	if (!b.limit) return b.spent ? 'No limit this month' : b.id === 'later' ? 'Nothing due this month' : 'Nothing here yet';
+	if (b.reason === 'over') return `Over by ${formatMoney(b.spent - b.limit)}`;
+	if (b.reason === 'close') return b.spent === b.limit ? 'At the limit' : `${formatMoney(b.limit - b.spent)} left · close to the limit`;
+	if (b.reason === 'pace') return `${formatMoney(b.limit - b.spent)} left · heading for about ${formatMoney(b.projected ?? 0)} at this rate (estimate)`;
+	return `${formatMoney(b.limit - b.spent)} left`;
+}
+
+/** A side's state in words: "On track", "Over in Everyday", "Over by $40.00". */
+export function sideWords(s: SideMonth): string {
+	const where = s.where ? BOX_TITLES[s.where] : '';
+	switch (s.reason) {
+		case 'nobudget':
+			return 'No budget on this side yet';
+		case 'over':
+			return `Over by ${formatMoney(s.spent - s.limit)}`;
+		case 'box-over':
+			return `Over in ${where}`;
+		case 'box-close':
+			return `Close to the limit in ${where}`;
+		case 'box-pace':
+			return `Heading over in ${where}`;
+		default:
+			return s.clock.finished ? (where ? `Finished under · ${where} went over` : 'Finished under') : 'On track';
+	}
+}
+
+// ---- ways to look at the month ---------------------------------------------------------------
+
+/** Over or under: every row with a limit, the ones that need a look first. */
+export function overUnderRows(s: SideMonth): Row[] {
+	const rank: Record<Status, number> = { over: 0, warn: 1, ok: 2, none: 3 };
+	return s.boxes
+		.flatMap((b) => b.rows)
+		.filter((r) => r.limit > 0)
+		.sort((a, b) => rank[a.status] - rank[b.status] || b.spent / b.limit - a.spent / a.limit || a.label.localeCompare(b.label));
+}
+
+/**
+ * Where it went: everything spent on a side in a month, bills included, biggest first. A payment
+ * counts under its category; a bill payment with no category counts under the bill's name. The
+ * top few, then "Everything else". Adds up to the side's spent figure.
+ */
+export function shareRows(i: { side: Area; month: string; ledger: Ledger; bills: { id: string; name: string }[]; top?: number }): { rows: { label: string; cents: number; rest?: number }[]; total: number } {
+	const billName = new Map(i.bills.map((b) => [b.id, b.name]));
+	const sums = new Map<string, { label: string; cents: number }>();
+	for (const e of i.ledger.entries) {
+		if (e.side !== i.side || e.month !== i.month) continue;
+		const label = e.category || (e.billId ? (billName.get(e.billId) ?? 'Bills') : 'To sort');
+		const s = sums.get(label.toLowerCase());
+		if (s) s.cents += e.cents;
+		else sums.set(label.toLowerCase(), { label, cents: e.cents });
+	}
+	const all = [...sums.values()].sort((a, b) => b.cents - a.cents || a.label.localeCompare(b.label));
+	const top = i.top ?? 6;
+	const rest = all.slice(top);
+	const restCents = rest.reduce((a, r) => a + r.cents, 0);
+	return { rows: [...all.slice(0, top), ...(rest.length ? [{ label: `Everything else (${rest.length})`, cents: restCents, rest: rest.length }] : [])], total: all.reduce((a, r) => a + r.cents, 0) };
+}
+
+/**
+ * Pace: everyday spending day by day against an even pace to the everyday limit. Bills and
+ * now-and-then costs are left out, so rent day doesn't look like a blow-out. Days still to come
+ * have no spent figure. The last spent figure is the Everyday box's total.
+ */
+export function paceSeries(s: SideMonth, ledger: Ledger): { limit: number; points: { day: number; spent: number | null; even: number }[] } {
+	const later = new Set(s.boxes.find((b) => b.id === 'later')?.rows.filter((r) => r.kind === 'category').map((r) => r.key.slice(4)) ?? []);
+	const limit = s.boxes.find((b) => b.id === 'everyday')?.limit ?? 0;
+	const perDay = new Array<number>(s.clock.days + 1).fill(0);
+	for (const e of ledger.entries) {
+		if (e.side !== s.side || e.month !== s.clock.month || e.billId || later.has(e.category.toLowerCase())) continue;
+		perDay[Number(e.on.slice(8))] += e.cents;
+	}
+	let run = 0;
+	return {
+		limit,
+		points: Array.from({ length: s.clock.days }, (_, k) => {
+			const day = k + 1;
+			run += perDay[day];
+			return { day, spent: day <= s.clock.day ? run : null, even: Math.round((limit * day) / s.clock.days) };
+		})
+	};
+}
+
+// ---- money in --------------------------------------------------------------------------------
+
+export interface MoneyIn {
+	/** Money that landed in this side's accounts (transfers between your own accounts left out). */
+	landed: number;
+	payments: number;
+	byType: { type: IncomeType | 'untagged'; cents: number; payments: number }[];
+	/** Moved in from your other side ("from your business"), only where both halves were found. */
+	fromOtherSide: number;
+	/** Moved out to your other side ("paid yourself"): not a cost. */
+	toOtherSide: number;
+	total: number;
+}
+
+/**
+ * Money in for one side in one month: real money that has landed, never a guess. A move from a
+ * business account to a personal one counts as money in for Personal and as "paid yourself" for
+ * the business, and never as a cost. The app only knows that where it found both halves of the move.
+ */
+export function moneyIn(i: { side: Area; month: string; accounts: MonthAccount[]; txs: MonthTx[] }): MoneyIn {
+	const { side, inDollars } = accountsLookup(i.accounts);
+	const byId = new Map(i.txs.map((t) => [t.id, t]));
+	const types = new Map<IncomeType | 'untagged', { cents: number; payments: number }>();
+	const out: MoneyIn = { landed: 0, payments: 0, byType: [], fromOtherSide: 0, toOtherSide: 0, total: 0 };
+	for (const t of i.txs) {
+		if (monthOf(t.posted_on) !== i.month || side(t.account_id) !== i.side || !inDollars(t.account_id)) continue;
+		if (t.kind === 'transfer') {
+			const other = t.transfer_pair ? byId.get(t.transfer_pair) : undefined;
+			if (!other || side(other.account_id) === i.side) continue;
+			if (t.amount_cents > 0) out.fromOtherSide += t.amount_cents;
+			else out.toOtherSide -= t.amount_cents;
+		} else if (t.amount_cents > 0) {
+			out.landed += t.amount_cents;
+			out.payments++;
+			const k = t.income_type ?? 'untagged';
+			const sum = types.get(k) ?? { cents: 0, payments: 0 };
+			types.set(k, { cents: sum.cents + t.amount_cents, payments: sum.payments + 1 });
+		}
+	}
+	out.byType = [...types].map(([type, v]) => ({ type, ...v })).sort((a, b) => b.cents - a.cents);
+	out.total = out.landed + out.fromOtherSide;
+	return out;
+}
+
+/**
+ * "A usual month brings in about $X": the average money in over the full months before this one
+ * (up to three) that the app has this side's transactions for. An estimate; null with none.
+ */
+export function usualMonthIn(i: { side: Area; month: string; accounts: MonthAccount[]; txs: MonthTx[] }): { cents: number; months: string[] } | null {
+	const { side } = accountsLookup(i.accounts);
+	let earliest = '';
+	for (const t of i.txs) if (side(t.account_id) === i.side && (!earliest || t.posted_on < earliest)) earliest = t.posted_on;
+	if (!earliest) return null;
+	const months = [3, 2, 1].map((k) => shiftMonth(i.month, -k)).filter((m) => earliest < monthBounds(m).from);
+	if (!months.length) return null;
+	return { cents: Math.round(months.reduce((a, m) => a + moneyIn({ ...i, month: m }).total, 0) / months.length), months };
+}
+
+/** In and out for each of the last `months` months (oldest first). Out is the side's spent figure for that month. */
+export function monthlyInOut(i: { side: Area; month: string; months?: number; accounts: MonthAccount[]; txs: MonthTx[]; ledger: Ledger }): { month: string; inCents: number; outCents: number }[] {
+	const count = i.months ?? 6;
+	return Array.from({ length: count }, (_, k) => {
+		const month = shiftMonth(i.month, k - (count - 1));
+		return { month, inCents: moneyIn({ ...i, month }).total, outCents: spentIn(i.ledger, i.side, month) };
+	});
+}
+
+// ---- coming up ----------------------------------------------------------------------------------
+
+export interface Upcoming {
+	on: string;
+	label: string;
+	/** No amount for a payday: the app doesn't guess one. */
+	cents: number | null;
+	kind: 'bill' | 'cost' | 'payday';
+	side: Area | null;
+}
+
+/** The next `days` days: bills not yet paid, dated later costs, and the next payday. Soonest first. */
+export function comingUp(i: { today: string; days?: number; accounts: MonthAccount[]; bills: MonthBill[]; lines: MonthLine[]; ledger: Ledger; payday: string | null }): Upcoming[] {
+	const to = addDays(i.today, i.days ?? 14);
+	const { side } = accountsLookup(i.accounts);
+	const out: Upcoming[] = [];
+	for (const b of i.bills) {
+		if (!b.active || !b.next_due) continue;
+		for (const on of occurrencesIn(b.next_due, b.frequency, i.today, to)) if (!i.ledger.paid.get(b.id)?.has(on)) out.push({ on, label: b.name, cents: b.amount_cents, kind: 'bill', side: side(b.account_id) });
+	}
+	for (const l of i.lines) {
+		if (l.flow !== 'expense') continue;
+		const left = lineRemainder(l, i.bills);
+		if (left) for (const on of lineDueDates(l, i.today, to)) out.push({ on, label: l.item, cents: left, kind: 'cost', side: l.area });
+	}
+	if (i.payday && i.payday >= i.today && i.payday <= to) out.push({ on: i.payday, label: 'Payday', cents: null, kind: 'payday', side: null });
+	const rank = { payday: 0, bill: 1, cost: 2 };
+	return out.sort((a, b) => a.on.localeCompare(b.on) || rank[a.kind] - rank[b.kind] || a.label.localeCompare(b.label));
+}
+
+// ---- cash ---------------------------------------------------------------------------------------
+
+/**
+ * What should be in your hand: the last count, plus and minus the cash rows dated after the day
+ * you counted. (Rows dated on or before that day were already gone, or already there, when you counted.)
+ */
+export function cashExpected(i: { accountId: string; countedCents: number | null; countedOn: string | null; txs: { account_id: string; posted_on: string; amount_cents: number }[] }): { counted: number; countedOn: string; since: number; expected: number } | null {
+	if (i.countedCents === null || !i.countedOn) return null;
+	const on = i.countedOn;
+	const since = i.txs.reduce((a, t) => (t.account_id === i.accountId && t.posted_on > on ? a + t.amount_cents : a), 0);
+	return { counted: i.countedCents, countedOn: on, since, expected: i.countedCents + since };
+}
+
+// ---- the first-time check -------------------------------------------------------------------------
+
+/** "No payment found" is only said once the app holds about two months of transactions. */
+export const FIRST_TIME_HISTORY_DAYS = 62;
+
+const words = (s: string) => s.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+
+export interface FirstTime {
+	/** Budget lines that look like a bill you already have: link them, so nothing is counted twice. */
+	looksLikeBills: { lineId: string; item: string; lineCents: number; frequency: LineFrequency; billId: string; billName: string; billCents: number }[];
+	/** Later costs with no date: until they have one they sit in no month's limit. */
+	undated: { kind: 'line' | 'bill'; id: string; label: string; cents: number; frequency: LineFrequency }[];
+	/** Bills the app can't match to payments. */
+	unmatched: { billId: string; name: string; why: 'nowords' | 'nopayments' }[];
+	count: number;
+}
+
+/**
+ * Three short lists to clear so the dashboard's totals can be trusted. Suggestions only: nothing
+ * is linked or changed until you press.
+ */
+export function firstTimeChecks(i: { today: string; accounts: MonthAccount[]; bills: MonthBill[]; lines: MonthLine[]; ledger: Ledger; historyDays: number }): FirstTime {
+	const { side } = accountsLookup(i.accounts);
+	const active = i.bills.filter((b) => b.active);
+	const linkedLines = new Set(active.map((b) => b.budget_line_id).filter(Boolean));
+	const looksLikeBills: FirstTime['looksLikeBills'] = [];
+	for (const l of i.lines) {
+		if (l.flow !== 'expense' || l.frequency === 'once' || linkedLines.has(l.id)) continue;
+		const item = words(l.item);
+		const f = l.frequency;
+		const bill = active.find((b) => {
+			if (b.budget_line_id || side(b.account_id) !== l.area) return false;
+			const name = words(b.name);
+			const sameName = item.length >= 3 && name.length >= 3 && (item === name || item.includes(name) || name.includes(item));
+			return sameName || (b.frequency === f && b.amount_cents === l.amount_cents);
+		});
+		if (bill) looksLikeBills.push({ lineId: l.id, item: l.item, lineCents: l.amount_cents, frequency: l.frequency, billId: bill.id, billName: bill.name, billCents: bill.amount_cents });
+	}
+	const undated: FirstTime['undated'] = [];
+	for (const l of i.lines) if (l.flow === 'expense' && !isFrequent(l.frequency) && !l.next_due && lineRemainder(l, i.bills) > 0) undated.push({ kind: 'line', id: l.id, label: l.item, cents: lineRemainder(l, i.bills), frequency: l.frequency });
+	for (const b of active) if (!isFrequent(b.frequency) && !b.next_due) undated.push({ kind: 'bill', id: b.id, label: b.name, cents: b.amount_cents, frequency: b.frequency });
+	const unmatched: FirstTime['unmatched'] = [];
+	for (const b of active) {
+		if (!b.match.trim()) unmatched.push({ billId: b.id, name: b.name, why: 'nowords' });
+		// Words set, but not one payment in the history the app holds: only said for a bill that
+		// has been in the app long enough to have come out by now.
+		else if (isFrequent(b.frequency) && i.historyDays >= FIRST_TIME_HISTORY_DAYS && (!b.created_on || daysBetween(b.created_on, i.today) > BILL_LATE_UNTIL) && !i.ledger.entries.some((e) => e.billId === b.id))
+			unmatched.push({ billId: b.id, name: b.name, why: 'nopayments' });
+	}
+	return { looksLikeBills, undated, unmatched, count: looksLikeBills.length + undated.length + unmatched.length };
+}
+
+/** Words that mean the same thing in a category name (from Dave's own list of doubles, 22 Dec 2026). */
+const SAME_WORD: Record<string, string> = { misc: 'other', miscellaneous: 'other', transport: 'vehicle' };
+/** Words that add nothing to a category name ("Vehicle Expenses" is "Vehicle"). */
+const FILLER = new Set(['and', 'expense', 'cost']);
+
+/**
+ * Names that look like the same category twice: "Bank Fees" and "Bank/Card Fees", "Fitness" and
+ * "Health & Fitness", "Other" and "Miscellaneous". Suggestions only: a merge is "Move one category
+ * into another", one at a time, and you pick which name wins.
+ */
+export function nearDoubles(names: string[]): [string, string][] {
+	const stem = (w: string) => {
+		const base = w.length > 4 && w.endsWith('ies') ? `${w.slice(0, -3)}y` : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w.length > 5 && w.endsWith('ing') ? w.slice(0, -3) : w;
+		return SAME_WORD[w] ?? SAME_WORD[base] ?? base;
+	};
+	const list = [...new Set(names.map((s) => s.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+	const sets = list.map((s) => new Set(words(s).split(' ').map(stem).filter((w) => w && !FILLER.has(w))));
+	const pairs: [string, string][] = [];
+	for (let a = 0; a < list.length; a++) {
+		for (let b = a + 1; b < list.length; b++) {
+			const [small, big] = sets[a].size <= sets[b].size ? [sets[a], sets[b]] : [sets[b], sets[a]];
+			if (!small.size || [...small].join('').length < 3) continue;
+			// Every word of the shorter name is in the longer one, and the longer one adds at most one
+			// word to a one-word name ("Hosting" and "Hosting & Domains", but not "Subscriptions" and
+			// "Subscriptions AI tools", which reads as a sub-category).
+			if ([...small].every((w) => big.has(w)) && (small.size > 1 || big.size <= 2)) pairs.push([list[a], list[b]]);
+		}
+	}
+	return pairs;
+}

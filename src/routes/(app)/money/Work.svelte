@@ -78,8 +78,6 @@
 		txView = v;
 		remember('ats-money-tx-view', v);
 	};
-	/** A step of "This week's money" opens the screen where that work is done. */
-	const STEP_HREF: Record<string, string> = { overview: '/money', tx: '/money/sort', budget: '/money/plan', bills: '/money/plan?tab=bills', income: '/money/tax', accounts: '/money/setup' };
 	const pickArea = (a: 'personal' | 'business') => {
 		area = a;
 		remember('ats-money-area', a);
@@ -307,8 +305,7 @@
 			asidePayments: asideThisWeek.payments,
 			shortCents: check.state === 'short' ? Math.abs(check.diff) : 0,
 			checkable: check.state === 'short' || check.state === 'ahead' || check.state === 'even',
-			overBudget: vsRows.filter((r) => r.budget > 0 && r.actual > r.budget).length,
-			weekSpentCents: weekSpent
+			cash: null
 		})
 	);
 
@@ -382,7 +379,7 @@
 	{#if view === 'overview'}
 		<!-- Batch W-1: the weekly money session. Each step is counted from what's recorded; none is ticked by hand. -->
 		<Fold key="money-week" title={'This week’s money'} class="card week">
-			<WeekStrip steps={steps.map((st) => ({ ...st, href: STEP_HREF[st.tab] ?? '/money' }))} />
+			<WeekStrip {steps} />
 		</Fold>
 	{/if}
 

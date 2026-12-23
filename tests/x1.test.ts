@@ -1,0 +1,583 @@
+// Batch X-1 (Dave, 23 Dec 2026): Money's dashboard and cash. This file starts with the month
+// sums (src/lib/money-month.ts): every rule is checked against a made-up month whose totals were
+// added up by hand first. No real figures: the people here are made up.
+import { describe, expect, it } from 'vitest';
+import {
+	amountAt,
+	billFor,
+	boxFlag,
+	boxWords,
+	buildLedger,
+	cashExpected,
+	clockFor,
+	comingUp,
+	firstTimeChecks,
+	lineRemainder,
+	matchPayments,
+	moneyIn,
+	monthBounds,
+	monthLabel,
+	monthlyInOut,
+	nearDoubles,
+	occurrencesIn,
+	overUnderRows,
+	paceSeries,
+	rowWords,
+	shareRows,
+	shiftMonth,
+	sideMonth,
+	sideWords,
+	spentIn,
+	statusOf,
+	statusWord,
+	usualMonthIn,
+	type MonthAccount,
+	type MonthBill,
+	type MonthLine,
+	type MonthTx
+} from '../src/lib/money-month.ts';
+import { shortDate } from '../src/lib/days.ts';
+
+const $ = (dollars: number) => Math.round(dollars * 100);
+const TODAY = '2026-12-23'; // a Wednesday, day 23 of 31
+// Dates in words are written by the app's own shortDate ("Thu 24 Dec"; the comma differs between machines).
+const day = (d: string, year = 2026) => shortDate(d, year);
+const DEC = '2026-12';
+
+// ---- a made-up December ------------------------------------------------------------------------
+
+const accounts: MonthAccount[] = [
+	{ id: 'p-spend', area: 'personal', currency: 'AUD', parent_id: null, job: 'spending' },
+	{ id: 'p-bills', area: 'personal', currency: 'AUD', parent_id: null, job: 'bills' },
+	{ id: 'p-zar', area: 'personal', currency: 'ZAR', parent_id: 'p-spend', job: 'other' },
+	{ id: 'b-main', area: 'business', currency: 'AUD', parent_id: null, job: 'business' },
+	// A pocket takes its card's side, whatever its own says.
+	{ id: 'b-pocket', area: 'personal', currency: 'AUD', parent_id: 'b-main', job: 'other' }
+];
+
+const bill = (id: string, name: string, match: string, account_id: string, frequency: MonthBill['frequency'], dollars: number, next_due: string | null, extra: Partial<MonthBill> = {}): MonthBill => ({
+	id,
+	name,
+	match,
+	account_id,
+	frequency,
+	amount_cents: $(dollars),
+	next_due,
+	active: true,
+	budget_line_id: null,
+	created_on: '2026-06-01',
+	...extra
+});
+const bills: MonthBill[] = [
+	bill('rent', 'Rent', 'ray white', 'p-bills', 'monthly', 400, '2026-12-01', { budget_line_id: 'l-rent' }),
+	bill('net', 'Internet', 'aussie bb', 'p-bills', 'monthly', 79, '2027-01-08'), // its next-due date has already moved on
+	bill('phone', 'Phone', 'telstra', 'p-bills', 'monthly', 45, '2026-12-01'),
+	bill('gym', 'Gym', 'anytime fitness', 'p-spend', 'weekly', 20, '2026-12-03'), // a Thursday
+	bill('netflix', 'Netflix', 'netflix', 'p-spend', 'monthly', 17, '2026-12-12', { budget_line_id: 'l-subs' }),
+	bill('spotify', 'Spotify', 'spotify', 'p-spend', 'monthly', 20, '2026-12-27', { budget_line_id: 'l-subs' }),
+	bill('domain', 'Domain name', 'namecheap', 'b-main', 'yearly', 30, '2026-12-15'),
+	bill('xero', 'Xero', 'xero', 'b-main', 'monthly', 35, '2026-12-20'),
+	bill('acct', 'Accountant', 'smith partners', 'b-main', 'monthly', 80, '2026-12-28'),
+	bill('old', 'Old gym', 'fitness', 'p-spend', 'weekly', 25, '2026-12-03', { active: false })
+];
+
+const line = (id: string, area: MonthLine['area'], category: string, item: string, dollars: number, frequency: MonthLine['frequency'], extra: Partial<MonthLine> = {}): MonthLine => ({ id, area, flow: 'expense', category, item, amount_cents: $(dollars), frequency, next_due: null, ...extra });
+const lines: MonthLine[] = [
+	line('l-rent', 'personal', 'Rent', 'Rent', 400, 'monthly'), // linked to the Rent bill: nothing left over
+	line('l-groc', 'personal', 'Groceries', 'Groceries', 100, 'weekly'), // $433.33 a month
+	line('l-eat', 'personal', 'Eating out', 'Eating out', 50, 'fortnightly'), // $108.33 a month
+	line('l-subs', 'personal', 'Subscriptions', 'Subscriptions', 120, 'monthly'), // $37 of bills linked: $83 left
+	line('l-fuel', 'personal', 'Car', 'Fuel', 160, 'monthly'),
+	line('l-rego', 'personal', 'car', 'Car rego', 850, 'yearly', { next_due: '2027-03-14' }), // same category, written differently
+	line('l-ins', 'personal', 'Insurance', 'Contents insurance', 600, 'yearly'), // no date yet
+	line('l-gift', 'personal', 'Gifts', 'Christmas presents', 300, 'once', { next_due: '2026-12-20' }),
+	line('l-pay', 'personal', 'Pay', 'Wages', 3000, 'monthly', { flow: 'income' }),
+	line('l-soft', 'business', 'Software', 'Software', 60, 'monthly'),
+	line('l-ads', 'business', 'Advertising', 'Ads', 100, 'monthly')
+];
+
+const tx = (id: string, account_id: string, posted_on: string, dollars: number, description: string, category = '', extra: Partial<MonthTx> = {}): MonthTx => ({ id, account_id, posted_on, amount_cents: $(dollars), description, category, kind: 'normal', ...extra });
+const txs: MonthTx[] = [
+	// Personal, December
+	tx('t-rent', 'p-bills', '2026-12-01', -400, 'RAY WHITE RENT 123', 'Rent'),
+	tx('t-net', 'p-bills', '2026-12-08', -79, 'AUSSIE BB INTERNET', 'Utilities'),
+	tx('t-phone', 'p-bills', '2026-11-28', -45, 'TELSTRA MOBILE'), // three days early for 1 December
+	tx('t-gym1', 'p-spend', '2026-12-03', -20, 'ANYTIME FITNESS ADELAIDE', 'Health & Fitness'),
+	tx('t-gym2', 'p-spend', '2026-12-10', -20, 'ANYTIME FITNESS ADELAIDE', 'Health & Fitness'),
+	tx('t-gym3', 'p-spend', '2026-12-17', -20, 'ANYTIME FITNESS ADELAIDE', 'Health & Fitness'),
+	tx('t-nflx', 'p-spend', '2026-12-12', -17, 'NETFLIX.COM', 'Subscriptions'),
+	tx('t-woolies', 'p-spend', '2026-12-05', -60, 'WOOLWORTHS 1234', 'Split', { splits: [{ category: 'Groceries', amount_cents: $(-45) }, { category: 'Home', amount_cents: $(-15) }] }),
+	tx('t-coles', 'p-spend', '2026-12-19', -150, 'COLES 55', 'groceries'),
+	tx('t-cafe', 'p-spend', '2026-12-06', -20, 'CAFE BRIO', 'Eating out'),
+	tx('t-pub', 'p-spend', '2026-12-20', -95, 'THE EXETER', 'Eating out'),
+	tx('t-kmart', 'p-spend', '2026-12-09', -33, 'KMART', 'Home'),
+	tx('t-myst', 'p-spend', '2026-12-21', -12, 'SQ *UNKNOWN'),
+	tx('t-fuel', 'p-spend', '2026-12-14', -70, 'BP NORTH ADELAIDE', 'Car'),
+	tx('t-gift', 'p-spend', '2026-12-18', -180, 'MYER', 'Gifts'),
+	tx('t-save', 'p-spend', '2026-12-10', -500, 'TRANSFER TO SAVINGS', '', { kind: 'transfer' }), // a move with no other half found
+	tx('t-zar', 'p-zar', '2026-12-11', -900, 'PICK N PAY', 'Groceries'), // another currency
+	tx('t-refund', 'p-spend', '2026-12-16', 25, 'KMART REFUND', 'Home'),
+	tx('t-clink', 'p-spend', '2026-12-09', 900, 'CENTRELINK', '', { income_type: 'social_security' }),
+	tx('t-wage', 'p-spend', '2026-12-15', 250, 'EVENT SERVICES PAY', '', { income_type: 'employee' }),
+	// Business, December
+	tx('t-inv', 'b-main', '2026-12-04', 2200, 'ACME PTY LTD INV 12', '', { income_type: 'sole_trader' }),
+	tx('t-domain', 'b-main', '2026-12-15', -32, 'NAMECHEAP.COM', 'Hosting'),
+	tx('t-xero', 'b-main', '2026-12-20', -35, 'XERO AU', 'Software'),
+	tx('t-figma', 'b-pocket', '2026-12-07', -45, 'FIGMA', 'Software'),
+	tx('t-ads', 'b-main', '2026-12-13', -130, 'META ADS', 'Advertising'),
+	// Paying yourself: both halves found.
+	tx('t-draw-out', 'b-main', '2026-12-16', -1500, 'TRANSFER TO PERSONAL', '', { kind: 'transfer', transfer_pair: 't-draw-in' }),
+	tx('t-draw-in', 'p-spend', '2026-12-16', 1500, 'FROM BUSINESS', '', { kind: 'transfer', transfer_pair: 't-draw-out' }),
+	// Earlier months
+	tx('t-nov-pay', 'p-spend', '2026-11-10', 800, 'CENTRELINK', '', { income_type: 'social_security' }),
+	tx('t-nov-groc', 'p-spend', '2026-11-12', -300, 'COLES 55', 'Groceries'),
+	tx('t-oct-pay', 'p-spend', '2026-10-10', 1000, 'CENTRELINK', '', { income_type: 'social_security' }),
+	tx('t-sep', 'p-spend', '2026-09-20', -10, 'COLES 55', 'Groceries')
+];
+
+const ledger = buildLedger({ accounts, bills, txs });
+const side = (s: 'personal' | 'business', month = DEC, today = TODAY) => sideMonth({ side: s, month, today, accounts, bills, lines, ledger });
+const personal = side('personal');
+const business = side('business');
+const box = (s: typeof personal, id: 'bills' | 'everyday' | 'later') => s.boxes.find((b) => b.id === id)!;
+const row = (s: typeof personal, label: string) => s.boxes.flatMap((b) => b.rows).find((r) => r.label === label)!;
+
+describe('X-1 sums: months and repeating dates', () => {
+	it('a month’s first and last day, and where today sits in it', () => {
+		expect(monthBounds('2026-12')).toEqual({ from: '2026-12-01', to: '2026-12-31', days: 31 });
+		expect(monthBounds('2028-02')).toEqual({ from: '2028-02-01', to: '2028-02-29', days: 29 }); // a leap year
+		expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+		expect(shiftMonth('2026-01', -3)).toBe('2025-10');
+		expect(monthLabel('2026-12')).toBe('December 2026');
+		expect(clockFor('2026-12', TODAY)).toMatchObject({ day: 23, days: 31, finished: false });
+		expect(clockFor('2026-11', TODAY)).toMatchObject({ day: 30, days: 30, finished: true });
+		expect(clockFor('2027-01', TODAY)).toMatchObject({ day: 0, days: 31, finished: false });
+	});
+	it('works out dates backward as well as forward from one known date', () => {
+		// The bill's "next due" is 8 January, but December's date is still found.
+		expect(occurrencesIn('2027-01-08', 'monthly', '2026-12-01', '2026-12-31')).toEqual(['2026-12-08']);
+		expect(occurrencesIn('2026-12-01', 'monthly', '2026-10-15', '2027-01-15')).toEqual(['2026-11-01', '2026-12-01', '2027-01-01']);
+		// Thursdays in December 2026: five of them.
+		expect(occurrencesIn('2026-12-03', 'weekly', '2026-12-01', '2026-12-31')).toEqual(['2026-12-03', '2026-12-10', '2026-12-17', '2026-12-24', '2026-12-31']);
+		expect(occurrencesIn('2026-12-03', 'weekly', '2026-11-01', '2026-11-30')).toEqual(['2026-11-05', '2026-11-12', '2026-11-19', '2026-11-26']);
+		expect(occurrencesIn('2026-12-03', 'fortnightly', '2026-11-01', '2026-12-31')).toEqual(['2026-11-05', '2026-11-19', '2026-12-03', '2026-12-17', '2026-12-31']);
+		expect(occurrencesIn('2026-12-15', 'quarterly', '2026-09-01', '2026-09-30')).toEqual(['2026-09-15']);
+		expect(occurrencesIn('2026-12-15', 'quarterly', '2026-10-01', '2026-10-31')).toEqual([]);
+		expect(occurrencesIn('2027-03-14', 'yearly', '2026-03-01', '2026-03-31')).toEqual(['2026-03-14']);
+		expect(occurrencesIn('2027-03-14', 'yearly', '2026-12-01', '2026-12-31')).toEqual([]);
+		expect(occurrencesIn('2026-12-01', 'monthly', '2026-12-31', '2026-12-01')).toEqual([]);
+	});
+	it('"the 31st" is the last day of a shorter month', () => {
+		expect(occurrencesIn('2026-01-31', 'monthly', '2026-02-01', '2026-02-28')).toEqual(['2026-02-28']);
+		expect(occurrencesIn('2026-01-31', 'monthly', '2026-04-01', '2026-05-31')).toEqual(['2026-04-30', '2026-05-31']);
+	});
+	it('an amount at one frequency as an amount at another', () => {
+		expect(amountAt($(37), 'monthly', 'quarterly')).toBe($(111));
+		expect(amountAt($(300), 'quarterly', 'monthly')).toBe($(100));
+		expect(amountAt($(20), 'weekly', 'monthly')).toBe(8667); // 20 × 52 ÷ 12 = 86.67
+	});
+});
+
+describe('X-1 sums: which bill a payment is for, and which due date', () => {
+	it('the longest statement words win, then the closest amount; switched-off bills, money in and transfers never match', () => {
+		const pick = [bill('a', 'Netflix', 'netflix', 'p-spend', 'monthly', 17, null), bill('b', 'Netflix Premium', 'netflix premium', 'p-spend', 'monthly', 23, null)];
+		expect(billFor(tx('x', 'p-spend', '2026-12-12', -23, 'NETFLIX PREMIUM 4K'), pick)?.id).toBe('b');
+		expect(billFor(tx('x', 'p-spend', '2026-12-12', -17, 'NETFLIX.COM'), pick)?.id).toBe('a');
+		const same = [bill('gas', 'Gas', 'origin', 'p-bills', 'quarterly', 80, null), bill('power', 'Power', 'origin', 'p-bills', 'quarterly', 210, null)];
+		expect(billFor(tx('x', 'p-bills', '2026-12-12', -205, 'ORIGIN ENERGY'), same)?.id).toBe('power');
+		expect(billFor(tx('x', 'p-bills', '2026-12-12', -85, 'ORIGIN ENERGY'), same)?.id).toBe('gas');
+		expect(billFor(tx('x', 'p-spend', '2026-12-03', -25, 'ANYTIME FITNESS'), bills)?.id).toBe('gym'); // not the switched-off "Old gym"
+		expect(billFor(tx('x', 'p-spend', '2026-12-03', -25, 'F45 FITNESS'), bills)).toBeNull();
+		expect(billFor(tx('x', 'p-spend', '2026-12-12', 17, 'NETFLIX.COM REFUND'), pick)).toBeNull();
+		expect(billFor(tx('x', 'p-spend', '2026-12-12', -17, 'NETFLIX.COM', '', { kind: 'transfer' }), pick)).toBeNull();
+	});
+	it('each payment goes to its nearest due date, a few days early or up to 45 days late', () => {
+		const b = { frequency: 'monthly' as const, next_due: '2026-12-01' };
+		const m = matchPayments(b, [{ id: 'a', posted_on: '2026-10-30' }, { id: 'b', posted_on: '2026-11-28' }, { id: 'c', posted_on: '2026-12-30' }]);
+		expect([...m]).toEqual([['a', '2026-11-01'], ['b', '2026-12-01'], ['c', '2027-01-01']]);
+		expect(matchPayments(b, [{ id: 'late', posted_on: '2026-12-20' }]).get('late')).toBe('2026-12-01');
+	});
+	it('each due date is used once: a second payment in the same month is an extra, counted when it was paid', () => {
+		const m = matchPayments({ frequency: 'monthly', next_due: '2026-12-01' }, [{ id: 'nov', posted_on: '2026-11-01' }, { id: 'dec', posted_on: '2026-12-01' }, { id: 'again', posted_on: '2026-12-02' }]);
+		expect([...m]).toEqual([['nov', '2026-11-01'], ['dec', '2026-12-01'], ['again', null]]);
+		expect([...matchPayments({ frequency: 'monthly', next_due: null }, [{ id: 'x', posted_on: '2026-12-02' }])]).toEqual([['x', null]]);
+	});
+});
+
+describe('X-1 sums: every dollar out is counted once', () => {
+	it('a payment that matches a bill counts under the bill and nowhere else; a split counts by its parts', () => {
+		const of = (id: string) => ledger.entries.filter((e) => e.txId === id);
+		expect(of('t-rent')).toEqual([{ txId: 't-rent', side: 'personal', month: DEC, on: '2026-12-01', cents: $(400), billId: 'rent', due: '2026-12-01', category: 'Rent' }]);
+		expect(of('t-woolies').map((e) => [e.category, e.cents, e.billId])).toEqual([['Groceries', $(45), null], ['Home', $(15), null]]);
+		// Each transaction appears once (a split once per part), and the whole ledger is the money out.
+		const perTx = new Map<string, number>();
+		for (const e of ledger.entries) perTx.set(e.txId, (perTx.get(e.txId) ?? 0) + e.cents);
+		for (const t of txs) {
+			const counts = t.amount_cents < 0 && t.kind !== 'transfer' && t.account_id !== 'p-zar';
+			expect(perTx.get(t.id) ?? 0, t.id).toBe(counts ? -t.amount_cents : 0);
+		}
+	});
+	it('transfers between your own accounts and other currencies are left out', () => {
+		expect(ledger.entries.some((e) => ['t-save', 't-zar', 't-draw-out', 't-draw-in'].includes(e.txId))).toBe(false);
+	});
+	it('a bill paid three days early at the end of a month counts in the month it was due', () => {
+		expect(ledger.entries.find((e) => e.txId === 't-phone')).toMatchObject({ month: DEC, due: '2026-12-01', on: '2026-11-28' });
+		expect(spentIn(ledger, 'personal', '2026-11')).toBe($(300)); // November: the groceries only
+		// ... and a payment on 30 December for 1 January counts in January.
+		const l = buildLedger({ accounts, bills, txs: [tx('a', 'p-bills', '2026-12-01', -45, 'TELSTRA'), tx('b', 'p-bills', '2026-12-30', -45, 'TELSTRA')] });
+		expect(l.entries.map((e) => [e.txId, e.month])).toEqual([['a', '2026-12'], ['b', '2027-01']]);
+	});
+	it('a pocket’s spending is on its card’s side; a bill’s payment is on the bill’s side', () => {
+		expect(ledger.entries.find((e) => e.txId === 't-figma')?.side).toBe('business');
+		// A business bill paid from a personal card still counts as a business cost.
+		const l = buildLedger({ accounts, bills, txs: [tx('x', 'p-spend', '2026-12-20', -35, 'XERO AU')] });
+		expect(l.entries[0]).toMatchObject({ side: 'business', billId: 'xero' });
+	});
+	it('the two sides’ totals are everything in the ledger for the month', () => {
+		expect(personal.spent).toBe($(1221));
+		expect(business.spent).toBe($(242));
+		expect(spentIn(ledger, 'personal', DEC)).toBe(personal.spent);
+		expect(spentIn(ledger, 'business', DEC)).toBe(business.spent);
+		expect(ledger.entries.filter((e) => e.month === DEC).reduce((a, e) => a + e.cents, 0)).toBe($(1221) + $(242));
+	});
+});
+
+describe('X-1 sums: the three boxes', () => {
+	it('Bills: what falls due this month against the payments found, in date order', () => {
+		const b = box(personal, 'bills');
+		expect(b.rows.map((r) => [r.label, r.spent, r.limit])).toEqual([
+			['Phone', $(45), $(45)],
+			['Rent', $(400), $(400)],
+			['Gym', $(60), $(100)],
+			['Internet', $(79), $(79)],
+			['Netflix', $(17), $(17)],
+			['Spotify', 0, $(20)]
+		]);
+		expect([b.spent, b.limit, b.status]).toEqual([$(601), $(661), 'ok']);
+	});
+	it('a bill whose next-due date has moved on still shows this month’s payment', () => {
+		expect(row(personal, 'Internet').dues).toEqual([{ due: '2026-12-08', paid: { cents: $(79), on: '2026-12-08' }, late: false }]);
+	});
+	it('a weekly bill in a five-week month: five due dates, three paid so far', () => {
+		const gym = row(personal, 'Gym');
+		expect(gym.dues?.map((d) => [d.due, !!d.paid])).toEqual([['2026-12-03', true], ['2026-12-10', true], ['2026-12-17', true], ['2026-12-24', false], ['2026-12-31', false]]);
+		expect(rowWords(gym, 2026)).toBe(`3 of 5 paid · next due ${day('2026-12-24')}`);
+	});
+	it('Everyday: each category’s lines as a monthly amount; a line linked to bills keeps only what is left over', () => {
+		const e = box(personal, 'everyday');
+		expect(e.rows.map((r) => [r.label, r.kind, r.spent, r.limit])).toEqual([
+			['Groceries', 'category', $(195), 43333],
+			['Car', 'category', $(70), $(160)],
+			['Eating out', 'category', $(115), 10833],
+			['Subscriptions', 'category', 0, $(83)],
+			['Home', 'unbudgeted', $(48), 0],
+			['To sort', 'tosort', $(12), 0]
+		]);
+		expect(lineRemainder(lines.find((l) => l.id === 'l-subs')!, bills)).toBe($(83)); // $120 less Netflix $17 and Spotify $20
+		expect(lineRemainder(lines.find((l) => l.id === 'l-rent')!, bills)).toBe(0);
+		expect(personal.boxes.flatMap((b) => b.rows).some((r) => r.label === 'Rent' && r.kind === 'category')).toBe(false); // counted once, as the bill
+		expect([e.spent, e.limit]).toEqual([$(440), 78466]);
+	});
+	it('nothing hidden: spending with no limit and unsorted spending show with no colour and still count', () => {
+		const e = box(personal, 'everyday');
+		expect(row(personal, 'Home')).toMatchObject({ status: 'none', limit: 0, spent: $(48) });
+		expect(rowWords(row(personal, 'Home'), 2026)).toBe('Not in your budget');
+		expect(rowWords(row(personal, 'To sort'), 2026)).toBe('Not sorted yet');
+		expect(e.spent).toBe($(195) + $(70) + $(115) + $(48) + $(12));
+	});
+	it('a category lives in one box; a later cost raises its limit only in the month it falls due', () => {
+		// "Car" has a monthly line (Fuel) and a yearly one (Car rego, due 14 March 2027).
+		expect(personal.boxes.filter((b) => b.rows.some((r) => r.label === 'Car')).map((b) => b.id)).toEqual(['everyday']);
+		expect(row(personal, 'Car').limit).toBe($(160));
+		const march = side('personal', '2027-03', '2027-03-20');
+		expect(march.boxes.filter((b) => b.rows.some((r) => r.label === 'Car')).map((b) => b.id)).toEqual(['everyday']);
+		expect(row(march, 'Car')).toMatchObject({ limit: $(160) + $(850), lumps: [{ item: 'Car rego', cents: $(850), due: '2027-03-14' }] });
+		expect(rowWords(row(march, 'Car'), 2027)).toBe(`$1,010.00 left · includes Car rego ($850.00, due ${day('2027-03-14', 2027)})`);
+	});
+	it('Now and then: a one-off or yearly cost counts in the month it is due, and in no other', () => {
+		const l = box(personal, 'later');
+		expect(l.rows.map((r) => [r.label, r.spent, r.limit, r.status])).toEqual([['Gifts', $(180), $(300), 'ok']]);
+		expect(rowWords(l.rows[0], 2026)).toBe(`$120.00 left · includes Christmas presents ($300.00, due ${day('2026-12-20')})`);
+		expect(box(side('personal', '2026-11', TODAY), 'later').rows).toEqual([]);
+		// A yearly bill: in Now and then in its month, and a touch over what was entered.
+		expect(box(business, 'later').rows.map((r) => [r.label, r.spent, r.limit, r.status])).toEqual([['Domain name', $(32), $(30), 'over']]);
+		expect(rowWords(box(business, 'later').rows[0], 2026)).toBe(`Paid ${day('2026-12-15')} · $2.00 more than you entered`);
+	});
+	it('a cost with no date yet sits in no month’s limit', () => {
+		for (const m of ['2026-11', '2026-12', '2027-01', '2027-06']) expect(side('personal', m, TODAY).boxes.flatMap((b) => b.rows).some((r) => r.label === 'Insurance'), m).toBe(false);
+	});
+	it('a date from before a bill was added counts only if its payment was found', () => {
+		const added = bill('new', 'Storage', 'kennards', 'p-bills', 'monthly', 60, '2027-01-05', { created_on: '2026-12-10' });
+		const without = sideMonth({ side: 'personal', month: DEC, today: TODAY, accounts, bills: [added], lines: [], ledger: buildLedger({ accounts, bills: [added], txs: [] }) });
+		expect(without.boxes.flatMap((b) => b.rows)).toEqual([]);
+		const paidTx = [tx('k', 'p-bills', '2026-12-05', -60, 'KENNARDS STORAGE')];
+		const withPay = sideMonth({ side: 'personal', month: DEC, today: TODAY, accounts, bills: [added], lines: [], ledger: buildLedger({ accounts, bills: [added], txs: paidTx }) });
+		expect(withPay.boxes[0].rows.map((r) => [r.label, r.spent, r.limit])).toEqual([['Storage', $(60), $(60)]]);
+	});
+	it('a bill with no due date: its usual month’s worth is the limit, and it says no date is set', () => {
+		const nodate = [bill('w', 'Cleaner', 'sparkle', 'p-bills', 'weekly', 30, null), bill('m', 'Storage', 'kennards', 'p-bills', 'monthly', 60, null), bill('y', 'Rego', 'service sa', 'p-bills', 'yearly', 850, null)];
+		const l = buildLedger({ accounts, bills: nodate, txs: [tx('k', 'p-bills', '2026-12-05', -60, 'KENNARDS STORAGE')] });
+		const s = sideMonth({ side: 'personal', month: DEC, today: TODAY, accounts, bills: nodate, lines: [], ledger: l });
+		expect(s.boxes.flatMap((b) => b.rows).map((r) => [r.label, r.spent, r.limit, rowWords(r, 2026)])).toEqual([
+			['Cleaner', 0, $(130), 'No due date set'], // 30 × 52 ÷ 12
+			['Storage', $(60), $(60), 'Paid this month · no due date set']
+		]);
+	});
+	it('a bill not seen a few days after its date says so', () => {
+		const jan = side('business', DEC, '2027-01-10'); // looking back at December from January
+		expect(row(jan, 'Accountant').dues).toEqual([{ due: '2026-12-28', paid: null, late: true }]);
+		expect(rowWords(row(jan, 'Accountant'), 2027)).toBe(`Not seen yet (was due ${day('2026-12-28', 2027)})`);
+		expect(day('2026-12-28', 2027)).toContain('2026'); // another year is always named
+		expect(rowWords(row(business, 'Accountant'), 2026)).toBe(`Due ${day('2026-12-28')}`);
+	});
+});
+
+describe('X-1 sums: green, orange, red', () => {
+	const mid = { day: 28, days: 30, finished: false };
+	it('89% used is green, 90% is orange', () => {
+		expect(statusOf({ spent: 8900, limit: 10000, clock: mid })).toMatchObject({ status: 'ok', reason: 'ok' });
+		expect(statusOf({ spent: 9000, limit: 10000, clock: mid })).toMatchObject({ status: 'warn', reason: 'close' });
+		expect(statusOf({ spent: 10000, limit: 10000, clock: mid })).toMatchObject({ status: 'warn', reason: 'close' });
+	});
+	it('more spent than the limit is red', () => {
+		expect(statusOf({ spent: 10001, limit: 10000, clock: mid })).toMatchObject({ status: 'over', reason: 'over' });
+	});
+	it('heading over only counts from day 8, and only when on course for more than 5% over', () => {
+		// $30 of $100 gone: at that rate a 30-day month ends on $128.57 (day 7) or $112.50 (day 8).
+		expect(statusOf({ spent: 3000, limit: 10000, clock: { day: 7, days: 30, finished: false } })).toMatchObject({ status: 'ok' });
+		expect(statusOf({ spent: 3000, limit: 10000, clock: { day: 8, days: 30, finished: false } })).toEqual({ status: 'warn', reason: 'pace', projected: 11250 });
+		// Day 10 of 30: $35.00 is on course for exactly $105.00 (5% over: still green); one cent more is orange.
+		expect(statusOf({ spent: 3500, limit: 10000, clock: { day: 10, days: 30, finished: false } })).toMatchObject({ status: 'ok' });
+		expect(statusOf({ spent: 3501, limit: 10000, clock: { day: 10, days: 30, finished: false } })).toMatchObject({ status: 'warn', reason: 'pace' });
+	});
+	it('a fixed bill never goes orange: it is fine, or it came in higher than you entered', () => {
+		expect(statusOf({ spent: 9500, limit: 10000, fixed: true, clock: { day: 10, days: 30, finished: false } })).toMatchObject({ status: 'ok' });
+		expect(statusOf({ spent: 10000, limit: 10000, fixed: true, clock: mid })).toMatchObject({ status: 'ok' });
+		expect(statusOf({ spent: 10500, limit: 10000, fixed: true, clock: mid })).toMatchObject({ status: 'over' });
+	});
+	it('a finished month is only ever green or red', () => {
+		const done = { day: 30, days: 30, finished: true };
+		expect(statusOf({ spent: 9500, limit: 10000, clock: done })).toMatchObject({ status: 'ok' });
+		expect(statusOf({ spent: 10000, limit: 10000, clock: done })).toMatchObject({ status: 'ok' });
+		expect(statusOf({ spent: 10001, limit: 10000, clock: done })).toMatchObject({ status: 'over' });
+	});
+	it('no limit means no colour', () => {
+		expect(statusOf({ spent: 5000, limit: 0, clock: mid })).toEqual({ status: 'none', reason: 'none', projected: null });
+	});
+	it('colour is never the only signal: every state has its own word', () => {
+		expect([statusWord({ status: 'ok', reason: 'ok' }), statusWord({ status: 'warn', reason: 'pace' }), statusWord({ status: 'warn', reason: 'close' }), statusWord({ status: 'over', reason: 'over' }), statusWord({ status: 'none', reason: 'none' })]).toEqual(['On track', 'Heading over', 'Close', 'Over', 'No limit']);
+	});
+});
+
+describe('X-1 sums: a side’s colour comes from its total and its boxes', () => {
+	const one = (today: string, spent: number, limit = 100) =>
+		sideMonth({ side: 'personal', month: DEC, today, accounts, bills: [], lines: [line('f', 'personal', 'Food', 'Food', limit, 'monthly')], ledger: buildLedger({ accounts, bills: [], txs: [tx('a', 'p-spend', '2026-12-02', -spent, 'SHOP', 'Food')] }) });
+	it('a category over inside a box that is still under is only a flag on that box', () => {
+		expect(row(personal, 'Eating out')).toMatchObject({ status: 'over', spent: $(115), limit: 10833 });
+		expect(rowWords(row(personal, 'Eating out'), 2026)).toBe('Over by $6.67');
+		expect(box(personal, 'everyday')).toMatchObject({ status: 'ok', over: 1, close: 0, pace: 0 });
+		expect(boxFlag(box(personal, 'everyday'))).toBe('1 over');
+		expect([personal.spent, personal.limit, personal.status, sideWords(personal)]).toEqual([$(1221), 174566, 'ok', 'On track']);
+	});
+	it('orange when a box is over while the total is still under', () => {
+		expect(box(business, 'everyday')).toMatchObject({ spent: $(175), limit: $(160), status: 'over' });
+		expect(boxWords(box(business, 'everyday'))).toBe('Over by $15.00');
+		expect([business.spent, business.limit]).toEqual([$(242), $(305)]);
+		expect([business.status, business.reason, business.where, sideWords(business)]).toEqual(['warn', 'box-over', 'everyday', 'Over in Everyday']);
+	});
+	it('red when the total is over', () => {
+		const s = one(TODAY, 150);
+		expect([s.status, sideWords(s)]).toEqual(['over', 'Over by $50.00']);
+	});
+	it('orange when a box is close to its limit, or heading over it', () => {
+		const close = one(TODAY, 92);
+		expect([close.status, close.reason, sideWords(close), boxWords(box(close, 'everyday'))]).toEqual(['warn', 'box-close', 'Close to the limit in Everyday', '$8.00 left · close to the limit']);
+		const pace = one('2026-12-10', 40); // day 10 of 31: on course for $124.00
+		expect([pace.status, pace.reason, sideWords(pace)]).toEqual(['warn', 'box-pace', 'Heading over in Everyday']);
+		expect(boxWords(box(pace, 'everyday'))).toBe('$60.00 left · heading for about $124.00 at this rate (estimate)');
+		expect(sideWords(one('2026-12-07', 40))).toBe('On track'); // the same spending on day 7: too early to say
+	});
+	it('a finished month is green or red, and says which box went over', () => {
+		const jan = side('business', DEC, '2027-01-10');
+		expect([jan.status, sideWords(jan)]).toEqual(['ok', 'Finished under · Everyday went over']);
+		expect(sideWords(side('personal', '2026-11', TODAY))).toBe('Finished under');
+	});
+	it('a side with no limits shows its spending, with no colour', () => {
+		// No bills and no budget lines at all: every payment is plain spending under its category.
+		const bare = buildLedger({ accounts, bills: [], txs });
+		const s = sideMonth({ side: 'personal', month: DEC, today: TODAY, accounts, bills: [], lines: [], ledger: bare });
+		expect([s.status, s.limit, sideWords(s)]).toEqual(['none', 0, 'No budget on this side yet']);
+		expect(s.spent).toBe($(1176)); // December's $1,221 less the phone payment, which with no bill counts when it was paid (28 November)
+		expect(s.spent).toBe(spentIn(bare, 'personal', DEC));
+		expect(box(s, 'everyday').rows.every((r) => r.status === 'none')).toBe(true);
+		expect(boxWords(box(s, 'everyday'))).toBe('No limit this month');
+	});
+});
+
+describe('X-1 sums: ways to look at the month', () => {
+	it('Over or under: every row with a limit, the ones that need a look first', () => {
+		expect(overUnderRows(personal).map((r) => r.label)).toEqual(['Eating out', 'Internet', 'Netflix', 'Phone', 'Rent', 'Gifts', 'Gym', 'Groceries', 'Car', 'Spotify', 'Subscriptions']);
+		expect(overUnderRows(business).map((r) => [r.label, r.status])).toEqual([['Advertising', 'over'], ['Domain name', 'over'], ['Xero', 'ok'], ['Software', 'ok'], ['Accountant', 'ok']]);
+	});
+	it('Where it went: biggest first, bills included, and it adds up to the side’s spent figure', () => {
+		const s = shareRows({ side: 'personal', month: DEC, ledger, bills });
+		expect(s.rows).toEqual([
+			{ label: 'Rent', cents: $(400) },
+			{ label: 'Groceries', cents: $(195) },
+			{ label: 'Gifts', cents: $(180) },
+			{ label: 'Eating out', cents: $(115) },
+			{ label: 'Utilities', cents: $(79) },
+			{ label: 'Car', cents: $(70) },
+			{ label: 'Everything else (5)', cents: $(182), rest: 5 }
+		]);
+		expect(s.total).toBe(personal.spent);
+		expect(s.rows.reduce((a, r) => a + r.cents, 0)).toBe(personal.spent);
+		// A bill payment with no category goes under the bill's name (Phone), never "To sort".
+		expect(shareRows({ side: 'personal', month: DEC, ledger, bills, top: 20 }).rows.map((r) => r.label)).toEqual(['Rent', 'Groceries', 'Gifts', 'Eating out', 'Utilities', 'Car', 'Health & Fitness', 'Home', 'Phone', 'Subscriptions', 'To sort']);
+		expect(shareRows({ side: 'business', month: DEC, ledger, bills }).total).toBe(business.spent);
+	});
+	it('Pace: everyday spending only, day by day, ending on the Everyday box’s spent figure', () => {
+		const p = paceSeries(personal, ledger);
+		expect(p.limit).toBe(78466);
+		expect(p.points).toHaveLength(31);
+		const at = (day: number) => p.points[day - 1];
+		expect([at(4).spent, at(5).spent, at(6).spent, at(9).spent, at(14).spent, at(19).spent, at(20).spent, at(21).spent, at(23).spent]).toEqual([0, $(60), $(80), $(113), $(183), $(333), $(428), $(440), $(440)]);
+		expect(at(23).spent).toBe(box(personal, 'everyday').spent);
+		expect(at(24).spent).toBeNull(); // days still to come
+		expect(at(31).even).toBe(78466);
+		expect(at(23).even).toBe(58217); // 784.66 × 23 ÷ 31
+		// Rent, the gym and the Christmas presents are not in it.
+		expect(at(1).spent).toBe(0);
+		expect(at(18).spent).toBe($(183));
+	});
+	it('In and out by month: out is each month’s spent figure, in is what landed', () => {
+		expect(monthlyInOut({ side: 'personal', month: DEC, accounts, txs, ledger })).toEqual([
+			{ month: '2026-07', inCents: 0, outCents: 0 },
+			{ month: '2026-08', inCents: 0, outCents: 0 },
+			{ month: '2026-09', inCents: 0, outCents: $(10) },
+			{ month: '2026-10', inCents: $(1000), outCents: 0 },
+			{ month: '2026-11', inCents: $(800), outCents: $(300) },
+			{ month: '2026-12', inCents: $(2675), outCents: $(1221) }
+		]);
+	});
+});
+
+describe('X-1 sums: money in, and paying yourself', () => {
+	it('money in is what has landed, by kind; a refund is money in and does not lower a category', () => {
+		const p = moneyIn({ side: 'personal', month: DEC, accounts, txs });
+		expect(p.landed).toBe($(1175));
+		expect(p.payments).toBe(3);
+		expect(p.byType).toEqual([
+			{ type: 'social_security', cents: $(900), payments: 1 },
+			{ type: 'employee', cents: $(250), payments: 1 },
+			{ type: 'untagged', cents: $(25), payments: 1 }
+		]);
+		expect(row(personal, 'Home').spent).toBe($(48)); // the $25 refund did not lower it
+	});
+	it('a move from the business to personal is "from your business" on one side and "paid yourself" on the other, never a cost', () => {
+		const p = moneyIn({ side: 'personal', month: DEC, accounts, txs });
+		const b = moneyIn({ side: 'business', month: DEC, accounts, txs });
+		expect([p.fromOtherSide, p.toOtherSide, p.total]).toEqual([$(1500), 0, $(2675)]);
+		expect([b.landed, b.fromOtherSide, b.toOtherSide, b.total]).toEqual([$(2200), 0, $(1500), $(2200)]);
+		expect(business.spent).toBe($(242)); // the $1,500 is not in it
+	});
+	it('a move the app found only one half of is not guessed at', () => {
+		const p = moneyIn({ side: 'personal', month: DEC, accounts, txs: txs.filter((t) => t.id !== 't-draw-out') });
+		expect(p.fromOtherSide).toBe(0);
+		expect(moneyIn({ side: 'personal', month: DEC, accounts, txs }).toOtherSide).toBe(0); // the move to savings stayed on the personal side
+	});
+	it('a usual month: the average of the full months before this one that the app has (up to three)', () => {
+		// The first personal transaction is on 20 September, so September is not a full month.
+		expect(usualMonthIn({ side: 'personal', month: DEC, accounts, txs })).toEqual({ cents: $(900), months: ['2026-10', '2026-11'] });
+		expect(usualMonthIn({ side: 'business', month: DEC, accounts, txs })).toBeNull(); // nothing before December
+		expect(usualMonthIn({ side: 'personal', month: '2026-09', accounts, txs })).toBeNull();
+	});
+});
+
+describe('X-1 sums: coming up', () => {
+	it('the next 14 days: bills not yet paid and dated costs, soonest first, and a payday with no amount', () => {
+		expect(comingUp({ today: TODAY, accounts, bills, lines, ledger, payday: '2026-12-30' })).toEqual([
+			{ on: '2026-12-24', label: 'Gym', cents: $(20), kind: 'bill', side: 'personal' },
+			{ on: '2026-12-27', label: 'Spotify', cents: $(20), kind: 'bill', side: 'personal' },
+			{ on: '2026-12-28', label: 'Accountant', cents: $(80), kind: 'bill', side: 'business' },
+			{ on: '2026-12-30', label: 'Payday', cents: null, kind: 'payday', side: null },
+			{ on: '2026-12-31', label: 'Gym', cents: $(20), kind: 'bill', side: 'personal' },
+			{ on: '2027-01-01', label: 'Phone', cents: $(45), kind: 'bill', side: 'personal' },
+			{ on: '2027-01-01', label: 'Rent', cents: $(400), kind: 'bill', side: 'personal' }
+		]);
+	});
+	it('a bill already paid early is not listed again; a dated later cost is', () => {
+		const early = buildLedger({ accounts, bills, txs: [...txs, tx('early', 'p-spend', '2026-12-22', -20, 'SPOTIFY AB')] });
+		const up = comingUp({ today: TODAY, accounts, bills, lines, ledger: early, payday: null });
+		expect(up.some((u) => u.label === 'Spotify')).toBe(false);
+		expect(up.some((u) => u.kind === 'payday')).toBe(false);
+		expect(comingUp({ today: '2027-03-05', accounts, bills: [], lines, ledger, payday: null })).toEqual([{ on: '2027-03-14', label: 'Car rego', cents: $(850), kind: 'cost', side: 'personal' }]);
+	});
+});
+
+describe('X-1 sums: cash', () => {
+	const cashRows = [
+		{ account_id: 'cash', posted_on: '2026-12-20', amount_cents: $(-30) }, // the day of the count: already gone when counted
+		{ account_id: 'cash', posted_on: '2026-12-21', amount_cents: $(-25) },
+		{ account_id: 'cash', posted_on: '2026-12-22', amount_cents: $(-20) },
+		{ account_id: 'cash', posted_on: '2026-12-22', amount_cents: $(100) }, // cash out of an ATM, moved in
+		{ account_id: 'p-spend', posted_on: '2026-12-22', amount_cents: $(-999) } // another account
+	];
+	it('what should be in your hand: the last count, plus and minus cash rows dated after that day', () => {
+		expect(cashExpected({ accountId: 'cash', countedCents: $(180), countedOn: '2026-12-20', txs: cashRows })).toEqual({ counted: $(180), countedOn: '2026-12-20', since: $(55), expected: $(235) });
+	});
+	it('the gap is what you count against that figure; never counted means no figure', () => {
+		const e = cashExpected({ accountId: 'cash', countedCents: $(180), countedOn: '2026-12-20', txs: cashRows })!;
+		expect($(215) - e.expected).toBe($(-20)); // $20 less in your hand than the app thought
+		expect(cashExpected({ accountId: 'cash', countedCents: null, countedOn: null, txs: cashRows })).toBeNull();
+	});
+});
+
+describe('X-1 sums: the first-time check and near-double names', () => {
+	it('budget lines that look like a bill you already have (same name, or same amount and how often)', () => {
+		const more = [...lines, line('l-net', 'personal', 'Utilities', 'Internet', 85, 'monthly'), line('l-mob', 'personal', 'Phone', 'Mobile plan', 45, 'monthly'), line('l-biz', 'business', 'Phone', 'Mobile plan', 45, 'monthly')];
+		const f = firstTimeChecks({ today: TODAY, accounts, bills, lines: more, ledger, historyDays: 95 });
+		expect(f.looksLikeBills.map((x) => [x.item, x.billName])).toEqual([['Internet', 'Internet'], ['Mobile plan', 'Phone']]); // not the business line: the Phone bill is personal
+		// Lines already linked (Rent, Subscriptions) and one-off costs are not suggested.
+		expect(firstTimeChecks({ today: TODAY, accounts, bills, lines, ledger, historyDays: 95 }).looksLikeBills).toEqual([]);
+	});
+	it('later costs with no date, and bills the app cannot match to payments', () => {
+		const f = firstTimeChecks({ today: TODAY, accounts, bills: [...bills, bill('nw', 'Water', '', 'p-bills', 'quarterly', 190, null)], lines, ledger, historyDays: 95 });
+		expect(f.undated).toEqual([
+			{ kind: 'line', id: 'l-ins', label: 'Contents insurance', cents: $(600), frequency: 'yearly' },
+			{ kind: 'bill', id: 'nw', label: 'Water', cents: $(190), frequency: 'quarterly' }
+		]);
+		expect(f.unmatched).toEqual([
+			{ billId: 'spotify', name: 'Spotify', why: 'nopayments' },
+			{ billId: 'acct', name: 'Accountant', why: 'nopayments' },
+			{ billId: 'nw', name: 'Water', why: 'nowords' }
+		]);
+		expect(f.count).toBe(5);
+	});
+	it('"no payment found" waits until the app has two months of transactions and the bill is not brand new', () => {
+		expect(firstTimeChecks({ today: TODAY, accounts, bills, lines, ledger, historyDays: 40 }).unmatched).toEqual([]);
+		const fresh = bills.map((b) => (b.id === 'spotify' ? { ...b, created_on: '2026-12-15' } : b));
+		expect(firstTimeChecks({ today: TODAY, accounts, bills: fresh, lines, ledger, historyDays: 95 }).unmatched.map((u) => u.name)).toEqual(['Accountant']);
+	});
+	it('near-double category names: Dave’s own list is found, and a sub-category is not called a double', () => {
+		const names = ['Bank Fees', 'Banking & Fees', 'Bank/Card Fees', 'Software', 'Software & SaaS', 'Cloud & Software', 'Hosting', 'Hosting & Domains', 'Vehicle', 'Vehicle Expenses', 'Transport', 'Fitness', 'Health & Fitness', 'Other', 'Miscellaneous', 'Groceries', 'Rent', 'Subscriptions', 'Subscriptions AI tools'];
+		const found = nearDoubles(names).map((p) => [...p].sort().join(' ~ ')).sort();
+		expect(found).toEqual(
+			[
+				'Bank Fees ~ Bank/Card Fees',
+				'Bank Fees ~ Banking & Fees',
+				'Bank/Card Fees ~ Banking & Fees',
+				'Cloud & Software ~ Software',
+				'Software ~ Software & SaaS',
+				'Hosting ~ Hosting & Domains',
+				'Vehicle ~ Vehicle Expenses',
+				'Transport ~ Vehicle',
+				'Transport ~ Vehicle Expenses',
+				'Fitness ~ Health & Fitness',
+				'Miscellaneous ~ Other'
+			].sort()
+		);
+		expect(nearDoubles(['Groceries', 'Grocery'])).toEqual([['Groceries', 'Grocery']]);
+		expect(nearDoubles(['Rent', 'Car', 'Gifts'])).toEqual([]);
+	});
+});

@@ -59,8 +59,19 @@ export const FREQUENCIES: { value: Frequency; label: string }[] = [
 ];
 export const isFrequency = (v: unknown): v is Frequency => FREQUENCIES.some((f) => f.value === v);
 
+/**
+ * How often a budget line comes (batch X-1): the five above, or 'once' for a one-off cost with a
+ * date. Bills stay on the five. A one-off is never spread over weeks or months: it counts in the
+ * month it falls due, so it stays out of the per-period sums (summary, budget vs actual, projections).
+ */
+export type LineFrequency = Frequency | 'once';
+export const LINE_FREQUENCIES: { value: LineFrequency; label: string }[] = [...FREQUENCIES, { value: 'once', label: 'One-off (on a date)' }];
+export const isLineFrequency = (v: unknown): v is LineFrequency => LINE_FREQUENCIES.some((f) => f.value === v);
+/** The lines that repeat (everything but a one-off), typed so the per-period sums can use them. */
+export const repeating = <L extends { frequency: LineFrequency }>(lines: L[]) => lines.filter((l): l is L & { frequency: Frequency } => l.frequency !== 'once');
+
 /** Times per year (the spreadsheet's own maths: monthly = 12/52 of a week's worth per week). */
-const PER_YEAR: Record<Frequency, number> = { weekly: 52, fortnightly: 26, monthly: 12, quarterly: 4, yearly: 1 };
+export const PER_YEAR: Record<Frequency, number> = { weekly: 52, fortnightly: 26, monthly: 12, quarterly: 4, yearly: 1 };
 
 /** An amount at one frequency, as a weekly, monthly or yearly amount (whole cents). */
 export function perPeriod(cents: number, freq: Frequency, period: 'weekly' | 'monthly' | 'yearly'): number {
@@ -987,22 +998,30 @@ export function budgetVsActual(lines: BudgetLine[], txs: Tx[], monthStart: strin
 }
 
 export interface WeekStep {
-	id: 'sort' | 'check' | 'aside' | 'look';
+	id: 'sort' | 'cash' | 'check' | 'aside';
 	title: string;
 	/** What's left in this step. Zero is the only thing that makes it read "done". */
 	count: number;
 	line: string;
-	/** The Money tab it opens. */
-	tab: string;
+	/** The Money screen where that work is done. */
+	href: string;
+	/** Nothing to count yet (no cash account): shown as "Not set up", never as "Done". */
+	off?: boolean;
 }
 
+/** A cash count older than this is due again (Dave: he goes through his receipts once a week). */
+export const CASH_COUNT_DAYS = 7;
+
 /**
- * "This week's money": four steps, each counted from what's recorded. Nothing is ticked by hand,
- * so a step can't say done when it isn't.
+ * "This week's money": four steps (Sort, Cash, Check, Set aside), each counted from what's
+ * recorded. Nothing is ticked by hand, so a step can't say done when it isn't. (Batch X-1: the
+ * old fourth step, "Look", went when the dashboard itself became the look.)
  */
 export function moneyWeekSteps(i: {
 	toSort: number;
 	shops: number;
+	/** Is there a cash account, and how many days since it was last counted (null: never)? */
+	cash: { daysSinceCount: number | null } | null;
 	bankProblems: number;
 	billsToCheck: number;
 	billsDue: number;
@@ -1014,8 +1033,6 @@ export function moneyWeekSteps(i: {
 	shortCents: number;
 	/** Is there a tax account with a balance to check against? Then "done" means it holds enough. */
 	checkable: boolean;
-	overBudget: number;
-	weekSpentCents: number;
 }): WeekStep[] {
 	const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 	const checkBits = [i.bankProblems ? n(i.bankProblems, 'bank problem') : '', i.billsToCheck ? n(i.billsToCheck, 'bill') + ' to check' : ''].filter(Boolean);
@@ -1028,10 +1045,13 @@ export function moneyWeekSteps(i: {
 		fresh ? `${formatMoney(i.asideCents)} worked out on ${n(i.asidePayments, 'payment')} this week (estimate)` : '',
 		i.shortCents > 0 ? `tax account short by ${formatMoney(i.shortCents)}` : i.checkable && fresh ? 'your tax account holds enough' : ''
 	].filter(Boolean);
+	const days = i.cash?.daysSinceCount ?? null;
+	const cashDue = !!i.cash && (days === null || days >= CASH_COUNT_DAYS);
+	const cashLine = !i.cash ? 'No cash account yet' : days === null ? 'Not counted yet' : days === 0 ? 'Counted today' : `Last counted ${n(days, 'day')} ago`;
 	return [
-		{ id: 'sort', title: 'Sort', count: i.toSort, line: i.toSort ? `${i.toSort} to sort${i.shops ? `, from ${n(i.shops, 'shop')}` : ''}` : 'Nothing to sort', tab: 'tx' },
-		{ id: 'check', title: 'Check', count: i.bankProblems + i.billsToCheck, line: checkBits.length ? `${checkBits.join(', ')} · ${due}` : `Nothing to check · ${due}`, tab: i.bankProblems && !i.billsToCheck ? 'accounts' : 'bills' },
-		{ id: 'aside', title: 'Set aside', count: asideCount, line: asideBits.length ? asideBits.join(' · ') : 'Nothing new to put aside this week', tab: 'income' },
-		{ id: 'look', title: 'Look', count: i.overBudget, line: `${i.overBudget ? `${n(i.overBudget, 'category', 'categories')} over budget this month` : 'Nothing over budget this month'} · spent ${formatMoney(i.weekSpentCents)} this week`, tab: 'budget' }
+		{ id: 'sort', title: 'Sort', count: i.toSort, line: i.toSort ? `${i.toSort} to sort${i.shops ? `, from ${n(i.shops, 'shop')}` : ''}` : 'Nothing to sort', href: '/money/sort' },
+		{ id: 'cash', title: 'Cash', count: cashDue ? 1 : 0, line: cashLine, href: '/money#cash', off: !i.cash },
+		{ id: 'check', title: 'Check', count: i.bankProblems + i.billsToCheck, line: checkBits.length ? `${checkBits.join(', ')} · ${due}` : `Nothing to check · ${due}`, href: i.bankProblems && !i.billsToCheck ? '/money/setup' : '/money/plan?tab=bills' },
+		{ id: 'aside', title: 'Set aside', count: asideCount, line: asideBits.length ? asideBits.join(' · ') : 'Nothing new to put aside this week', href: '/money/tax' }
 	];
 }

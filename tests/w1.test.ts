@@ -139,31 +139,42 @@ describe('W-1: the graphs use the sums Money already had (logic)', () => {
 	});
 });
 
+// Batch X-1 (23 Dec 2026), changed on purpose: the strip is Sort, Cash, Check, Set aside. The old
+// fourth step, "Look", went when the dashboard itself became the look, and each step now names
+// the screen it opens instead of a tab of one page.
 describe('W-1: this week’s money (logic)', () => {
-	const none = { toSort: 0, shops: 0, bankProblems: 0, billsToCheck: 0, billsDue: 0, billsDueCents: 0, asideCents: 0, asidePayments: 0, shortCents: 0, checkable: true, overBudget: 0, weekSpentCents: 0 };
-	it('four steps in order, each opening its own view', () => {
-		expect(moneyWeekSteps(none).map((s) => [s.id, s.title, s.tab])).toEqual([['sort', 'Sort', 'tx'], ['check', 'Check', 'bills'], ['aside', 'Set aside', 'income'], ['look', 'Look', 'budget']]);
+	const none = { toSort: 0, shops: 0, cash: null, bankProblems: 0, billsToCheck: 0, billsDue: 0, billsDueCents: 0, asideCents: 0, asidePayments: 0, shortCents: 0, checkable: true };
+	it('four steps in order, each opening its own screen', () => {
+		expect(moneyWeekSteps(none).map((s) => [s.id, s.title, s.href])).toEqual([['sort', 'Sort', '/money/sort'], ['cash', 'Cash', '/money#cash'], ['check', 'Check', '/money/plan?tab=bills'], ['aside', 'Set aside', '/money/tax']]);
 	});
 	it('a step reads done only at zero', () => {
 		expect(moneyWeekSteps(none).map((s) => s.count)).toEqual([0, 0, 0, 0]);
-		const busy = moneyWeekSteps({ ...none, toSort: 23, shops: 9, bankProblems: 1, billsToCheck: 2, billsDue: 3, billsDueCents: $(410), shortCents: $(76), asideCents: $(252), asidePayments: 1, overBudget: 2, weekSpentCents: $(130) });
-		expect(busy.map((s) => s.count)).toEqual([23, 3, 1, 2]);
+		const busy = moneyWeekSteps({ ...none, toSort: 23, shops: 9, cash: { daysSinceCount: 9 }, bankProblems: 1, billsToCheck: 2, billsDue: 3, billsDueCents: $(410), shortCents: $(76), asideCents: $(252), asidePayments: 1 });
+		expect(busy.map((s) => s.count)).toEqual([23, 1, 3, 1]);
 		expect(busy[0].line).toBe('23 to sort, from 9 shops');
-		expect(busy[1].line).toBe('1 bank problem, 2 bills to check · 3 bills due in 14 days ($410.00)');
-		expect(busy[2].line).toBe('$252.00 worked out on 1 payment this week (estimate) · tax account short by $76.00');
-		expect(busy[3].line).toBe('2 categories over budget this month · spent $130.00 this week');
+		expect(busy[1].line).toBe('Last counted 9 days ago');
+		expect(busy[2].line).toBe('1 bank problem, 2 bills to check · 3 bills due in 14 days ($410.00)');
+		expect(busy[3].line).toBe('$252.00 worked out on 1 payment this week (estimate) · tax account short by $76.00');
+	});
+	it('cash: due again a week after the last count; with no cash account it says so and never reads "done"', () => {
+		expect(moneyWeekSteps(none)[1]).toMatchObject({ count: 0, off: true, line: 'No cash account yet' });
+		expect(moneyWeekSteps({ ...none, cash: { daysSinceCount: null } })[1]).toMatchObject({ count: 1, off: false, line: 'Not counted yet' });
+		expect(moneyWeekSteps({ ...none, cash: { daysSinceCount: 0 } })[1]).toMatchObject({ count: 0, line: 'Counted today' });
+		expect(moneyWeekSteps({ ...none, cash: { daysSinceCount: 6 } })[1]).toMatchObject({ count: 0, line: 'Last counted 6 days ago' });
+		expect(moneyWeekSteps({ ...none, cash: { daysSinceCount: 7 } })[1]).toMatchObject({ count: 1, line: 'Last counted 7 days ago' });
+		expect(moneyWeekSteps({ ...none, cash: { daysSinceCount: 1 } })[1].line).toBe('Last counted 1 day ago');
 	});
 	it('bills that are only due soon are information, not something left to do', () => {
-		const s = moneyWeekSteps({ ...none, billsDue: 2, billsDueCents: $(90) })[1];
+		const s = moneyWeekSteps({ ...none, billsDue: 2, billsDueCents: $(90) })[2];
 		expect(s).toMatchObject({ count: 0, line: 'Nothing to check · 2 bills due in 14 days ($90.00)' });
 	});
 	it('set aside: with a tax account to check, done means it holds enough; without one, this week’s payments count', () => {
-		expect(moneyWeekSteps({ ...none, asideCents: $(100), asidePayments: 2 })[2]).toMatchObject({ count: 0, line: '$100.00 worked out on 2 payments this week (estimate) · your tax account holds enough' });
-		expect(moneyWeekSteps({ ...none, asideCents: $(100), asidePayments: 2, checkable: false })[2].count).toBe(2);
-		expect(moneyWeekSteps({ ...none, checkable: false })[2]).toMatchObject({ count: 0, line: 'Nothing new to put aside this week' });
+		expect(moneyWeekSteps({ ...none, asideCents: $(100), asidePayments: 2 })[3]).toMatchObject({ count: 0, line: '$100.00 worked out on 2 payments this week (estimate) · your tax account holds enough' });
+		expect(moneyWeekSteps({ ...none, asideCents: $(100), asidePayments: 2, checkable: false })[3].count).toBe(2);
+		expect(moneyWeekSteps({ ...none, checkable: false })[3]).toMatchObject({ count: 0, line: 'Nothing new to put aside this week' });
 	});
-	it('only bank problems: Check opens Accounts, where the bank feed is', () => {
-		expect(moneyWeekSteps({ ...none, bankProblems: 1 })[1]).toMatchObject({ count: 1, tab: 'accounts' });
+	it('only bank problems: Check opens Setup, where the bank feed is', () => {
+		expect(moneyWeekSteps({ ...none, bankProblems: 1 })[2]).toMatchObject({ count: 1, href: '/money/setup' });
 	});
 });
 

@@ -2,16 +2,18 @@
 	// "This week's money" (batch W-1; its own part from batch X-1). Each step is counted from
 	// what's recorded and links to the screen where that work is done. Nothing is ticked by hand,
 	// so a step can't say done when it isn't.
-	let { steps }: { steps: { id: string; title: string; count: number; line: string; href: string; badge?: string }[] } = $props();
+	import type { WeekStep } from '#lib/money.ts';
+
+	let { steps }: { steps: WeekStep[] } = $props();
 </script>
 
 <ol class="steps">
 	{#each steps as st, i (st.id)}
-		<li class:done={st.count === 0}>
+		<li class:done={st.count === 0} class:off={st.off}>
 			<a href={st.href}>
 				<span class="step-top"
 					><span class="step-n">{i + 1}</span>
-					{st.title}{#if st.count}<span class="count">{st.badge ?? st.count}</span>{:else}<span class="step-done">Done</span>{/if}</span
+					{st.title}{#if st.off}<span class="step-done">Not set up</span>{:else if st.count}<span class="count">{st.id === 'cash' ? 'Due' : st.count}</span>{:else}<span class="step-done">Done</span>{/if}</span
 				>
 				<span class="small">{st.line}</span>
 			</a>
