@@ -15,6 +15,7 @@ import { DEFAULT_DAY_END, DEFAULT_TIME_ZONE, todayIn } from '#lib/days.ts';
 import { COMMON_CATEGORIES, accountLabel, bankProblems, billCheck, billsDue, financialYear, formatIn, groupByShop, isAccountJob, moneyWeekSteps, nextPayday, safeToSpend, weekFrom, type Area, type Bill } from '#lib/money.ts';
 import {
 	accountsLookup,
+	allowanceWeek,
 	buildLedger,
 	cashOutOffers,
 	comingUp,
@@ -169,7 +170,8 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 
 	// ---- safe to spend and this week's allowance (as before; the personal side) ----
 	const spending = accounts.find((a) => a.job === 'spending') ?? null;
-	const weekSpent = spending ? txs.filter((t) => t.account_id === spending.id && t.posted_on >= weekStart && t.amount_cents < 0 && t.kind !== 'transfer').reduce((a, t) => a - t.amount_cents, 0) : 0;
+	// Cash taken out of it for your wallet still uses up the allowance, as it did before there was a cash account.
+	const allowance = allowanceWeek({ spendingId: spending?.id ?? null, weekStart, cashAccountIds: cashAccounts.map((a) => a.id), txs });
 
 	// ---- three short lists to clear, so the totals can be trusted ----
 	const earliest = txs.reduce((a, t) => (t.posted_on < a ? t.posted_on : a), today);
@@ -208,7 +210,7 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 		categories: [...new Set([...COMMON_CATEGORIES, ...lineRows.map((l) => l.category), ...txs.map((t) => t.category)].filter((c) => c && c !== 'Split'))].sort(),
 		safe: safeToSpend(spending, billRows as Bill[], payday, today, settings.set_aside_cents),
 		spendingName: spending ? accountLabel(spending) : '',
-		week: { start: weekStart, spent: weekSpent, allowance: settings.allowance_cents },
+		week: { start: weekStart, spent: allowance.spent, cashOut: allowance.cashOut, allowance: settings.allowance_cents },
 		superMonthly: settings.super_monthly_cents,
 		tax: {
 			check,

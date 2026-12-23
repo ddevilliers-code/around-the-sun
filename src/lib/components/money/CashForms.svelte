@@ -5,7 +5,7 @@
 	// wallet" on money taken out at an ATM. They only make typed records: nothing moves money.
 	import { enhance } from '$app/forms';
 	import { formatMoney, parseMoney } from '#lib/money.ts';
-	import { addForm, keepForm, keepFormThen } from '#lib/forms.ts';
+	import { keepFormThen } from '#lib/forms.ts';
 	import { shortDate } from '#lib/days.ts';
 	import { notCashKey } from '#lib/money-month.ts';
 	import type { DashData } from '#lib/server/money/dashboard.ts';
@@ -35,6 +35,27 @@
 	// here, where you are looking (a refusal stays beside the button, as on every other form).
 	let answer = $state('');
 	const answered = keepFormThen((said) => (answer = said && !said.bad ? said.text : ''));
+
+	// Spent cash: once a receipt is added, the amount and the words clear for the next one and the
+	// category goes back to "Sort it later"; the day stays where you put it (a week's receipts in
+	// one sitting). The form is never cleared wholesale: the category box keeps its own choice, so
+	// that left the screen showing "Sort it later" while the last category was still being sent.
+	let amount = $state('');
+	let what = $state('');
+	let category = $state('');
+	let round = $state(0); // a fresh category box after each receipt
+	const spentDone = keepFormThen((said) => {
+		answer = '';
+		if (!said || said.bad) return;
+		amount = '';
+		what = '';
+		category = '';
+		round += 1;
+	});
+	const countDone = keepFormThen((said) => {
+		answer = '';
+		if (said && !said.bad) typed = '';
+	});
 </script>
 
 <div class="cash">
@@ -44,17 +65,17 @@
 	</div>
 
 	{#if open === 'spent'}
-		<form method="POST" action="?/cashSpent" use:enhance={addForm} class="form">
+		<form method="POST" action="?/cashSpent" use:enhance={spentDone} class="form">
 			<input type="hidden" name="account_id" value={account.id} />
-			<label><span class="lab">Amount</span><input name="amount" inputmode="decimal" placeholder="12.50" autocomplete="off" required /></label>
-			<label class="wide"><span class="lab">What</span><input name="description" maxlength="120" placeholder="Coffee" required /></label>
+			<label><span class="lab">Amount</span><input name="amount" inputmode="decimal" placeholder="12.50" autocomplete="off" required bind:value={amount} /></label>
+			<label class="wide"><span class="lab">What</span><input name="description" maxlength="120" placeholder="Coffee" required bind:value={what} /></label>
 			<label><span class="lab">Date</span><input type="date" name="posted_on" value={today} max={today} required /></label>
-			<div class="wide"><span class="lab">Category</span><CategoryBox name="category" {categories} label="Category for this cash" empty="Sort it later" /></div>
+			<div class="wide"><span class="lab">Category</span>{#key round}<CategoryBox name="category" bind:value={category} {categories} label="Category for this cash" empty="Sort it later" />{/key}</div>
 			<div class="wide"><button class="mbtn on">Add</button></div>
 		</form>
-		<p class="mnote">It’s added to {account.label} as money out, on the day you pick. Money that came in as cash: add it by hand on <a href="/money/sort">Sort</a>.</p>
+		<p class="mnote">It’s added to {account.label} as money out, on the day you pick. The day stays put for the next one. Money that came in as cash: add it by hand on <a href="/money/sort">Sort</a>.</p>
 	{:else if open === 'count'}
-		<form method="POST" action="?/cashCount" use:enhance={keepForm} class="form">
+		<form method="POST" action="?/cashCount" use:enhance={countDone} class="form">
 			<input type="hidden" name="account_id" value={account.id} />
 			<p class="wide say">
 				{#if cash.expected !== null && cash.countedCents !== null && cash.countedOn}

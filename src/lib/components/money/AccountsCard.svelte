@@ -115,7 +115,7 @@
 			{/if}
 			<p>
 				<strong>This week:</strong> spent <span class="fig">{formatMoney(week.spent)}</span>{#if week.allowance}{' '}of your {formatMoney(week.allowance)} allowance.{' '}<span class="quiet">{week.spent > week.allowance ? `${formatMoney(week.spent - week.allowance)} over.` : `${formatMoney(week.allowance - week.spent)} left.`}</span>{:else}.{' '}<span class="quiet">Set your weekly allowance on <a href="/money/setup">Setup</a>.</span>{/if}
-				<span class="quiet">{data.spendingName ? `From ${data.spendingName}, since ${day(week.start)}.` : ''}</span>
+				<span class="quiet">{data.spendingName ? `From ${data.spendingName}, since ${day(week.start)}.` : ''}{week.cashOut ? ` Includes ${formatMoney(week.cashOut)} taken out as cash for your wallet.` : ''}</span>
 			</p>
 		</div>
 	{:else}

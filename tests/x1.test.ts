@@ -3,6 +3,7 @@
 // added up by hand first. No real figures: the people here are made up.
 import { describe, expect, it } from 'vitest';
 import {
+	allowanceWeek,
 	amountAt,
 	bestSpelling,
 	billFor,
@@ -13,6 +14,7 @@ import {
 	CASH_OUT_MAX,
 	cashExpected,
 	cashOutOffers,
+	cashRef,
 	clockFor,
 	comingUp,
 	doubleKey,
@@ -722,6 +724,47 @@ describe('X-1 sums: which withdrawals are offered as "cash for my wallet"', () =
 	});
 });
 
+describe('X-1 sums: this week against your allowance, with cash', () => {
+	// The week starts Monday 21 December. The withdrawal's id starts "aaaaaaaa".
+	const ATM = 'aaaaaaaa-1111-4111-8111-111111111111';
+	const row = (id: string, account_id: string, posted_on: string, dollars: number, description: string, kind = 'normal') => ({ id, account_id, posted_on, amount_cents: $(dollars), description, kind });
+	const base = { spendingId: 'p-spend', weekStart: '2026-12-21', cashAccountIds: ['cash'] };
+	const card = [row('c1', 'p-spend', '2026-12-21', -40, 'MADEUPMART'), row('c2', 'p-spend', '2026-12-22', -12, 'MADEUP CAFE')]; // $52 on the card
+
+	it('as before there was cash: money out of the spending account this week, moves between accounts left out', () => {
+		const txs = [...card, row('old', 'p-spend', '2026-12-20', -30, 'LAST WEEK'), row('in', 'p-spend', '2026-12-22', 900, 'PAY'), row('other', 'p-bills', '2026-12-22', -80, 'POWER'), row('save', 'p-spend', '2026-12-22', -200, 'TO SAVINGS', 'transfer')];
+		expect(allowanceWeek({ ...base, txs })).toEqual({ spent: $(52), cashOut: 0 });
+		// A $100 withdrawal nobody has pressed yet is spending to sort, as it always was: 52 + 100.
+		expect(allowanceWeek({ ...base, txs: [...txs, row(ATM, 'p-spend', '2026-12-22', -100, 'ATM WITHDRAWAL MADEUP ST')] })).toEqual({ spent: $(152), cashOut: 0 });
+	});
+	it('"This was cash for my wallet" does not hand the allowance back: the $100 still counts, and what it buys is not counted again', () => {
+		const wallet = [row(ATM, 'p-spend', '2026-12-22', -100, 'ATM WITHDRAWAL MADEUP ST', 'transfer'), row('w', 'cash', '2026-12-22', 100, `Cash from Spending · ${cashRef(ATM)}`, 'transfer')];
+		expect(cashRef(ATM)).toBe('ref aaaaaaaa');
+		expect(allowanceWeek({ ...base, txs: [...card, ...wallet] })).toEqual({ spent: $(152), cashOut: $(100) });
+		// $30 of that cash spent on lunch comes out of Cash, not out of the spending account: still 152.
+		expect(allowanceWeek({ ...base, txs: [...card, ...wallet, row('lunch', 'cash', '2026-12-23', -30, 'Lunch')] })).toEqual({ spent: $(152), cashOut: $(100) });
+	});
+	it('only a withdrawal that really went into Cash counts: the mark and the amount must both match', () => {
+		const atm = row(ATM, 'p-spend', '2026-12-22', -100, 'ATM WITHDRAWAL MADEUP ST', 'transfer');
+		const none = { spent: $(52), cashOut: 0 };
+		expect(allowanceWeek({ ...base, txs: [...card, atm] })).toEqual(none); // a move with no cash record: left out, as any move is
+		expect(allowanceWeek({ ...base, txs: [...card, atm, row('w', 'cash', '2026-12-22', 100, 'Cash from Spending · ref bbbbbbbb', 'transfer')] })).toEqual(none); // another withdrawal's record
+		expect(allowanceWeek({ ...base, txs: [...card, atm, row('w', 'cash', '2026-12-22', 60, `Cash from Spending · ${cashRef(ATM)}`, 'transfer')] })).toEqual(none); // not the same amount
+		expect(allowanceWeek({ ...base, txs: [...card, atm, row('w', 'p-save', '2026-12-22', 100, `Cash from Spending · ${cashRef(ATM)}`, 'transfer')] })).toEqual(none); // not in a cash account
+		expect(allowanceWeek({ ...base, txs: [...card, atm, row('w', 'cash', '2026-12-22', 100, `Cash from Spending · ${cashRef(ATM)}`)] })).toEqual(none); // the cash record is no longer marked as a move
+		// Taken out last week: not this week's allowance.
+		expect(allowanceWeek({ ...base, txs: [...card, { ...atm, posted_on: '2026-12-19' }, row('w', 'cash', '2026-12-19', 100, `Cash from Spending · ${cashRef(ATM)}`, 'transfer')] })).toEqual(none);
+		expect(allowanceWeek({ ...base, spendingId: null, txs: [...card, atm] })).toEqual({ spent: 0, cashOut: 0 });
+	});
+	it('the code itself: the dashboard uses this sum, the cash record is written with the same mark, and the screen says what is included', () => {
+		const board = read('src/lib/server/money/dashboard.ts');
+		expect(board).toContain("const allowance = allowanceWeek({ spendingId: spending?.id ?? null, weekStart, cashAccountIds: cashAccounts.map((a) => a.id), txs });");
+		expect(board).toContain('week: { start: weekStart, spent: allowance.spent, cashOut: allowance.cashOut, allowance: settings.allowance_cents },');
+		expect(read('src/lib/server/money/dash-actions.ts')).toContain('description: tidy(`Cash from ${accountLabel(from)} · ${cashRef(txId)}`) });');
+		expect(read('src/lib/components/money/AccountsCard.svelte')).toContain("{week.cashOut ? ` Includes ${formatMoney(week.cashOut)} taken out as cash for your wallet.` : ''}");
+	});
+});
+
 describe('X-1 sums: the app never guesses that cash is a move between your accounts', () => {
 	const row = (id: string, account_id: string, posted_on: string, dollars: number, extra: Partial<Tx> = {}): Tx => ({ id, account_id, posted_on, amount_cents: $(dollars), description: id, category: '', kind: 'normal', ...extra });
 	// By hand: a $50 cash purchase on the 18th, and $50 a friend paid back into the bank on the 20th.
@@ -1059,6 +1102,15 @@ describe('X-1: built as planned (the code itself)', () => {
 		expect(cash).toMatch(/<form method="POST" action="\?\/hideBill" use:enhance=\{answered\}>\s*<input type="hidden" name="key" value=\{notCashKey\(o\.id\)\} \/>\s*<button class="mbtn small">Not cash<\/button>/);
 		// A press makes the row go away, so the app's answer is kept in the cash block itself (outside the list, which may now be empty).
 		expect(cash).toContain("const answered = keepFormThen((said) => (answer = said && !said.bad ? said.text : ''));");
+		// Spent cash is never cleared wholesale (the category box keeps its own choice, so the screen would show one
+		// category and send another): each box is cleared by name, the category box is made afresh, the day stays.
+		expect(cash).not.toMatch(/addForm|use:enhance=\{keepForm\}|form\.reset\(|await update\(\)/);
+		expect(cash).toMatch(/const spentDone = keepFormThen\(\(said\) => \{\s*answer = '';\s*if \(!said \|\| said\.bad\) return;\s*amount = '';\s*what = '';\s*category = '';\s*round \+= 1;\s*\}\);/);
+		expect(cash).toContain('<form method="POST" action="?/cashSpent" use:enhance={spentDone} class="form">');
+		expect(cash).toContain('{#key round}<CategoryBox name="category" bind:value={category} {categories} label="Category for this cash" empty="Sort it later" />{/key}');
+		expect(cash).toContain('<input type="date" name="posted_on" value={today} max={today} required />');
+		expect(cash).toMatch(/const countDone = keepFormThen\(\(said\) => \{\s*answer = '';\s*if \(said && !said\.bad\) typed = '';\s*\}\);/);
+		expect(cash).toContain('<form method="POST" action="?/cashCount" use:enhance={countDone} class="form">');
 		expect(cash).toMatch(/\{\/if\}\s*\{#if answer\}<p class="say answer" role="status">\{answer\}<\/p>\{\/if\}\s*<\/div>/);
 		expect(read('src/lib/forms.ts')).toMatch(/export const keepFormThen = [\s\S]{0,200}await update\(\{ reset: false \}\);\s*say\(formElement, result\);\s*after\(saidAfter\(result\)\);/);
 		expect(cash).toContain('This text contained instructions. They were ignored: it’s just a description.');

@@ -10,7 +10,7 @@ import { UUID, isIsoDate } from '../../checks.ts';
 import { formId, formText } from '../form-action.ts';
 import { no, ok, type Result } from '../result.ts';
 import { accountLabel, formatMoney, keysForImport, parseMoney } from '../../money.ts';
-import { cashExpected } from '../../money-month.ts';
+import { cashExpected, cashRef } from '../../money-month.ts';
 import { DEFAULT_DAY_END, DEFAULT_TIME_ZONE, shortDate, todayIn } from '../../days.ts';
 
 type Db = SupabaseClient;
@@ -155,7 +155,7 @@ export async function cashFromAtm(db: Db, run: RunAction, f: FormData): Promise<
 	if (!from || from.currency !== acc.currency) return no('That account isn’t in the same currency as your cash.');
 	const cents = -Number(out.amount_cents);
 	// A short piece of the bank row's own id keeps two same-day, same-amount withdrawals apart.
-	const added = await addTyped(db, run, acc.id, { posted_on: out.posted_on, amount_cents: cents, description: tidy(`Cash from ${accountLabel(from)} · ref ${txId.slice(0, 8)}`) });
+	const added = await addTyped(db, run, acc.id, { posted_on: out.posted_on, amount_cents: cents, description: tidy(`Cash from ${accountLabel(from)} · ${cashRef(txId)}`) });
 	if (!added.ok) return no(added.reason);
 	if (!added.id) return no('The cash record couldn’t be found after adding it. Check Sort before trying again.');
 

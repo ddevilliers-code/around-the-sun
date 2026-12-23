@@ -760,6 +760,40 @@ export const CASH_OUT_MAX = 5;
 export const notCashKey = (txId: string) => `notcash:${txId}`;
 
 /**
+ * The mark the app writes on a cash record made by "This was cash for my wallet": a short piece
+ * of the bank row's own id. It keeps two same-day, same-amount withdrawals apart, and it is how
+ * the allowance sum below tells a withdrawal that went into your wallet from any other move.
+ */
+export const cashRef = (txId: string) => `ref ${txId.slice(0, 8)}`;
+
+/**
+ * This week against your allowance: money out of the account you spend from, as it was before
+ * there was a cash account. Cash you took out of it for your wallet still counts, even though it
+ * is now a move between your own accounts: it has left the account you spend from. What that cash
+ * buys comes out of Cash, not out of this account, so it is not counted here a second time.
+ * `cashOut` is the part of `spent` that was cash taken out, so the screen can say so.
+ */
+export function allowanceWeek<T extends { id: string; account_id: string; posted_on: string; amount_cents: number; description: string; kind: string }>(i: {
+	spendingId: string | null;
+	weekStart: string;
+	cashAccountIds: string[];
+	txs: T[];
+}): { spent: number; cashOut: number } {
+	if (!i.spendingId) return { spent: 0, cashOut: 0 };
+	const cash = new Set(i.cashAccountIds);
+	// The wallet halves: money into a cash account, marked as a move, carrying a withdrawal's mark and its amount.
+	const wallet = new Set(i.txs.filter((t) => cash.has(t.account_id) && t.kind === 'transfer' && t.amount_cents > 0).map((t) => `${(t.description.match(/ref [0-9a-f]{8}$/) ?? [''])[0]}|${t.amount_cents}`));
+	let card = 0;
+	let cashOut = 0;
+	for (const t of i.txs) {
+		if (t.account_id !== i.spendingId || t.posted_on < i.weekStart || t.amount_cents >= 0) continue;
+		if (t.kind !== 'transfer') card -= t.amount_cents;
+		else if (wallet.has(`${cashRef(t.id)}|${-t.amount_cents}`)) cashOut -= t.amount_cents;
+	}
+	return { spent: card + cashOut, cashOut };
+}
+
+/**
  * Money out that reads like cash taken out, offered as "This was cash for my wallet". Only ever
  * a suggestion with two buttons (that, or "Not cash"); the bank's text is only compared as text.
  *  - Not sorted yet: any from the last 60 days.

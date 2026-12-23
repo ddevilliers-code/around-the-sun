@@ -54,7 +54,8 @@
 
 <style>
 	.category-box { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; min-width: 0; max-width: 100%; }
-	select { font: inherit; max-width: 100%; min-width: 9rem; min-height: 2.25rem; }
-	input:not([type='hidden']) { font: inherit; min-width: 8rem; flex: 1; box-sizing: border-box; }
+	/* The same box as the fields around it: a page's own styles don't reach inside this part. */
+	select { font: inherit; max-width: 100%; min-width: 9rem; min-height: 2.25rem; box-sizing: border-box; padding: 0.4rem 0.45rem; border: 1px solid var(--line); border-radius: var(--radius); }
+	input:not([type='hidden']) { font: inherit; min-width: 8rem; flex: 1; box-sizing: border-box; padding: 0.4rem 0.45rem; border: 1px solid var(--line); border-radius: var(--radius); }
 	.back { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: var(--radius); min-width: 2.25rem; min-height: 2.25rem; cursor: pointer; font: inherit; }
 </style>

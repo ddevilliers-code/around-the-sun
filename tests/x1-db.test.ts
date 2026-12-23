@@ -323,6 +323,9 @@ describe('X-1: cash out of an ATM (TEST database)', () => {
 		expect(before.cashOuts.map((o) => [o.id, o.cents, o.category])).toEqual([[atm.id, 10000, '']]);
 		const spentBefore = before.sides.personal.month.spent;
 		const cashBefore = before.cash.find((c) => c.id === cash)!.expected!;
+		// This week's allowance: the withdrawal came out of the account she spends from, so it counts.
+		const weekBefore = before.week.spent;
+		expect(before.week.cashOut).toBe(0);
 
 		const mark = await logMark();
 		// It was taken out on the day of the last count (today), so that count is taken to include it.
@@ -342,12 +345,16 @@ describe('X-1: cash out of an ATM (TEST database)', () => {
 		expect(after.cashOuts).toEqual([]);
 		expect(after.sides.personal.month.spent).toBe(spentBefore - 10000);
 		expect(after.cash.find((c) => c.id === cash)!.expected).toBe(cashBefore);
+		// The allowance is not handed back: the $100 has still left the account she spends from.
+		expect(after.week).toMatchObject({ spent: weekBefore, cashOut: 10000 });
 
 		// Spending some of it is when it counts: once, as what it bought.
 		await tick();
 		expect(said(await moneyActions.cashSpent(ev(alice, 'alice', { account_id: cash, amount: '30', description: 'ZZX from the atm cash', posted_on: today, category: 'Groceries' })))).toBe('Cash spent: $30.00, filed under Groceries.');
 		const last = await view(alice, 'alice');
 		expect(last.sides.personal.month.spent).toBe(spentBefore - 10000 + 3000);
+		// …and it is not taken off the allowance a second time.
+		expect(last.week).toMatchObject({ spent: weekBefore, cashOut: 10000 });
 		expect(last.cash.find((c) => c.id === cash)!.expected).toBe(cashBefore - 3000);
 
 		// A second press, money coming in, a cash record itself, and somebody's made-up id are all refused.
