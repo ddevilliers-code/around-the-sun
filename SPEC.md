@@ -250,6 +250,7 @@ Cash (batch X-1, 23 Dec 2026)
 - **Count it:** you type what's in your hand. The app's own figure is your last count, less the cash spent and plus the cash added since. When they differ it says by how much. With less in your hand than expected, it offers to record the difference as cash spent, to sort. More than expected only gets a message: the app never makes up money in. On the day of a count the app only ever takes cash off its figure, never adds to it.
 - **Cash out of an ATM:** money out that reads like a cash withdrawal gets two buttons. "This was cash for my wallet" moves it into Cash as a move between your own accounts, so it isn't counted as spending twice. "Not cash" leaves it as it is and stops the asking. It is only ever a suggestion you press, and a withdrawal one of your rules has already filed is still offered.
 - The app **never decides by itself** that a cash record is a move between your accounts: not from its amount, and not from a "counts as a transfer" rule. Only you do.
+- **Only your count changes the count.** Saving the cash account's details on Setup is not a count (cash has no "balance now" box there, only a link to Count it). Cash is never read from a bank: a cash account can't be linked to the bank feed, and an account the bank reads can't be made Cash.
 - Cash is not in "safe to spend". These are typed records only: nothing moves money.
 
 Savings and investments
