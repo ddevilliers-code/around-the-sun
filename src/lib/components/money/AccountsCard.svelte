@@ -69,7 +69,7 @@
 			{#if pocketsOf(a.id).length}
 				{@const ps = pocketsOf(a.id)}
 				<details class="pockets">
-					<summary>{ps.length} other currenc{ps.length === 1 ? 'y' : 'ies'}</summary>
+					<summary>{ps.every((p) => p.currency !== 'AUD') ? `${ps.length} other currenc${ps.length === 1 ? 'y' : 'ies'}` : `${ps.length} pocket${ps.length === 1 ? '' : 's'}`}</summary>
 					{#each ps as p (p.id)}
 						<div class="line pocket"><span class="who">{p.label}{' '}<span class="quiet">· {p.currency !== 'AUD' ? 'not in the totals' : p.currency}</span></span><span class="fig">{p.balance ?? '—'}</span></div>
 					{/each}

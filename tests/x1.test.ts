@@ -676,8 +676,16 @@ describe('X-1 sums: cash typed in on the day of a count', () => {
 		expect(cashExpected({ ...counted, txs: sameDay })?.expected).toBe($(180 - 30 - 15));
 	});
 	it('bank text that reads like cash taken out is only ever a suggestion', () => {
-		expect(['ATM WITHDRAWAL 1234 ADELAIDE', 'CASH OUT WOOLWORTHS 55', 'WDL ATM CBA RUNDLE MALL', 'Cash Withdrawal'].every(looksLikeCashOut)).toBe(true);
+		expect(['ATM WITHDRAWAL 1234 ADELAIDE', 'CASH OUT WOOLWORTHS 55', 'EFTPOS CASHOUT MADEUPMART', 'WDL ATM CBA RUNDLE MALL', 'Cash Withdrawal', 'WITHDRAWAL - CASH MADEUP BRANCH', 'WITHDRAWAL AT MADEUP ATM 1234'].every(looksLikeCashOut)).toBe(true);
 		expect(['WOOLWORTHS 1234', 'CASHREWARDS PTY', 'MATMATA CAFE', 'TRANSFER TO SAVINGS'].some(looksLikeCashOut)).toBe(false);
+	});
+	it('the plain word "withdrawal" is not enough: some banks write it on ordinary online payments and transfers', () => {
+		const ordinary = ['WITHDRAWAL ONLINE 1234567 PYMT MADEUP PLUMBING', 'WITHDRAWAL MOBILE 1234567 TFR MADEUP SAVER', 'WITHDRAWAL-OSKO PAYMENT 1234567 MADEUP PERSON', 'Withdrawal'];
+		expect(ordinary.some(looksLikeCashOut)).toBe(false);
+		// So none of them is offered as "cash for my wallet", sorted or not.
+		const row = (id: string, description: string, category = '') => ({ id, account_id: 'p-spend', posted_on: '2026-12-20', amount_cents: $(-100), description, category, kind: 'normal' });
+		const txs = [...ordinary.map((d, n) => row(`o${n}`, d)), ...ordinary.map((d, n) => row(`f${n}`, d, 'Home')), row('atm', 'ATM WITHDRAWAL MADEUP ST')];
+		expect(cashOutOffers({ today: '2026-12-23', cashSince: '2026-12-10', cashAccountIds: ['cash'], inDollars: () => true, txs }).map((t) => t.id)).toEqual(['atm']);
 	});
 });
 describe('X-1 sums: which withdrawals are offered as "cash for my wallet"', () => {
@@ -762,6 +770,9 @@ describe('X-1 sums: this week against your allowance, with cash', () => {
 		expect(board).toContain('week: { start: weekStart, spent: allowance.spent, cashOut: allowance.cashOut, allowance: settings.allowance_cents },');
 		expect(read('src/lib/server/money/dash-actions.ts')).toContain('description: tidy(`Cash from ${accountLabel(from)} · ${cashRef(txId)}`) });');
 		expect(read('src/lib/components/money/AccountsCard.svelte')).toContain("{week.cashOut ? ` Includes ${formatMoney(week.cashOut)} taken out as cash for your wallet.` : ''}");
+	});
+	it('pockets under a card are only called "other currencies" when every one of them is', () => {
+		expect(read('src/lib/components/money/AccountsCard.svelte')).toContain("<summary>{ps.every((p) => p.currency !== 'AUD') ? `${ps.length} other currenc${ps.length === 1 ? 'y' : 'ies'}` : `${ps.length} pocket${ps.length === 1 ? '' : 's'}`}</summary>");
 	});
 });
 

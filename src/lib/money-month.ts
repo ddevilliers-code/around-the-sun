@@ -750,8 +750,14 @@ export function cashExpected(i: {
 	return { counted: i.countedCents, countedOn: on, since, expected: i.countedCents + since };
 }
 
-/** Bank text that reads like cash taken out ("ATM WITHDRAWAL", "CASH OUT"). Only ever a suggestion with a button. */
-export const looksLikeCashOut = (description: string) => /\b(atm|cash ?out|cash withdrawal|cash wdl|wdl|withdrawal)\b/i.test(description);
+/**
+ * Bank text that reads like cash taken out ("ATM WITHDRAWAL", "CASH OUT", "Cash withdrawal").
+ * Only ever a suggestion with a button. The plain word "withdrawal" is not enough by itself: some
+ * banks write it on ordinary online payments and transfers ("WITHDRAWAL ONLINE … PYMT"), so it
+ * only counts with "cash" somewhere in the same text.
+ */
+export const looksLikeCashOut = (description: string) =>
+	/\b(atm|cash ?out|wdl)\b/i.test(description) || (/\bwithdrawals?\b/i.test(description) && /\bcash\b/i.test(description));
 
 /** How far back a withdrawal is still offered as "cash for my wallet", and how many at a time. */
 export const CASH_OUT_DAYS = 60;
