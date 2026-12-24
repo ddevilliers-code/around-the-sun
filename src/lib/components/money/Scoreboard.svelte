@@ -5,7 +5,7 @@
 	// the server from recorded transactions, bills and budget lines (src/lib/money-month.ts).
 	import { formatMoney } from '#lib/money.ts';
 	import { sideWords } from '#lib/money-month.ts';
-	import { inWords, leftLine, monthWords, planLine, usualMonths, wholeDollars, type DashSide } from '#lib/money-dash.ts';
+	import { inWords, leftLine, monthWords, planCounted, planLine, usualMonths, wholeDollars, type DashSide } from '#lib/money-dash.ts';
 	import type { DashData } from '#lib/server/money/dashboard.ts';
 	import BoxRow from './BoxRow.svelte';
 	import StatusBar from './StatusBar.svelte';
@@ -23,7 +23,10 @@
 	const m = $derived(s.month);
 	const year = $derived(Number(today.slice(0, 4)));
 	const when = $derived(monthWords(m.clock, today));
-	const plan = $derived(planLine(s.moneyIn, m));
+	// Batch X-2: the plan page's own sum ("every dollar gets a job"), so the two screens agree.
+	const plan = $derived(planLine(s.jobs, m));
+	const counted = $derived(planCounted(s.jobs, s.side, fmt));
+	const planHref = $derived(`/money/plan?side=${s.side}${m.clock.month === today.slice(0, 7) ? '' : `&m=${m.clock.month}`}`);
 	const other = $derived(s.side === 'personal' ? 'the business' : 'your personal accounts');
 </script>
 
@@ -64,13 +67,15 @@
 		{#if plan.kind === 'spare'}
 			<div>
 				<dt class="mlabel">{m.clock.finished ? 'Against the plan' : 'If you stick to the plan'}</dt>
-				<dd title={formatMoney(plan.cents)}><span class="fig">{fmt(plan.cents)}</span>{' '}<span class="w">{plan.words.replace(' if you stick to the plan', '')}</span></dd>
+				<dd title={formatMoney(plan.cents)}>
+					<span class="fig">{fmt(plan.cents)}</span>{' '}<span class="w">spare{counted ? `, after ${counted}` : ''}.{#if plan.cents > 0}{' '}It has no job yet: <a href={planHref}>give it a job on Plan</a>{/if}</span>
+				</dd>
 			</div>
 		{:else if plan.kind === 'short'}
 			<div>
 				<dt class="mlabel">{m.clock.finished ? 'Against the plan' : 'If you stick to the plan'}</dt>
 				<dd title={formatMoney(plan.cents)}>
-					<span class="fig">{fmt(plan.cents)}</span>{' '}<span class="w">short: {plan.words}.</span>
+					<span class="fig">{fmt(plan.cents)}</span>{' '}<span class="w">short: {plan.words}{counted ? ` (counting ${counted})` : ''}. <a href={planHref}>See the plan</a></span>
 					{#if s.usual && !m.clock.finished}{' '}<span class="w">A usual month brings in about {fmt(s.usual.cents)} (an estimate: the average of {usualMonths(s.usual.months)}).</span>{/if}
 				</dd>
 			</div>

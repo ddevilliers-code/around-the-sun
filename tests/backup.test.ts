@@ -41,7 +41,7 @@ const normalise = (tables: Record<string, Record<string, unknown>[]>) =>
 async function seedAlice() {
 	const admin = adminClient();
 	const uid = ids.alice;
-	for (const t of ['workouts', 'workout_targets', 'recipe_ingredients', 'recipes', 'shopping_items', 'pantry_items', 'meals', 'services', 'invoice_lines', 'invoices', 'clients', 'business_profiles', 'time_logs', 'habit_ticks', 'habit_skips', 'tasks', 'events', 'goal_misses', 'habits', 'day_plans', 'checkins', 'balance_ratings', 'weekly_reviews', 'work_blocks', 'work_series']) {
+	for (const t of ['money_categories', 'workouts', 'workout_targets', 'recipe_ingredients', 'recipes', 'shopping_items', 'pantry_items', 'meals', 'services', 'invoice_lines', 'invoices', 'clients', 'business_profiles', 'time_logs', 'habit_ticks', 'habit_skips', 'tasks', 'events', 'goal_misses', 'habits', 'day_plans', 'checkins', 'balance_ratings', 'weekly_reviews', 'work_blocks', 'work_series']) {
 		await admin.from(t).delete().eq('user_id', uid);
 	}
 	await admin.from('goals').delete().eq('user_id', uid).not('parent_id', 'is', null);
@@ -84,6 +84,17 @@ async function seedAlice() {
 	await admin.from('recipe_ingredients').insert({ user_id: uid, recipe_id: recipe, position: 0, name: 'Salmon fillets', amount: '2', aisle: 'meat_seafood' });
 	await admin.from('workout_targets').insert({ user_id: uid, type: 'strength', per_week: 3, habit_id: habit });
 	await admin.from('workouts').insert({ user_id: uid, day: '2026-12-02', type: 'strength', minutes: 60, note: 'Legs' });
+	// Batch X-2: sub-categories. A sub-category points at the category above it in the same table,
+	// and a backup holds rows in id order, so one pair has the parent first and the other the
+	// child first: the restore must bring both back, still linked, whichever comes first.
+	// (Names no other test uses, so the grouping left behind can't fold anyone else's made-up rows.)
+	const made = await admin.from('money_categories').insert([
+		{ user_id: uid, id: '00000000-0000-4000-8000-0000000000a1', name: 'ZZB Top one' },
+		{ user_id: uid, id: '00000000-0000-4000-8000-0000000000a2', name: 'ZZB Under one', parent_id: '00000000-0000-4000-8000-0000000000a1' },
+		{ user_id: uid, id: '00000000-0000-4000-8000-0000000000b1', name: 'ZZB Under two', parent_id: '00000000-0000-4000-8000-0000000000b2' },
+		{ user_id: uid, id: '00000000-0000-4000-8000-0000000000b2', name: 'ZZB Top two' }
+	]);
+	if (made.error) throw new Error(`Could not seed sub-categories: ${made.error.message}`);
 }
 
 beforeAll(async () => {
@@ -115,6 +126,9 @@ describe('Guardrail 6: a backup restores correctly', () => {
 		const { backup } = decryptBackup(Buffer.from(file), key);
 		await restoreBackup(adminClient(), backup, ids.alice);
 		expect(normalise(await readAllRows(adminClient(), ids.alice))).toEqual(before);
+		// Batch X-2: the sub-categories came back under the categories they were under.
+		const cats = (await adminClient().from('money_categories').select('name, parent_id').eq('user_id', ids.alice).order('name')).data ?? [];
+		expect(cats.map((c) => [c.name, c.parent_id])).toEqual([['ZZB Top one', null], ['ZZB Top two', null], ['ZZB Under one', '00000000-0000-4000-8000-0000000000a1'], ['ZZB Under two', '00000000-0000-4000-8000-0000000000b2']]);
 	}, 120_000);
 
 	it('the backup file is encrypted: none of the data can be read without the key', async () => {

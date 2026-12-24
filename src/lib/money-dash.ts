@@ -3,6 +3,7 @@
 // themselves are in money-month.ts.
 import { formatMoney, type Area, type IncomeType } from './money.ts';
 import { BOX_TITLES, boxWords, monthLabel, type Box, type Clock, type Fmt, type MoneyIn, type SideMonth } from './money-month.ts';
+import type { Jobs } from './money-plan.ts';
 import { shortDate } from './days.ts';
 
 /**
@@ -42,6 +43,8 @@ export interface DashSide {
 	label: string;
 	month: SideMonth;
 	moneyIn: MoneyIn;
+	/** "Every dollar gets a job" for this side and month (batch X-2): the same sum the plan page shows. */
+	jobs: Jobs;
 	/** "A usual month brings in about …": an estimate, or null without enough history. */
 	usual: { cents: number; months: string[] } | null;
 	share: { rows: { label: string; cents: number; rest?: number }[]; total: number };
@@ -73,16 +76,31 @@ export interface PlanLine {
 }
 
 /**
- * "If you stick to the plan": money in so far against the month's budget (or against what's
- * already been spent, when that is more). Never a colour: before the month's money is all in,
- * being short of the plan is not a judgement.
+ * "If you stick to the plan": what has landed against every job it has this month. From batch
+ * X-2 this is the plan page's own sum (money-plan.ts `monthJobs`), so the dashboard's "spare" and
+ * the plan page's "No job yet" are always the same figure: the three boxes at their limits, what
+ * has already been spent outside the plan, tax to put aside, money moved to your other side and
+ * savings you have marked. Never a colour: before the month's money is all in, being short of
+ * the plan is not a judgement.
  */
-export function planLine(moneyIn: MoneyIn, s: SideMonth): PlanLine {
+export function planLine(j: Jobs, s: SideMonth): PlanLine {
 	if (s.limit <= 0) return { kind: 'none', cents: 0, words: 'No budget yet, so nothing to compare the money in with' };
-	const plan = Math.max(s.limit, s.spent);
-	const diff = moneyIn.total - plan;
-	if (diff >= 0) return { kind: 'spare', cents: diff, words: s.spent > s.limit ? 'spare after what’s been spent' : 'spare if you stick to the plan' };
-	return { kind: 'short', cents: -diff, words: s.clock.finished ? 'less came in than the plan needed' : 'less has landed so far than the plan needs' };
+	if (j.left >= 0) return { kind: 'spare', cents: j.left, words: j.outside > 0 ? 'spare if you stick to the rest of the plan' : 'spare if you stick to the plan' };
+	return { kind: 'short', cents: -j.left, words: s.clock.finished ? 'less came in than the plan needed' : 'less has landed so far than the plan needs' };
+}
+
+/**
+ * What the "spare" figure has already taken off, beyond the three boxes, so the line can say so:
+ * "after $420 tax to put aside and $1,000 paid to yourself". Empty when it is the boxes alone.
+ */
+export function planCounted(j: Jobs, side: Area, fmt: Fmt = formatMoney): string {
+	const parts = [
+		j.outside > 0 ? `${fmt(j.outside)} already spent outside the plan` : '',
+		j.tax ? `${fmt(j.tax)} tax to put aside` : '',
+		j.movedOut > 0 ? `${fmt(j.movedOut)} ${side === 'business' ? 'paid to yourself' : 'put into the business'}` : '',
+		j.setAside > 0 ? `${fmt(j.setAside)} for savings` : ''
+	].filter(Boolean);
+	return parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 /** The months a "usual month" estimate was averaged over: "October and November". */
@@ -137,6 +155,9 @@ export function boxNote(b: Box, clock: Clock, year: number, fmt: Fmt = formatMon
 }
 
 const IN_WORD: Record<IncomeType | 'untagged', string> = { social_security: 'Centrelink', employee: 'wages', sole_trader: 'sole trader income', other: 'other income', untagged: 'not tagged yet' };
+
+/** One source of money in as a heading: "Centrelink", "Wages", "Not tagged yet". */
+export const inLabel = (type: IncomeType | 'untagged') => IN_WORD[type][0].toUpperCase() + IN_WORD[type].slice(1);
 
 /** Where a month's money in came from, in words: "Centrelink $900.00 · wages $250.00 · from your business $1,500.00". */
 export function inWords(i: MoneyIn, side: Area, fmt: Fmt = formatMoney): string {

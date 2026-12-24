@@ -2,7 +2,8 @@
 	// One box (Bills, Everyday, Now and then) on the Money dashboard (batch X-1). Closed, it shows
 	// its total, a bar and one line of words. Tap it and it opens to show what's inside: each bill
 	// as paid or still to come, or each category with its own bar. Whether it's open is remembered
-	// on this device only.
+	// on this device only. Batch X-2: a category's sub-categories are added into its row (the sums
+	// do that), and listed under it here with what each has spent.
 	import { onMount } from 'svelte';
 	import { formatMoney, type Area } from '#lib/money.ts';
 	import { rowWords, statusWord, type Box, type Clock, type Row } from '#lib/money-month.ts';
@@ -88,6 +89,17 @@
 					</div>
 					{#if r.limit > 0}<StatusBar spent={r.spent} limit={r.limit} status={r.status} size="small" />{/if}
 					{#if longWords(r)}<p class="more">{rowWords(r, year, fmt)}</p>{/if}
+					{#if r.children?.length}
+						<ul class="kids" aria-label="Inside {r.label}">
+							{#each r.children as c (c.key)}
+								<li>
+									<span class="k-name">{c.label}</span>
+									{#if loud(c)}<span class="k-flag"><StatusIcon status={c.status} size={12} />{statusWord(c)}</span>{/if}
+									<span class="of" title="{formatMoney(c.spent)} spent{c.limit > 0 ? ` of ${formatMoney(c.limit)}` : ''}"><span class="fig">{fmt(c.spent)}</span>{#if c.limit > 0}{' '}<span class="word">of</span>{' '}<span class="fig lim">{fmt(c.limit)}</span>{/if}</span>
+								</li>
+							{/each}
+						</ul>
+					{/if}
 				</div>
 			{/if}
 		{:else}
@@ -132,6 +144,11 @@
 	.cat .of { font-size: 0.82rem; }
 	.quiet { font-size: 0.75rem; color: var(--muted); margin: 0; }
 	.more { margin: 0.3rem 0 0; font-size: 0.75rem; color: var(--muted); }
+	.kids { list-style: none; margin: 0.4rem 0 0; padding: 0 0 0 0.7rem; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 0.25rem; }
+	.kids li { display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.78rem; }
+	.k-name { flex: 1 1 auto; min-width: 0; color: var(--muted); }
+	.k-flag { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.72rem; white-space: nowrap; }
+	.kids .of { font-size: 0.78rem; }
 	.go { font-size: 0.75rem; }
 	@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 </style>

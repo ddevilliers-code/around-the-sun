@@ -465,7 +465,8 @@ describe('Y-1: the business in blue', () => {
 		// Tax and Setup show both sides together, so they take no side and their amounts stay plain.
 		const work = read(WORK);
 		expect(work).toContain("const sided = $derived(view !== 'income' && view !== 'accounts');");
-		expect(work).toContain("<main class:side-personal={sided && area === 'personal'} class:side-business={sided && area === 'business'}>");
+		// Changed on purpose in batch X-2: Plan is a wide page (the three boxes side by side); the side's colour is set the same way.
+		expect(work).toContain("<main class:plan-page={view === 'plan'} class:side-personal={sided && area === 'personal'} class:side-business={sided && area === 'business'}>");
 	});
 	it('each side is marked where it shows: a top edge on its cards and a small square by its name', () => {
 		for (const part of ['Scoreboard', 'MiniScore', 'AccountsCard']) {

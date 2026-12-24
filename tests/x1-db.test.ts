@@ -41,8 +41,11 @@ const said = (r: unknown) => {
 const bankRow = (amount_cents: number, description: string, extra: Record<string, unknown> = {}) => ({ account_id: spending, posted_on: today, amount_cents, description, category: '', kind: 'normal', kind_by_hand: false, source: 'typed', dedupe_key: `x1db:${description}`, ...extra });
 type Tx = { id: string; account_id: string; posted_on: string; amount_cents: number; description: string; category: string; kind: string; source: string; transfer_pair: string | null };
 /** Test Alice's rows whose words start with these, oldest first. */
+// Oldest first. Rows saved in one go share the same saved time, so the id settles their order: without it the
+// database may hand two of them back either way round, and a before-and-after comparison fails on order alone
+// (it did once, 24 Dec 2026, in test 4: nothing had changed but the order of two rows).
 const rows = async (like: string, db: SupabaseClient = alice): Promise<Tx[]> =>
-	((await db.from('transactions').select('id, account_id, posted_on, amount_cents, description, category, kind, source, transfer_pair').like('description', like).order('created_at')).data ?? []).map((t) => ({ ...t, amount_cents: Number(t.amount_cents) })) as Tx[];
+	((await db.from('transactions').select('id, account_id, posted_on, amount_cents, description, category, kind, source, transfer_pair').like('description', like).order('created_at').order('id')).data ?? []).map((t) => ({ ...t, amount_cents: Number(t.amount_cents) })) as Tx[];
 const cashRows = async () => ((await alice.from('transactions').select('id', { count: 'exact', head: true }).eq('account_id', cash)).count ?? 0);
 const account = async (id: string) => {
 	const { data } = await alice.from('money_accounts').select('job, area, currency, balance_cents, balance_at, balance_from').eq('id', id).single();
@@ -473,7 +476,8 @@ describe('X-1: one-off costs and the quick checks (TEST database)', () => {
 	it('a one-off cost needs its date and is never income; saved, it counts in the month it falls due and in no per-period sum', async () => {
 		const send = async (over: Record<string, string>) => said(await moneyActions.saveLine(ev(alice, 'alice', { item: 'ZZX new tyres', category: 'ZZX Tyres', amount: '300', frequency: 'once', flow: 'expense', area: 'personal', next_due: today, ...over })));
 		expect(await send({ next_due: '' })).toBe('400: A one-off cost needs the date it’s due.');
-		expect(await send({ flow: 'income' })).toBe('400: A one-off line is for a cost. For money in, pick how often it comes.');
+		// Changed on purpose in batch X-2: a one-off line can also be money marked for savings, so the wording names both.
+		expect(await send({ flow: 'income' })).toBe('400: A one-off line is for a cost or for savings. For money in, pick how often it comes.');
 		expect(await send({ next_due: 'soon' })).toBe('400: The due date doesn’t look right.');
 		const before = (await view(alice, 'alice')).sides.personal.month.limit;
 		expect((await send({})).startsWith('400')).toBe(false);

@@ -10,7 +10,10 @@ import * as bank from '#lib/server/money/bank.ts';
 import * as inv from '#lib/server/invoices.ts';
 import { buildSetAside } from '#lib/server/money/set-aside.ts';
 import { taxAccountCheck } from '#lib/tax-set-aside.ts';
-import { doubleKey, nearDoubles } from '#lib/money-month.ts';
+import { categoryTree, doubleKey, nearDoubles, pickMonth } from '#lib/money-month.ts';
+import { buildPlan, parentNames } from '#lib/server/money/plan.ts';
+import { MONTHS_AHEAD } from '#lib/money-screens.ts';
+import { DEFAULT_DAY_END, DEFAULT_TIME_ZONE, todayIn } from '#lib/days.ts';
 import { addDays } from '#lib/recurrence.ts';
 import { budget as aiBudget } from '#lib/server/ai/claude.ts';
 import { isPaused } from '#lib/server/safety/shared.ts';
@@ -34,14 +37,18 @@ import {
 	type Bill
 } from '#lib/money.ts';
 
-/** Everything Money's working screens show. */
-export async function loadMoney({ locals }: { locals: App.Locals }) {
+/**
+ * Everything Money's working screens show. The Plan screen also asks for `plan`: the month's
+ * jobs, limits and saving up (batch X-2), worked out here from the same things, for the month in
+ * the address (`?m=2027-01`) or this month.
+ */
+export async function loadMoney({ locals, url }: { locals: App.Locals; url?: URL }, opts: { plan?: boolean } = {}) {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
 	const track = loadTracker();
 	await m.ensureStarter(db);
 	const today = await todayFor(db);
-	const [accounts, lines, bills, txs, rules, settings, brackets, connection, hidden, pay, business, invoices, proposals] = await Promise.all([
+	const [accounts, lines, bills, txs, rules, settings, brackets, connection, hidden, pay, business, invoices, proposals, categories] = await Promise.all([
 		m.loadAccounts(db, track),
 		m.loadLines(db, track),
 		m.loadBills(db, track),
@@ -51,11 +58,15 @@ export async function loadMoney({ locals }: { locals: App.Locals }) {
 		m.loadBrackets(db, today),
 		bank.getBankConnection(db),
 		m.hiddenBillKeys(db),
-		db.from('profiles').select('pay_cycle, pay_anchor').maybeSingle(),
+		db.from('profiles').select('pay_cycle, pay_anchor, time_zone, day_ends_at').maybeSingle(),
 		inv.loadProfile(db),
 		inv.listInvoices(db),
-		db.from('proposals').select('id, action, params, confirmations_needed, confirmations_given').eq('agent', 'money').eq('status', 'pending').order('created_at', { ascending: false })
+		db.from('proposals').select('id, action, params, confirmations_needed, confirmations_given').eq('agent', 'money').eq('status', 'pending').order('created_at', { ascending: false }),
+		m.loadCategories(db, track)
 	]);
+	// Batch X-2: sub-categories. Only a grouping: every transaction keeps the category it has.
+	const tree = categoryTree(categories);
+	const nested = (a: string, b: string) => tree.parentOf.get(a.toLowerCase()) === b.toLowerCase() || tree.parentOf.get(b.toLowerCase()) === a.toLowerCase();
 
 	const payday = nextPayday(pay.data?.pay_cycle ?? 'fortnightly', pay.data?.pay_anchor ?? null, today);
 	const spending = accounts.find((a) => a.job === 'spending') ?? null;
@@ -85,6 +96,13 @@ export async function loadMoney({ locals }: { locals: App.Locals }) {
 	});
 	const env = process.env;
 	const providers = bank.availableProviders(env);
+	// Batch X-2: the plan page's month (the same range as the dashboard's month stepper).
+	const planFor = () => {
+		const zone = pay.data?.time_zone ?? DEFAULT_TIME_ZONE;
+		const dayEnd = pay.data?.day_ends_at ?? DEFAULT_DAY_END;
+		const picked = pickMonth(url?.searchParams.get('m') ?? null, today, addDays(today, -m.HISTORY_DAYS), MONTHS_AHEAD);
+		return buildPlan({ today, ...picked, accounts, lineRows: lines, billRows: bills, txs, categories, aside, hidden, businessName: business?.name ?? '', dayOf: (iso) => todayIn(zone, new Date(iso), dayEnd) });
+	};
 	// What the screens list (the newest 1,500). The count is for the Sort door on every Money screen.
 	const shown = txs.slice(0, 1500);
 
@@ -111,7 +129,13 @@ export async function loadMoney({ locals }: { locals: App.Locals }) {
 		ai: await aiState(db),
 		// Batch X-1: category names in use that look like the same thing twice (Setup). Suggestions
 		// only: a merge is "Move one category into another", and "Not doubles" keeps a pair away.
-		nearDoubles: nearDoubles([...lines.map((l) => l.category), ...rules.map((r) => r.category), ...txs.map((t) => t.category)].filter((c) => c && c !== 'Split')).filter(([a, b]) => !hidden.includes(doubleKey(a, b))),
+		// (Batch X-2: a category and its own sub-category are not doubles: you put one under the other.)
+		nearDoubles: nearDoubles([...lines.map((l) => l.category), ...rules.map((r) => r.category), ...txs.map((t) => t.category)].filter((c) => c && c !== 'Split')).filter(([a, b]) => !hidden.includes(doubleKey(a, b)) && !nested(a, b)),
+		// Batch X-2: a sub-category's name (lower case) → the category it sits under, for the pickers and Setup.
+		catParents: parentNames(tree),
+		// Every name saved in the grouping, as you wrote it: one that nothing is filed under yet still shows in the pickers.
+		catNames: categories.map((c) => c.name),
+		plan: opts.plan ? planFor() : null,
 		// Each spotted bill comes with its next due date, worked out from the last payment.
 		suggestions: spotBills(audTxs, bills, hidden).slice(0, 8).map((x) => ({ ...x, next_due: nextOccurrence(x.last_on, x.frequency, addDays(today, 1)) })),
 		// Personal and business apart (batch P-2), each with "what's in this number".

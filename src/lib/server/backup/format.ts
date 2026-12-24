@@ -70,7 +70,10 @@ export const BACKUP_TABLES: readonly { name: string; owner: 'user_id' | 'id'; sk
 	{ name: 'transaction_splits', owner: 'user_id' },
 	{ name: 'money_settings', owner: 'user_id', key: ['user_id'] },
 	{ name: 'tax_brackets', owner: 'user_id' },
-	{ name: 'bank_connections', owner: 'user_id', key: ['user_id'] }
+	{ name: 'bank_connections', owner: 'user_id', key: ['user_id'] },
+	// Batch X-2: sub-categories. A sub-category points at the category above it in the same
+	// table; the restore puts every row in before the database checks those pointers.
+	{ name: 'money_categories', owner: 'user_id' }
 ]);
 
 /**

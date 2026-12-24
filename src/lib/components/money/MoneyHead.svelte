@@ -4,6 +4,7 @@
 	// pages and the Invoices pages both show it, so Invoices is one tap away and reads as part of
 	// Money. The Invoices door carries the business's blue square: it is the business's own page.
 	// On the dashboard the title also carries the month stepper ("December 2026 · Day 23 of 31").
+	// Batch X-2: so does Plan's Budget tab, for the month its plan is about (`/money/plan?m=2027-01`).
 	import { page } from '$app/state';
 	import { MONEY_DOORS, doorFor } from '#lib/money-screens.ts';
 
@@ -16,20 +17,24 @@
 	const title = $derived(door?.label ?? 'Money');
 	const waiting = $derived(Number(page.data.toSortAll ?? 0));
 
-	// The dashboard's month, from its own loader (the working pages don't have one).
+	// The month a page is about: the dashboard's, from its own loader, or the plan's on Plan's
+	// Budget tab (the other working pages don't have one).
 	const month = $derived.by(() => {
 		const d = page.data;
-		if (door || typeof d.monthName !== 'string') return null;
+		const onPlan = door?.href === '/money/plan' && page.url.searchParams.get('tab') !== 'bills';
+		const src = onPlan ? d.plan : door ? null : d;
+		if (!src || typeof src.monthName !== 'string') return null;
+		const home = onPlan ? '/money/plan' : '/money';
 		const thisMonth = String(d.today ?? '').slice(0, 7);
-		const to = (m: unknown) => (typeof m !== 'string' ? null : m === thisMonth ? '/money' : `/money?m=${m}`);
-		const clock = d.sides?.personal?.month?.clock as { day: number; days: number; finished: boolean } | undefined;
+		const to = (m: unknown) => (typeof m !== 'string' ? null : m === thisMonth ? home : `${home}?m=${m}`);
+		const clock = src.sides?.personal?.month?.clock as { day: number; days: number; finished: boolean } | undefined;
 		const where = !clock ? '' : clock.finished ? 'Finished' : clock.day <= 0 ? 'Still to come' : `Day ${clock.day} of ${clock.days}`;
-		return { name: d.monthName as string, before: to(d.before), after: to(d.after), where, isThisMonth: !!d.isThisMonth };
+		return { name: src.monthName as string, before: to(src.before), after: to(src.after), where, isThisMonth: !!src.isThisMonth, home };
 	});
 </script>
 
 <header class="mhead">
-	<div class="mtitle" class:with-month={!!month}>
+	<div class="mtitle" class:with-month={!!month} class:has-back={!!door}>
 		{#if door}<a class="back" href="/money">← Money</a>{/if}
 		{#if heading}<h1>{title}</h1>{/if}
 		{#if month}
@@ -46,7 +51,7 @@
 					<span class="ib off" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7" /></svg></span>
 				{/if}
 				{#if month.where}<span class="where">{month.where}</span>{/if}
-				{#if !month.isThisMonth}<a class="now" href="/money" data-sveltekit-reset="false">Back to this month</a>{/if}
+				{#if !month.isThisMonth}<a class="now" href={month.home} data-sveltekit-reset="false">Back to this month</a>{/if}
 			</div>
 		{/if}
 	</div>
@@ -82,6 +87,8 @@
 	@media (max-width: 560px) {
 		.mhead { padding: 0 0.75rem; }
 		.mtitle.with-month { justify-content: space-between; width: 100%; }
+		/* With a way back (Plan), the way back and the title stay together on the left; the month goes under them. */
+		.mtitle.with-month.has-back { justify-content: flex-start; }
 		.doors { width: 100%; }
 		/* Five doors in one row on a phone (batch Y-1): a little smaller, each as wide as its word needs. */
 		.doors { gap: 0.3rem; }

@@ -12,6 +12,9 @@ export const MONEY_DOORS = [
 	{ href: '/money/setup', label: 'Setup', hint: 'Accounts, category rules and the bank feed.' }
 ] as const;
 
+/** How far ahead a month stepper goes (to see what falls due), on the dashboard and on Plan. */
+export const MONTHS_AHEAD = 12;
+
 /** The door a page sits behind ("/money/plan" and "/invoices/…" each have one); none on the dashboard. */
 export function doorFor(pathname: string) {
 	const here = pathname.replace(/\/$/, '');

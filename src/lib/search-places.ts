@@ -61,6 +61,7 @@ export const PLACES: readonly Place[] = [
 	{ name: 'Your accounts', within: 'Money › Setup', page: '/money/setup', fold: 'money-accounts-list', words: 'bank cash balances pockets' },
 	{ name: 'Bank feed', within: 'Money › Setup', page: '/money/setup', fold: 'money-accounts-bank', words: 'banksync sync connection' },
 	{ name: 'Category rules', within: 'Money › Setup', page: '/money/setup', fold: 'money-accounts-rules', words: 'auto sort' },
+	{ name: 'Sub-categories', within: 'Money › Setup', page: '/money/setup', fold: 'money-accounts-categories', words: 'group nest under parent' },
 	{ name: 'Allowance and set-aside', within: 'Money › Setup', page: '/money/setup', fold: 'money-accounts-settings', words: 'weekly tax percent' },
 	// Settings and Safety
 	{ name: 'Settings', within: '', page: '/settings', words: 'preferences options' },

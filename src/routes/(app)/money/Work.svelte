@@ -4,13 +4,16 @@
 	// balances. Nothing here moves money.
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
-	import { keepForm, saidAfter } from '#lib/forms.ts';
+	import { keepForm, keepFormThen, saidAfter } from '#lib/forms.ts';
 	import CategoryBox from '#lib/components/CategoryBox.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Fold from '#lib/components/Fold.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
+	import PlanJobs from '#lib/components/money/PlanJobs.svelte';
+	import PlanBoxes from '#lib/components/money/PlanBoxes.svelte';
+	import PlanMoneyIn from '#lib/components/money/PlanMoneyIn.svelte';
 	import { remember, remembered } from '#lib/device.ts';
 	import { shortDate } from '#lib/days.ts';
 	import { addDays as addDaysIso } from '#lib/recurrence.ts';
@@ -209,7 +212,27 @@
 	let mergeAsk = $state(false);
 	// Batch X-1: a near-double pair is merged the same way, asked once, the name you keep is "to".
 	let doubleAsk = $state<{ from: string; to: string } | null>(null);
-	const categories = $derived([...new Set([...COMMON_CATEGORIES, ...data.lines.map((l) => l.category), ...data.rules.map((r) => r.category), ...data.txs.map((t) => t.category)].filter((c) => c && c !== 'Split'))].sort());
+	// Batch X-2: plus every name saved in the sub-category grouping, so one that nothing is filed under yet can still be picked.
+	const categories = $derived([...new Set([...COMMON_CATEGORIES, ...data.lines.map((l) => l.category), ...data.rules.map((r) => r.category), ...data.txs.map((t) => t.category), ...data.catNames].filter((c) => c && c !== 'Split'))].sort());
+	// Batch X-2: sub-categories (Setup). One level deep; only the grouping is saved.
+	let nestName = $state('');
+	let nestParent = $state('');
+	// Once one is put under another, the two pick lists go back to empty, ready for the next.
+	const nested = keepFormThen((s) => {
+		if (s && !s.bad) {
+			nestName = '';
+			nestParent = '';
+		}
+	});
+	const nestGroups = $derived.by(() => {
+		const written = new Map(categories.map((c) => [c.toLowerCase(), c]));
+		const groups = new Map<string, string[]>();
+		for (const [child, parent] of Object.entries(data.catParents)) groups.set(parent, [...(groups.get(parent) ?? []), written.get(child) ?? child]);
+		return [...groups].map(([parent, kids]) => ({ parent, kids: kids.sort((a, b) => a.localeCompare(b, 'en')) })).sort((a, b) => a.parent.localeCompare(b.parent, 'en'));
+	});
+	/** A category that has sub-categories can't go under another one, and a sub-category can't have its own. */
+	const canGoUnder = $derived(categories.filter((c) => !nestGroups.some((g) => g.parent.toLowerCase() === c.toLowerCase())));
+	const canHold = $derived(categories.filter((c) => !(c.toLowerCase() in data.catParents) && c.toLowerCase() !== nestName.trim().toLowerCase()));
 
 	// ---- shared by the views ----
 	const areaTxs = $derived(data.txs.filter((t) => inArea(t.account_id)));
@@ -356,7 +379,7 @@
 </script>
 
 <!-- Batch Y-1: Sort and Plan show one side at a time, so the page wears that side's colour (Personal green, the business blue). -->
-<main class:side-personal={sided && area === 'personal'} class:side-business={sided && area === 'business'}>
+<main class:plan-page={view === 'plan'} class:side-personal={sided && area === 'personal'} class:side-business={sided && area === 'business'}>
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 	{#if form?.ruleUndo}
@@ -630,9 +653,28 @@
 
 	<!-- ================= BUDGET ================= -->
 	{#if tab === 'budget'}
-		<div class="switch small-switch" role="group" aria-label="Period">
-			{#each ['weekly', 'monthly', 'yearly'] as const as p (p)}<button type="button" class:on={period === p} onclick={() => (period = p)}>{p[0].toUpperCase() + p.slice(1)}</button>{/each}
+		<!-- Batch X-2 (Dave's plan of 23 Dec 2026): the month's plan for the side picked above. Every
+		     dollar gets a job, the three boxes as columns, and the money in. Worked out on the server
+		     (src/lib/server/money/plan.ts); everything Money had here before is still underneath. -->
+		{#if data.plan}
+			{@const p = data.plan.sides[area]}
+			<div class="board">
+				<!-- A saved message, an open panel or a half-answered question belongs to one side and one month: switching starts them fresh. -->
+				{#key `${area}:${data.plan.month}`}
+					<PlanJobs plan={data.plan} {p} today={data.today} {categories} />
+					<PlanBoxes plan={data.plan} {p} today={data.today} {categories} />
+				{/key}
+				<PlanMoneyIn plan={data.plan} {p} today={data.today} />
+			</div>
+		{/if}
+		<div class="lists-head">
+			<p class="mlabel">All your budget lines</p>
+			<span class="small">Everything in one list, as before. Show amounts per:</span>
+			<div class="switch small-switch" role="group" aria-label="Period">
+				{#each ['weekly', 'monthly', 'yearly'] as const as p (p)}<button type="button" class:on={period === p} onclick={() => (period = p)}>{p[0].toUpperCase() + p.slice(1)}</button>{/each}
+			</div>
 		</div>
+		<div class="folds">
 		<Fold key="money-budget-dump" title="Tell me about income or costs" class="card" keep>
 			{#if !data.ai.on}
 				<p class="small">The AI is paused or this month’s cap is reached, so this can’t sort words right now. Add lines by hand below.</p>
@@ -783,10 +825,12 @@
 				{/if}
 			{/if}
 		</Fold>
+		</div>
 	{/if}
 
 	<!-- ================= BILLS ================= -->
 	{#if tab === 'bills'}
+		<div class="folds">
 		{@render spotted()}
 		<Fold key="money-overview-due" title={`Bills due in the next ${dueDays} days`} class="card">
 			<div class="switch small-switch" role="group" aria-label="How far ahead">
@@ -858,6 +902,7 @@
 				</form>
 			</details>
 		</Fold>
+		</div>
 	{/if}
 
 	<!-- ================= INCOME & TAX ================= -->
@@ -1138,6 +1183,39 @@
 			</Fold>
 		{/if}
 
+		<!-- Batch X-2 (wish 119): one category under another ("Subscriptions › AI tools"). Only the
+		     grouping is saved: every transaction, budget line and rule keeps the category it has. -->
+		<Fold key="money-accounts-categories" title={`Sub-categories${nestGroups.length ? ` (${nestGroups.reduce((a, g) => a + g.kids.length, 0)})` : ''}`} class="card">
+			<p class="small">Put one category under another and it folds into it on the dashboard and on Plan, and the pick lists show the path (“Subscriptions › AI tools”). One level deep. Nothing is rewritten: every transaction keeps the category it has, and taking one out again loses nothing.</p>
+			{#if nestGroups.length}
+				<ul class="plain-list nests">
+					{#each nestGroups as g (g.parent)}
+						<li class="wrap">
+							<span class="grow"><strong>{g.parent}</strong></span>
+							<ul class="nest-kids">
+								{#each g.kids as k (k)}
+									<li>
+										<span>› {k}</span>
+										<form method="POST" action="?/nestCategory" use:enhance={keep}>
+											<input type="hidden" name="name" value={k} /><input type="hidden" name="parent" value="" />
+											<button class="link" title="“{k}” stands by itself again. Nothing filed under it changes.">Take it out</button>
+										</form>
+									</li>
+								{/each}
+							</ul>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="small">None yet.</p>
+			{/if}
+			<form method="POST" action="?/nestCategory" use:enhance={nested} class="grid">
+				<div class="field"><span class="label">Put this category</span><CategoryBox name="name" bind:value={nestName} categories={canGoUnder} label="The category to put under another" empty="Pick a category" /></div>
+				<div class="field"><span class="label">Under this one</span><CategoryBox name="parent" bind:value={nestParent} categories={canHold} label="The category it goes under" empty="Pick a category" /></div>
+				<div class="wide"><button class="primary" disabled={!nestName.trim() || !nestParent.trim()}>Put it under</button></div>
+			</form>
+		</Fold>
+
 		<Fold key="money-accounts-rules" title={'Category rules'} class="card">
 			{#if data.rules.length}
 				<ul class="plain-list">
@@ -1266,6 +1344,18 @@
 
 <style>
 	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem 3rem; }
+	/* Batch X-2: Plan is as wide as the dashboard, so the three boxes sit side by side. Below the
+	   board, the sections it already had sit two across on a wide screen, one under another on a phone. */
+	main.plan-page { max-width: 76rem; }
+	.board { display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 1.4rem; }
+	.lists-head { display: flex; align-items: center; gap: 0.4rem 0.9rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+	.lists-head .mlabel { color: var(--text); }
+	.lists-head .switch { margin: 0; }
+	.folds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.9rem; align-items: start; }
+	.folds > :global(*) { min-width: 0; }
+	@media (max-width: 999px) { .folds { grid-template-columns: minmax(0, 1fr); } }
+	.nest-kids { list-style: none; margin: 0; padding: 0; flex-basis: 100%; }
+	.nest-kids li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.15rem 0 0.15rem 0.9rem; border-bottom: none; }
 	.small { font-size: 0.85rem; color: var(--muted); }
 	.real { margin-left: 0.4em; }
 	.label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.2rem; }

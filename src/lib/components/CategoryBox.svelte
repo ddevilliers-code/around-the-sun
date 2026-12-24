@@ -4,6 +4,12 @@
 	// current one selected, and "＋ New category…" for a name that isn't in the list yet. It
 	// replaces the text boxes with a browser suggestion list, which only offered what matched the
 	// text already in the box. Used inside a <form>: the choice is sent as `name`.
+	// Batch X-2: a sub-category shows its path ("Subscriptions › AI tools") and sits right after
+	// the category it is under. The value sent is still the category's own name: only the label
+	// changes. Money's loaders send the grouping with every Money page (`catParents`).
+	import { page } from '$app/state';
+	import { categoryPath } from '#lib/money-plan.ts';
+
 	interface Props {
 		/** The form field's name (leave out when the value is only bound). */
 		name?: string;
@@ -19,8 +25,10 @@
 	const NEW = '\u0000new';
 	let adding = $state(false);
 	let box = $state<HTMLInputElement>();
+	const parents = $derived((page.data.catParents ?? {}) as Record<string, string>);
+	const shown = (c: string) => categoryPath(c, parents);
 	// The list, plus the current value if it's one of your own that isn't in the list.
-	const options = $derived([...new Set([...categories, ...(value && !adding ? [value] : [])])].filter(Boolean).sort((a, b) => a.localeCompare(b, 'en')));
+	const options = $derived([...new Set([...categories, ...(value && !adding ? [value] : [])])].filter(Boolean).sort((a, b) => shown(a).localeCompare(shown(b), 'en')));
 
 	// Once a new name is saved it's in the list: go back to the drop-down, with it selected.
 	$effect(() => {
@@ -43,7 +51,7 @@
 	{#if name}<input type="hidden" {name} {value} />{/if}
 	<select aria-label={label} value={adding ? NEW : value} onchange={(e) => pick(e.currentTarget.value)}>
 		<option value="">{empty}</option>
-		{#each options as c (c)}<option value={c}>{c}</option>{/each}
+		{#each options as c (c)}<option value={c}>{shown(c)}</option>{/each}
 		<option value={NEW}>＋ New category…</option>
 	</select>
 	{#if adding}

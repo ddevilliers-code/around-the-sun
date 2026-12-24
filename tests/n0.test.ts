@@ -71,6 +71,9 @@ describe('Everything folds', () => {
 		// Batch O-3: the week board's column headings are a board, not sections to fold away.
 		// Batch X-1 (23 Dec 2026), added on purpose: Money's dashboard is a board too, built as drawn.
 		// Its three boxes open and close themselves (remembered per device); its cards don't fold away.
+		// Batch X-2 (24 Dec 2026): the plan board at the top of Plan → Budget is the same kind of board, as drawn in the
+		// plan Dave approved (parts in src/lib/components/money: PlanJobs, PlanBoxes, PlanMoneyIn). It needed no new
+		// entry here: Work.svelte itself has no section heading outside a fold, and every older list under the board folds.
 		const allowed = ['src/routes/(app)/settings/+page.svelte', 'src/routes/(app)/dev/+page.svelte', 'src/routes/(app)/week/+page.svelte', 'src/routes/(app)/money/+page.svelte'].map((p) => join(p));
 		const left = files.filter((f) => f.includes(join('src', 'routes')) && !allowed.includes(f) && /<h2[\s>]/.test(readFileSync(f, 'utf8')));
 		expect(left).toEqual([]);

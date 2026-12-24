@@ -49,7 +49,8 @@ import {
 	type MonthLine,
 	type MonthTx
 } from '../src/lib/money-month.ts';
-import { axisStep, boxNote, dayMonth, exactMoney, inWords, leftLine, monthShort, paceNote, perDayLeft, planLine, usualMonths, wholeDollars } from '../src/lib/money-dash.ts';
+import { axisStep, boxNote, dayMonth, exactMoney, inWords, leftLine, monthShort, paceNote, perDayLeft, planCounted, planLine, usualMonths, wholeDollars } from '../src/lib/money-dash.ts';
+import { monthJobs } from '../src/lib/money-plan.ts';
 import { shortDate } from '../src/lib/days.ts';
 import { findTransfers, type Tx } from '../src/lib/money.ts';
 import { readFileSync } from 'node:fs';
@@ -869,14 +870,33 @@ describe('X-1: the dashboard in words', () => {
 		expect(leftLine(none, TODAY)).toBe('$1,176.00 spent this month, with no budget to measure it against');
 		expect(leftLine({ ...none, spent: 0 }, TODAY)).toBe('Nothing spent this month');
 	});
-	it('"if you stick to the plan": money in against the budget, with no judgement before the money is in', () => {
-		expect(planLine(inP, personal)).toEqual({ kind: 'spare', cents: $(929.34), words: 'spare if you stick to the plan' }); // 2,675.00 in, 1,745.66 planned
-		expect(planLine(inB, business)).toEqual({ kind: 'spare', cents: $(1895), words: 'spare if you stick to the plan' }); // 2,200 in, 305 planned
-		expect(planLine({ ...inP, total: $(1000) }, personal)).toEqual({ kind: 'short', cents: $(745.66), words: 'less has landed so far than the plan needs' });
-		expect(planLine({ ...inP, total: $(1000) }, { ...personal, clock: clockFor('2026-11', TODAY) }).words).toBe('less came in than the plan needed');
-		// More spent than budgeted: what's spare is measured against what was really spent.
-		expect(planLine(inP, { ...personal, spent: $(1800) })).toEqual({ kind: 'spare', cents: $(875), words: 'spare after what’s been spent' });
-		expect(planLine(inP, { ...personal, limit: 0 }).kind).toBe('none');
+	it('"if you stick to the plan": what has landed against every job it has, with no judgement before the money is in', () => {
+		// Changed on purpose in batch X-2: this is now the plan page's own sum (money-plan.ts
+		// `monthJobs`), so the dashboard's "spare" and the plan page's "No job yet" can't disagree.
+		// Personal: 2,675.00 in. Bills 661.00 + Everyday 784.66 + Now and then 300.00 = 1,745.66
+		// planned, plus 66.67 already spent outside the plan (Eating out is 6.67 over its limit;
+		// Home 48.00 and 12.00 not sorted yet have no limit at all).
+		const jobsP = monthJobs({ moneyIn: inP, month: personal, tax: null, setAside: 0 });
+		expect(jobsP).toMatchObject({ in: $(2675), movedOut: 0, tax: null, boxes: { bills: $(661), everyday: $(784.66), later: $(300) }, outside: $(66.67), setAside: 0, jobs: $(1812.33), left: $(862.67) });
+		expect(planLine(jobsP, personal)).toEqual({ kind: 'spare', cents: $(862.67), words: 'spare if you stick to the rest of the plan' });
+		expect(planCounted(jobsP, 'personal')).toBe('$66.67 already spent outside the plan');
+		// Business: 2,200 in. 305 planned, 32 over (Advertising 30, the domain name 2), and 1,500 paid
+		// to yourself, which is not a cost but is no longer there to hand out.
+		const jobsB = monthJobs({ moneyIn: inB, month: business, tax: null, setAside: 0 });
+		expect(planLine(jobsB, business)).toEqual({ kind: 'spare', cents: $(363), words: 'spare if you stick to the rest of the plan' });
+		expect(planCounted(jobsB, 'business')).toBe('$32.00 already spent outside the plan and $1,500.00 paid to yourself');
+		// Tax to put aside is a job too: with 550 of it, less has landed than the plan needs.
+		const taxed = monthJobs({ moneyIn: inB, month: business, tax: $(550), setAside: 0 });
+		expect(planLine(taxed, business)).toEqual({ kind: 'short', cents: $(187), words: 'less has landed so far than the plan needs' });
+		expect(planLine(taxed, { ...business, clock: clockFor('2026-11', TODAY) }).words).toBe('less came in than the plan needed');
+		expect(planCounted(taxed, 'business')).toBe('$32.00 already spent outside the plan, $550.00 tax to put aside and $1,500.00 paid to yourself');
+		// Nothing over a limit, nothing outside the plan, and 100 marked for savings: 2,675.00 − 1,745.66 − 100.00.
+		const within = { ...personal, boxes: personal.boxes.map((b) => ({ ...b, rows: b.rows.filter((r) => r.spent <= r.limit) })) };
+		const tidy = monthJobs({ moneyIn: inP, month: within, tax: null, setAside: $(100) });
+		expect(planLine(tidy, personal)).toEqual({ kind: 'spare', cents: $(829.34), words: 'spare if you stick to the plan' });
+		expect(planCounted(tidy, 'personal', wholeDollars)).toBe('$100 for savings');
+		expect(planCounted(monthJobs({ moneyIn: inP, month: within, tax: null, setAside: 0 }), 'personal')).toBe('');
+		expect(planLine(jobsP, { ...personal, limit: 0 }).kind).toBe('none');
 	});
 	it('the months a usual-month estimate was averaged over', () => {
 		expect(usualMonths(['2026-10', '2026-11'])).toBe('October and November');
@@ -1160,7 +1180,8 @@ describe('X-1: built as planned (the code itself)', () => {
 		expect(question).toContain('<form method="POST" action="?/moveCategory" use:enhance={movedDouble} class="row">');
 		expect(question).not.toContain('onsubmit=');
 		expect(read('src/routes/(app)/money/Work.svelte')).toMatch(/const movedDouble: SubmitFunction = async \(input\) => \{\s*const after = await keep\(input\);\s*return async \(r\) => \{\s*await after\?\.\(r\);\s*doubleAsk = null;/);
-		expect(read('src/lib/server/money/load.ts')).toContain('.filter(([a, b]) => !hidden.includes(doubleKey(a, b)))');
+		// Changed on purpose in batch X-2: a category and its own sub-category are not doubles (one is put under the other).
+		expect(read('src/lib/server/money/load.ts')).toContain('.filter(([a, b]) => !hidden.includes(doubleKey(a, b)) && !nested(a, b))');
 	});
 });
 

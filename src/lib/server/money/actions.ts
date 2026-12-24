@@ -7,6 +7,7 @@ import { confirmProposal, rejectProposal } from '#lib/server/safety/user-control
 import * as m from '#lib/server/money/money.ts';
 import * as bank from '#lib/server/money/bank.ts';
 import * as dash from '#lib/server/money/dash-actions.ts';
+import * as plan from '#lib/server/money/plan-actions.ts';
 import { UUID } from '#lib/checks.ts';
 import { sortBudgetDump, MAX_BUDGET_LINES } from '#lib/server/ai/budget-dump.ts';
 import { COMMON_CATEGORIES } from '#lib/money.ts';
@@ -145,6 +146,10 @@ export const moneyActions: Actions = {
 	linkBill: formAction(dash.linkBillToLine),
 	billDue: formAction(dash.setBillDue),
 	lineDue: formAction(dash.setLineDue),
+	// ---- batch X-2: the plan page (a limit changed where it is shown; one category under another) ----
+	lineAmount: formAction(plan.setLineAmount),
+	nestCategory: formAction(plan.nestCategory),
+	keepLimit: formAction(plan.keepLimit),
 
 	// ---- the budget word dump (batch N-0): the AI suggests, you OK each line ----
 	budgetDump: async (e) => {

@@ -40,7 +40,9 @@ describe('Category boxes are real drop-downs', () => {
 	});
 	it('Money uses it in all five places', () => {
 		const money = moneyScreens();
-		expect(money.match(/<CategoryBox /g)).toHaveLength(8); // five from N-2, plus the category merge (N-3), the By shop box (W-1) and Spent cash (X-1)
+		// Changed on purpose in batch X-2 (24 Dec 2026): 8 became 13. The plan board's three new forms (a one-off cost, a new
+		// category, a later cost) and Setup's two sub-category boxes use the same drop-down, as this rule asks.
+		expect(money.match(/<CategoryBox /g)).toHaveLength(13); // five from N-2, plus the category merge (N-3), the By shop box (W-1), Spent cash (X-1) and five in X-2
 		expect(money).toMatch(/<CategoryBox name="category" value=\{t\.category\} \{categories\}[^>]*empty="To sort"/);
 	});
 	it('the offered list has no near-duplicates', () => {

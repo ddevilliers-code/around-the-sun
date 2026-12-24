@@ -12,6 +12,8 @@
 //    only in the month they fall due.
 //  - Green, orange and red say one thing only: how spending is going against its limit.
 //  - Transfers between your own accounts and money in other currencies are left out, as before.
+//  - Sub-categories (batch X-2): a category that sits under another one is added into it. The
+//    parent's row carries both; what is inside is listed under it.
 import { addDays, addMonths, daysBetween, weekStart } from './recurrence.ts';
 import { BILL_EARLY_DAYS, BILL_LATE_DAYS, BILL_LATE_UNTIL, PER_YEAR, formatMoney, partsOf, perPeriod, type Area, type Flow, type Frequency, type IncomeType, type LineFrequency, type Tx } from './money.ts';
 import { shortDate } from './days.ts';
@@ -64,6 +66,18 @@ export function monthBounds(month: string): { from: string; to: string; days: nu
 	const from = `${month}-01`;
 	const to = addDays(addMonths(from, 1), -1);
 	return { from, to, days: Number(to.slice(8)) };
+}
+
+/**
+ * The month a screen shows: the one asked for (?m=2026-11) when the app reads that month in full
+ * and it is no more than `ahead` months away; anything else is the month today is in.
+ * `readFrom` is the first day the app reads transactions from.
+ */
+export function pickMonth(asked: string | null, today: string, readFrom: string, ahead: number): { month: string; first: string; last: string; thisMonth: string } {
+	const thisMonth = monthOf(today);
+	const first = shiftMonth(monthOf(readFrom), 1);
+	const last = shiftMonth(thisMonth, ahead);
+	return { month: isMonth(asked) && asked >= first && asked <= last ? asked : thisMonth, first, last, thisMonth };
 }
 
 /** "December 2026". */
@@ -299,6 +313,48 @@ export interface Row {
 	undated?: boolean;
 	/** A category: later costs that fall due this month and raise its limit. */
 	lumps?: { item: string; cents: number; due: string }[];
+	/** A category with sub-categories: each one's own share of the row (batch X-2). */
+	children?: SubRow[];
+}
+/** One sub-category inside its parent's row, or the parent's own part of it (`self`). */
+export interface SubRow {
+	key: string;
+	label: string;
+	spent: number;
+	limit: number;
+	status: Status;
+	reason: Reason;
+	projected: number | null;
+	self?: boolean;
+}
+
+/**
+ * Sub-categories (batch X-2): which category sits under which, one level deep. Keys are category
+ * names in lower case, as everywhere else here ("Groceries" and "groceries" are one category).
+ */
+export interface CatTree {
+	/** A sub-category → the category it sits under. */
+	parentOf: Map<string, string>;
+	/** A category you have nested or nested under → its name as you wrote it. */
+	nameOf: Map<string, string>;
+}
+export const NO_TREE: CatTree = { parentOf: new Map(), nameOf: new Map() };
+
+/**
+ * The tree from the saved rows. A row only counts as a sub-category when the row it points at is
+ * itself at the top, so the sums can never go round in a circle or more than one level down.
+ */
+export function categoryTree(rows: { id: string; name: string; parent_id: string | null }[]): CatTree {
+	const byId = new Map(rows.map((r) => [r.id, r]));
+	const tree: CatTree = { parentOf: new Map(), nameOf: new Map() };
+	for (const r of rows) {
+		const name = r.name.trim();
+		if (!name) continue;
+		tree.nameOf.set(name.toLowerCase(), name);
+		const parent = r.parent_id ? byId.get(r.parent_id) : undefined;
+		if (parent && !parent.parent_id && parent.id !== r.id && parent.name.trim() && parent.name.trim().toLowerCase() !== name.toLowerCase()) tree.parentOf.set(name.toLowerCase(), parent.name.trim().toLowerCase());
+	}
+	return tree;
 }
 export interface Box {
 	id: BoxId;
@@ -350,7 +406,7 @@ export function lineDueDates(line: MonthLine, from: string, to: string): string[
 }
 
 /** One side's month: the big two numbers, the three boxes and what is in them. */
-export function sideMonth(i: { side: Area; month: string; today: string; accounts: MonthAccount[]; bills: MonthBill[]; lines: MonthLine[]; ledger: Ledger }): SideMonth {
+export function sideMonth(i: { side: Area; month: string; today: string; accounts: MonthAccount[]; bills: MonthBill[]; lines: MonthLine[]; ledger: Ledger; tree?: CatTree }): SideMonth {
 	const clock = clockFor(i.month, i.today);
 	const { side: sideOfAccount } = accountsLookup(i.accounts);
 	const mine = i.ledger.entries.filter((e) => e.side === i.side && e.month === i.month);
@@ -385,21 +441,27 @@ export function sideMonth(i: { side: Area; month: string; today: string; account
 
 	// Categories: a category lives in one box. Everyday if any of its lines is weekly to monthly;
 	// otherwise Now and then. A later cost of an everyday category raises its limit in its month.
-	const groups = new Map<string, { label: string; lines: MonthLine[] }>();
+	// A sub-category is added into the category it sits under, and listed inside that row.
+	const tree = i.tree ?? NO_TREE;
+	const topOf = (key: string) => tree.parentOf.get(key) ?? key;
+	const own = new Map<string, { label: string; lines: MonthLine[] }>();
 	for (const l of i.lines) {
 		if (l.area !== i.side || l.flow !== 'expense') continue;
-		const g = groups.get(lineKey(l.category));
+		const g = own.get(lineKey(l.category));
 		if (g) g.lines.push(l);
-		else groups.set(lineKey(l.category), { label: l.category.trim() || 'Other', lines: [l] });
+		else own.set(lineKey(l.category), { label: l.category.trim() || 'Other', lines: [l] });
 	}
 	const loose = mine.filter((e) => !e.billId);
 	const spentUnder = new Map<string, number>();
 	for (const e of loose) spentUnder.set(e.category.toLowerCase(), (spentUnder.get(e.category.toLowerCase()) ?? 0) + e.cents);
-	for (const [key, g] of groups) {
-		const everyday = g.lines.some((l) => isFrequent(l.frequency));
+	const names = new Map<string, Map<string, number>>();
+	for (const e of loose) if (e.category) addSpelling(names, e.category, e.cents);
+	const labelOf = (key: string) => tree.nameOf.get(key) ?? own.get(key)?.label ?? bestSpelling(names.get(key) ?? new Map([[key, 0]]));
+	/** One set of lines against this month: the limit, and any later costs that fall due in it. */
+	const limitOf = (lines: MonthLine[]) => {
 		let limit = 0;
 		const lumps: NonNullable<Row['lumps']> = [];
-		for (const l of g.lines) {
+		for (const l of lines) {
 			const left = lineRemainder(l, i.bills);
 			if (isFrequent(l.frequency)) limit += perPeriod(left, l.frequency as Frequency, 'monthly');
 			else
@@ -409,17 +471,41 @@ export function sideMonth(i: { side: Area; month: string; today: string; account
 					limit += left;
 				}
 		}
-		const spent = spentUnder.get(key) ?? 0;
-		spentUnder.delete(key);
+		return { limit, lumps };
+	};
+	// Which names make up each row: the category itself and whatever sits under it.
+	const members = new Map<string, string[]>();
+	for (const key of new Set([...own.keys(), ...spentUnder.keys()])) {
+		if (!key) continue; // not sorted yet: its own row, below
+		const list = members.get(topOf(key));
+		if (list) list.push(key);
+		else members.set(topOf(key), [key]);
+	}
+	for (const [top, keys] of members) {
+		const lines = keys.flatMap((k) => own.get(k)?.lines ?? []);
+		const spent = keys.reduce((a, k) => a + (spentUnder.get(k) ?? 0), 0);
+		const everyday = lines.some((l) => isFrequent(l.frequency));
+		const { limit, lumps } = limitOf(lines);
 		if (!limit && !spent) continue;
-		rows[everyday ? 'everyday' : 'later'].push({ key: `cat:${key}`, label: g.label, kind: 'category', spent, limit, ...statusOf({ spent, limit, fixed: !everyday, clock }), lumps });
+		// What is inside, when there is more to say than the row itself.
+		let children: SubRow[] | undefined;
+		if (keys.some((k) => k !== top)) {
+			children = keys
+				.map((k): SubRow => {
+					const ownLines = own.get(k)?.lines ?? [];
+					const part = limitOf(ownLines).limit;
+					const partSpent = spentUnder.get(k) ?? 0;
+					return { key: `cat:${k}`, label: k === top ? `${labelOf(k)} itself` : labelOf(k), spent: partSpent, limit: part, ...statusOf({ spent: partSpent, limit: part, fixed: !ownLines.some((l) => isFrequent(l.frequency)), clock }), ...(k === top ? { self: true } : {}) };
+				})
+				.filter((c) => c.limit || c.spent)
+				.sort((a, b) => Number(!!b.self) - Number(!!a.self) || b.limit - a.limit || b.spent - a.spent || a.label.localeCompare(b.label));
+		}
+		// Nothing hidden: spending with no limit still shows, in Everyday, with no colour of its own.
+		if (!lines.length) rows.everyday.push({ key: `cat:${top}`, label: labelOf(top), kind: 'unbudgeted', spent, limit: 0, status: 'none', reason: 'none', projected: null, ...(children ? { children } : {}) });
+		else rows[everyday ? 'everyday' : 'later'].push({ key: `cat:${top}`, label: labelOf(top), kind: 'category', spent, limit, ...statusOf({ spent, limit, fixed: !everyday, clock }), lumps, ...(children ? { children } : {}) });
 	}
-	// Nothing hidden: spending with no limit still shows, in Everyday, with no colour of its own.
-	const names = new Map<string, Map<string, number>>();
-	for (const e of loose) if (e.category) addSpelling(names, e.category, e.cents);
-	for (const [key, spent] of spentUnder) {
-		rows.everyday.push({ key: key ? `cat:${key}` : 'tosort', label: key ? bestSpelling(names.get(key) ?? new Map([[key, 0]])) : 'To sort', kind: key ? 'unbudgeted' : 'tosort', spent, limit: 0, status: 'none', reason: 'none', projected: null });
-	}
+	const unsorted = spentUnder.get('') ?? 0;
+	if (unsorted) rows.everyday.push({ key: 'tosort', label: 'To sort', kind: 'tosort', spent: unsorted, limit: 0, status: 'none', reason: 'none', projected: null });
 
 	const firstDue = (r: Row) => r.dues?.[0]?.due ?? r.lumps?.[0]?.due ?? '9999';
 	const order: Record<Row['kind'], number> = { bill: 0, category: 1, unbudgeted: 2, tosort: 3 };
@@ -486,7 +572,8 @@ export function rowWords(r: Row, year: number, fmt: Fmt = formatMoney): string {
 		if (r.status === 'over') bits.push(`${fmt(r.spent - r.limit)} more than you entered`);
 		return bits.join(' · ');
 	}
-	const lump = r.lumps?.length ? ` · includes ${r.lumps.map((l) => `${l.item} (${fmt(l.cents)}, due ${day(l.due)})`).join(', ')}` : '';
+	const overInside = r.reason === 'over' ? 0 : (r.children ?? []).filter((c) => !c.self && c.status === 'over').length;
+	const lump = (r.lumps?.length ? ` · includes ${r.lumps.map((l) => `${l.item} (${fmt(l.cents)}, due ${day(l.due)})`).join(', ')}` : '') + (overInside ? ` · ${overInside} over inside` : '');
 	if (r.reason === 'over') return `Over by ${fmt(r.spent - r.limit)}${lump}`;
 	if (r.reason === 'close') return (r.spent === r.limit ? 'At the limit' : `${fmt(r.limit - r.spent)} left · close to the limit`) + lump;
 	if (r.reason === 'pace') return `${fmt(r.limit - r.spent)} left · heading for about ${fmt(r.projected ?? 0)} at this rate (estimate)${lump}`;
@@ -558,12 +645,18 @@ function addSpelling(into: Map<string, Map<string, number>>, name: string, cents
  * counts under its category; a bill payment with no category counts under the bill's name. The
  * top few, then "Everything else". Adds up to the side's spent figure.
  */
-export function shareRows(i: { side: Area; month: string; ledger: Ledger; bills: { id: string; name: string }[]; top?: number }): { rows: { label: string; cents: number; rest?: number }[]; total: number } {
+export function shareRows(i: { side: Area; month: string; ledger: Ledger; bills: { id: string; name: string }[]; top?: number; tree?: CatTree }): { rows: { label: string; cents: number; rest?: number }[]; total: number } {
 	const billName = new Map(i.bills.map((b) => [b.id, b.name]));
+	const tree = i.tree ?? NO_TREE;
+	// A sub-category's spending is part of its parent's slice.
+	const under = (category: string) => {
+		const parent = tree.parentOf.get(category.toLowerCase());
+		return parent ? (tree.nameOf.get(parent) ?? parent) : category;
+	};
 	const spellings = new Map<string, Map<string, number>>();
 	for (const e of i.ledger.entries) {
 		if (e.side !== i.side || e.month !== i.month) continue;
-		addSpelling(spellings, e.category || (e.billId ? (billName.get(e.billId) ?? 'Bills') : 'To sort'), e.cents);
+		addSpelling(spellings, e.category ? under(e.category) : e.billId ? (billName.get(e.billId) ?? 'Bills') : 'To sort', e.cents);
 	}
 	const all = [...spellings.values()].map((m) => ({ label: bestSpelling(m), cents: [...m.values()].reduce((a, c) => a + c, 0) })).sort((a, b) => b.cents - a.cents || a.label.localeCompare(b.label));
 	const top = i.top ?? 6;
@@ -577,12 +670,13 @@ export function shareRows(i: { side: Area; month: string; ledger: Ledger; bills:
  * now-and-then costs are left out, so rent day doesn't look like a blow-out. Days still to come
  * have no spent figure. The last spent figure is the Everyday box's total.
  */
-export function paceSeries(s: SideMonth, ledger: Ledger): { limit: number; points: { day: number; spent: number | null; even: number }[] } {
+export function paceSeries(s: SideMonth, ledger: Ledger, tree: CatTree = NO_TREE): { limit: number; points: { day: number; spent: number | null; even: number }[] } {
 	const later = new Set(s.boxes.find((b) => b.id === 'later')?.rows.filter((r) => r.kind === 'category').map((r) => r.key.slice(4)) ?? []);
+	const topOf = (key: string) => tree.parentOf.get(key) ?? key;
 	const limit = s.boxes.find((b) => b.id === 'everyday')?.limit ?? 0;
 	const perDay = new Array<number>(s.clock.days + 1).fill(0);
 	for (const e of ledger.entries) {
-		if (e.side !== s.side || e.month !== s.clock.month || e.billId || later.has(e.category.toLowerCase())) continue;
+		if (e.side !== s.side || e.month !== s.clock.month || e.billId || later.has(topOf(e.category.toLowerCase()))) continue;
 		perDay[Number(e.on.slice(8))] += e.cents;
 	}
 	let run = 0;
@@ -650,14 +744,26 @@ export function moneyInBetween(i: { side: Area; from: string; to: string; accoun
  * "A usual month brings in about $X": the average money in over the full months before this one
  * (up to three) that the app has this side's transactions for. An estimate; null with none.
  */
-export function usualMonthIn(i: { side: Area; month: string; accounts: MonthAccount[]; txs: MonthTx[] }): { cents: number; months: string[] } | null {
+export function usualMonthIn(i: { side: Area; month: string; accounts: MonthAccount[]; txs: MonthTx[]; thisMonth?: string }): { cents: number; months: string[] } | null {
+	const months = fullMonthsBefore(i);
+	if (!months.length) return null;
+	return { cents: Math.round(months.reduce((a, m) => a + moneyIn({ ...i, month: m }).total, 0) / months.length), months };
+}
+
+/**
+ * The full months before `month` (up to three, oldest first) that the app holds this side's
+ * transactions for: what "a usual month" is averaged over. Empty when there is no full month yet.
+ * With `thisMonth` (the month today is in), a month that hasn't started yet is worked out from
+ * the same months as this one: the month we're in isn't finished, so it is never averaged in
+ * (batch X-2: before this, next month's "usual" counted this month's part-month as a whole one).
+ */
+export function fullMonthsBefore(i: { side: Area; month: string; accounts: MonthAccount[]; txs: { account_id: string; posted_on: string }[]; thisMonth?: string }): string[] {
 	const { side } = accountsLookup(i.accounts);
 	let earliest = '';
 	for (const t of i.txs) if (side(t.account_id) === i.side && (!earliest || t.posted_on < earliest)) earliest = t.posted_on;
-	if (!earliest) return null;
-	const months = [3, 2, 1].map((k) => shiftMonth(i.month, -k)).filter((m) => earliest < monthBounds(m).from);
-	if (!months.length) return null;
-	return { cents: Math.round(months.reduce((a, m) => a + moneyIn({ ...i, month: m }).total, 0) / months.length), months };
+	if (!earliest) return [];
+	const before = i.thisMonth && i.month > i.thisMonth ? i.thisMonth : i.month;
+	return [3, 2, 1].map((k) => shiftMonth(before, -k)).filter((m) => earliest < monthBounds(m).from);
 }
 
 /** In and out for each of the last `months` months (oldest first). Out is the side's spent figure for that month. */

@@ -85,6 +85,14 @@ export interface LineRow {
 	position: number;
 	/** When a quarterly, yearly or one-off cost falls due (batch X-1; null = no date yet). */
 	next_due?: string | null;
+	/** When the line was added (batch X-2: a one-off cost is saved up for from then). */
+	created_at?: string;
+}
+/** A saved place in the category nesting (batch X-2): a category, and the one it sits under. */
+export interface CategoryRow {
+	id: string;
+	name: string;
+	parent_id: string | null;
 }
 export interface BillRow {
 	id: string;
@@ -133,7 +141,7 @@ export const DEFAULT_SETTINGS: MoneySettings = { allowance_cents: 0, set_aside_c
 export const SUPER_MONTHLY_MAX_CENTS = 1_000_000;
 
 const ACCOUNT_COLS = 'id, name, nickname, currency, bank, job, area, buffer_cents, balance_cents, balance_at, balance_from, source_ref, position, parent_id, created_at';
-const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position, next_due';
+const LINE_COLS = 'id, area, flow, category, item, amount_cents, frequency, essential, account_id, notes, position, next_due, created_at';
 const BILL_COLS = 'id, name, payee, match, account_id, frequency, amount_cents, next_due, active, variable, budget_line_id, kept_amount_cents, created_at';
 const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category, kind, kind_by_hand, income_type, rule_id, source, pending, transfer_pair';
 
@@ -158,6 +166,11 @@ export async function loadAccounts(db: Db, track?: Tracker): Promise<AccountRow[
 export async function loadLines(db: Db, track?: Tracker): Promise<LineRow[]> {
 	const r = await db.from('budget_lines').select(LINE_COLS).order('area').order('flow').order('position').order('created_at');
 	return (track ? track.rows(r, 'budget lines') : (r.data ?? [])) as LineRow[];
+}
+/** Sub-categories (batch X-2): which category sits under which. Transactions keep the category they have. */
+export async function loadCategories(db: Db, track?: Tracker): Promise<CategoryRow[]> {
+	const r = await db.from('money_categories').select('id, name, parent_id').order('name');
+	return (track ? track.rows(r, 'sub-categories') : (r.data ?? [])) as CategoryRow[];
 }
 export async function loadBills(db: Db, track?: Tracker): Promise<BillRow[]> {
 	const r = await db.from('bills').select(BILL_COLS).order('name');
@@ -379,10 +392,11 @@ function lineRow(f: FormData) {
 	if (!amount) return { problem: 'The amount doesn’t look right.' };
 	if (account && !UUID.test(account)) return { problem: 'Pick one of your accounts.' };
 	// Batch X-1: a one-off cost is a cost on a date, so it needs one, and it is never income.
+	// Batch X-2: money marked for savings in one month is a one-off too (a "Transfer" line).
 	const due = String(f.get('next_due') ?? '');
 	if (due && !isIsoDate(due)) return { problem: 'The due date doesn’t look right.' };
-	if (frequency === 'once' && flow !== 'expense') return { problem: 'A one-off line is for a cost. For money in, pick how often it comes.' };
-	if (frequency === 'once' && !due) return { problem: 'A one-off cost needs the date it’s due.' };
+	if (frequency === 'once' && flow === 'income') return { problem: 'A one-off line is for a cost or for savings. For money in, pick how often it comes.' };
+	if (frequency === 'once' && !due) return { problem: flow === 'transfer' ? 'A one-off line needs the date it’s for.' : 'A one-off cost needs the date it’s due.' };
 	const row: Record<string, unknown> & { item: string } = {
 		item,
 		area,
@@ -822,9 +836,36 @@ export async function moveCategory(db: Db, params: Record<string, unknown>): Pro
 		counts.push(data?.length ?? 0);
 	}
 	const [tx, parts, lines, rules] = counts;
-	if (!tx && !parts && !lines && !rules) return `Nothing is filed under “${from}”.`;
+	const nested = await carryNesting(db, from, to);
+	if (!tx && !parts && !lines && !rules) return nested ? `Nothing was filed under “${from}”. ${nested}` : `Nothing is filed under “${from}”.`;
 	const said = [tx && plural(tx, 'transaction'), parts && plural(parts, 'split part'), lines && plural(lines, 'budget line'), rules && plural(rules, 'rule')].filter(Boolean).join(', ');
-	return `Moved ${said} from “${from}” to “${to}”.`;
+	return `Moved ${said} from “${from}” to “${to}”.${nested ? ` ${nested}` : ''}`;
+}
+
+/**
+ * Batch X-2: a moved category takes its place in the nesting with it. When the name it moves
+ * into has no place of its own, it takes this one's (its parent and its sub-categories). When it
+ * has, it keeps its own, and this one's sub-categories move under it (or stand by themselves,
+ * when it is a sub-category itself: nesting goes one level deep). Only the grouping changes; no
+ * transaction does. Says what happened, or '' when there was nothing to carry.
+ */
+async function carryNesting(db: Db, from: string, to: string): Promise<string> {
+	const rows = await loadCategories(db);
+	const find = (name: string) => rows.find((r) => r.name.toLowerCase() === name.toLowerCase());
+	const old = find(from);
+	if (!old) return '';
+	const kept = find(to);
+	const failed = 'Its sub-category grouping could not be moved: set it again on Setup.';
+	if (!kept || kept.id === old.id) return (await db.from('money_categories').update({ name: to }).eq('id', old.id)).error ? failed : 'Its place among your sub-categories moved with it.';
+	// The category it moves into was under the one being moved: it comes to the top first.
+	if (kept.parent_id === old.id && (await db.from('money_categories').update({ parent_id: null }).eq('id', kept.id)).error) return failed;
+	const keptIsSub = !!kept.parent_id && kept.parent_id !== old.id;
+	const kids = rows.filter((r) => r.parent_id === old.id && r.id !== kept.id).map((r) => r.id);
+	if (kids.length && (await db.from('money_categories').update({ parent_id: keptIsSub ? null : kept.id }).in('id', kids)).error) return failed;
+	if ((await db.from('money_categories').delete().eq('id', old.id)).error) return failed;
+	if (!kids.length) return '';
+	const subs = kids.length === 1 ? 'Its sub-category' : `Its ${kids.length} sub-categories`;
+	return keptIsSub ? `${subs} ${kids.length === 1 ? 'stands by itself' : 'stand by themselves'} now.` : `${subs} moved under “${to}”.`;
 }
 
 /** Removes a rule but keeps what it sorted (those transactions now count as sorted by hand). */

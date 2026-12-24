@@ -9,6 +9,8 @@ import * as bank from '#lib/server/money/bank.ts';
 import * as inv from '#lib/server/invoices.ts';
 import { buildSetAside } from '#lib/server/money/set-aside.ts';
 import { expectedCash } from '#lib/server/money/dash-actions.ts';
+import { parentNames, sideJobs, taxLanded } from '#lib/server/money/plan.ts';
+import { MONTHS_AHEAD } from '#lib/money-screens.ts';
 import { taxAccountCheck } from '#lib/tax-set-aside.ts';
 import { addDays, daysBetween } from '#lib/recurrence.ts';
 import { DEFAULT_DAY_END, DEFAULT_TIME_ZONE, todayIn } from '#lib/days.ts';
@@ -18,15 +20,16 @@ import {
 	allowanceWeek,
 	buildLedger,
 	cashOutOffers,
+	categoryTree,
 	comingUp,
 	firstTimeChecks,
-	isMonth,
 	moneyIn,
 	monthBounds,
 	monthLabel,
 	monthOf,
 	monthlyInOut,
 	paceSeries,
+	pickMonth,
 	shareRows,
 	shiftMonth,
 	sideMonth,
@@ -37,8 +40,7 @@ import {
 } from '#lib/money-month.ts';
 import type { DashSide } from '#lib/money-dash.ts';
 
-/** How far ahead the month stepper goes (to see what falls due). */
-export const MONTHS_AHEAD = 12;
+export { MONTHS_AHEAD };
 /** What the dashboard's screen parts are given. */
 export type DashData = Awaited<ReturnType<typeof loadDashboard>>;
 
@@ -56,7 +58,7 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 	const today = todayIn(zone, new Date(), dayEnd);
 	const from = addDays(today, -m.HISTORY_DAYS);
 
-	const [accounts, lineRows, billRows, txs, settings, brackets, connection, hidden, business, invoices] = await Promise.all([
+	const [accounts, lineRows, billRows, txs, settings, brackets, connection, hidden, business, invoices, categories] = await Promise.all([
 		m.loadAccounts(db, track),
 		m.loadLines(db, track),
 		m.loadBills(db, track),
@@ -66,15 +68,12 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 		bank.getBankConnection(db),
 		m.hiddenBillKeys(db),
 		inv.loadProfile(db),
-		inv.listInvoices(db)
+		inv.listInvoices(db),
+		m.loadCategories(db, track)
 	]);
 
-	// ---- which month ----
-	const thisMonth = monthOf(today);
-	const first = shiftMonth(monthOf(from), 1); // the first month the app reads in full
-	const last = shiftMonth(thisMonth, MONTHS_AHEAD);
-	const asked = url.searchParams.get('m');
-	const month = isMonth(asked) && asked >= first && asked <= last ? asked : thisMonth;
+	// ---- which month (the first is the first month the app reads in full) ----
+	const { month, first, last, thisMonth } = pickMonth(url.searchParams.get('m'), today, from, MONTHS_AHEAD);
 
 	// ---- the sums (src/lib/money-month.ts; hand-worked tests in tests/x1.test.ts) ----
 	const look = accountsLookup(accounts);
@@ -82,16 +81,21 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 	const lines: MonthLine[] = lineRows.map((l) => ({ id: l.id, area: l.area, flow: l.flow, category: l.category, item: l.item, amount_cents: l.amount_cents, frequency: l.frequency, next_due: l.next_due ?? null }));
 	const ledger = buildLedger({ accounts, bills, txs });
 	const audTxs = txs.filter((t) => look.inDollars(t.account_id));
+	// Batch X-2: sub-categories fold under their parent in every sum (only a grouping: nothing is rewritten).
+	const tree = categoryTree(categories);
 	const sideOf = (side: Area, label: string): DashSide => {
-		const sm = sideMonth({ side, month, today, accounts, bills, lines, ledger });
+		const sm = sideMonth({ side, month, today, accounts, bills, lines, ledger, tree });
+		const inn = moneyIn({ side, month, accounts, txs });
 		return {
 			side,
 			label,
 			month: sm,
-			moneyIn: moneyIn({ side, month, accounts, txs }),
-			usual: usualMonthIn({ side, month, accounts, txs }),
-			share: shareRows({ side, month, ledger, bills }),
-			pace: paceSeries(sm, ledger),
+			moneyIn: inn,
+			// Batch X-2: the same "every dollar gets a job" sum as the Plan page, so "spare" here is "no job yet" there.
+			jobs: sideJobs({ side, month, sm, moneyIn: inn, lines, tax: taxLanded({ month, aside, sideOfTx: (id) => txSide.get(id) ?? 'personal' })[side] }).jobs,
+			usual: usualMonthIn({ side, month, accounts, txs, thisMonth }),
+			share: shareRows({ side, month, ledger, bills, tree }),
+			pace: paceSeries(sm, ledger, tree),
 			months: monthlyInOut({ side, month, accounts, txs, ledger }),
 			// The eight weeks up to today, or up to the end of a finished month.
 			weeks: weeklyInOutSide({ side, today: sm.clock.finished ? sm.clock.to : today, accounts, txs, ledger })
@@ -105,6 +109,7 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 	const wages = audTxs.filter((t) => t.income_type === 'employee' && t.kind !== 'transfer' && t.amount_cents > 0 && inFy(t.posted_on)).map((t) => ({ on: t.posted_on, cents: t.amount_cents }));
 	const benefits = audTxs.filter((t) => t.income_type === 'social_security' && t.kind !== 'transfer' && t.amount_cents > 0 && inFy(t.posted_on)).map((t) => ({ id: t.id, on: t.posted_on, cents: t.amount_cents, description: t.description }));
 	const aside = buildSetAside(fy, invoices, wages, settings, business?.set_aside_pct ?? 0, brackets.active, benefits);
+	const txSide = new Map(txs.map((t) => [t.id, look.side(t.account_id)]));
 	const taxAccount = accounts.find((a) => a.job === 'tax') ?? null;
 	const paidOut = taxAccount ? txs.filter((t) => t.account_id === taxAccount.id && t.amount_cents < 0 && t.kind !== 'transfer' && inFy(t.posted_on)) : [];
 	const check = taxAccountCheck({
@@ -207,7 +212,9 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 		cash,
 		cashOuts,
 		// For the "Spent cash" form's category box: the usual list plus the ones you use.
-		categories: [...new Set([...COMMON_CATEGORIES, ...lineRows.map((l) => l.category), ...txs.map((t) => t.category)].filter((c) => c && c !== 'Split'))].sort(),
+		categories: [...new Set([...COMMON_CATEGORIES, ...lineRows.map((l) => l.category), ...txs.map((t) => t.category), ...categories.map((c) => c.name)].filter((c) => c && c !== 'Split'))].sort(),
+		// Batch X-2: a sub-category's name (lower case) → the category it sits under, for the picker.
+		catParents: parentNames(tree),
 		safe: safeToSpend(spending, billRows as Bill[], payday, today, settings.set_aside_cents),
 		spendingName: spending ? accountLabel(spending) : '',
 		week: { start: weekStart, spent: allowance.spent, allowance: settings.allowance_cents },
