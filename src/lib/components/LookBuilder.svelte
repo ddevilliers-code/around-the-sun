@@ -93,21 +93,21 @@
 <style>
 	.builder { display: grid; gap: 0.9rem; }
 	.group { display: grid; gap: 0.35rem; min-width: 0; }
-	.gl { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+	.gl { font-size: var(--t-small); font-weight: 600; color: var(--muted); }
 	.opts { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 	.opts button {
-		display: flex; align-items: center; gap: 0.45rem; min-height: 2.5rem; padding: 0 0.75rem; cursor: pointer;
-		font: inherit; font-size: 0.82rem; font-weight: 600; color: var(--text);
+		display: flex; align-items: center; gap: 0.45rem; min-height: var(--ctl); padding: 0 0.75rem; cursor: pointer;
+		font: inherit; font-size: var(--t-small); font-weight: 600; color: var(--text);
 		background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
 	}
-	.opts button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 0 var(--lit) -2px var(--accent); }
+	.opts button.on { border-color: var(--pick-line); background: var(--pick-bg); color: var(--pick-ink); box-shadow: 0 0 var(--lit) -2px var(--accent); }
 	.opts button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 	.sw { width: 0.85rem; height: 0.85rem; flex: none; border-radius: 2px; border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); }
-	.small { margin: 0; font-size: 0.8rem; color: var(--muted); }
+	.small { margin: 0; font-size: var(--t-small); color: var(--muted); }
 	.preview { display: grid; gap: 0.6rem; margin-top: 1rem; padding: 0.8rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 	.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
-	.t { font-size: 0.9rem; font-weight: 600; margin-right: 0.6rem; }
-	.go { padding: 0.45rem 0.9rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 0.85rem; box-shadow: 0 0 var(--lit) -2px var(--accent); }
-	.need { padding: 0.45rem 0.9rem; border-radius: var(--radius); border: 1px solid var(--hot); color: var(--hot-text); font-weight: 700; font-size: 0.85rem; }
+	.t { font-size: var(--t-body); font-weight: 600; margin-right: 0.6rem; }
+	.go { padding: 0.45rem 0.9rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: var(--t-body); box-shadow: 0 0 var(--lit) -2px var(--accent); }
+	.need { padding: 0.45rem 0.9rem; border-radius: var(--radius); border: 1px solid var(--hot); color: var(--hot-text); font-weight: 700; font-size: var(--t-body); }
 	.icons { display: flex; gap: 0.5rem; color: var(--accent-text); }
 </style>

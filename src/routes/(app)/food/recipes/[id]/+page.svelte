@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	import { enhance } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
@@ -22,13 +23,12 @@
 	const hasNutrition = $derived(!!r && [r.serving_g, r.kcal, r.protein_g, r.carbs_g, r.fat_g].some((n) => n !== null));
 </script>
 
-<main>
-	<p class="back"><a href="/food">‹ Food</a></p>
+<main class="page narrow">
+	<PageHead title={r?.title ?? 'Recipe'} back={{ href: '/food', label: 'Food' }} />
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
 	{#if r}
-		<h1>{r.title}</h1>
 		<p class="small">
 			{[r.serves ? `Serves ${r.serves}` : '', r.minutes ? `${r.minutes} min` : '', r.tags.join(', '), r.source ? `From: ${r.source}` : ''].filter(Boolean).join(' · ')}
 		</p>
@@ -79,7 +79,7 @@
 				<RecipeForm recipe={r} action="?/save" submit="Save changes" keep />
 			{/key}
 			<form method="POST" action="?/delete" class="del">
-				<button class="quiet danger" onclick={(e) => { if (!confirm(`Delete ${r.title}? This cannot be undone.`)) e.preventDefault(); }}>Delete recipe</button>
+				<button class="danger" onclick={(e) => { if (!confirm(`Delete ${r.title}? This cannot be undone.`)) e.preventDefault(); }}>Delete recipe</button>
 			</form>
 		</details>
 	{/if}
@@ -87,15 +87,10 @@
 
 <style>
 	.rich { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
-	.tag { font-family: var(--font-mono); font-size: 0.75rem; border: 1px solid var(--accent); color: var(--accent-text); padding: 0.1rem 0.4rem; }
+	.tag { font-family: var(--font-mono); font-size: var(--t-small); border: 1px solid var(--accent); color: var(--accent-text); padding: 0.1rem 0.4rem; }
 	.small a { color: inherit; }
-	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
-	.back a { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
-	.small { font-size: 0.85rem; color: var(--muted); }
+	.small { font-size: var(--t-body); color: var(--muted); }
 	.warn { color: var(--danger); }
-	button { font: inherit; border-radius: var(--radius); padding: 0.5rem 0.9rem; min-height: 2.5rem; cursor: pointer; }
-	.primary { border: none; background: var(--accent); color: var(--on-accent); }
-	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
 	.danger { color: var(--danger); }
 	.ings { list-style: none; padding: 0; margin: 0; }
 	.ings li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }

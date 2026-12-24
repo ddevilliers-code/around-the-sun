@@ -36,7 +36,7 @@
 	.saved-note {
 		position: fixed; z-index: 70; left: 50%; transform: translateX(-50%);
 		top: max(0.5rem, env(safe-area-inset-top)); margin: 0; max-width: min(28rem, 90vw);
-		padding: 0.4rem 0.8rem; font-size: 0.85rem; background: var(--panel); color: var(--text);
+		padding: 0.4rem 0.8rem; font-size: var(--t-body); background: var(--panel); color: var(--text);
 		border: 1px solid var(--accent); border-radius: var(--radius); pointer-events: none;
 	}
 	.saved-note.bad { border-color: var(--danger); }

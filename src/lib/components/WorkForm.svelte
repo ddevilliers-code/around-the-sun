@@ -92,19 +92,17 @@
 </form>
 
 <style>
-	.work { display: grid; gap: 0.5rem; margin: 0.4rem 0; font-size: 0.85rem; }
+	.work { display: grid; gap: 0.5rem; margin: 0.4rem 0; font-size: var(--t-body); }
 	fieldset { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
-	legend { font-size: 0.75rem; color: var(--muted); padding: 0; margin-bottom: 0.2rem; width: 100%; }
+	legend { font-size: var(--t-small); color: var(--muted); padding: 0; margin-bottom: 0.2rem; width: 100%; }
 	.chip { position: relative; }
 	.chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 	.chip span { display: inline-block; padding: 0.25rem 0.55rem; border: 1px solid var(--line); border-radius: var(--radius); }
-	.chip input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	.chip input:checked + span { background: var(--pick-bg); color: var(--pick-ink); border-color: var(--pick-line); }
 	.chip input:focus-visible + span { outline: 2px solid var(--accent); }
 	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-	label { display: grid; gap: 0.15rem; font-size: 0.75rem; color: var(--muted); }
-	input:not([type='radio']):not([type='checkbox']) { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.45rem; border-radius: var(--radius); border: 1px solid var(--line); color: var(--text); min-width: 0; }
-	.days .day { display: flex; gap: 0.2rem; align-items: center; font-size: 0.8rem; color: var(--text); }
+	label { display: grid; gap: 0.15rem; font-size: var(--t-small); color: var(--muted); }
+	input:not([type='radio']):not([type='checkbox']) { font: inherit; font-size: var(--t-body); padding: 0.3rem 0.45rem; border-radius: var(--radius); border: 1px solid var(--line); color: var(--text); min-width: 0; }
+	.days .day { display: flex; gap: 0.2rem; align-items: center; font-size: var(--t-small); color: var(--text); }
 	.buttons { display: flex; gap: 0.5rem; }
-	button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 </style>

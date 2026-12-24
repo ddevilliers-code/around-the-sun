@@ -299,24 +299,21 @@
 <style>
 	.voice { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem; margin-bottom: 1rem; }
 	.tabs { display: flex; gap: 0.4rem; margin-bottom: 0.5rem; }
-	.tabs button { flex: 1; background: none; color: var(--muted); border: 1px solid var(--line); }
+	.tabs button { flex: 1; color: var(--muted); }
 	.jobs { display: flex; gap: 0.4rem; margin-bottom: 0.4rem; }
-	.jobs label { flex: 1; display: flex; gap: 0.4rem; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.4rem; cursor: pointer; font-size: 0.9rem; color: var(--muted); }
+	.jobs label { flex: 1; display: flex; gap: 0.4rem; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.4rem; cursor: pointer; font-size: var(--t-body); color: var(--muted); }
 	.jobs label.on { border-color: var(--accent); color: var(--text); }
 	.edits li label { display: flex; gap: 0.5rem; align-items: flex-start; cursor: pointer; }
 	.edits input { width: 1.1rem; height: 1.1rem; margin-top: 0.15rem; flex: none; }
 	.edits li.risky strong { color: var(--danger); }
-	.tabs button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-	textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); resize: vertical; }
+	.tabs button.on { background: var(--pick-bg); color: var(--pick-ink); border-color: var(--pick-line); }
+	textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 	.row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
-	button { font: inherit; padding: 0.5rem 0.9rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-	button:disabled { opacity: 0.5; cursor: default; }
-	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 	button.listening { border-color: var(--danger); color: var(--danger); }
-	.small-btn { font-size: 0.8rem; padding: 0.2rem 0.5rem; }
-	.small { font-size: 0.85rem; color: var(--muted); }
+	.small-btn { font-size: var(--t-small); padding: 0.2rem 0.5rem; }
+	.small { font-size: var(--t-body); color: var(--muted); }
 	.quiet { font-style: italic; }
-	.result { margin-top: 0.75rem; background: var(--panel); border-radius: var(--radius); padding: 0.6rem 0.75rem; font-size: 0.9rem; }
+	.result { margin-top: 0.75rem; background: var(--panel); border-radius: var(--radius); padding: 0.6rem 0.75rem; font-size: var(--t-body); }
 	.result ul { padding: 0; margin: 0.4rem 0 0; }
 	.result li { list-style: none; display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.25rem 0; }
 	.result li > span:nth-child(2) { flex: 1; }

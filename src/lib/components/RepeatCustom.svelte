@@ -46,9 +46,9 @@
 
 <style>
 	.custom { display: grid; gap: 0.35rem; }
-	.lbl { font-size: 0.75rem; color: var(--muted); }
+	.lbl { font-size: var(--t-small); color: var(--muted); }
 	.wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; max-width: 18rem; }
 	.from { border: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
-	.from label { display: flex; gap: 0.4rem; align-items: center; min-height: 32px; font-size: 0.85rem; color: var(--text); }
-	.hint { margin: 0; font-size: 0.75rem; color: var(--muted); }
+	.from label { display: flex; gap: 0.4rem; align-items: center; min-height: 32px; font-size: var(--t-body); color: var(--text); }
+	.hint { margin: 0; font-size: var(--t-small); color: var(--muted); }
 </style>

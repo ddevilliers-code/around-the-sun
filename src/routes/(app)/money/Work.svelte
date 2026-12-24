@@ -1344,7 +1344,8 @@
 </main>
 
 <style>
-	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem 3rem; }
+	/* Batch Z-1: Money starts at the same left edge as every other screen (it used to sit in the middle). */
+	main { max-width: 52rem; margin: 0; padding: 0 var(--page-pad) 3rem; }
 	/* Batch X-2: Plan is as wide as the dashboard, so the three boxes sit side by side. Below the
 	   board, the sections it already had sit two across on a wide screen, one under another on a phone. */
 	main.plan-page { max-width: 76rem; }

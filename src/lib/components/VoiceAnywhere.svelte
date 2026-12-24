@@ -203,13 +203,13 @@
 	}
 	.mic {
 		pointer-events: auto; width: 2.75rem; height: 2.75rem; border-radius: var(--radius); border: 1px solid var(--accent);
-		background: var(--panel); color: var(--text); font-size: 1.15rem; cursor: pointer; display: grid; place-items: center; padding: 0;
+		background: var(--panel); color: var(--text); font-size: var(--t-fig); cursor: pointer; display: grid; place-items: center; padding: 0;
 	}
 	.mic.idle { border-color: var(--line); opacity: 0.75; }
 	.mic.on { border-color: var(--hot); color: var(--hot); box-shadow: 0 0 0 3px var(--danger-soft); }
 	.mic.busy { opacity: 0.7; cursor: progress; }
 	.bubble {
-		pointer-events: none; margin: 0; max-width: min(18rem, 80vw); padding: 0.4rem 0.6rem; font-size: 0.8rem;
+		pointer-events: none; margin: 0; max-width: min(18rem, 80vw); padding: 0.4rem 0.6rem; font-size: var(--t-small);
 		background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted);
 	}
 	.bubble.warn { border-color: var(--danger); color: var(--text); }

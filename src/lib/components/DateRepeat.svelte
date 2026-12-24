@@ -43,9 +43,9 @@
 
 <style>
 	.dr { display: grid; gap: 0.4rem; width: 100%; }
-	label, .rep { display: grid; gap: 0.15rem; font-size: 0.75rem; color: var(--muted); }
-	input[type='date'] { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); color: var(--text); max-width: 12rem; }
+	label, .rep { display: grid; gap: 0.15rem; font-size: var(--t-small); color: var(--muted); }
+	input[type='date'] { max-width: 12rem; }
 	.days { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
-	.day { display: flex; gap: 0.2rem; align-items: center; font-size: 0.8rem; color: var(--text); }
-	.hint { margin: 0; font-size: 0.75rem; color: var(--muted); }
+	.day { display: flex; gap: 0.2rem; align-items: center; font-size: var(--t-small); color: var(--text); }
+	.hint { margin: 0; font-size: var(--t-small); color: var(--muted); }
 </style>

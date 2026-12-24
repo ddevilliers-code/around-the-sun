@@ -125,7 +125,7 @@
 </main>
 
 <style>
-	.dash { max-width: 76rem; margin: 0 auto; padding: 0 1.5rem 3rem; display: flex; flex-direction: column; gap: 0.9rem; }
+	.dash { max-width: 76rem; margin: 0; padding: 0 var(--page-pad) 3rem; display: flex; flex-direction: column; gap: 0.9rem; }
 	.dash > :global(*) { min-width: 0; }
 	.week { padding: 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
 	.minis { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }

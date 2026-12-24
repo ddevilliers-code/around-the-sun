@@ -95,21 +95,21 @@
 	.block.done { opacity: 0.6; }
 	.block.done .title { text-decoration: line-through; }
 	.line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.45rem; }
-	.title { font-weight: 600; font-size: 0.95rem; }
-	.when { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+	.title { font-weight: 600; font-size: var(--t-head); }
+	.when { font-size: var(--t-small); color: var(--muted); font-variant-numeric: tabular-nums; }
 	.icons { display: flex; margin-left: auto; }
-	.icons button { display: grid; place-items: center; width: 1.6rem; height: 1.8rem; padding: 0; border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer; }
+	.icons button { display: grid; place-items: center; width: 1.6rem; height: var(--ctl-sm); min-height: 0; padding: 0; border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer; }
 	.icons button.bin { color: var(--danger); }
 	.icons button[aria-expanded='true'] { background: var(--line); color: var(--text); }
-	@media (max-width: 600px) { .icons button { width: 2rem; height: 2rem; } }
+	@media (max-width: 600px) { .icons button { width: 2rem; height: var(--ctl-sm); min-height: 0; } }
 	.tick { width: 1.3rem; height: 1.3rem; padding: 0; border-radius: 0; border: 2px solid var(--muted); background: none; color: var(--accent-text); font-weight: 700; cursor: pointer; }
 	.tick.small { width: 1.1rem; height: 1.1rem; }
 	.inside { list-style: none; padding: 0 0 0 1.2rem; margin: 0.3rem 0 0; display: grid; gap: 0.15rem; }
-	.inside li { display: flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; }
+	.inside li { display: flex; align-items: center; gap: 0.4rem; font-size: var(--t-body); }
 	.inside li.done .t { text-decoration: line-through; color: var(--muted); }
 	.inside .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-	.out { border: none; background: none; color: var(--muted); cursor: pointer; padding: 0 0.3rem; font-size: 1rem; }
-	.del { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.4rem; font-size: 0.85rem; }
-	.del button { font: inherit; font-size: 0.8rem; padding: 0.3rem 0.6rem; border-radius: var(--radius); border: none; background: var(--danger); color: var(--on-accent); cursor: pointer; }
-	.del button.plain { background: none; color: inherit; border: 1px solid var(--line); }
+	.out { border: none; background: none; color: var(--muted); cursor: pointer; padding: 0 0.3rem; font-size: var(--t-head); }
+	.del { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.4rem; font-size: var(--t-body); }
+	.del button { min-height: var(--ctl-sm); padding: 0 0.6rem; border-color: var(--danger); background: var(--danger); color: var(--on-accent); font-size: var(--t-small); }
+	.del button.plain { border-color: var(--line); background: var(--panel-2); color: var(--text); }
 </style>

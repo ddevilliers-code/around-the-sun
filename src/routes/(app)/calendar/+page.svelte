@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	// Calendar tab (batch C part 1): plan the month. Each day shows its work blocks and
 	// events as small bars; tap a day to see it underneath and add work or an event there.
 	import { enhance } from '$app/forms';
@@ -66,9 +67,9 @@
 </script>
 
 <GoogleSync due={!!data.googleSync?.due} />
-<main>
-	<div class="head">
-		<h1>Scheduled</h1>
+<main class="page">
+	<PageHead title="Calendar">
+		{#snippet actions()}
 		<nav class="months" aria-label="Month">
 			{#if data.view === 'week'}
 				<a href="?v=week&d={addDays(data.gridFrom, -7)}" aria-label="Previous week">‹</a>
@@ -87,7 +88,8 @@
 			<a href="?v=week&d={data.picked}" aria-current={data.view === 'week' ? 'page' : undefined}>Week</a>
 			<a href="?m={data.month}&d={data.picked}" aria-current={data.view === 'month' ? 'page' : undefined}>Month</a>
 		</nav>
-	</div>
+		{/snippet}
+	</PageHead>
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} base="?{query}" />
 
@@ -214,22 +216,20 @@
 </main>
 
 <style>
-	main { max-width: 72rem; margin: 0 auto; padding: 0 0.75rem; }
-	.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
-	.months { display: flex; align-items: center; gap: 0.6rem; font-size: 0.95rem; }
-	.months a { color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 0 0.3rem; }
-	.months a.today { font-size: 0.75rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.2rem 0.5rem; }
-	.views { display: flex; gap: 0; margin-top: 0.4rem; }
-	.views a { font-size: 0.85rem; padding: 0.3rem 0.9rem; border: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+	.months { display: flex; align-items: center; gap: 0.6rem; font-size: var(--t-head); }
+	.months a { color: var(--muted); text-decoration: none; font-size: var(--t-fig); padding: 0 0.3rem; }
+	.months a.today { font-size: var(--t-small); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.2rem 0.5rem; }
+	.views { display: flex; }
+	.views a { display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 0.9rem; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: var(--t-body); font-weight: 600; text-decoration: none; }
 	.views a:first-child { border-radius: var(--radius) 0 0 var(--radius); }
-	.views a:last-child { border-radius: 0 var(--radius) var(--radius) 0; border-left: none; }
-	.views a[aria-current='page'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	.views a:last-child { margin-left: -1px; border-radius: 0 var(--radius) var(--radius) 0; }
+	.views a[aria-current='page'] { position: relative; border-color: var(--pick-line); background: var(--pick-bg); color: var(--pick-ink); font-weight: 700; }
 	.week { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 2px; }
 	.wday { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; padding: 0.45rem 0.5rem; min-height: 2.75rem; border: 1px solid var(--line); background: var(--panel); color: inherit; text-decoration: none; }
 	.wday.now .wn { color: var(--accent-text); font-weight: 700; }
 	.wday.picked { outline: 2px solid var(--accent); outline-offset: -2px; }
-	.wn { flex-basis: 100%; font-size: 0.75rem; font-family: var(--font-mono); text-transform: uppercase; color: var(--muted); }
-	.wbar { font-size: 0.85rem; padding: 0.1rem 0.4rem; border-radius: 2px; max-width: 100%; overflow-wrap: anywhere; }
+	.wn { flex-basis: 100%; font-size: var(--t-small); font-family: var(--font-mono); text-transform: uppercase; color: var(--muted); }
+	.wbar { font-size: var(--t-body); padding: 0.1rem 0.4rem; border-radius: 2px; max-width: 100%; overflow-wrap: anywhere; }
 	.wbar.work { background: var(--accent); color: var(--on-accent); }
 	.wbar.work.shift { background: var(--hot); color: var(--on-hot); }
 	.wbar.work.done, .wbar.task.done { opacity: 0.5; text-decoration: line-through; }
@@ -238,9 +238,9 @@
 	.wbar.task.planned { border-left-style: dotted; }
 	.wbar.task.repeat { opacity: 0.6; }
 	.wbar.google { border-left: 2px dashed var(--muted); color: var(--muted); }
-	.wempty { font-size: 0.8rem; color: var(--muted); }
+	.wempty { font-size: var(--t-small); color: var(--muted); }
 	.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 0.5rem; }
-	.wd { font-size: 0.75rem; color: var(--muted); text-align: center; padding: 0.2rem 0; font-family: var(--font-mono); text-transform: uppercase; }
+	.wd { font-size: var(--t-small); color: var(--muted); text-align: center; padding: 0.2rem 0; font-family: var(--font-mono); text-transform: uppercase; }
 	.day {
 		display: flex; flex-direction: column; gap: 2px; min-height: 4.2rem; padding: 0.2rem; overflow: hidden;
 		border: 1px solid var(--line); color: inherit; text-decoration: none; background: var(--panel);
@@ -248,8 +248,8 @@
 	.day.out { opacity: 0.45; }
 	.day.now .n { color: var(--accent-text); font-weight: 700; }
 	.day.picked { outline: 2px solid var(--accent); outline-offset: -2px; }
-	.n { font-size: 0.75rem; }
-	.bar { display: block; font-size: 0.75rem; line-height: 1.25; padding: 0 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 2px; }
+	.n { font-size: var(--t-small); }
+	.bar { display: block; font-size: var(--t-small); line-height: 1.25; padding: 0 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 2px; }
 	.bar.work { background: var(--accent); color: var(--on-accent); }
 	.bar.work.shift { background: var(--hot); color: var(--on-hot); }
 	.bar.work.done { opacity: 0.5; text-decoration: line-through; }
@@ -258,40 +258,35 @@
 	.bar.task.planned { border-left-style: dotted; }
 	.bar.task.repeat { opacity: 0.55; }
 	.bar.task.done { text-decoration: line-through; opacity: 0.5; }
-	.more { font-size: 0.75rem; color: var(--muted); }
-	main :global(.fold.sub > .head h3) { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.8rem 0 0.2rem; }
+	.more { font-size: var(--t-small); color: var(--muted); }
+	main :global(.fold.sub > .head h3) { font-size: var(--t-small); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.8rem 0 0.2rem; }
 	.tasks { list-style: none; padding: 0; margin: 0; }
 	.tasks li { padding: 0.3rem 0; border-bottom: 1px dashed var(--line); }
 	.tasks li.ghost { opacity: 0.6; }
 	.tasks li.done .t { text-decoration: line-through; color: var(--muted); }
 	.trow { display: flex; align-items: center; gap: 0.4rem; }
-	.trow .t { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.92rem; }
-	.trow small { color: var(--muted); font-size: 0.75rem; }
+	.trow .t { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--t-body); }
+	.trow small { color: var(--muted); font-size: var(--t-small); }
 	.tickf { display: grid; }
 	.tick { width: 1.3rem; height: 1.3rem; padding: 0; border-radius: 0; border: 2px solid var(--muted); background: none; color: var(--accent-text); font-weight: 700; cursor: pointer; }
-	.pen { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 0.95rem; padding: 0.2rem 0.4rem; border-radius: var(--radius); }
+	.pen { min-height: var(--ctl-sm); border: none; background: none; color: var(--muted); cursor: pointer; font-size: var(--t-head); padding: 0.2rem 0.4rem; border-radius: var(--radius); }
 	.pen[aria-expanded='true'] { background: var(--line); }
 	.task-form { display: flex; gap: 0.5rem; margin: 0.4rem 0; }
-	.task-form input[name='title'] { flex: 1; min-width: 0; font: inherit; padding: 0.45rem 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); }
-	.task-form button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+	.task-form input[name='title'] { flex: 1; min-width: 0; }
 	.bar.google { border-left: 2px dashed var(--muted); color: var(--muted); }
 	.events li.g { color: var(--muted); }
 	a.tag { color: var(--muted); text-decoration: none; }
-	.tag { font-size: 0.75rem; border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
-	main > :global(.picked-day) { margin-top: 1rem; }
-	main :global(.picked-day > .head h2) { margin: 0 0 0.4rem; font-size: 1.1rem; }
+	.tag { font-size: var(--t-small); border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
 	.adds { display: flex; gap: 0.5rem; margin-bottom: 0.4rem; }
-	.adds button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; border-radius: var(--radius); border: 1px solid var(--line); background: none; color: inherit; cursor: pointer; }
-	.adds button[aria-expanded='true'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 	.event-form { display: grid; gap: 0.5rem; margin: 0.4rem 0; }
-	.event-form > button { justify-self: start; font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+	.event-form > button { justify-self: start; }
 	.events { list-style: none; padding: 0; margin: 0.4rem 0; }
-	.events li { display: flex; gap: 0.5rem; align-items: center; padding: 0.3rem 0; border-bottom: 1px dashed var(--line); font-size: 0.9rem; }
+	.events li { display: flex; gap: 0.5rem; align-items: center; padding: 0.3rem 0; border-bottom: 1px dashed var(--line); font-size: var(--t-body); }
 	.events .when { color: var(--muted); font-variant-numeric: tabular-nums; }
 	.events .t { flex: 1; }
-	button.x { background: none; border: none; color: var(--danger); font-size: 1rem; cursor: pointer; }
-	.small { font-size: 0.8rem; color: var(--muted); }
-	@media (min-width: 700px) { .day { min-height: 5.5rem; } .bar { font-size: 0.75rem; } }
+	button.x { min-height: var(--ctl-sm); padding: 0 0.4rem; border: none; background: none; color: var(--danger); font-size: var(--t-head); }
+	.small { font-size: var(--t-small); color: var(--muted); }
+	@media (min-width: 700px) { .day { min-height: 5.5rem; } .bar { font-size: var(--t-small); } }
 	/* On a phone the month shows dots, not cut-off words (batch I-0). The words are in the day list below.
 	   Filled = work (amber for a shift), grey = event, outlined = task, dashed = Google. */
 	@media (max-width: 600px) {
@@ -305,6 +300,6 @@
 		.more { flex-basis: 100%; line-height: 1; }
 		.more-word { display: none; }
 	}
-	@media (max-width: 600px) { .pen, button.x { min-width: 2rem; min-height: 2rem; } }
-	@media (min-width: 900px) { .day { min-height: 7rem; padding: 0.3rem; } .bar { font-size: 0.75rem; padding: 0.05rem 0.25rem; } }
+	@media (max-width: 600px) { .pen, button.x { min-width: 2rem; min-height: var(--ctl-sm); } }
+	@media (min-width: 900px) { .day { min-height: 7rem; padding: 0.3rem; } .bar { font-size: var(--t-small); padding: 0.05rem 0.25rem; } }
 </style>

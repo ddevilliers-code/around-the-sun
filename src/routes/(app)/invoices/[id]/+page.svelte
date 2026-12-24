@@ -494,7 +494,7 @@
 </main>
 
 <style>
-	main { max-width: 56rem; margin: 0 auto; padding: 0 1.5rem; }
+	main { max-width: 56rem; margin: 0; padding: 0 var(--page-pad); }
 	.back a { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
 	h1 { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 	main :global(.fold.do > .head h2) { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.5rem; border-bottom: 2px solid var(--line); padding-bottom: 0.25rem; }

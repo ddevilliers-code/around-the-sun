@@ -106,13 +106,13 @@
 	}
 	.field {
 		align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; max-width: 18rem; min-height: 2.75rem;
-		padding: 0 0.7rem; cursor: pointer; font: inherit; font-size: 0.95rem; font-weight: 600; text-align: left;
+		padding: 0 0.7rem; cursor: pointer; font: inherit; font-size: var(--t-head); font-weight: 600; text-align: left;
 		color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
 	}
 	.field[aria-expanded='true'] { border-color: var(--accent); box-shadow: 0 0 var(--lit) -4px var(--accent); }
-	.field .arrow { color: var(--muted); font-size: 0.7rem; }
+	.field .arrow { color: var(--muted); font-size: var(--t-label); }
 	select {
-		min-height: 2.4rem; max-width: 100%; padding: 0 0.5rem; font: inherit; font-size: 0.95rem; cursor: pointer;
+		min-height: var(--ctl); max-width: 100%; padding: 0 0.5rem; font: inherit; font-size: var(--t-head); cursor: pointer;
 		color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
 	}
 	select:focus-visible, .field:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -126,7 +126,7 @@
 	.pad { height: 80px; }
 	.wheel button {
 		display: block; width: 100%; height: 40px; padding: 0 0.6rem; border: none; background: none; cursor: pointer;
-		scroll-snap-align: center; font: inherit; font-size: 1rem; color: var(--muted);
+		scroll-snap-align: center; font: inherit; font-size: var(--t-head); color: var(--muted);
 		white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
 	}
 	.wheel button.on { color: var(--accent-text); font-weight: 700; text-shadow: 0 0 var(--lit) var(--accent); }

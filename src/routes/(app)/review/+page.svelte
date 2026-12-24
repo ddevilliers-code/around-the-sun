@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	import { enhance } from '$app/forms';
 	import { shortDate } from '#lib/days.ts';
 	import { duration } from '#lib/load-check.ts';
@@ -37,9 +38,8 @@
 	</li>
 {/snippet}
 
-<main>
-	<h1>Weekly review</h1>
-	<p class="mono">{shortDate(data.week.start).toUpperCase()} → {shortDate(data.week.end).toUpperCase()}{data.review?.done_at ? ' · DONE ✓' : ''}</p>
+<main class="page narrow">
+	<PageHead title="Weekly review" sub="{shortDate(data.week.start)} to {shortDate(data.week.end)}{data.review?.done_at ? ' · done ✓' : ''}" />
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
 
 	<p class="health"><span class="mono">HEALTH</span> {data.health}</p>
@@ -162,35 +162,32 @@
 			<input type="hidden" name="week" value={data.week.start} />
 			<label>Weight (kg, optional) <input type="number" name="weight_kg" step="0.1" min="20" max="400" value={data.review?.weight_kg ?? ''} /></label>
 			<label>A note to yourself (optional) <textarea name="note" rows="2" maxlength="1000">{data.review?.note ?? ''}</textarea></label>
-			<button>Week reviewed</button>
+			<button class="go">Week reviewed</button>
 		</form>
 	</Fold>
 </main>
 
 <style>
-	main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
-	h1 { margin-bottom: 0.2rem; }
-	main > :global(.fold) { margin-top: 1.5rem; }
-	.mono { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); letter-spacing: 0.06em; }
-	.small { font-size: 0.85rem; color: var(--muted); }
-	.health { font-size: 0.85rem; border: 1px solid var(--line); background: var(--panel); padding: 0.5rem 0.75rem; }
+	.mono { font-family: var(--font-mono); font-size: var(--t-small); color: var(--muted); letter-spacing: 0.06em; }
+	.small { font-size: var(--t-body); color: var(--muted); }
+	.health { font-size: var(--t-body); border: 1px solid var(--line); background: var(--panel); padding: 0.5rem 0.75rem; }
 	.note { background: var(--panel); border: 1px solid var(--line); padding: 0.6rem 0.9rem; }
 	ul { list-style: none; padding: 0; margin: 0; }
 	.others { margin: 0.5rem 0; }
-	.others summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; padding: 0.4rem 0; }
+	.others summary { cursor: pointer; color: var(--muted); font-size: var(--t-body); padding: 0.4rem 0; }
 	.balance li { display: grid; grid-template-columns: 6.5rem 1fr auto; grid-template-areas: 'name bars nums' 'gut gut gut'; gap: 0.3rem 0.6rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
-	.name { grid-area: name; font-size: 0.9rem; }
+	.name { grid-area: name; font-size: var(--t-body); }
 	.bars { grid-area: bars; display: grid; gap: 3px; }
 	.bar { display: block; height: 6px; min-width: 1px; }
 	.bar.time { background: var(--accent); }
 	.bar.done { background: var(--hot); }
-	.nums { grid-area: nums; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+	.nums { grid-area: nums; font-family: var(--font-mono); font-size: var(--t-small); color: var(--muted); }
 	.gut { grid-area: gut; display: flex; gap: 0.3rem; }
 	.gut input { position: absolute; opacity: 0; width: 0; height: 0; }
-	.gut span { display: grid; place-items: center; width: 1.9rem; height: 1.6rem; border: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.75rem; cursor: pointer; }
-	.gut input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	.gut span { display: grid; place-items: center; width: 1.9rem; height: 1.6rem; border: 1px solid var(--line); font-family: var(--font-mono); font-size: var(--t-small); cursor: pointer; }
+	.gut input:checked + span { background: var(--pick-bg); color: var(--pick-ink); border-color: var(--pick-line); }
 	.gut input:focus-visible + span { outline: 2px solid var(--accent); }
-	.key { display: flex; gap: 1rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+	.key { display: flex; gap: 1rem; font-family: var(--font-mono); font-size: var(--t-small); color: var(--muted); }
 	.key span { display: flex; align-items: center; gap: 0.3rem; }
 	.key i { width: 10px; height: 6px; display: inline-block; }
 	.key i.time { background: var(--accent); }
@@ -199,18 +196,17 @@
 	.card.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 	.grow { flex: 1; }
 	.dup { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
-	.why { font-size: 0.85rem; color: var(--muted); }
+	.why { font-size: var(--t-body); color: var(--muted); }
 	.why li { padding: 0.15rem 0; }
-	.monthly { font-size: 0.85rem; border: 1px solid var(--line); background: var(--panel); padding: 0.5rem 0.75rem; }
+	.monthly { font-size: var(--t-body); border: 1px solid var(--line); background: var(--panel); padding: 0.5rem 0.75rem; }
 	.monthly li { padding: 0.2rem 0 0.2rem 1.1rem; position: relative; }
 	.monthly li::before { content: '☐'; position: absolute; left: 0; color: var(--muted); }
 	.finish { display: grid; gap: 0.6rem; }
-	label { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); }
-	input[type='number'], textarea { font: inherit; font-size: 0.95rem; padding: 0.45rem 0.55rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
-	button { font: inherit; font-size: 0.85rem; padding: 0.45rem 0.85rem; border: none; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); cursor: pointer; margin-top: 0.5rem; }
-	button.plain { background: none; color: var(--text); border: 1px solid var(--line); margin-top: 0; }
+	label { display: grid; gap: 0.25rem; font-size: var(--t-small); color: var(--muted); }
+	button { margin-top: 0.5rem; }
+	button.plain { margin-top: 0; }
 	.card button { margin-top: 0; }
-	.sofar { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; font-size: 0.9rem; }
+	.sofar { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; font-size: var(--t-body); }
 	.sofar .mono { display: inline-block; min-width: 6.5rem; }
 	.sofar .quiet { color: var(--muted); }
 </style>

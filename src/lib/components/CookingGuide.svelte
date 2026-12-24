@@ -87,10 +87,9 @@
 
 <style>
 	.apps { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
-	.apps button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.6rem; min-height: 2.25rem; background: none; border: 1px solid var(--line); color: var(--text); border-radius: var(--radius); cursor: pointer; }
-	.apps button.on { border-color: var(--accent); color: var(--accent-text); }
+	.apps button { padding: 0 0.6rem; }
 	.search { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
-	.search input { flex: 1; box-sizing: border-box; font: inherit; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); }
+	.search input { flex: 1; box-sizing: border-box; }
 	.times { list-style: none; padding: 0; margin: 0; }
 	.times li { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 	.times p { margin: 0.1rem 0; }
@@ -98,9 +97,9 @@
 	.times li.range { border-bottom: none; padding-bottom: 0; }
 	.icon { margin-right: 0.2rem; }
 	.fig { font-family: var(--font-mono); }
-	.est { font-family: inherit; font-size: 0.7rem; color: var(--muted); border: 1px solid var(--line); padding: 0 0.3rem; border-radius: var(--radius); }
-	.safe { color: var(--accent-text); font-size: 0.85rem; }
-	.src { font-size: 0.72rem; color: var(--muted); }
+	.est { font-family: inherit; font-size: var(--t-label); color: var(--muted); border: 1px solid var(--line); padding: 0 0.3rem; border-radius: var(--radius); }
+	.safe { color: var(--accent-text); font-size: var(--t-body); }
+	.src { font-size: var(--t-label); color: var(--muted); }
 	.src a { color: inherit; }
-	.small { font-size: 0.85rem; color: var(--muted); }
+	.small { font-size: var(--t-body); color: var(--muted); }
 </style>

@@ -54,4 +54,6 @@
 	.acts { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-2); }
 	.all { display: grid; place-items: center; flex: none; width: var(--ctl); min-height: var(--ctl); padding: 0; border-color: transparent; background: none; color: var(--muted); }
 	.all:hover { color: var(--text); }
+	/* On a phone the fold button stays up beside the title; the screen's own actions take the line under it. */
+	@media (max-width: 599px) { .acts { order: 1; flex: 1 1 100%; } }
 </style>

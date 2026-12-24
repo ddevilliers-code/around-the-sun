@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	import type { PageProps } from './$types';
 	import Fold from '#lib/components/Fold.svelte';
 
@@ -8,8 +9,8 @@
 		new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 </script>
 
-<main>
-	<h1>Safety</h1>
+<main class="page narrow">
+	<PageHead title="Safety" />
 
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
 
@@ -29,7 +30,7 @@
 					<p class="small">You confirmed this, but it was held back (paused).</p>
 					<form method="POST" action="?/run" class="row">
 						<input type="hidden" name="id" value={p.id} />
-						<button>Run now</button>
+						<button class="lead">Run now</button>
 						<button formaction="?/reject" class="plain">Cancel it</button>
 					</form>
 				{:else if p.expired}
@@ -41,7 +42,7 @@
 						<p class="warn">Second step: this is a destructive action. Type <strong>confirm</strong> to go ahead.</p>
 						<input name="typed" autocomplete="off" aria-label="Type confirm" />
 						<div class="row">
-							<button>Give second OK</button>
+							<button class="lead">Give second OK</button>
 							<button formaction="?/reject" class="plain">No, cancel</button>
 						</div>
 					</form>
@@ -52,7 +53,7 @@
 					<form method="POST" action="?/confirm" class="row">
 						<input type="hidden" name="id" value={p.id} />
 						<input type="hidden" name="step" value="1" />
-						<button>{p.confirmations_needed === 2 ? 'OK (step 1 of 2)' : 'OK, do it'}</button>
+						<button class="lead">{p.confirmations_needed === 2 ? 'OK (step 1 of 2)' : 'OK, do it'}</button>
 						<button formaction="?/reject" class="plain">No</button>
 					</form>
 				{/if}
@@ -86,19 +87,14 @@
 </main>
 
 <style>
-	main { max-width: 40rem; margin: 2rem auto 4rem; padding: 0 1.5rem; }
-	main > :global(.fold.wide) { margin-top: 2rem; }
 	article { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
 	.switch { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem 1rem 1rem; }
 	.switch.paused { border-color: var(--danger); }
 	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.second { display: grid; gap: 0.5rem; }
-	button, input { font: inherit; padding: 0.5rem 0.9rem; border-radius: var(--radius); border: 1px solid var(--line); }
-	button { background: var(--accent); color: var(--on-accent); border: none; cursor: pointer; }
-	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 	ul { list-style: none; padding: 0; }
 	li { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
-	.small { font-size: 0.9rem; color: var(--muted); }
+	.small { font-size: var(--t-body); color: var(--muted); }
 	.note { background: var(--panel); padding: 0.6rem 0.9rem; border-radius: var(--radius); }
 	.warn { color: var(--danger); }
 	.result.blocked, .result.failed { color: var(--danger); }

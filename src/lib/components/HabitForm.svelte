@@ -93,12 +93,11 @@
 {/if}
 
 <style>
-	label { display: grid; gap: 0.2rem; font-size: 0.9rem; min-width: 0; }
+	label { display: grid; gap: 0.2rem; font-size: var(--t-body); min-width: 0; }
 	.row { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-	fieldset { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; font-size: 0.9rem; }
+	fieldset { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; font-size: var(--t-body); }
 	legend { padding: 0; margin-bottom: 0.25rem; }
 	.day { display: flex; gap: 0.25rem; align-items: center; }
-	input, select { font: inherit; padding: 0.4rem 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); }
 	input[type='number'] { width: 6rem; }
-	.hint { margin: 0; font-size: 0.8rem; color: var(--muted); }
+	.hint { margin: 0; font-size: var(--t-small); color: var(--muted); }
 </style>

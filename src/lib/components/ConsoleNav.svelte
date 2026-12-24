@@ -90,7 +90,7 @@
 <style>
 	.nav-item {
 		position: relative; display: flex; align-items: center; gap: 0.65rem; min-height: 2.6rem; padding: 0 0.7rem;
-		color: var(--muted); text-decoration: none; font: inherit; font-size: 0.92rem; font-weight: 500;
+		color: var(--muted); text-decoration: none; font: inherit; font-size: var(--t-body); font-weight: 500;
 		border: none; background: none; border-radius: var(--radius); cursor: pointer;
 	}
 	.nav-item:hover { color: var(--text); }
@@ -100,7 +100,7 @@
 	.label { flex: 1; min-width: 0; }
 	.badge {
 		min-width: 1.15rem; height: 1.15rem; padding: 0 0.25rem; box-sizing: border-box; display: inline-grid; place-items: center;
-		background: var(--hot); color: var(--on-hot); font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; border-radius: var(--radius);
+		background: var(--hot); color: var(--on-hot); font-family: var(--font-mono); font-size: var(--t-label); font-weight: 700; border-radius: var(--radius);
 	}
 	.dot { width: 8px; height: 8px; background: var(--hot); border-radius: var(--radius); flex: none; }
 	/* A quiet number: how many are waiting. Never a colour that asks for you. */
@@ -119,10 +119,10 @@
 	}
 	.brand {
 		padding: 0.2rem 0.7rem 1rem; color: var(--text); text-decoration: none;
-		font-family: var(--font-head); font-weight: var(--head-weight); text-transform: var(--head-case); letter-spacing: var(--head-space); font-size: 0.95rem;
+		font-family: var(--font-head); font-weight: var(--head-weight); text-transform: var(--head-case); letter-spacing: var(--head-space); font-size: var(--t-head);
 	}
 	.gap { flex: 1; min-height: 1rem; }
-	.group { padding: 0.7rem 0.7rem 0.2rem; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+	.group { padding: 0.7rem 0.7rem 0.2rem; font-family: var(--font-mono); font-size: var(--t-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 	.brand + .group { padding-top: 0; }
 
 	.bottom {
@@ -131,7 +131,7 @@
 	}
 	.big {
 		flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 0.2rem; min-height: 3.6rem; padding: 0.3rem 0.1rem;
-		font-size: 0.72rem; border-radius: 0; background: none;
+		font-size: var(--t-label); border-radius: 0; background: none;
 	}
 	.big[aria-current='page'], .big.on { background: none; }
 	.big .label { flex: none; }
@@ -144,7 +144,7 @@
 		padding: 0.8rem 0.8rem max(0.8rem, env(safe-area-inset-bottom));
 		background: var(--bg); border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0;
 	}
-	.sheet .nav-item { min-height: 3rem; font-size: 1rem; }
+	.sheet .nav-item { min-height: 3rem; font-size: var(--t-head); }
 	.close { margin-top: 0.4rem; min-height: 2.75rem; font: inherit; color: var(--text); background: none; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
 
 	@media (min-width: 900px) {

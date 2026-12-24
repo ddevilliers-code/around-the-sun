@@ -111,7 +111,7 @@
 	.fold.sub { margin-top: var(--gap-2); padding: 0.15rem 0 0; background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; }
 	.head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); min-width: 0; }
 	.head :global(h2), .head :global(h3) { margin: 0; min-width: 0; }
-	.head button { display: inline-flex; align-items: baseline; flex-wrap: wrap; column-gap: 0.5rem; min-height: 2rem; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+	.head button { display: inline-flex; align-items: baseline; flex-wrap: wrap; column-gap: 0.5rem; min-height: var(--ctl-sm); padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
 	.arrow { flex: none; width: 0.9em; color: var(--muted); }
 	.note { color: var(--muted); font-family: var(--font); font-size: var(--t-small); font-weight: 500; letter-spacing: 0; text-transform: none; }
 	.body:not([hidden]) { padding: 0.15rem 0 0.5rem; }

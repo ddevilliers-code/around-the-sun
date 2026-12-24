@@ -329,7 +329,7 @@
 </main>
 
 <style>
-	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
+	main { max-width: 52rem; margin: 0; padding: 0 var(--page-pad); }
 	.intro { background: var(--panel); border-left: 3px solid var(--accent); padding: 0.7rem 0.9rem; border-radius: var(--radius); }
 	.small { font-size: 0.85rem; color: var(--muted); }
 	.label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.2rem; }

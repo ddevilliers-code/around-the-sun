@@ -32,7 +32,7 @@
 <style>
 	.tap { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; width: 4.2rem; }
 	.name {
-		font-size: 0.75rem; line-height: 1.15; color: var(--muted); text-align: center; width: 100%;
+		font-size: var(--t-small); line-height: 1.15; color: var(--muted); text-align: center; width: 100%;
 		overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
 	}
 </style>

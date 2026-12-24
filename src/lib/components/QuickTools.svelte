@@ -68,15 +68,15 @@
 	.tools { display: flex; align-items: center; margin-left: auto; flex: none; }
 	.tools form { display: contents; }
 	.tools button {
-		display: inline-flex; align-items: center; justify-content: center; gap: 0.15rem; min-width: 1.45rem; height: 1.9rem; padding: 0 0.1rem;
+		display: inline-flex; align-items: center; justify-content: center; gap: 0.15rem; min-width: 1.45rem; height: var(--ctl-sm); min-height: 0; padding: 0 0.1rem;
 		border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer;
 	}
 	.tools button.set { color: var(--text); }
 	.tools button.bin { color: var(--danger); }
 	.tools button[aria-expanded='true'] { background: var(--line); color: var(--text); }
-	@media (min-width: 900px) { .tools button { min-width: 2.3rem; height: 2.4rem; } }
-	@media (max-width: 600px) { .tools button { min-width: 2rem; height: 2rem; } }
-	.tools small { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+	@media (min-width: 900px) { .tools button { min-width: 2.3rem; height: var(--ctl); min-height: 0; } }
+	@media (max-width: 600px) { .tools button { min-width: 2rem; height: var(--ctl-sm); min-height: 0; } }
+	.tools small { font-size: var(--t-small); font-variant-numeric: tabular-nums; }
 	.pop { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0 0.2rem; }
-	.pop > button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+	.pop > button { min-height: var(--ctl-sm); padding: 0 0.7rem; }
 </style>

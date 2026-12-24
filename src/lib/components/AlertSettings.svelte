@@ -191,14 +191,10 @@
 	.line,
 	.days { display: flex; flex-wrap: wrap; gap: var(--s-3, 0.75rem); align-items: center; }
 	.check { min-height: 32px; color: var(--text); }
-	.small { font-size: 0.85rem; color: var(--muted); margin: 0; }
+	.small { font-size: var(--t-body); color: var(--muted); margin: 0; }
 	/* Same controls as the rest of Settings (each screen styles its own). */
-	label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--muted); }
-	input[type='time'] { font: inherit; font-size: 0.95rem; padding: 0.45rem 0.55rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
+	label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: var(--t-body); color: var(--muted); }
 	input[type='checkbox'] { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }
-	button { font: inherit; font-size: 0.9rem; padding: 0.5rem 0.9rem; border: none; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); cursor: pointer; min-height: 32px; }
-	button.plain { background: none; color: var(--text); border: 1px solid var(--line); }
-	button:disabled { opacity: 0.6; cursor: default; }
 	.warn { color: var(--text); }
 	.devices { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-2, 0.5rem); }
 	.devices li { display: flex; flex-wrap: wrap; gap: var(--s-2, 0.5rem); align-items: center; justify-content: space-between; }

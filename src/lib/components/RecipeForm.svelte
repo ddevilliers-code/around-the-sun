@@ -87,8 +87,8 @@
 
 <style>
 	.recipe { display: grid; gap: 0.6rem; }
-	.label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.2rem; }
-	input:not([type='checkbox']), select, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); }
+	.label { display: block; font-size: var(--t-small); color: var(--muted); margin-bottom: 0.2rem; }
+	input:not([type='checkbox']), select, textarea { width: 100%; }
 	textarea { resize: vertical; }
 	.three { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 0.5rem; }
 	.five { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
@@ -97,11 +97,9 @@
 	fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem; margin: 0; }
 	.ing { display: grid; grid-template-columns: 1fr 6rem 8.5rem 2.25rem; gap: 0.35rem; margin-bottom: 0.35rem; }
 	@media (max-width: 560px) { .ing { grid-template-columns: 1fr 5.5rem 2.25rem; } .ing select { grid-column: 1 / 3; } }
-	button { font: inherit; border-radius: var(--radius); padding: 0.5rem 0.9rem; min-height: 2.5rem; cursor: pointer; }
-	.primary { border: none; background: var(--accent); color: var(--on-accent); justify-self: start; }
-	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
-	.x { background: none; border: none; color: var(--muted); padding: 0; }
+	.primary { justify-self: start; }
+	.x { min-height: var(--ctl-sm); padding: 0; border: none; background: none; color: var(--muted); }
 	.nutrition summary { cursor: pointer; color: var(--muted); }
-	.small { font-size: 0.85rem; color: var(--muted); }
+	.small { font-size: var(--t-body); color: var(--muted); }
 	.check { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.4rem; }
 </style>

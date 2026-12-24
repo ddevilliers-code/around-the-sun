@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	import { enhance } from '$app/forms';
 	import { keepForm } from '#lib/forms.ts';
 	import { onReveal } from '#lib/show-hit.ts';
@@ -263,18 +264,17 @@
 {/snippet}
 
 <GoogleSync due={data.googleDue} />
-<main>
-	<div class="head">
-		<h1>Tasks</h1>
-		<span class="links"><a class="review" href="/week">Week board</a><a class="review" href="/plan/review">Nightly review</a><a class="review" href="/review">Weekly review</a></span>
-	</div>
+<main class="page">
+	<PageHead title="Day planner">
+		{#snippet actions()}
+			<nav class="switch" aria-label="Which day">
+				<a href="/plan" aria-current={data.which === 'today' ? 'page' : undefined}>Today · {shortDate(data.today)}</a>
+				<a href="/plan?day=tomorrow" aria-current={data.which === 'tomorrow' ? 'page' : undefined}>Tomorrow · {shortDate(data.tomorrow)}</a>
+			</nav>
+		{/snippet}
+	</PageHead>
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} base={data.which === 'tomorrow' ? '?day=tomorrow&' : '?'} />
-
-	<nav class="switch" aria-label="Which day">
-		<a href="/plan" aria-current={data.which === 'today' ? 'page' : undefined}>Today · {shortDate(data.today)}</a>
-		<a href="/plan?day=tomorrow" aria-current={data.which === 'tomorrow' ? 'page' : undefined}>Tomorrow · {shortDate(data.tomorrow)}</a>
-	</nav>
 
 	{#if panel}
 		<div class="panel">
@@ -474,7 +474,7 @@
 				{:else}
 					<form method="POST" action={act('confirmDay')} use:enhance={quiet}>
 						<input type="hidden" name="day" value={data.day} />
-						<button class="confirm">Confirm tomorrow</button>
+						<button class="confirm go lg">Confirm tomorrow</button>
 					</form>
 				{/if}
 			{/if}
@@ -566,21 +566,19 @@
 </main>
 
 <style>
-	main { max-width: 72rem; margin: 0 auto; padding: 0 0.75rem; }
-	.head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
-	.links { display: flex; gap: 0.9rem; }
-	.review { font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
-	.switch { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
-	.switch a { flex: 1; text-align: center; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); color: inherit; text-decoration: none; font-size: 0.9rem; }
-	.switch a[aria-current='page'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	.switch { display: flex; }
+	.switch a { display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 0.8rem; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: var(--t-body); font-weight: 600; text-decoration: none; white-space: nowrap; }
+	.switch a:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+	.switch a + a { margin-left: -1px; border-radius: 0 var(--radius) var(--radius) 0; }
+	.switch a[aria-current='page'] { position: relative; border-color: var(--pick-line); background: var(--pick-bg); color: var(--pick-ink); font-weight: 700; }
 	.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; align-items: start; }
 	/* The Day | Dump switch: only on a phone. */
 	.sides { display: none; }
 	@media (max-width: 600px) {
 		.sides { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); margin-bottom: 0.75rem; }
-		.sides button { min-height: 40px; background: none; color: var(--muted); border-radius: 0; font-size: 0.9rem; }
+		.sides button { min-height: var(--ctl); border: none; background: none; color: var(--muted); border-radius: 0; font-size: var(--t-body); }
 		.sides button + button { border-left: 1px solid var(--line); }
-		.sides button.on { background: var(--accent); color: var(--on-accent); }
+		.sides button.on { background: var(--pick-bg); color: var(--pick-ink); box-shadow: inset 0 -2px 0 var(--accent); }
 		.sides .to-sort { color: inherit; font-weight: 700; }
 		.columns { grid-template-columns: minmax(0, 1fr); }
 		.columns[data-side='day'] .dump, .columns[data-side='dump'] .day { display: none; }
@@ -597,86 +595,85 @@
 	.still-btns form, .shelf-row form { display: contents; }
 	.muted { color: var(--muted); }
 	.shelf { margin-top: 0.75rem; }
-	.shelf summary { cursor: pointer; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); min-height: 32px; display: flex; align-items: center; }
+	.shelf summary { cursor: pointer; font-family: var(--font-mono); font-size: var(--t-small); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); min-height: var(--ctl-sm); display: flex; align-items: center; }
 	.shelf-row { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; }
 	.shelf-row .t { min-width: 0; overflow-wrap: anywhere; }
-	.still-btns button.plain, .shelf-row button.plain { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; min-height: 32px; border-radius: var(--radius); border: 1px solid var(--line); background: none; color: var(--text); cursor: pointer; }
+	.still-btns button.plain, .shelf-row button.plain { padding: 0 0.7rem; font-size: var(--t-body); }
 	.tasks li { padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--line); background: var(--bg); }
 	.tasks li.frog { background: var(--hot-soft); border-radius: var(--radius); }
 	.tasks li.little { background: var(--hot-soft); border-radius: var(--radius); }
 	/* Day and Dump fold (batch N-0): the heading line keeps the old look (Fold's own parts need :global). */
 	.columns > section > :global(.fold) { margin-top: 0; }
 	.columns > section > :global(.fold > .head) { flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-bottom: 0.4rem; min-width: 0; }
-	.columns > section > :global(.fold > .head h2) { margin: 0; font-size: 1.1rem; }
+	.columns > section > :global(.fold > .head h2) { margin: 0; }
 	@media (max-width: 480px) { .toolbar button { width: 1.55rem !important; } .dump > :global(.fold > .head h2) { letter-spacing: 0.06em; } }
 	.toolbar { display: flex; }
 	.toolbar button {
-		display: grid; place-items: center; width: 1.9rem; height: 1.9rem; padding: 0;
+		display: grid; place-items: center; width: 1.9rem; height: var(--ctl-sm); min-height: 0; padding: 0;
 		background: none; color: var(--muted); border: none; border-radius: var(--radius);
 	}
-	.toolbar button[aria-expanded='true'] { background: var(--accent); color: var(--on-accent); }
+	.toolbar button[aria-expanded='true'] { background: var(--pick-bg); color: var(--pick-ink); }
 	.toolbar button.sorted { color: var(--accent-text); }
 	.sorted-by { margin: -0.2rem 0 0.3rem; }
 	.panel { position: relative; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 2rem 0.6rem 0.6rem; margin-bottom: 0.75rem; background: var(--panel); }
 	.panel :global(.voice) { border: none; padding: 0; margin: 0; }
-	.panel .close { position: absolute; top: 0.25rem; right: 0.25rem; background: none; color: var(--muted); font-size: 1.1rem; padding: 0.1rem 0.45rem; }
+	.panel .close { position: absolute; top: 0.25rem; right: 0.25rem; padding: 0 0.45rem; border: none; background: none; color: var(--muted); font-size: var(--t-head); }
 	.capture { display: flex; gap: 0.5rem; }
-	.capture input { flex: 1; min-width: 0; font: inherit; padding: 0.55rem 0.7rem; border-radius: var(--radius); border: 1px solid var(--line); }
-	.capture button { font-size: 0.9rem; padding: 0.5rem 0.9rem; }
+	.capture input { flex: 1; min-width: 0; }
+	.capture button { min-height: var(--ctl); padding: 0 0.9rem; font-size: var(--t-body); }
 	.sorts { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
-	.sorts legend { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.3rem; padding: 0; }
-	.sorts button { background: none; color: inherit; border: 1px solid var(--line); font-size: 0.85rem; }
-	.sorts button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	.sorts legend { font-size: var(--t-small); color: var(--muted); margin-bottom: 0.3rem; padding: 0; }
+	.sorts button { font-size: var(--t-body); }
+	.sorts button.on { background: var(--pick-bg); color: var(--pick-ink); border-color: var(--pick-line); }
 	.accept-all { margin-bottom: 0.3rem; }
-	.unsorted-list .saving { list-style: none; padding: 0.45rem 0; color: var(--muted); border-bottom: 1px dashed var(--line); font-size: 0.9rem; }
-	button.plain.icon { display: inline-grid; place-items: center; color: var(--muted); border: none; }
-	button.plain.icon.tuck { font-size: 1rem; }
+	.unsorted-list .saving { list-style: none; padding: 0.45rem 0; color: var(--muted); border-bottom: 1px dashed var(--line); font-size: var(--t-body); }
+	button.plain.icon { display: inline-grid; place-items: center; border: none; background: none; color: var(--muted); }
+	button.plain.icon.tuck { font-size: var(--t-head); }
 	.toolbar button.resort:disabled { opacity: 0.35; cursor: default; }
 	.toolbar button.resort.attention { color: var(--hot-text); }
-	.dump :global(.fold.group > .head h3) { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.8rem 0 0.2rem; font-weight: 600; }
-	.date { display: inline-flex; gap: 0.2rem; align-items: center; font-size: 0.75rem; color: var(--accent-text); }
+	.dump :global(.fold.group > .head h3) { font-size: var(--t-small); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.8rem 0 0.2rem; font-weight: 600; }
+	.date { display: inline-flex; gap: 0.2rem; align-items: center; font-size: var(--t-small); color: var(--accent-text); }
 	.dup { font-weight: 700; color: var(--hot-text); }
 	/* Sorted Dump rows: one line where it fits; the icons drop under the title only when there's no room. */
 	.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.35rem; }
 	.row .text { flex: 1 1 4.5rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; }
 	.tickbox { display: grid; flex: none; }
-	.tickbox button { width: 1.3rem; height: 1.3rem; min-width: 0; padding: 0; border-radius: 0; border: 2px solid var(--muted); background: none; }
+	.tickbox button { width: 1.3rem; height: 1.3rem; min-height: 0; min-width: 0; padding: 0; border-radius: 0; border: 2px solid var(--muted); background: none; }
 	.bump button { min-width: 1.7rem; width: 1.7rem; padding: 0; }
 	/* Day rows: the drag handle. */
 	.day-line { display: flex; align-items: flex-start; gap: 0.3rem; }
 	.handle {
-		flex: none; width: 1.3rem; min-width: 0; height: 1.5rem; padding: 0; margin-left: -0.2rem;
-		background: none; color: var(--muted); font-size: 1rem; line-height: 1; cursor: grab; user-select: none;
+		flex: none; width: 1.3rem; min-width: 0; height: 1.5rem; min-height: 0; padding: 0; margin-left: -0.2rem;
+		border: none; background: none; color: var(--muted); font-size: var(--t-head); line-height: 1; cursor: grab; user-select: none;
 	}
 	.handle:active { cursor: grabbing; }
 	.tasks li.dragging { outline: 2px solid var(--accent); border-radius: var(--radius); position: relative; z-index: 1; }
 	button.plain.icon[aria-expanded='true'] { background: var(--line); color: var(--text); }
-	.title { font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
-	.meta, .small { font-size: 0.8rem; color: var(--muted); }
+	.title { font-weight: 500; font-size: var(--t-head); overflow-wrap: anywhere; }
+	.meta, .small { font-size: var(--t-small); color: var(--muted); }
 	.btns { display: flex; flex-wrap: wrap; gap: 0.2rem; margin-top: 0.25rem; }
-	.btns button { min-width: 1.9rem; padding: 0.2rem 0.35rem; font-size: 0.8rem; }
-	.btns .small-frog { font-size: 0.75rem; }
-	@media (min-width: 900px) { .btns button { min-width: 2.4rem; min-height: 2.3rem; } .toolbar button { width: 2.3rem; height: 2.3rem; } }
-	button { font: inherit; font-size: 0.8rem; padding: 0.3rem 0.55rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
-	button.arrow { background: var(--accent); font-weight: 700; }
-	.bump button { min-width: 2rem; min-height: 1.9rem; font-size: 1rem; }
-	.events li { display: flex; gap: 0.4rem; align-items: center; font-size: 0.85rem; padding: 0.3rem 0; border-bottom: 1px dashed var(--line); }
+	.btns button { min-width: 1.9rem; padding: 0.2rem 0.35rem; font-size: var(--t-small); }
+	.btns .small-frog { font-size: var(--t-small); }
+	@media (min-width: 900px) { .btns button { min-width: 2.4rem; min-height: var(--ctl); } .toolbar button { width: 2.3rem; height: var(--ctl); min-height: 0; } }
+	button { min-height: var(--ctl-sm); padding: 0 0.55rem; font-size: var(--t-small); }
+	button.arrow { border-color: var(--accent); color: var(--accent-text); }
+	.bump button { min-width: 2rem; min-height: var(--ctl-sm); font-size: var(--t-head); }
+	.events li { display: flex; gap: 0.4rem; align-items: center; font-size: var(--t-body); padding: 0.3rem 0; border-bottom: 1px dashed var(--line); }
 	.events .when { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
-	.events .title { flex: 1; font-size: 0.85rem; }
-	button.x { background: none; color: var(--danger); font-size: 1rem; padding: 0 0.3rem; }
+	.events .title { flex: 1; font-size: var(--t-body); }
+	button.x { border: none; background: none; color: var(--danger); font-size: var(--t-head); padding: 0 0.3rem; }
 	.events.google li { color: var(--muted); border-bottom-style: dotted; }
-	.gtag { font-size: 0.75rem; border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
-	details { margin-bottom: 0.5rem; font-size: 0.85rem; }
+	.gtag { font-size: var(--t-small); border: 1px solid var(--line); padding: 0 0.25rem; border-radius: 2px; }
+	details { margin-bottom: 0.5rem; font-size: var(--t-body); }
 	summary { cursor: pointer; color: var(--muted); }
 	.mini { display: grid; gap: 0.4rem; margin-top: 0.4rem; }
-	.mini label { display: grid; gap: 0.15rem; font-size: 0.8rem; }
+	.mini label { display: grid; gap: 0.15rem; font-size: var(--t-small); }
 	.mini .check { display: flex; gap: 0.3rem; align-items: center; }
-	.mini input { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 0.85rem; padding: 0.3rem 0.4rem; border-radius: var(--radius); border: 1px solid var(--line); }
-	.load { margin-top: 1rem; padding: 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); font-size: 0.85rem; }
+	.mini input { width: 100%; box-sizing: border-box; min-width: 0; min-height: var(--ctl-sm); padding: 0 0.4rem; }
+	.load { margin-top: 1rem; padding: 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); font-size: var(--t-body); }
 	.load p { margin: 0.3rem 0 0; }
-	.habit-time { font-size: 0.85rem; }
-	.habit-time .mono { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); letter-spacing: 0.06em; margin-right: 0.3rem; }
+	.habit-time { font-size: var(--t-body); }
+	.habit-time .mono { font-family: var(--font-mono); font-size: var(--t-small); color: var(--muted); letter-spacing: 0.06em; margin-right: 0.3rem; }
 	.load.room strong { color: var(--accent-text); }
 	.load.big { border-color: var(--hot); }
 	.load.big strong { color: var(--hot-text); }
@@ -687,11 +684,11 @@
 	.load.over .bar span { background: var(--danger); }
 	.bar i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); }
 	.estimate { font-style: italic; color: var(--hot-text); }
-	.confirm { margin-top: 0.75rem; width: 100%; padding: 0.6rem; font-size: 0.95rem; }
+	.confirm { margin-top: 0.75rem; width: 100%; }
 	.confirmed { color: var(--accent-text); font-weight: 600; }
 	/* Easy to hit on a phone (batch I-0): at least 32px. */
 	@media (max-width: 600px) {
-		.btns button, .bump button { min-width: 2rem; min-height: 2rem; }
-		button.x { min-width: 2rem; min-height: 2rem; }
+		.btns button, .bump button { min-width: 2rem; min-height: var(--ctl-sm); }
+		button.x { min-width: 2rem; min-height: var(--ctl-sm); }
 	}
 </style>

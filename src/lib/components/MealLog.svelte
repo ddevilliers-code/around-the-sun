@@ -53,20 +53,18 @@
 	.meal { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 	.slot { width: 5.5rem; font-weight: 600; }
 	.taps { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-	button { font: inherit; border-radius: var(--radius); padding: 0.5rem 0.9rem; min-height: 2.5rem; cursor: pointer; }
-	.grade { border: 1px solid var(--line); background: none; color: var(--text); }
-	.g-very { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-	.g-healthy { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
-	.g-unhealthy { background: var(--hot-soft); border-color: var(--hot); color: var(--text); }
-	.g-junk { background: var(--danger-soft); border-color: var(--danger); color: var(--text); }
-	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
-	.x { background: none; border: none; color: var(--muted); padding: 0 0.4rem; }
+	.grade { background: none; }
+	.g-very { border-color: var(--accent); color: var(--accent-text); }
+	.g-healthy { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent-text); }
+	.g-unhealthy { border-color: color-mix(in srgb, var(--hot) 55%, var(--line)); color: var(--hot-text); }
+	.g-junk { border-color: color-mix(in srgb, var(--danger) 55%, var(--line)); color: var(--danger); }
+	.x { min-height: var(--ctl-sm); padding: 0 0.4rem; border: none; background: none; color: var(--muted); }
 	.logged { display: flex; gap: 0.5rem; align-items: center; flex: 1; flex-wrap: wrap; }
-	.slider { display: grid; gap: 0.15rem; flex: 1 1 10rem; font-size: 0.8rem; }
+	.slider { display: grid; gap: 0.15rem; flex: 1 1 10rem; font-size: var(--t-small); }
 	.slider input { width: 100%; accent-color: var(--accent); }
 	.t-very { color: var(--accent-text); font-weight: 700; }
 	.t-healthy { color: var(--accent-text); }
 	.t-unhealthy { color: var(--hot-text); }
 	.t-junk { color: var(--danger); font-weight: 700; }
-	input[name='note'] { flex: 1 1 8rem; box-sizing: border-box; font: inherit; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); }
+	input[name='note'] { flex: 1 1 8rem; }
 </style>

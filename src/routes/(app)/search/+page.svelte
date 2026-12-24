@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	// Batch Q-2: search. One box; results in groups; each one is a link to where it lives.
 	// Yours only (the database's per-person rules), read-only, no AI and nothing sent anywhere.
 	// Batch Y-1: the app's own places come first ("Go to"), each result opens the thing itself,
@@ -14,8 +15,8 @@
 
 <svelte:head><title>Search · Around the Sun</title></svelte:head>
 
-<main>
-	<h1>Search</h1>
+<main class="page narrow">
+	<PageHead title="Search" />
 	<SearchBox where="page" value={data.q} placeholder="A page, a task, a bill, a shop…" autofocus={!data.q} />
 	<LoadProblem items={data.couldNotLoad} />
 
@@ -59,16 +60,14 @@
 </main>
 
 <style>
-	main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem; }
-	h1 { font-size: 1.4rem; margin: 0.5rem 0; }
-	.small { font-size: 0.85rem; color: var(--muted); }
-	h3 { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 1rem 0 0.3rem; }
+	.small { font-size: var(--t-body); color: var(--muted); }
+	h3 { font-size: var(--t-small); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 1rem 0 0.3rem; }
 	.n { font-family: var(--font-mono); color: var(--text); }
 	ul { list-style: none; margin: 0; padding: 0; }
 	li { border-bottom: 1px solid var(--line); }
-	li a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; min-height: 2.75rem; padding: 0.5rem 0; box-sizing: border-box; color: var(--text); text-decoration: none; }
+	li a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; min-height: var(--ctl-lg); padding: 0.5rem 0; box-sizing: border-box; color: var(--text); text-decoration: none; }
 	li a:hover .title { color: var(--accent-text); }
 	.title { overflow-wrap: anywhere; }
-	.note { font-size: 0.8rem; color: var(--muted); }
+	.note { font-size: var(--t-small); color: var(--muted); }
 	.flag { margin-right: 0.3rem; }
 </style>

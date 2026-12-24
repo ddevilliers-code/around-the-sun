@@ -65,11 +65,11 @@
 		display: flex; align-items: center; gap: 0.75rem;
 		max-width: 40rem; margin: 0 auto 0.5rem; padding: 0.5rem 0.9rem;
 		background: var(--accent); color: var(--on-accent); border-radius: 0;
-		font-size: 0.9rem;
+		font-size: var(--t-body);
 	}
 	.bar.done { background: var(--panel); color: var(--text); }
 	.label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.time { font-variant-numeric: tabular-nums; font-weight: 600; }
-	button { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.8rem; border-radius: var(--radius); border: none; background: var(--danger); color: var(--on-accent); cursor: pointer; }
+	button { font: inherit; font-size: var(--t-body); padding: 0.3rem 0.8rem; border-radius: var(--radius); border: none; background: var(--danger); color: var(--on-accent); cursor: pointer; }
 	button.plain { background: none; color: inherit; border: 1px solid var(--muted); }
 </style>

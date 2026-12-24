@@ -63,7 +63,7 @@
 </header>
 
 <style>
-	.mhead { max-width: var(--mhead-max, 52rem); margin: 0 auto; padding: 0 1.5rem; display: flex; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1rem; flex-wrap: wrap; }
+	.mhead { max-width: var(--mhead-max, 52rem); margin: 0; padding: 0 var(--page-pad); display: flex; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1rem; flex-wrap: wrap; }
 	.mtitle { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
 	.mtitle.with-month { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 	h1 { margin: 0.6rem 0 0.5rem; }

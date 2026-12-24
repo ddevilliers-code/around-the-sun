@@ -24,6 +24,6 @@
 	.food { font-weight: 600; }
 	.centre { font-family: var(--font-mono); }
 	.centre.must { color: var(--accent-text); }
-	.small { font-size: 0.85rem; color: var(--muted); }
+	.small { font-size: var(--t-body); color: var(--muted); }
 	.small a { color: inherit; }
 </style>

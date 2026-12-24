@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	// The Dev tab (batch K-0, Dave, 4 Dec 2026; K-1, 6 Dec 2026: headings only, four sections,
 	// Build buttons and batches). Ask for changes to the app; see how each one is going.
 	// Buttons here can never approve anything: "Build" only queues a card for Claude;
@@ -157,8 +158,8 @@
 	</details>
 {/snippet}
 
-<main class:has-bar={ticked.size > 0}>
-	<h1>Dev</h1>
+<main class:has-bar={ticked.size > 0} class="page narrow">
+	<PageHead title="Dev" />
 	<p class="small">
 		Tap a heading to open it. <strong>Build</strong> asks Claude to plan that card; tick several and build them together as one batch. <strong>Buttons here can’t approve anything:</strong>
 		approve plans and say “ship it” in the Claude app.
@@ -196,47 +197,43 @@
 {/if}
 
 <style>
-	main { max-width: 40rem; margin: 2rem auto 4rem; padding: 0 1.5rem; font-family: var(--font-mono); }
+	main { font-family: var(--font-mono); }
 	main.has-bar { padding-bottom: 5rem; }
-	h1 { font-family: var(--font); }
 	.section { margin-top: 1.25rem; }
-	.section > summary { display: flex; align-items: center; gap: 0.6rem; cursor: pointer; min-height: 2.75rem; list-style: none; }
+	.section > summary { display: flex; align-items: center; gap: 0.6rem; cursor: pointer; min-height: var(--ctl-lg); list-style: none; }
 	.section > summary::-webkit-details-marker { display: none; }
 	.section > summary::before { content: '▸'; color: var(--muted); }
 	.section[open] > summary::before { content: '▾'; }
-	.section h2 { margin: 0; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.1em; }
-	.count { font-size: 0.8rem; color: var(--muted); }
+	.section h2 { margin: 0; font-size: var(--t-body); text-transform: uppercase; letter-spacing: 0.1em; }
+	.count { font-size: var(--t-small); color: var(--muted); }
 	article { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 0.4rem; background: var(--panel); }
 	.head { display: flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.4rem; }
 	.tick { width: 1.4rem; height: 1.4rem; margin: 0 0.35rem; flex: none; accent-color: var(--accent); }
 	.tick-space { width: 2.1rem; flex: none; }
-	.subject { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.35rem 0.25rem; background: none; color: var(--text); border: none; text-align: left; font-family: var(--font); cursor: pointer; }
+	.subject { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.5rem; min-height: var(--ctl-lg); padding: 0.35rem 0.25rem; background: none; color: var(--text); border: none; text-align: left; font-family: var(--font); font-weight: 600; cursor: pointer; }
 	.arrow { color: var(--muted); flex: none; }
 	.words { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.3; }
 	article.open .words { display: block; }
-	.tag { flex: none; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.1rem 0.35rem; }
+	.tag { flex: none; font-family: var(--font-mono); font-size: var(--t-small); color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.1rem 0.35rem; }
 	.tag.hot { color: var(--text); border-color: currentColor; }
-	.build { min-height: 2.5rem; padding: 0 0.75rem; flex: none; }
+	.build { flex: none; }
 	.body { padding: 0 1rem 0.75rem 2.9rem; }
 	.text { margin: 0.25rem 0 0.35rem; white-space: pre-wrap; font-family: var(--font); }
-	.meta { margin: 0 0 0.5rem; font-size: 0.8rem; color: var(--muted); }
+	.meta { margin: 0 0 0.5rem; font-size: var(--t-small); color: var(--muted); }
 	.meta strong { color: var(--text); font-weight: 500; }
-	.report { margin: 0 0 0.5rem; padding: 0.5rem 0.7rem; border-left: 2px solid var(--line); font-size: 0.85rem; white-space: pre-wrap; }
-	.edit summary { cursor: pointer; color: var(--muted); font-size: 0.8rem; min-height: 2.5rem; display: flex; align-items: center; }
+	.report { margin: 0 0 0.5rem; padding: 0.5rem 0.7rem; border-left: 2px solid var(--line); font-size: var(--t-body); white-space: pre-wrap; }
+	.edit summary { cursor: pointer; color: var(--muted); font-size: var(--t-small); min-height: var(--ctl); display: flex; align-items: center; }
 	.new { display: grid; gap: 0.5rem; margin-top: 1rem; }
-	.new label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+	.new label { font-size: var(--t-small); color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
 	.grid { display: grid; gap: 0.6rem; margin: 0.5rem 0; }
-	.grid label { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); }
+	.grid label { display: grid; gap: 0.25rem; font-size: var(--t-small); color: var(--muted); }
 	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 	.save { margin-top: 0.25rem; }
-	.saved { font-size: 0.9rem; color: var(--text); }
+	.saved { font-size: var(--t-body); color: var(--text); }
 	.saved.bad { color: var(--danger); }
 	textarea, input:not([type='checkbox']), select { font: inherit; font-family: var(--font); padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); box-sizing: border-box; width: 100%; }
-	button { font: inherit; min-height: 2.75rem; padding: 0 0.9rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); border: none; cursor: pointer; }
-	button.plain { background: none; color: var(--text); border: 1px solid var(--line); }
-	button:disabled { opacity: 0.5; cursor: default; }
-	.bar { position: fixed; left: 0; right: 0; bottom: calc(4.5rem + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 40rem; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); font-family: var(--font-mono); font-size: 0.85rem; z-index: 20; box-sizing: border-box; }
+	.bar { position: fixed; left: 0; right: 0; bottom: calc(4.5rem + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 40rem; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); font-family: var(--font-mono); font-size: var(--t-body); z-index: 20; box-sizing: border-box; }
 	.bar span { flex: 1; }
-	.small { font-size: 0.85rem; color: var(--muted); }
+	.small { font-size: var(--t-body); color: var(--muted); }
 	.warn { color: var(--danger); }
 </style>

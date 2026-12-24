@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	import TaskRow from '#lib/components/TaskRow.svelte';
 	import HabitGrid from '#lib/components/HabitGrid.svelte';
 	import Fold from '#lib/components/Fold.svelte';
@@ -25,11 +26,8 @@
 </script>
 
 <GoogleSync due={data.googleDue} />
-<main>
-	<div class="top">
-		<h1>Today</h1>
-		<span class="date">{shortDate(data.today).toUpperCase()}</span>
-	</div>
+<main class="page">
+	<PageHead title="Today" sub={shortDate(data.today)} />
 	<DayBlocks wake={data.wake} sleep={data.sleep} events={data.events} timeZone={data.timeZone} />
 	{#if data.plannedLastNight}<p class="planned">PLANNED LAST NIGHT ✓</p>{/if}
 	{#if data.isSunday}<a class="weekly attention" href="/review">It’s Sunday: your weekly review →</a>{/if}
@@ -118,14 +116,14 @@
 				<ul>
 					{#each data.comingUp as t (t.id)}
 						<li><span>{t.title}</span> <span class="due">due {shortDate(t.due_date ?? '')}</span>
-							<form method="POST" action="?/today" use:enhance={keepForm}><input type="hidden" name="id" value={t.id} /><button class="plain">Put on today</button></form>
+							<form method="POST" action="?/today" use:enhance={keepForm}><input type="hidden" name="id" value={t.id} /><button class="sm">Put on today</button></form>
 						</li>
 					{/each}
 				</ul>
 			</div>
 		{/if}
 		{#if data.todo.length === 0}
-			<p class="small">Nothing else on today. Pull things in from the <a href="/week">week board</a>, or bump them across on <a href="/plan">Tasks</a>.</p>
+			<p class="small">Nothing else on today. Pull things in from the <a href="/week">week board</a>, or bump them across on the <a href="/plan">day planner</a>.</p>
 		{/if}
 		<ul>
 			{#each data.todo as task (task.id)}
@@ -152,29 +150,24 @@
 </main>
 
 <style>
-	.top { display: flex; justify-content: space-between; align-items: baseline; margin-top: 0.5rem; }
-	.top h1 { margin: 0; font-size: 1.9rem; }
 	.frog-panel { background: var(--panel); padding: 0.4rem 0.6rem; margin: 0; }
 	.trace { display: inline-block; width: 18px; height: 2px; background: var(--trace); vertical-align: middle; margin-right: 0.5rem; }
-	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
-	.areas { display: grid; gap: 0 2.5rem; }
+	.areas { display: grid; gap: 0 var(--gap-3); }
 	.area { min-width: 0; }
 	@media (min-width: 1200px) {
-		main { max-width: 72rem; }
 		.areas { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: 'frog fixed' 'work habits' 'tasks habits' 'done habits'; align-items: start; }
 		.area.frog { grid-area: frog; } .area.fixed { grid-area: fixed; } .area.habits { grid-area: habits; }
 		.area.work { grid-area: work; } .area.tasks { grid-area: tasks; } .area.done { grid-area: done; }
 	}
-	.date { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
 	ul { padding: 0; margin: 0; }
-	.small { font-size: 0.9rem; color: var(--muted); }
-	.manage { font-size: 0.8rem; color: var(--muted); }
-	.towards { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); margin: 0.5rem 0 0; }
-	.weekly { display: block; margin: 0 0 0.75rem; padding: 0.55rem 0.75rem; background: var(--panel); color: var(--hot-text); text-decoration: none; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; }
-	.safe { display: block; margin: 0 0 0.75rem; color: var(--muted); text-decoration: none; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.06em; }
+	.small { font-size: var(--t-body); color: var(--muted); }
+	.manage { font-size: var(--t-small); color: var(--muted); }
+	.towards { font-family: var(--font-mono); font-size: var(--t-small); color: var(--muted); margin: 0.5rem 0 0; }
+	.weekly { display: block; margin: 0 0 0.75rem; padding: 0.55rem 0.75rem; background: var(--panel); color: var(--hot-text); text-decoration: none; font-family: var(--font-mono); font-size: var(--t-small); letter-spacing: 0.06em; text-transform: uppercase; }
+	.safe { display: block; margin: 0 0 0.75rem; color: var(--muted); text-decoration: none; font-family: var(--font-mono); font-size: var(--t-small); letter-spacing: 0.06em; }
 	.safe.low { color: var(--hot-text); }
-	.planned { color: var(--accent-text); font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.1em; margin: 0 0 0.5rem; }
-	.timeline li { list-style: none; display: flex; gap: 0.75rem; padding: 0.35rem 0; font-size: 0.9rem; }
+	.planned { color: var(--accent-text); font-family: var(--font-mono); font-size: var(--t-small); letter-spacing: 0.1em; margin: 0 0 0.5rem; }
+	.timeline li { list-style: none; display: flex; gap: 0.75rem; padding: 0.35rem 0; font-size: var(--t-body); }
 	.timeline .when { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 6.5rem; }
 	.timeline li.event { font-weight: 600; border-left: 3px solid var(--muted); padding-left: 0.5rem; }
 	.timeline li.free { color: var(--accent-text); border-left: 3px dashed var(--accent); padding-left: 0.5rem; }
@@ -182,7 +175,7 @@
 	.coming { margin-bottom: 0.5rem; padding: 0.4rem 0.6rem; border-left: 3px solid var(--hot); background: var(--panel); }
 	.coming p { margin: 0 0 0.3rem; }
 	.coming li { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.2rem 0; }
-	.coming .due { font-size: 0.8rem; color: var(--hot-text); }
+	.coming .due { font-size: var(--t-small); color: var(--hot-text); }
 	.coming form { display: contents; }
-	.coming button { font: inherit; font-size: 0.85rem; min-height: 32px; padding: 0.3rem 0.7rem; border-radius: var(--radius); border: 1px solid var(--line); background: none; color: var(--text); cursor: pointer; margin-left: auto; }
+	.coming button { margin-left: auto; }
 </style>

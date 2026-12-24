@@ -168,9 +168,9 @@
 	.field { flex: 1; min-width: 0; }
 	.bar .field { position: relative; }
 	input { width: 100%; box-sizing: border-box; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-	.bar input { font-size: 0.85rem; min-height: 2.25rem; padding: 0 0.6rem; }
-	.page input { padding: 0.6rem; min-height: 2.75rem; }
-	button { min-height: 2.75rem; padding: 0 1rem; font: inherit; font-weight: 600; cursor: pointer; color: var(--on-accent); background: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius); }
+	.bar input { font-size: var(--t-body); min-height: var(--ctl); padding: 0 0.6rem; }
+	.page input { padding: 0.6rem; min-height: var(--ctl-lg); }
+	button { min-height: var(--ctl-lg); padding: 0 1rem; font: inherit; font-weight: 600; cursor: pointer; color: var(--on-accent); background: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius); }
 	.list {
 		position: absolute; z-index: 6; top: calc(100% + 0.3rem); left: 0; right: 0; margin: 0; padding: 0.3rem 0; list-style: none;
 		max-height: min(70vh, 30rem); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
@@ -178,12 +178,12 @@
 	}
 	/* The top bar's box is narrow: its list is wider than the box, and ends at the box's right edge. */
 	.bar .list { left: auto; width: min(26rem, 80vw); }
-	.grp { padding: 0.45rem 0.75rem 0.15rem; font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-	li a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.05rem 0.6rem; box-sizing: border-box; min-height: 2.5rem; padding: 0.4rem 0.75rem; color: var(--text); text-decoration: none; }
+	.grp { padding: 0.45rem 0.75rem 0.15rem; font-family: var(--font-mono); font-size: var(--t-label); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+	li a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.05rem 0.6rem; box-sizing: border-box; min-height: var(--ctl); padding: 0.4rem 0.75rem; color: var(--text); text-decoration: none; }
 	li a:hover, li.at a { background: var(--accent-soft); }
 	li.at a { box-shadow: inset 3px 0 0 var(--accent); }
-	.title { overflow-wrap: anywhere; font-size: 0.9rem; }
-	.note { font-size: 0.78rem; color: var(--muted); overflow-wrap: anywhere; }
+	.title { overflow-wrap: anywhere; font-size: var(--t-body); }
+	.note { font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
 	.flag { margin-right: 0.3rem; }
 	@media (max-width: 899px) { .find.bar { display: none; } }
 </style>

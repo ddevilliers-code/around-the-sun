@@ -35,6 +35,6 @@
 	}
 	button {
 		font: inherit; background: none; color: var(--text); border: 1px solid var(--muted);
-		border-radius: var(--radius); padding: 0.35rem 0.9rem; cursor: pointer; min-height: 2.25rem;
+		border-radius: var(--radius); padding: 0.35rem 0.9rem; cursor: pointer; min-height: var(--ctl);
 	}
 </style>

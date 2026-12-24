@@ -205,19 +205,17 @@
 	.edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; margin: 0.5rem 0 0.25rem 1.9rem; }
 	.edit.narrow { grid-template-columns: minmax(0, 1fr); margin-left: 0; }
 	.wide { grid-column: 1 / -1; }
-	label { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); }
-	input, select { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; color: var(--text); }
+	label { display: grid; gap: 0.2rem; font-size: var(--t-small); color: var(--muted); }
+	input, select { min-width: 0; }
 	.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.buttons .habit-btn { margin-left: auto; }
 	.edit.habit { border-top: 1px dashed var(--line); padding-top: 0.5rem; }
-	.buttons button { font: inherit; font-size: 0.9rem; padding: 0.4rem 0.8rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-	.buttons button.plain { background: none; color: inherit; border: 1px solid var(--line); }
 	.days { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-	.day { display: flex; gap: 0.25rem; align-items: center; font-size: 0.85rem; }
-	.hint { font-size: 0.8rem; color: var(--muted); margin: 0; }
+	.day { display: flex; gap: 0.25rem; align-items: center; font-size: var(--t-body); }
+	.hint { font-size: var(--t-small); color: var(--muted); margin: 0; }
 	.runs { display: grid; gap: 0.25rem; margin: 0.25rem 0 0.25rem 1.9rem; }
 	.runs.narrow { margin-left: 0; }
-	.run { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
+	.run { display: flex; gap: 0.5rem; align-items: center; font-size: var(--t-body); }
 	.run .check { color: var(--danger); }
-	button.x { background: none; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; padding: 0 0.4rem; }
+	button.x { min-height: var(--ctl-sm); padding: 0 0.4rem; background: none; }
 </style>

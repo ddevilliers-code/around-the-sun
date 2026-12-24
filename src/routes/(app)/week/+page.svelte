@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	// Batch O-3: the week board (Plan stage). Four columns; you pull tasks across by button.
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
@@ -57,7 +58,7 @@
 	}
 </script>
 
-<svelte:head><title>This week · Around the Sun</title></svelte:head>
+<svelte:head><title>Week board · Around the Sun</title></svelte:head>
 
 {#snippet move(action: string, id: string, label: string, primary = false)}
 	<form method="POST" action="?/{action}" use:enhance={keepForm}>
@@ -102,12 +103,8 @@
 {/snippet}
 
 <GoogleSync due={data.googleDue} />
-<main>
-	<div class="head">
-		<h1>This week</h1>
-		<span class="links"><a href="/calendar" class="pc-only">Scheduled</a><a href="/plan">All tasks</a><a href="/plan">Plan a day</a><a href="/review">Weekly review</a></span>
-	</div>
-	<p class="range">{shortDate(data.week)} to {shortDate(data.weekEnd)}</p>
+<main class="page">
+	<PageHead title="Week board" sub="{shortDate(data.week)} to {shortDate(data.weekEnd)}" />
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
@@ -133,8 +130,6 @@
 		{#each tabs as t (t.id)}
 			<button type="button" class:on={col === t.id} aria-pressed={col === t.id} onclick={() => (col = t.id)}>{t.label} · {t.n}</button>
 		{/each}
-		<!-- Batch P-1: the fifth tab is the calendar. -->
-		<a href="/calendar">Scheduled</a>
 	</div>
 
 	<form method="POST" bind:this={dropForm} use:enhance={keepForm} hidden>
@@ -173,17 +168,13 @@
 </main>
 
 <style>
-	main { max-width: 78rem; margin: 0 auto; padding: 0 1.25rem; }
-	.head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-	.links { display: flex; gap: 1rem; font-size: 0.8rem; }
-	.range { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.85rem; }
-	.small { font-size: 0.8rem; color: var(--muted); margin: 0.25rem 0; }
-	h2 { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.5rem; display: flex; gap: 0.5rem; align-items: baseline; }
+	.small { font-size: var(--t-small); color: var(--muted); margin: 0.25rem 0; }
+	h2 { display: flex; gap: 0.5rem; align-items: baseline; margin: 0 0 0.5rem; }
 	.n { font-family: var(--font-mono); color: var(--text); }
 	ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 
-	.hours { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.7rem 0.9rem; margin-bottom: 1rem; background: var(--panel); }
-	.hours p { margin: 0 0 0.4rem; font-size: 0.9rem; }
+	.hours { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.7rem 0.9rem; margin: var(--gap-3) 0; background: var(--panel); }
+	.hours p { margin: 0 0 0.4rem; font-size: var(--t-body); }
 	.hours.tight, .hours.over { border-color: var(--hot); }
 	.meter { height: 6px; background: var(--line); border-radius: var(--radius); overflow: hidden; margin-bottom: 0.4rem; }
 	.meter span { display: block; height: 100%; background: var(--accent); box-shadow: 0 0 var(--lit) var(--accent); }
@@ -193,9 +184,8 @@
 	.leftover ul { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
 
 	.tabs { display: none; gap: 0.3rem; margin-bottom: 0.75rem; }
-	.tabs button { flex: 1 1 0; min-width: 0; min-height: 2.6rem; padding: 0 0.2rem; font: inherit; font-size: 0.75rem; cursor: pointer; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-	.tabs a { flex: 1 1 0; min-width: 0; min-height: 2.6rem; padding: 0 0.2rem; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; text-decoration: none; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-	.tabs button.on { color: var(--on-accent); background: var(--accent); border-color: var(--accent); font-weight: 700; }
+	.tabs button { flex: 1 1 0; min-width: 0; padding: 0 0.2rem; font-size: var(--t-small); font-weight: 600; color: var(--muted); }
+	.tabs button.on { border-color: var(--pick-line); background: var(--pick-bg); color: var(--pick-ink); font-weight: 700; }
 
 	.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; align-items: start; }
 	.col { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.7rem; background: color-mix(in srgb, var(--panel) 50%, transparent); }
@@ -203,10 +193,10 @@
 
 	.card { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.55rem 0.6rem; background: var(--panel); display: grid; gap: 0.35rem; }
 	.top { display: flex; align-items: flex-start; gap: 0.5rem; }
-	.title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.92rem; }
-	.meta { margin: 0; display: flex; flex-wrap: wrap; gap: 0.15rem 0.6rem; font-size: 0.75rem; color: var(--muted); }
+	.title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--t-body); }
+	.meta { margin: 0; display: flex; flex-wrap: wrap; gap: 0.15rem 0.6rem; font-size: var(--t-small); color: var(--muted); }
 	.moves { display: flex; gap: 0.4rem; justify-content: space-between; flex-wrap: wrap; }
-	.moves button { min-height: 2.25rem; padding: 0 0.6rem; font: inherit; font-size: 0.78rem; cursor: pointer; color: var(--text); background: none; border: 1px solid var(--line); border-radius: var(--radius); }
+	.moves button { padding: 0 0.6rem; font-size: var(--t-small); font-weight: 600; }
 	.moves button.primary { border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 	.moves button:hover { border-color: var(--accent); }
 	.lit-card .title { color: var(--muted); }

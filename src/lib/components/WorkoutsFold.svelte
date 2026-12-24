@@ -71,14 +71,11 @@
 </Fold>
 
 <style>
-	.small { font-size: 0.85rem; color: var(--muted); }
-	.label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.2rem; }
+	.small { font-size: var(--t-body); color: var(--muted); }
+	.label { display: block; font-size: var(--t-small); color: var(--muted); margin-bottom: 0.2rem; }
 	.week { margin: 0 0 0.6rem; }
-	input, select { box-sizing: border-box; font: inherit; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); }
-	button { font: inherit; border-radius: var(--radius); padding: 0.5rem 0.9rem; min-height: 2.5rem; cursor: pointer; }
-	.primary { border: none; background: var(--accent); color: var(--on-accent); justify-self: start; }
-	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
-	.x { background: none; border: none; color: var(--muted); }
+	.primary { justify-self: start; }
+	.x { min-height: var(--ctl-sm); padding: 0 0.4rem; border: none; background: none; color: var(--muted); }
 	.log { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: end; }
 	.log .wide, .log .mins { grid-column: 1 / -1; }
 	.log select, .log input { width: 100%; }

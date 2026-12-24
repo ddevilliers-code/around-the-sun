@@ -21,6 +21,6 @@
 
 <style>
 	.fold-field { display: grid; gap: 0.25rem; min-width: 0; }
-	.label { color: var(--muted); font-size: 0.8rem; }
+	.label { color: var(--muted); font-size: var(--t-small); }
 	.body { min-width: 0; }
 </style>

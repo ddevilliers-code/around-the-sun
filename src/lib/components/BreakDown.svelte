@@ -69,13 +69,10 @@
 <style>
 	.break { margin: 0.25rem 0 0.5rem 1.9rem; padding: 0.5rem; border: 1px dashed var(--line); border-radius: var(--radius); }
 	.break.narrow { margin-left: 0; }
-	.hint { font-size: 0.8rem; color: var(--muted); margin: 0 0 0.4rem; }
+	.hint { font-size: var(--t-small); color: var(--muted); margin: 0 0 0.4rem; }
 	.said { color: var(--text); margin-top: 0.4rem; }
 	ul { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.3rem; }
-	label { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.9rem; }
+	label { display: flex; gap: 0.5rem; align-items: flex-start; font-size: var(--t-body); }
 	input[type='checkbox'] { width: 20px; height: 20px; flex: none; }
 	.btns { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-	button { font: inherit; font-size: 0.9rem; padding: 0.4rem 0.8rem; min-height: 32px; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
-	button:disabled { opacity: 0.5; cursor: default; }
 </style>

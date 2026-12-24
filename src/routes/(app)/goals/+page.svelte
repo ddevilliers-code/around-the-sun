@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
@@ -27,8 +28,8 @@
 	const filled = $derived(data.levels.filter((l) => l.goals.length));
 </script>
 
-<main>
-	<h1>Goals</h1>
+<main class="page narrow">
+	<PageHead title="Goals" />
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
@@ -84,19 +85,16 @@
 </main>
 
 <style>
-	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
-	main :global(.fold > .head h2) { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.25rem; border-bottom: 2px solid var(--line); padding-bottom: 0.25rem; }
 	ul { padding: 0; margin: 0; }
-	.small { font-size: 0.85rem; color: var(--muted); }
+	.small { font-size: var(--t-body); color: var(--muted); }
 	.add { margin: 0.5rem 0 1rem; }
 	.add summary, .history summary { cursor: pointer; color: var(--text); font-weight: 600; }
 	.form { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
-	.form button { font: inherit; padding: 0.5rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 	.history { margin-top: 1.5rem; }
 	.history li { list-style: none; padding: 0.35rem 0; }
 	.celebrate { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }
 	.celebrate span {
-		position: absolute; bottom: -2rem; left: calc(5% + var(--i) * 6.5%); font-size: 1.6rem;
+		position: absolute; bottom: -2rem; left: calc(5% + var(--i) * 6.5%); font-size: var(--t-title);
 		animation: rise 2s ease-out forwards; animation-delay: calc(var(--i) * 40ms);
 	}
 	@keyframes rise {

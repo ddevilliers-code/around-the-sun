@@ -83,20 +83,17 @@
 	.find { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
 	.find input[type='search'] { flex: 1 1 14rem; }
 	.find select { flex: 1 1 12rem; }
-	.tick { display: flex; gap: 0.3rem; align-items: center; font-size: 0.85rem; }
+	.tick { display: flex; gap: 0.3rem; align-items: center; font-size: var(--t-body); }
 	.az { display: flex; flex-wrap: wrap; gap: 0.15rem; margin: 0.25rem 0 0.5rem; }
-	.az a { padding: 0.2rem 0.35rem; font-size: 0.8rem; text-decoration: none; color: var(--muted); border: 1px solid transparent; border-radius: var(--radius); }
+	.az a { padding: 0.2rem 0.35rem; font-size: var(--t-small); text-decoration: none; color: var(--muted); border: 1px solid transparent; border-radius: var(--radius); }
 	.az a.on { color: var(--accent-text); border-color: var(--line); }
 	.foods { list-style: none; padding: 0; margin: 0; }
 	.foods li { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 	.top { display: flex; gap: 0.5rem; justify-content: space-between; align-items: baseline; }
 	.name { font-weight: 600; }
 	.kcal { white-space: nowrap; font-family: var(--font-mono); }
-	.src { font-size: 0.72rem; color: var(--muted); }
-	.small { font-size: 0.85rem; color: var(--muted); }
+	.src { font-size: var(--t-label); color: var(--muted); }
+	.small { font-size: var(--t-body); color: var(--muted); }
 	.pager { display: flex; justify-content: space-between; margin: 0.5rem 0; }
-	input, select { box-sizing: border-box; font: inherit; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); }
 	.tick input { padding: 0; }
-	button { font: inherit; border-radius: var(--radius); padding: 0.5rem 0.9rem; min-height: 2.5rem; cursor: pointer; }
-	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
 </style>

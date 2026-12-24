@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import Fold from '#lib/components/Fold.svelte';
@@ -39,8 +40,8 @@
 	}
 </script>
 
-<main>
-	<h1>Settings</h1>
+<main class="page narrow">
+	<PageHead title="Settings" />
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
 
 	<Fold key="settings-look" open={false} title="Look">
@@ -354,57 +355,54 @@
 
 
 <style>
-	main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem 1rem; }
 	section { margin-top: 1.5rem; }
 	h2 { margin: 0 0 0.5rem; }
 	input.pin { width: 5.5rem; letter-spacing: 0.4em; }
 	.panel { background: var(--panel); border: 1px solid var(--line); padding: 0.75rem 1rem; }
 	.switch.paused { border-color: var(--hot); }
 	.cats { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0 1rem; }
-	.cats li { display: flex; justify-content: space-between; align-items: center; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+	.cats li { display: flex; justify-content: space-between; align-items: center; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: var(--t-body); }
 	.cats li.off span { color: var(--muted); }
 	/* Batch L-0: quiet on/off switches instead of 15 bright "Shown" buttons. */
-	.cats .toggle { background: none; padding: 0.35rem 0.2rem; min-height: 32px; display: grid; place-items: center; }
+	.cats .toggle { display: grid; place-items: center; min-height: var(--ctl-sm); padding: 0.35rem 0.2rem; border: none; background: none; }
 	.cats .track { position: relative; width: 2.1rem; height: 1.15rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--accent-soft, var(--panel)); transition: background 0.15s; }
 	.cats .knob { position: absolute; top: 2px; left: calc(100% - 0.85rem - 2px); width: 0.85rem; height: 0.85rem; border-radius: 2px; background: var(--accent); transition: left 0.15s; }
 	.cats li.off .track { background: none; }
 	.cats li.off .knob { left: 2px; background: var(--muted); }
 	.ideas { list-style: none; padding: 0; margin: 0 0 0.6rem; }
-	.ideas li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
-	.plain-x { background: none; border: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; min-width: 2rem; min-height: 2rem; }
+	.ideas li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: var(--t-body); }
+	.plain-x { min-width: 2rem; min-height: var(--ctl-sm); padding: 0; border: none; background: none; color: var(--muted); font-size: var(--t-head); }
 	.google { display: grid; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 	.google .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-	.google .btn { justify-self: start; padding: 0.45rem 0.9rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); text-decoration: none; }
+	.google .btn { justify-self: start; display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 0.8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font-size: var(--t-body); font-weight: 700; text-decoration: none; }
 	.google .ask { border: 1px solid var(--accent); padding: 0.6rem 0.75rem; display: grid; gap: 0.4rem; }
-	.google .ask p { margin: 0; font-size: 0.9rem; }
+	.google .ask p { margin: 0; font-size: var(--t-body); }
 	.google .danger-box { border-color: var(--danger); background: var(--danger-soft); }
 	.google .cals { display: grid; gap: 0.3rem; }
-	.google .cal { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
+	.google .cal { display: flex; gap: 0.4rem; align-items: center; font-size: var(--t-body); }
 	.google .warn { color: var(--danger); }
-	.google button.danger-fill { background: var(--danger); color: var(--on-accent); }
-	.google button.plain { background: none; color: var(--text); border: 1px solid var(--line); }
+	.google button.danger-fill { border-color: var(--danger); background: var(--danger); color: var(--on-accent); }
 	.google button.plain.danger { color: var(--danger); border-color: var(--danger); justify-self: start; }
 	.row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
 	.grid { display: grid; gap: 0.6rem; }
-	label, .field { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); min-width: 0; }
-	input, textarea { font: inherit; font-size: 0.95rem; padding: 0.45rem 0.55rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
-	button { font: inherit; font-size: 0.9rem; padding: 0.5rem 0.9rem; border: none; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); cursor: pointer; }
-	button.stop { background: var(--hot); color: var(--on-hot); }
-	.small { font-size: 0.85rem; color: var(--muted); }
+	label, .field { display: grid; gap: 0.25rem; font-size: var(--t-small); color: var(--muted); min-width: 0; }
+	button.stop { border-color: var(--hot); background: var(--hot); color: var(--on-hot); }
+	/* Paused: switching back on is the one thing to press here, so it keeps its fill. */
+	.switch.paused button { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+	.small { font-size: var(--t-body); color: var(--muted); }
 	.warn { color: var(--danger); }
 	.attention-text { color: var(--hot-text); }
 	.note { background: var(--panel); border: 1px solid var(--line); padding: 0.6rem 0.9rem; }
 	.accounts, .usage { list-style: none; padding: 0; margin: 0; }
 	.accounts li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
-	.usage li { padding: 0.2rem 0; font-size: 0.9rem; }
+	.usage li { padding: 0.2rem 0; font-size: var(--t-body); }
 	.boost { margin: 0.5rem 0; }
 	.boost summary { cursor: pointer; font-weight: 600; }
 	.boost-form { margin-top: 0.5rem; padding: 0.6rem; border: 1px solid var(--line); }
-	.boost-form p { margin: 0; font-size: 0.9rem; }
+	.boost-form p { margin: 0; font-size: var(--t-body); }
 	.day-end { margin-top: 0.75rem; }
-	.log-out button.plain { background: none; color: var(--text); border: 1px solid var(--line); }
 	.ask-out { border: 1px solid var(--line); padding: 0.6rem 0.75rem; display: grid; gap: 0.4rem; }
-	.ask-out p { margin: 0; font-size: 0.9rem; }
-	.check { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; color: var(--text); }
-	.downloads { list-style: none; padding: 0; margin: 0.25rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.9rem; }
+	.ask-out p { margin: 0; font-size: var(--t-body); }
+	.check { display: flex; gap: 0.4rem; align-items: center; font-size: var(--t-body); color: var(--text); }
+	.downloads { list-style: none; padding: 0; margin: 0.25rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: var(--t-body); }
 </style>

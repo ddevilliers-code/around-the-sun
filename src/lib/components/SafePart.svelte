@@ -31,10 +31,10 @@
 	.part-problem {
 		display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
 		border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 0.8rem; margin: 0.5rem 0;
-		color: var(--muted); font-size: 0.9rem;
+		color: var(--muted); font-size: var(--t-body);
 	}
 	button {
-		font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; border-radius: var(--radius);
+		font: inherit; font-size: var(--t-body); padding: 0.35rem 0.8rem; border-radius: var(--radius);
 		border: 1px solid var(--line); background: none; color: var(--text); cursor: pointer;
 	}
 </style>

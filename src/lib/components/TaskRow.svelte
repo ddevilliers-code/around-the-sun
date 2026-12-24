@@ -175,20 +175,20 @@
 	.text { flex: 1 1 8rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
 	.title { font-weight: 500; overflow-wrap: anywhere; }
 	li.done .title { text-decoration: line-through; color: var(--muted); }
-	.meta { font-size: 0.75rem; color: var(--muted); }
+	.meta { font-size: var(--t-small); color: var(--muted); }
 	.icons { display: flex; align-items: center; gap: 0; flex: none; margin-left: auto; }
 	.icons button {
-		display: grid; place-items: center; width: 1.75rem; height: 1.9rem; padding: 0;
+		display: grid; place-items: center; width: 1.75rem; height: var(--ctl-sm); min-height: 0; padding: 0;
 		border: none; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer;
 	}
 	.icons button.on { color: var(--on-accent); background: var(--danger); }
 	.icons button.bin { color: var(--danger); }
-	@media (min-width: 900px) { .icons button { width: 2.3rem; height: 2.4rem; } }
-	@media (max-width: 600px) { .icons button { width: 2rem; height: 2rem; } }
-	.icons button.emoji { font-size: 1rem; }
-	.icons .focus { display: grid; place-items: center; width: 1.75rem; height: 1.9rem; color: var(--muted); text-decoration: none; font-size: 1.05rem; border-radius: var(--radius); }
-	@media (min-width: 900px) { .icons .focus { width: 2.3rem; height: 2.4rem; } }
-	@media (max-width: 600px) { .icons .focus { width: 2rem; height: 2rem; } }
+	@media (min-width: 900px) { .icons button { width: 2.3rem; height: var(--ctl); min-height: 0; } }
+	@media (max-width: 600px) { .icons button { width: 2rem; height: var(--ctl-sm); min-height: 0; } }
+	.icons button.emoji { font-size: var(--t-head); }
+	.icons .focus { display: grid; place-items: center; width: 1.75rem; height: var(--ctl-sm); min-height: 0; color: var(--muted); text-decoration: none; font-size: var(--t-head); border-radius: var(--radius); }
+	@media (min-width: 900px) { .icons .focus { width: 2.3rem; height: var(--ctl); min-height: 0; } }
+	@media (max-width: 600px) { .icons .focus { width: 2rem; height: var(--ctl-sm); min-height: 0; } }
 	li.celebrate { animation: frog-done 1.4s ease-out; }
 	@keyframes frog-done {
 		0% { box-shadow: 0 0 0 0 var(--accent); }

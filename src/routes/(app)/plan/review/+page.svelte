@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	import { formatMoney } from '#lib/money.ts';
 	import MealLog from '#lib/components/MealLog.svelte';
 	import WaterLog from '#lib/components/WaterLog.svelte';
@@ -33,9 +34,8 @@
 	const current = $derived(toSort[0] ?? null);
 </script>
 
-<main>
-	<p class="crumbs"><a href="/plan">Tasks</a> · <a href="/week">Week board</a> · <a href="/review">Weekly review</a></p>
-	<h1>Nightly review</h1>
+<main class="page">
+	<PageHead title="Nightly review" />
 	<ol class="steps">
 		<li class:now={!data.checkin}>Check in</li>
 		<li class:now={!!data.checkin && !!current}>Sort new items</li>
@@ -126,7 +126,7 @@
 							</form>
 							<form method="POST" action="?/planOn" use:enhance={leave(t.id)}>
 								<input type="hidden" name="id" value={t.id} /><input type="hidden" name="day" value="tomorrow" />
-								<button>Tomorrow</button>
+								<button class="lead">Tomorrow</button>
 							</form>
 							<!-- Batch O-3: or keep it on this week's board, or send it back to the backlog. -->
 							<form method="POST" action="?/weekNotToday" use:enhance={leave(t.id)}>
@@ -154,19 +154,17 @@
 	</div>
 	</div>
 
-	<a class="next" href="/plan?day=tomorrow">Next: plan tomorrow →</a>
+	<a class="next ui-btn go lg" href="/plan?day=tomorrow">Next: plan tomorrow →</a>
 	<p class="small">On the next screen, bump things across from the Dump, crown the frog, watch the load check, then press Confirm tomorrow.</p>
 </main>
 
 <style>
-	.lit-today { display: flex; align-items: center; gap: 0.5rem; margin: 0.25rem 0 0.75rem; font-size: 0.9rem; }
+	.lit-today { display: flex; align-items: center; gap: 0.5rem; margin: 0.25rem 0 0.75rem; font-size: var(--t-body); }
 	.lit-today .mark { pointer-events: none; }
-	.crumbs { font-size: 0.85rem; }
-	main { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
-	.cols { display: grid; gap: 0 2.5rem; }
+	.cols { display: grid; gap: 0 var(--gap-3); }
 	.col { min-width: 0; }
 	@media (min-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } }
-	.steps { display: flex; gap: 0.75rem; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); flex-wrap: wrap; }
+	.steps { display: flex; gap: 0.75rem; padding: 0; list-style: none; font-size: var(--t-body); color: var(--muted); flex-wrap: wrap; }
 	.steps li { border: none; padding: 0; }
 	.steps li::before { content: '○ '; }
 	.steps .now { color: var(--text); font-weight: 600; }
@@ -174,25 +172,21 @@
 	ul { padding: 0; margin: 0; }
 	li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
 	.title { font-weight: 500; }
-	.meta, .small { font-size: 0.85rem; color: var(--muted); }
+	.meta, .small { font-size: var(--t-body); color: var(--muted); }
 	.btns { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
-	button { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-	button.plain { background: none; color: inherit; border: 1px solid var(--line); }
-	button.danger { color: var(--danger); border-color: var(--danger); }
+	.btns button { min-height: var(--ctl-sm); padding: 0 0.7rem; }
 	.checkin { display: grid; gap: 0.4rem; }
 	.scale { display: flex; align-items: center; gap: 0.3rem; }
-	.scale .lab { width: 6.5rem; font-size: 0.85rem; }
+	.scale .lab { width: 6.5rem; font-size: var(--t-body); }
 	.scale input { position: absolute; opacity: 0; width: 0; height: 0; }
-	.scale label span { display: grid; place-items: center; width: 1.9rem; height: 1.6rem; border: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.75rem; cursor: pointer; }
-	.scale input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	.scale label span { display: grid; place-items: center; width: 1.9rem; height: 1.6rem; border: 1px solid var(--line); font-family: var(--font-mono); font-size: var(--t-small); cursor: pointer; }
+	.scale input:checked + span { background: var(--pick-bg); color: var(--pick-ink); border-color: var(--pick-line); }
 	.scale input:focus-visible + span { outline: 2px solid var(--accent); }
-	.hours { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); max-width: 12rem; }
-	.hours input { font: inherit; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
+	.hours { display: grid; gap: 0.2rem; font-size: var(--t-small); color: var(--muted); max-width: 12rem; }
 	.sort-card { display: grid; gap: 0.4rem; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem; }
-	.q { font-size: 0.85rem; font-style: italic; color: var(--text); }
-	.date { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); max-width: 12rem; }
-	.date input { font: inherit; padding: 0.3rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--line); }
-	.next { display: block; margin-top: 1.5rem; text-align: center; padding: 0.7rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); text-decoration: none; font-weight: 600; }
-	.bills { font-family: var(--font-mono); font-size: 0.8rem; color: var(--hot-text); margin: 0 0 0.75rem; }
+	.q { font-size: var(--t-body); font-style: italic; color: var(--text); }
+	.date { display: grid; gap: 0.2rem; font-size: var(--t-small); color: var(--muted); max-width: 12rem; }
+	.next { display: flex; margin-top: 1.5rem; }
+	.bills { font-family: var(--font-mono); font-size: var(--t-small); color: var(--hot-text); margin: 0 0 0.75rem; }
 	.bills a { color: inherit; }
 </style>

@@ -85,7 +85,8 @@ describe('the top bar', () => {
 	it('the mic and Ask sit in the top bar, not over the page', () => {
 		expect(read('src/lib/components/AskPanel.svelte')).toMatch(/\.ask-button \{[^}]*position: fixed; z-index: 5; right: 0\.75rem; top: calc\(env\(safe-area-inset-top\)/);
 		expect(read('src/lib/components/VoiceAnywhere.svelte')).not.toMatch(/bottom:/);
-		expect(layout).toMatch(/padding: env\(safe-area-inset-top\) 9\.2rem 0 1\.25rem;/);
+		// Batch Z-1: the bar's left edge is now the shared page edge; the room on the right for the mic and Ask is unchanged.
+		expect(layout).toMatch(/padding: env\(safe-area-inset-top\) 9\.2rem 0 var\(--page-pad\);/);
 	});
 });
 

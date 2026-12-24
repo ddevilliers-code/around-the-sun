@@ -33,14 +33,14 @@
 
 <style>
 	fieldset { border: none; padding: 0; margin: 0 0 0.4rem; }
-	legend { font-size: 0.8rem; color: var(--muted); padding: 0; margin-bottom: 0.2rem; }
+	legend { font-size: var(--t-small); color: var(--muted); padding: 0; margin-bottom: 0.2rem; }
 	.chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 	.chip input { position: absolute; opacity: 0; width: 0; height: 0; }
 	.chip span {
-		display: inline-block; font-size: 0.85rem; padding: 0.3rem 0.6rem; border-radius: var(--radius);
+		display: inline-block; font-size: var(--t-body); padding: 0.3rem 0.6rem; border-radius: var(--radius);
 		border: 1px solid var(--line); cursor: pointer; user-select: none;
 	}
-	.compact .chip span { font-size: 0.75rem; padding: 0.2rem 0.45rem; }
-	.chip input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+	.compact .chip span { font-size: var(--t-small); padding: 0.2rem 0.45rem; }
+	.chip input:checked + span { background: var(--pick-bg); color: var(--pick-ink); border-color: var(--pick-line); }
 	.chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 </style>

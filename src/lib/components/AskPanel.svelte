@@ -304,8 +304,8 @@
 	.ask-button {
 		/* Batch O-2: in the top bar, at the right. */
 		position: fixed; z-index: 5; right: 0.75rem; top: calc(env(safe-area-inset-top) + 0.25rem);
-		min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: var(--radius);
-		background: var(--panel); color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 600;
+		min-height: var(--ctl-lg); padding: 0 0.75rem; border: 1px solid var(--line); border-radius: var(--radius);
+		background: var(--panel); color: var(--text); font: inherit; font-size: var(--t-small); font-weight: 600;
 		letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
 	}
 	.backdrop { position: fixed; inset: 0; z-index: 6; border: none; padding: 0; background: var(--backdrop, rgba(0, 0, 0, 0.45)); cursor: default; }
@@ -315,30 +315,30 @@
 		padding: 1rem 1rem max(1rem, env(safe-area-inset-bottom));
 		background: var(--bg); border: 1px solid var(--line); border-bottom: none; border-radius: var(--radius) var(--radius) 0 0;
 	}
-	h2 { margin: 0 0 0.25rem; font-size: 1rem; }
-	h3 { margin: 0 0 0.4rem; font-size: 0.85rem; }
-	.hint { margin: 0 0 0.6rem; font-size: 0.8rem; color: var(--muted); }
+	h2 { margin: 0 0 0.25rem; font-size: var(--t-head); }
+	h3 { margin: 0 0 0.4rem; font-size: var(--t-body); }
+	.hint { margin: 0 0 0.6rem; font-size: var(--t-small); color: var(--muted); }
 	textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); }
 	.row { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
-	.row button, .part > button { min-height: 2.75rem; font: inherit; border-radius: var(--radius); cursor: pointer; }
+	.row button, .part > button { min-height: var(--ctl-lg); font: inherit; border-radius: var(--radius); cursor: pointer; }
 	.row button { flex: 1; }
 	.go { border: none; background: var(--accent); color: var(--on-accent); font-weight: 600; padding: 0 0.9rem; }
 	.go:disabled { opacity: 0.5; cursor: default; }
 	.mic, .quiet, .small { background: none; border: 1px solid var(--line); color: var(--text); }
 	.mic.on { border-color: var(--hot); color: var(--hot); }
-	.small { min-height: 2rem !important; padding: 0 0.7rem; font-size: 0.8rem !important; }
+	.small { min-height: 2rem !important; padding: 0 0.7rem; font-size: var(--t-small) !important; }
 	.part { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--line); }
-	.q { margin: 0 0 0.25rem; color: var(--muted); font-size: 0.85rem; }
+	.q { margin: 0 0 0.25rem; color: var(--muted); font-size: var(--t-body); }
 	.a { margin: 0 0 0.5rem; white-space: pre-wrap; }
-	.tag { font-weight: 400; font-size: 0.75rem; color: var(--muted); margin-left: 0.3rem; }
+	.tag { font-weight: 400; font-size: var(--t-small); color: var(--muted); margin-left: 0.3rem; }
 	.tick { display: flex; gap: 0.5rem; align-items: center; min-height: 2rem; margin-bottom: 0.25rem; }
-	.when { color: var(--muted); font-size: 0.8rem; }
-	.message { margin: 0.6rem 0 0; font-size: 0.85rem; }
-	.warn { margin: 0.6rem 0 0; padding: 0.5rem; border: 1px solid var(--danger); border-radius: var(--radius); font-size: 0.85rem; }
+	.when { color: var(--muted); font-size: var(--t-small); }
+	.message { margin: 0.6rem 0 0; font-size: var(--t-body); }
+	.warn { margin: 0.6rem 0 0; padding: 0.5rem; border: 1px solid var(--danger); border-radius: var(--radius); font-size: var(--t-body); }
 	ul { margin: 0 0 0.4rem; padding-left: 1.2rem; }
 	.tick.edit { align-items: flex-start; }
 	.tick.edit input { margin-top: 0.25rem; }
-	.line { display: block; font-size: 0.8rem; color: var(--muted); }
+	.line { display: block; font-size: var(--t-small); color: var(--muted); }
 	.tick.danger .line, .tick.danger strong { color: var(--danger); }
 	.undo { margin-top: 0.4rem; min-height: 2.75rem; padding: 0 0.9rem; font: inherit; border-radius: var(--radius); cursor: pointer; }
 </style>

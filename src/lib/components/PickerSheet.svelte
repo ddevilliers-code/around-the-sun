@@ -29,10 +29,10 @@
 		to { transform: translate(-50%, 0); opacity: 1; }
 	}
 	@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
-	.title { margin: 0; justify-self: start; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+	.title { margin: 0; justify-self: start; font-size: var(--t-small); font-weight: 600; color: var(--muted); }
 	.body { display: flex; justify-content: center; width: 100%; }
 	.done {
-		width: 100%; min-height: 2.9rem; border: none; border-radius: var(--radius); cursor: pointer;
+		width: 100%; min-height: var(--ctl-lg); border: none; border-radius: var(--radius); cursor: pointer;
 		background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 700;
 		box-shadow: 0 0 var(--lit) -2px var(--accent);
 	}

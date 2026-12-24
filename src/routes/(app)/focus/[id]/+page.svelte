@@ -36,16 +36,16 @@
 
 <style>
 	.focus { max-width: 36rem; margin: 12vh auto 0; padding: 0 1.5rem; text-align: center; }
-	.label { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.2em; color: var(--muted); margin: 0; }
+	.label { font-family: var(--font-mono); font-size: var(--t-small); letter-spacing: 0.2em; color: var(--muted); margin: 0; }
 	h1 { font-size: clamp(1.6rem, 6vw, 2.4rem); margin: 0.75rem 0 2rem; overflow-wrap: anywhere; }
 	.btns { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-bottom: 1.5rem; }
 	form { display: contents; }
 	button, .leave {
-		font: inherit; min-height: 48px; padding: 0.6rem 1.4rem; border-radius: var(--radius); cursor: pointer;
+		font: inherit; min-height: var(--ctl-lg); padding: 0.6rem 1.4rem; border-radius: var(--radius); cursor: pointer;
 		border: 1px solid var(--line); background: none; color: var(--text); text-decoration: none; display: inline-grid; place-items: center;
 	}
 	.timer.on { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 	.done { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-	.small { font-size: 0.9rem; color: var(--muted); }
+	.small { font-size: var(--t-body); color: var(--muted); }
 	.problem { color: var(--danger); }
 </style>

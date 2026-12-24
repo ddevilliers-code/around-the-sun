@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	import { enhance } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
@@ -38,8 +39,8 @@
 	const cost = $derived(form && 'costUsd' in form ? (form.costUsd as number) : null);
 </script>
 
-<main>
-	<h1>Food</h1>
+<main class="page narrow">
+	<PageHead title="Food" />
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
@@ -223,17 +224,13 @@
 </main>
 
 <style>
-	.vit { margin-left: 0.4rem; font-family: var(--font-mono); font-size: 0.7rem; color: var(--accent-text); border: 1px solid var(--line); padding: 0 0.3rem; }
-	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
-	.small { font-size: 0.85rem; color: var(--muted); }
-	.warn { color: var(--danger); font-size: 0.85rem; }
+	.vit { margin-left: 0.4rem; font-family: var(--font-mono); font-size: var(--t-label); color: var(--accent-text); border: 1px solid var(--line); padding: 0 0.3rem; }
+	.small { font-size: var(--t-body); color: var(--muted); }
+	.warn { color: var(--danger); font-size: var(--t-body); }
 	input:not([type='range']), select, textarea { box-sizing: border-box; font: inherit; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); }
 	textarea { width: 100%; resize: vertical; }
-	button { font: inherit; border-radius: var(--radius); padding: 0.5rem 0.9rem; min-height: 2.5rem; cursor: pointer; }
-	.primary { border: none; background: var(--accent); color: var(--on-accent); }
-	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
-	.x { background: none; border: none; color: var(--muted); padding: 0 0.4rem; min-width: 2rem; }
-	.small-btn { min-height: 2.1rem; padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+	.x { min-height: var(--ctl-sm); min-width: 2rem; padding: 0 0.4rem; border: none; background: none; color: var(--muted); }
+	.small-btn { min-height: var(--ctl-sm); padding: 0 0.6rem; }
 
 	.strip { display: flex; gap: 0.5rem; margin-top: 0.8rem; }
 	.day { display: grid; gap: 2px; justify-items: center; }
@@ -242,7 +239,7 @@
 	.sq.g-healthy { background: var(--accent-soft); border-color: var(--accent); }
 	.sq.g-unhealthy { background: var(--hot-soft); border-color: var(--hot); }
 	.sq.g-junk { background: var(--danger); border-color: var(--danger); }
-	.dlabel { font-size: 0.75rem; color: var(--muted); }
+	.dlabel { font-size: var(--t-small); color: var(--muted); }
 
 	.add { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.4rem 0; }
 	.add input[name='name'] { flex: 1 1 9rem; }
@@ -255,7 +252,7 @@
 	.box { width: 1.6rem; min-height: 1.6rem; height: 1.6rem; padding: 0; border: 1px solid var(--line); background: var(--panel); color: var(--on-accent); }
 	.box.on { background: var(--accent); border-color: var(--accent); }
 	.levels { display: flex; gap: 0.25rem; }
-	.lvl { min-height: 2.1rem; padding: 0.2rem 0.5rem; font-size: 0.8rem; background: none; border: 1px solid var(--line); color: var(--muted); }
+	.lvl { min-height: var(--ctl-sm); padding: 0 0.5rem; font-weight: 600; font-size: var(--t-small); background: none; border: 1px solid var(--line); color: var(--muted); }
 	.lvl.on.plenty { border-color: var(--accent); color: var(--accent-text); }
 	.lvl.on.low { border-color: var(--hot); color: var(--hot-text); }
 	.lvl.on.out { border-color: var(--danger); color: var(--danger); }
@@ -269,8 +266,8 @@
 	.add-recipe form > .primary { justify-self: start; }
 	.plan { display: grid; gap: 0.5rem; margin-bottom: 0.6rem; }
 	.plan fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.4rem 0.6rem; margin: 0; display: grid; gap: 0.3rem; }
-	.plan legend { font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; color: var(--muted); padding: 0 0.3rem; }
-	.plan label { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--muted); }
-	.plan select { font: inherit; font-size: 0.9rem; padding: 0.3rem 0.4rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); min-width: 0; }
+	.plan legend { font-family: var(--font-mono); font-size: var(--t-small); text-transform: uppercase; color: var(--muted); padding: 0 0.3rem; }
+	.plan label { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 0.5rem; font-size: var(--t-body); color: var(--muted); }
+	.plan select { min-width: 0; }
 	@media (min-width: 900px) { .plan { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); } .plan > button { grid-column: 1 / -1; justify-self: start; } }
 </style>

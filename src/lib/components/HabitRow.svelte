@@ -67,11 +67,8 @@
 	.skipped { color: var(--skip); font-weight: 400; }
 	li.done .name { color: var(--accent-text); }
 	.buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.35rem; }
-	button {
-		font: inherit; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.3rem 0.5rem; border-radius: var(--radius);
-		border: 1px solid var(--line); background: none; color: inherit; cursor: pointer;
-	}
-	.time { display: block; font-size: 0.8rem; color: var(--muted); }
+	button { min-height: var(--ctl-sm); padding: 0 0.5rem; background: none; font-family: var(--font-mono); font-size: var(--t-small); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+	.time { display: block; font-size: var(--t-small); color: var(--muted); }
 	button.timer.on { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 	button.untick { border: none; text-decoration: underline; color: var(--muted); }
 </style>

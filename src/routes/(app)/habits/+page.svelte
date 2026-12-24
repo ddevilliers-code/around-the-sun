@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '#lib/components/PageHead.svelte';
 	import { WEEKDAY_NAMES } from '#lib/recurrence.ts';
 	import { enhance } from '$app/forms';
 	import { addForm } from '#lib/forms.ts';
@@ -106,8 +107,8 @@
 	const categoryName = (id: string) => data.categories.find((c) => c.id === id)?.name ?? '';
 </script>
 
-<main>
-	<h1>Habits</h1>
+<main class="page narrow">
+	<PageHead title="Habits" />
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
@@ -252,22 +253,20 @@
 </main>
 
 <style>
-	main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
 	ul { padding: 0; margin: 0; }
 	li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
-	h3 { font-size: 0.85rem; margin: 0.9rem 0 0; color: var(--muted); }
+	h3 { font-size: var(--t-body); margin: 0.9rem 0 0; color: var(--muted); }
 	li.dragging { outline: 2px solid var(--accent); position: relative; z-index: 1; }
-	button.handle { flex: none; padding: 0.2rem 0.3rem; background: none; color: var(--muted); cursor: grab; }
+	button.handle { flex: none; min-height: var(--ctl-sm); padding: 0.2rem 0.3rem; border: none; background: none; color: var(--muted); cursor: grab; }
 	.skip-form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
-	.skip-form label { display: grid; gap: 0.2rem; font-size: 0.9rem; }
-	.skip-form select { font: inherit; padding: 0.4rem 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); }
+	.skip-form label { display: grid; gap: 0.2rem; font-size: var(--t-body); }
 	.line { display: flex; align-items: center; gap: 0.5rem; }
 	.text { flex: 1; min-width: 0; display: grid; }
-	button.icon { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; background: none; color: var(--muted); border-radius: var(--radius); }
+	button.icon { display: grid; place-items: center; width: var(--ctl-sm); height: var(--ctl-sm); min-height: 0; padding: 0; border: none; background: none; color: var(--muted); border-radius: var(--radius); }
 	button.icon[aria-expanded='true'] { background: var(--line); color: var(--text); }
 	.name { font-weight: 500; }
 	.score { font-weight: 600; color: var(--accent-text); }
-	.meta, .small { font-size: 0.85rem; color: var(--muted); }
+	.meta, .small { font-size: var(--t-body); color: var(--muted); }
 	/* History: one square per day for 4 weeks, filled in the accent colour when done. */
 	.history { display: grid; grid-template-columns: repeat(28, 1fr); gap: 2px; margin-top: 0.4rem; max-width: 26rem; }
 	.cell { aspect-ratio: 1; border: 1px solid var(--line); }
@@ -277,16 +276,16 @@
 	.cell.today { border-color: var(--accent); }
 	.cell.not-due, .cell.before { opacity: 0.3; }
 	.confirm { margin-top: 0.6rem; padding: 0.6rem 0.75rem; border: 1px solid var(--danger); background: var(--danger-soft); }
-	.confirm p { margin: 0 0 0.5rem; font-size: 0.9rem; }
+	.confirm p { margin: 0 0 0.5rem; font-size: var(--t-body); }
 	button.plain.danger { color: var(--danger); border-color: var(--danger); margin-left: auto; }
-	button.danger-fill { background: var(--danger); color: var(--on-accent); }
+	button.danger-fill { border-color: var(--danger); background: var(--danger); color: var(--on-accent); }
 	.edit { display: grid; gap: 0.6rem; margin-top: 0.5rem; }
 	.buttons { display: flex; gap: 0.5rem; }
-	button { font: inherit; padding: 0.45rem 0.9rem; border-radius: var(--radius); border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-	button.plain { background: none; color: inherit; border: 1px solid var(--line); font-size: 0.9rem; }
 	.library li, li.off { display: flex; align-items: center; gap: 0.75rem; }
 	li.off { justify-content: space-between; color: var(--muted); }
-	.switch { width: 2.6rem; height: 1.5rem; border-radius: var(--radius); padding: 0.15rem; background: var(--line); display: flex; }
-	.switch.on { background: var(--accent); justify-content: flex-end; }
+	.switch { width: 2.6rem; height: 1.5rem; border-radius: var(--radius); min-height: 0; padding: 0.15rem; border: 1px solid var(--line); background: var(--line); display: flex; }
+	.switch.on { border-color: var(--pick-line); background: var(--pick-bg); justify-content: flex-end; }
 	.knob { width: 1.2rem; height: 1.2rem; border-radius: 0; background: var(--bg); display: block; }
+	/* An on/off switch that is on is lit: its knob takes the accent, its track a soft wash of it. */
+	.switch.on .knob { background: var(--accent); box-shadow: 0 0 var(--lit) var(--accent); }
 </style>
