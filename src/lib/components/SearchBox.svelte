@@ -157,7 +157,7 @@
 			{/each}
 		</ul>
 	</div>
-	{#if where === 'page'}<button>Search</button>{/if}
+	{#if where === 'page'}<button class="go lg">Search</button>{/if}
 </form>
 
 <style>
@@ -170,7 +170,6 @@
 	input { width: 100%; box-sizing: border-box; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 	.bar input { font-size: var(--t-body); min-height: var(--ctl); padding: 0 0.6rem; }
 	.page input { padding: 0.6rem; min-height: var(--ctl-lg); }
-	button { min-height: var(--ctl-lg); padding: 0 1rem; font: inherit; font-weight: 600; cursor: pointer; color: var(--on-accent); background: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius); }
 	.list {
 		position: absolute; z-index: 6; top: calc(100% + 0.3rem); left: 0; right: 0; margin: 0; padding: 0.3rem 0; list-style: none;
 		max-height: min(70vh, 30rem); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);

@@ -750,7 +750,7 @@ form[data-said]::after {
 	content: attr(data-said);
 	align-self: center;
 	grid-column: 1 / -1;
-	font-size: 0.85rem;
+	font-size: var(--t-small);
 	color: var(--muted);
 	animation: said-in 0.2s ease-out;
 }

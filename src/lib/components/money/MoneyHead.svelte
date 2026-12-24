@@ -85,7 +85,6 @@
 	.count { font-size: 0.75rem; font-weight: 700; background: var(--text); color: var(--bg); border-radius: 0.3rem; padding: 0 0.4rem; font-variant-numeric: tabular-nums; }
 	.doors a[aria-current='page'] .count { background: var(--bg); color: var(--text); }
 	@media (max-width: 560px) {
-		.mhead { padding: 0 0.75rem; }
 		.mtitle.with-month { justify-content: space-between; width: 100%; }
 		/* With a way back (Plan), the way back and the title stay together on the left; the month goes under them. */
 		.mtitle.with-month.has-back { justify-content: flex-start; }

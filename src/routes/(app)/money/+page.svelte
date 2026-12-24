@@ -140,7 +140,7 @@
 	.half { flex: 1 1 25rem; min-width: 0; }
 	.foot { padding: 0 0.15rem; }
 	@media (max-width: 899px) {
-		.dash { padding: 0 0.75rem 3rem; gap: 0.75rem; }
+		.dash { gap: 0.75rem; }
 		/* Both totals first on a phone, above this week's steps. */
 		.minis { display: grid; order: -1; }
 		.switch { display: flex; }

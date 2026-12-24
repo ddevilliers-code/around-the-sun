@@ -36,6 +36,9 @@ function withParts(file: string, seen = new Set<string>()): Set<string> {
 	return seen;
 }
 
+/** A screen's own files: itself and the parts it pulls in (not the frames around it). */
+export const ownFiles = (screen: string): string[] => [...withParts(`${APP}/${screen}`)].map((f) => unix(f).slice(unix(resolve('.')).length + 1)).sort();
+
 /** The files a screen is drawn from: itself, its parts, and each frame around it with its parts. */
 export function filesOf(screen: string): string[] {
 	const seen = new Set<string>();

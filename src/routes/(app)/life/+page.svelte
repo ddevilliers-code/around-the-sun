@@ -11,5 +11,3 @@
 	<ul>{#each LIFE_TABS as t (t.href)}<li><a href={t.href}>{t.label}</a></li>{/each}</ul>
 </main>
 
-<style>
-</style>
