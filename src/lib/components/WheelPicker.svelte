@@ -169,7 +169,7 @@
 	.field[aria-expanded='true'] { border-color: var(--accent); box-shadow: 0 0 var(--lit) -4px var(--accent); }
 	.field .arrow { color: var(--muted); font-size: var(--t-label); }
 	select {
-		min-height: var(--ctl); max-width: 100%; padding: 0 0.5rem; font: inherit; font-size: var(--t-head); cursor: pointer;
+		min-height: var(--ctl); max-width: 100%; padding: 0 0.5rem; font: inherit; font-size: var(--t-body); cursor: pointer;
 		color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
 	}
 	select:focus-visible, .field:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

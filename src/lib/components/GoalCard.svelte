@@ -103,7 +103,7 @@
 				<input type="hidden" name="id" value={goal.id} />
 				<GoalForm {categories} {levels} {parents} {goal} />
 				<div class="btns">
-					<button class="dark">Save</button>
+					<button class="lead">Save</button>
 					<button formaction="?/letGo" class="plain" onclick={() => (leaving = true)}>Let go</button>
 					<button type="button" class="plain" onclick={() => (open = '')}>Close</button>
 				</div>

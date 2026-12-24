@@ -204,7 +204,7 @@
 	.section > summary::-webkit-details-marker { display: none; }
 	.section > summary::before { content: '▸'; color: var(--muted); }
 	.section[open] > summary::before { content: '▾'; }
-	.section h2 { margin: 0; font-size: var(--t-body); text-transform: uppercase; letter-spacing: 0.1em; }
+	.section h2 { margin: 0; }
 	.count { font-size: var(--t-small); color: var(--muted); }
 	article { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 0.4rem; background: var(--panel); }
 	.head { display: flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.4rem; }

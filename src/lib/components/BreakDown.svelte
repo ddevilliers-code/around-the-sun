@@ -43,7 +43,7 @@
 			<input type="hidden" name="title" value={title} />
 			<p class="hint">The AI suggests a few small steps for “{title}”. You pick which to add.</p>
 			<div class="btns">
-				<button disabled={busy}>{busy ? 'Thinking…' : 'Suggest steps'}</button>
+				<button class="lead" disabled={busy}>{busy ? 'Thinking…' : 'Suggest steps'}</button>
 				<button type="button" class="plain" onclick={onclose}>Close</button>
 			</div>
 		</form>
@@ -58,7 +58,7 @@
 				{/each}
 			</ul>
 			<div class="btns">
-				<button disabled={busy || !Object.values(ticked).some(Boolean)}>Add ticked steps</button>
+				<button class="lead" disabled={busy || !Object.values(ticked).some(Boolean)}>Add ticked steps</button>
 				<button type="button" class="plain" onclick={() => (steps = null)}>Back</button>
 			</div>
 		</form>

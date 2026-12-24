@@ -86,7 +86,7 @@
 		{/if}
 	{/if}
 	<div class="buttons">
-		<button>{block ? 'Save' : 'Add work'}</button>
+		<button class="lead">{block ? 'Save' : 'Add work'}</button>
 		{#if onclose}<button type="button" class="plain" onclick={onclose}>Close</button>{/if}
 	</div>
 </form>

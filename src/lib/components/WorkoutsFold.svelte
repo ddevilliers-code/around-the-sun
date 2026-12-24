@@ -33,7 +33,7 @@
 		<label><span class="label">Day</span><input type="date" name="day" value={today} max={today} /></label>
 		<div class="mins"><WheelPicker name="minutes" mode="duration" value={null} placeholder={45} label="Minutes" maxHours={5} /></div>
 		<label class="wide"><span class="label">Note (optional)</span><input name="note" maxlength="300" placeholder="e.g. Legs: squat 80 kg × 5" /></label>
-		<button class="primary">Log workout</button>
+		<button class="lead">Log workout</button>
 	</form>
 
 	{#if workouts.length}
@@ -74,7 +74,7 @@
 	.small { font-size: var(--t-body); color: var(--muted); }
 	.label { display: block; font-size: var(--t-small); color: var(--muted); margin-bottom: 0.2rem; }
 	.week { margin: 0 0 0.6rem; }
-	.primary { justify-self: start; }
+	.lead { justify-self: start; }
 	.x { min-height: var(--ctl-sm); padding: 0 0.4rem; border: none; background: none; color: var(--muted); }
 	.log { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: end; }
 	.log .wide, .log .mins { grid-column: 1 / -1; }

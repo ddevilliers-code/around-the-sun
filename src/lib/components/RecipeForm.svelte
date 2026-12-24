@@ -82,7 +82,7 @@
 		<label class="check"><input type="checkbox" name="nutrition_estimate" checked={recipe.nutrition_estimate ?? false} /> These figures are an estimate</label>
 	</details>
 
-	<button class="primary">{submit}</button>
+	<button class="lead">{submit}</button>
 </form>
 
 <style>
@@ -97,7 +97,7 @@
 	fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem; margin: 0; }
 	.ing { display: grid; grid-template-columns: 1fr 6rem 8.5rem 2.25rem; gap: 0.35rem; margin-bottom: 0.35rem; }
 	@media (max-width: 560px) { .ing { grid-template-columns: 1fr 5.5rem 2.25rem; } .ing select { grid-column: 1 / 3; } }
-	.primary { justify-self: start; }
+	.lead { justify-self: start; }
 	.x { min-height: var(--ctl-sm); padding: 0; border: none; background: none; color: var(--muted); }
 	.nutrition summary { cursor: pointer; color: var(--muted); }
 	.small { font-size: var(--t-body); color: var(--muted); }

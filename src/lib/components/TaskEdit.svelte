@@ -140,7 +140,7 @@
 		</FoldField>
 	</div>
 	<div class="buttons wide">
-		<button>Save</button>
+		<button class="lead">Save</button>
 		<button type="button" class="plain" onclick={onclose}>Close</button>
 		<button type="button" class="plain habit-btn" aria-expanded={habitOpen} onclick={() => (habitOpen = !habitOpen)}>Make this a habit…</button>
 		<button type="button" class="plain" aria-expanded={breakOpen} onclick={() => (breakOpen = !breakOpen)}>Break it down…</button>
@@ -183,7 +183,7 @@
 			</FoldField>
 		</div>
 		<div class="buttons wide">
-			<button>Create habit</button>
+			<button class="lead">Create habit</button>
 			<button type="button" class="plain" onclick={() => (habitOpen = false)}>Cancel</button>
 		</div>
 	</form>

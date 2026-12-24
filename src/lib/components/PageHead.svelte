@@ -29,8 +29,10 @@
 <header class="phd">
 	{#if back}<a class="back" href={back.href}>← {back.label}</a>{/if}
 	<div class="row">
-		<h1>{title}</h1>
-		{#if sub}<span class="sub">{sub}</span>{/if}
+		<div class="name">
+			<h1>{title}</h1>
+			{#if sub}<span class="sub">{sub}</span>{/if}
+		</div>
 		<span class="sp"></span>
 		{#if actions}<div class="acts">{@render actions()}</div>{/if}
 		{#if foldAll.folds >= 3}
@@ -48,12 +50,18 @@
 	.back { display: inline-flex; align-items: center; min-height: 1.75rem; color: var(--muted); font-size: var(--t-small); text-decoration: none; }
 	.back:hover { color: var(--text); }
 	.row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-2) var(--gap-3); min-height: var(--ctl); }
+	.name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--gap-3); min-width: 0; }
 	h1 { margin: 0; min-width: 0; font-size: var(--t-title); line-height: 1.15; overflow-wrap: anywhere; }
 	.sub { color: var(--muted); font-size: var(--t-body); font-weight: 600; font-variant-numeric: tabular-nums; }
 	.sp { flex: 1; }
 	.acts { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-2); }
 	.all { display: grid; place-items: center; flex: none; width: var(--ctl); min-height: var(--ctl); padding: 0; border-color: transparent; background: none; color: var(--muted); }
 	.all:hover { color: var(--text); }
-	/* On a phone the fold button stays up beside the title; the screen's own actions take the line under it. */
-	@media (max-width: 599px) { .acts { order: 1; flex: 1 1 100%; } }
+	/* On a phone the fold button stays up beside the title: a long title's date wraps under the
+	   name instead of pushing the button down, and the screen's own actions take the next line. */
+	@media (max-width: 599px) {
+		.name { flex: 1 1 0; }
+		.sp { display: none; }
+		.acts { order: 1; flex: 1 1 100%; }
+	}
 </style>

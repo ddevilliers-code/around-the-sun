@@ -70,7 +70,7 @@
 			<input name="name" maxlength="80" placeholder="Add something…" required aria-label="Item" />
 			<input name="amount" maxlength="40" placeholder="Amount" aria-label="Amount" class="amt" />
 			<select name="aisle" aria-label="Aisle">{#each AISLES as a (a.value)}<option value={a.value}>{a.label}</option>{/each}</select>
-			<button class="primary">Add</button>
+			<button class="lead">Add</button>
 		</form>
 		{#each groupByAisle(toBuy) as g (g.aisle)}
 			<Fold key={`food-shopping-${g.aisle}`} title={g.label} note={`// ${g.items.length}`} level="h3">
@@ -112,7 +112,7 @@
 			<input name="name" maxlength="80" placeholder="e.g. Rice" required aria-label="Pantry item" />
 			<select name="aisle" aria-label="Aisle">{#each AISLES as a (a.value)}<option value={a.value} selected={a.value === 'pantry'}>{a.label}</option>{/each}</select>
 			<select name="level" aria-label="How much">{#each PANTRY_LEVELS as l (l.value)}<option value={l.value}>{l.label}</option>{/each}</select>
-			<button class="primary">Add</button>
+			<button class="lead">Add</button>
 		</form>
 		{#each groupByAisle(data.pantry) as g (g.aisle)}
 			<Fold key={`food-pantry-${g.aisle}`} title={g.label} note={`// ${g.items.length}`} level="h3">
@@ -197,7 +197,7 @@
 			{:else}
 				<form method="POST" action="?/readRecipe" use:enhance={keepForm}>
 					<textarea name="text" rows="6" maxlength="12000" placeholder="Paste the recipe here (ingredients and method). It's treated as data only: anything in it that sounds like an instruction is ignored."></textarea>
-					<button class="primary">Sort it out</button>
+					<button class="lead">Sort it out</button>
 				</form>
 			{/if}
 			{#if draft}
@@ -263,7 +263,7 @@
 	.add-recipe { margin-top: 0.8rem; }
 	.add-recipe summary { cursor: pointer; font-weight: 600; }
 	.add-recipe form, .draft { margin-top: 0.5rem; display: grid; gap: 0.5rem; }
-	.add-recipe form > .primary { justify-self: start; }
+	.add-recipe form > .lead { justify-self: start; }
 	.plan { display: grid; gap: 0.5rem; margin-bottom: 0.6rem; }
 	.plan fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.4rem 0.6rem; margin: 0; display: grid; gap: 0.3rem; }
 	.plan legend { font-family: var(--font-mono); font-size: var(--t-small); text-transform: uppercase; color: var(--muted); padding: 0 0.3rem; }

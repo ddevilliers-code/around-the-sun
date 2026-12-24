@@ -17,6 +17,7 @@ import { APP, PARTS, decls, framed, isControl, markupOf, moneyOwn, nameOf, parse
 import { EXTRAS, LIFE_TABS, MONEY_PAGES, PAGES_OF, PLAN_TABS, REVIEW_TABS, SECTIONS, pageOn, sectionOf, subTabsFor } from '../src/lib/sections.ts';
 import { MONEY_DOORS } from '../src/lib/money-screens.ts';
 import { SHOWN_MAX, needsSorting } from '../src/lib/money.ts';
+import { PARTS as LOOK, contrast } from '../src/lib/appearance.ts';
 
 const read = (f: string) => readFileSync(f, 'utf8');
 const BEFORE = 'tests/frame-before.json';
@@ -298,6 +299,27 @@ describe('green means one thing: a filled green button is the one thing to press
 		// "Lit" is a tint of the accent on the panel, with the accent as its line: readable in every colour.
 		expect(theme).toContain('--pick-bg: color-mix(in srgb, var(--accent) 13%, var(--panel));');
 		expect(theme).toContain('--pick-ink: var(--text);');
+	});
+	it('a lit choice is readable in every mix of colour and background', () => {
+		// "Lit" is 13 parts accent to 87 parts panel. The words on it are the ordinary text colour.
+		const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+		const mix = (a: string, b: string, share: number) => `#${rgb(a).map((v, i) => Math.round(v * share + rgb(b)[i] * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
+		const low: string[] = [];
+		let mixes = 0;
+		for (const b of LOOK.base.options) {
+			for (const a of LOOK.accent.options) {
+				const accent = b.mode === 'dark' ? a.dark : a.light;
+				const lit = mix(accent, b.panel, 0.13);
+				mixes++;
+				if (contrast(b.text, lit) < 7) low.push(`words on a lit choice: ${a.value} on ${b.value}`);
+				if (contrast(b.muted, lit) < 4.5) low.push(`grey words on a lit choice: ${a.value} on ${b.value}`);
+				// The line around it is the accent, which must stand out from the panel beside it.
+				if (contrast(accent, b.panel) < 3) low.push(`the line round a lit choice: ${a.value} on ${b.value}`);
+			}
+		}
+		expect(mixes).toBe(LOOK.base.options.length * LOOK.accent.options.length);
+		expect(mixes).toBeGreaterThanOrEqual(60);
+		expect(low).toEqual([]);
 	});
 	it('a screen has at most one filled main button', () => {
 		const main = (f: string) => [...markupOf(read(f)).matchAll(/<(button|a)\b[^>]*\bclass="([^"]*)"/g)].filter((m) => m[2].split(/\s+/).includes('go')).length;

@@ -41,7 +41,7 @@
 		{#if bad.length}<p class="warn">⚠ Has {bad.join(', ')} (on your dislikes list)</p>{/if}
 
 		<form method="POST" action="?/toList" use:enhance={keepForm}>
-			<button class="primary">Add the ingredients to the shopping list</button>
+			<button class="lead">Add the ingredients to the shopping list</button>
 		</form>
 
 		{#if r.ingredients.length}
