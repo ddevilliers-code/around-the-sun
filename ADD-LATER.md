@@ -520,3 +520,13 @@ From `REVIEW-2026-12-01.md`, which has the details and sources for each item. **
     - **A forecast for money that hasn't landed.** The plan only hands out money that has landed, and shows "a usual month brings in about…" as an estimate beside it. Planning ahead on invoices not yet paid isn't built.
     - **Sub-categories more than one level deep**, and limit questions for a sub-category of its own (they are asked for the whole row).
     - **Limits as they were in an earlier month.** A finished month is still measured against today's limits (also in 121).
+124. **Left for the next two releases of the look-and-flow plan, and small things seen on the way** (noted 24 Dec 2026 with Z-1, the frame; the first group is already in the approved plan, the second is not asked for yet):
+    - **Already planned for Z-2 (the day):** task and dump rows still show every button all the time; Today, the week board, the day planner, Capture and the reviews are still one column on a PC; the day strip's labels can overlap on a phone, and its end label drops under "NOW" late in the day; the day planner's dump rows wrap at iPad width; the menu's third count (done of total today, beside Do).
+    - **Already planned for Z-3 (the areas):** Habits, Goals, Food, Workout and the Calendar are still one column on a PC; a logged meal's ✕ sits on its own line on a phone; Settings is still one long list of folds; Invoices' title sits lower than other screens' and its own buttons are still filled; Money still shows its own row of doors on a PC as well as the menu's list.
+    - **Not in the plan (say if you want any):**
+      - Goals' "+ Add a goal" and "Let go" are plain rows, not cards like the sections around them.
+      - The Dev board's sections are not cards (they hold cards).
+      - The browser tab's title on the day planner and the calendar reads "Around the Sun"; only the week board has its own.
+      - Small tap targets on Habits (the routine switches and the pen) are the size they were before the frame.
+      - The pause switch sits at the end of Settings while things are on (since batch L-0). The plan's text said "at the top". Moving it is a change to safety code and needs your OK.
+      - Old class names on about a hundred buttons that now do nothing (a tidy-up, in the clean-up report).

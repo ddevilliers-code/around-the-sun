@@ -220,7 +220,7 @@
 	.months a { color: var(--muted); text-decoration: none; font-size: var(--t-fig); padding: 0 0.3rem; }
 	.months a.today { font-size: var(--t-small); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.2rem 0.5rem; }
 	.views { display: flex; }
-	.views a { display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 0.9rem; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: var(--t-body); font-weight: 600; text-decoration: none; }
+	.views a { box-sizing: border-box; display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 0.9rem; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: var(--t-body); font-weight: 600; text-decoration: none; }
 	.views a:first-child { border-radius: var(--radius) 0 0 var(--radius); }
 	.views a:last-child { margin-left: -1px; border-radius: 0 var(--radius) var(--radius) 0; }
 	.views a[aria-current='page'] { position: relative; border-color: var(--pick-line); background: var(--pick-bg); color: var(--pick-ink); font-weight: 700; }

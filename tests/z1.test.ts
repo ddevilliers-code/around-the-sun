@@ -5,19 +5,24 @@
 //   nothing is lost      every action and every way to get somewhere is still there
 //   one scale            six sizes of text, two page widths, three control heights
 //   one frame            every screen has the same title row, in the same spot
+//                        (and the notices and the running timer start on the same edge)
 //   the menu is the map  each area's pages are listed in the menu; counts are quiet and true
 //   green means one thing  a filled green button is the one thing to press on a screen
 //   every section is a card
+//   the standing rules   no helper gains a power, the pause switch is untouched, outside text
+//                        stays plain text, the frame's parts call nothing outside the app
 // No database is needed here; the menu's Money number is tested on the TEST database in
 // tests/z1-db.test.ts.
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { inventory, ownFiles, screens, serverFiles, type Inventory } from './frame-inventory.ts';
-import { APP, PARTS, decls, framed, isControl, markupOf, moneyOwn, nameOf, parse, rulesOf, svelteFiles, valueOf } from './frame-scale.ts';
+import { APP, PARTS, decls, framed, isControl, markupOf, moneyOwn, nameOf, parse, rulesOf, subjects, svelteFiles, valueOf } from './frame-scale.ts';
 import { EXTRAS, LIFE_TABS, MONEY_PAGES, PAGES_OF, PLAN_TABS, REVIEW_TABS, SECTIONS, pageOn, sectionOf, subTabsFor } from '../src/lib/sections.ts';
 import { MONEY_DOORS } from '../src/lib/money-screens.ts';
 import { SHOWN_MAX, needsSorting } from '../src/lib/money.ts';
 import { PARTS as LOOK, contrast } from '../src/lib/appearance.ts';
+import { ACTIONS } from '../src/lib/server/safety/registry.ts';
 
 const read = (f: string) => readFileSync(f, 'utf8');
 const BEFORE = 'tests/frame-before.json';
@@ -178,6 +183,69 @@ describe('one frame: every screen has the same title row, in the same spot', () 
 		expect(existsSync(`${PARTS}/FoldAll.svelte`)).toBe(false);
 		for (const f of svelteFiles()) expect(read(f), f).not.toMatch(/\bFoldAll\b|import FoldAll/);
 		for (const f of svelteFiles().filter((x) => x.startsWith(APP))) expect(markupOf(read(f)), f).not.toMatch(/Collapse all|Expand all/);
+	});
+	it('the name sits at the same height on every screen, whether or not the actions drop to the next line', () => {
+		// On a phone a screen's own actions take the line under the name. The name's box is always
+		// one control tall and starts at the top of the row, so the name is exactly where it is on a
+		// screen with no actions. (Seen on screen before this rule: the name sat 10 px higher on the
+		// day planner and the calendar than on the week board.)
+		const rules = rulesOf(`${PARTS}/PageHead.svelte`);
+		const one = (selector: string) => {
+			const found = rules.filter((r) => r.selector === selector && !r.media);
+			expect(found, selector).toHaveLength(1);
+			return found[0];
+		};
+		expect(valueOf(one('.row'), 'align-items')).toBe('flex-start');
+		expect(valueOf(one('.row'), 'min-height')).toBeUndefined();
+		expect(valueOf(one('.name'), 'box-sizing')).toBe('border-box');
+		expect(valueOf(one('.name'), 'min-height')).toBe('var(--ctl)');
+		// The name is centred in that height by its own line height, so a date that wraps under a
+		// long name does not move it.
+		expect(valueOf(one('h1'), 'line-height')).toBe('1.15');
+		expect(valueOf(one('.name'), 'padding-top')).toBe('calc((var(--ctl) - var(--t-title) * 1.15) / 2)');
+		// The actions and the fold button are one control tall too, so the row is the same height
+		// with them or without.
+		expect(valueOf(one('.acts'), 'min-height')).toBe('var(--ctl)');
+		expect(valueOf(one('.all'), 'min-height')).toBe('var(--ctl)');
+	});
+	it('a link that looks like a button is exactly as tall as a button', () => {
+		// The frame's buttons and fields count their border inside their height. A link drawn as a
+		// control has to say so itself, or it comes out 2 px taller than the button beside it (seen
+		// on the day planner's Today/Tomorrow switch and the calendar's Week/Month switch).
+		// The phone's strip of pages is not in the page frame; its links make the strip's own height.
+		const isLink = (r: { file: string; selector: string }) =>
+			subjects(r.selector).some((sub) => /^a(?![\w-])/.test(sub)) || (r.file === `${APP}/settings/+page.svelte` && subjects(r.selector).includes('.btn'));
+		const drawn = framed()
+			.filter((f) => f !== `${PARTS}/SubTabs.svelte`)
+			.flatMap(rulesOf)
+			.filter((r) => isLink(r) && /^var\(--ctl(-lg|-sm)?\)$/.test(valueOf(r, 'min-height') ?? '') && decls(r.body).some(([p, v]) => /^border(-top|-bottom)?$/.test(p) && !/^(none|0)\b/.test(v)));
+		expect(drawn.map(nameOf).sort()).toEqual([`${APP}/calendar/+page.svelte :: .views a`, `${APP}/plan/+page.svelte :: .switch a`, `${APP}/settings/+page.svelte :: .google .btn`]);
+		for (const r of drawn) expect(valueOf(r, 'box-sizing'), nameOf(r)).toBe('border-box');
+		// The settings link really is a link (the check above relies on it).
+		expect(markupOf(read(`${APP}/settings/+page.svelte`))).toMatch(/<a class="btn" href="\/settings\/google\/start"/);
+	});
+	it('the notices and the running timer start on the same left edge as the page', () => {
+		// A notice under the top bar (test version, database update needed, update ready).
+		const strip = rulesOf(`${APP}/+layout.svelte`).filter((r) => r.selector === '.strip' && !r.media);
+		expect(strip).toHaveLength(1);
+		expect(valueOf(strip[0], 'margin')).toBe('0.5rem var(--page-pad) 0');
+		expect(valueOf(strip[0], 'width')).toBe('calc(100% - 2 * var(--page-pad))');
+		expect(valueOf(strip[0], 'max-width')).toBe('var(--page-wide)');
+		// The running timer's bar: the full width under the top bar on a phone, as before; from a
+		// tablet up it starts at the page's left edge and is a narrow page wide. (Seen on screen
+		// before this rule: it floated in the middle, which matched the old centred pages.)
+		const timer = rulesOf(`${PARTS}/TimerBar.svelte`);
+		const phone = timer.filter((r) => r.selector === '.bar' && !r.media);
+		const wide = timer.filter((r) => r.selector === '.bar' && r.media === '@media (min-width: 600px)');
+		expect(phone).toHaveLength(1);
+		expect(wide).toHaveLength(1);
+		expect(valueOf(phone[0], 'margin')).toBe('0 0 0.5rem');
+		expect(valueOf(phone[0], 'max-width')).toBeUndefined();
+		expect(valueOf(wide[0], 'margin')).toBe('0 var(--page-pad) 0.5rem');
+		expect(valueOf(wide[0], 'max-width')).toBe('var(--page)');
+		expect(valueOf(wide[0], 'box-sizing')).toBe('border-box');
+		// Nothing in either is centred any more.
+		for (const r of [...strip, ...timer]) expect(r.body, nameOf(r)).not.toMatch(/margin[^;]*\bauto\b/);
 	});
 	it('no screen carries a row of tabs or links of its own: the menu and the strip list the pages', () => {
 		const week = read(`${APP}/week/+page.svelte`);
@@ -395,5 +463,67 @@ describe('every section is a card with a small capital label', () => {
 		// No screen gives a section's label a size of its own.
 		const resized = framed().flatMap(rulesOf).filter((r) => /\.head h2\b/.test(r.selector) && valueOf(r, 'font-size'));
 		expect(resized.map(nameOf)).toEqual([]);
+	});
+});
+
+describe('the rules that already stand still hold on the frame', () => {
+	it('no helper gains a power: the list of what agents may do is the same 44, with nothing for the menu, its counts or the frame', () => {
+		const names = Object.keys(ACTIONS);
+		const perAgent: Record<string, number> = {};
+		for (const a of names) perAgent[a.split('.')[0]] = (perAgent[a.split('.')[0]] ?? 0) + 1;
+		// The same agents, with the same number of actions each, as before this batch (commit 8b468e8).
+		expect(perAgent).toEqual({ practice: 3, practice_neighbour: 1, calendar: 5, dump: 5, food: 4, habits: 3, planner: 4, invoices: 2, money: 17 });
+		expect(names).toHaveLength(44);
+		expect(names.filter((a) => /menu|nav|count|frame|page|fold|look|tab|strip/i.test(a))).toEqual([]);
+	});
+	it('the pause switch in Settings is word for word what it was, and sits where it sat', () => {
+		const file = `${APP}/settings/+page.svelte`;
+		const settings = read(file).replace(/\r\n/g, '\n');
+		const from = settings.indexOf('{#snippet pauseSwitch()}');
+		const block = settings.slice(from, settings.indexOf('{/snippet}', from) + '{/snippet}'.length);
+		// Word for word: the fingerprint of the block as it was before this batch (commit 8b468e8).
+		// It is safety code. A change to it is Dave's call, and this line changes only with his OK.
+		expect(block).toHaveLength(651);
+		expect(createHash('sha256').update(block).digest('hex')).toBe('1e4fb2c2169169fa4d3d18c22be87936b249ab3e438f817e94c39ede239b333e');
+		// The parts that matter, readable, so a failure says what moved.
+		expect(block).toContain('<h2>Pause all AI and syncs</h2>');
+		expect(block).toContain('<form method="POST" action="?/pause" use:enhance={keepForm}><button class="stop">Pause everything</button></form>');
+		expect(block).toContain('<form method="POST" action="?/resume" use:enhance={keepForm}><button>Switch AI and syncs back on</button></form>');
+		// Where it sits, as before: near the top while paused (after Look, before Categories), the
+		// last thing on the page while things are on, and never inside a section that folds away.
+		const markup = markupOf(settings);
+		expect(markup.match(/\{@render pauseSwitch\(\)\}/g)).toHaveLength(2);
+		expect(markup).toMatch(/<\/Fold>\s*(<!--[\s\S]*?-->\s*)?\{#if data\.paused\}\{@render pauseSwitch\(\)\}\{\/if\}\s*<Fold key="settings-categories"/);
+		expect(markup).toMatch(/<\/Fold>\s*\{#if !data\.paused\}\{@render pauseSwitch\(\)\}\{\/if\}\s*<\/main>/);
+		for (const line of ['{#if data.paused}{@render pauseSwitch()}{/if}', '{#if !data.paused}{@render pauseSwitch()}{/if}']) {
+			const before = markup.slice(0, markup.indexOf(line));
+			expect((before.match(/<Fold[\s>]/g) ?? []).length, line).toBe((before.match(/<\/Fold>/g) ?? []).length);
+		}
+		// Its two buttons keep their colours: red to pause, the accent to switch back on.
+		const css = rulesOf(file);
+		expect(valueOf(css.find((r) => r.selector === 'button.stop')!, 'background')).toBe('var(--hot)');
+		expect(valueOf(css.find((r) => r.selector === '.switch.paused button')!, 'background')).toBe('var(--accent)');
+	});
+	it('outside text stays plain text: nothing in the app prints raw HTML', () => {
+		const all = (readdirSync('src', { recursive: true }) as string[]).map((f) => `src/${f.replace(/\\/g, '/')}`).filter((f) => /\.(svelte|ts)$/.test(f));
+		// Every screen and part is looked at, including the ones outside the signed-in app.
+		expect(all.filter((f) => f.endsWith('.svelte')).length).toBeGreaterThan(svelteFiles().length);
+		const raw = /\{@html|innerHTML|outerHTML|insertAdjacentHTML|document\.write/;
+		expect(all.filter((f) => raw.test(read(f)))).toEqual([]);
+		// The check really reads for it: these two would be caught.
+		expect('<p>{@html note}</p>').toMatch(raw);
+		expect('el.innerHTML = text;').toMatch(raw);
+	});
+	it('the frame’s own parts call no AI and no outside service, and raise no alert', () => {
+		const calls = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/;
+		// The check really reads for it: this would be caught.
+		expect("await fetch('https://example.com/x');").toMatch(calls);
+		for (const f of [`${PARTS}/ConsoleNav.svelte`, `${PARTS}/SubTabs.svelte`, `${PARTS}/PageHead.svelte`, 'src/lib/sections.ts', 'src/lib/fold-all.svelte.ts']) {
+			const code = read(f);
+			expect(code, f).not.toMatch(calls);
+			expect(code, f).not.toMatch(/anthropic|callAi|\/ai\//i);
+			expect(code, f).not.toMatch(/Notification|pushManager|serviceWorker/);
+			expect(code, f).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/);
+		}
 	});
 });

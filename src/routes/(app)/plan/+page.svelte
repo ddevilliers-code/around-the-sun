@@ -567,7 +567,7 @@
 
 <style>
 	.switch { display: flex; }
-	.switch a { display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 0.8rem; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: var(--t-body); font-weight: 600; text-decoration: none; white-space: nowrap; }
+	.switch a { box-sizing: border-box; display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 0.8rem; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: var(--t-body); font-weight: 600; text-decoration: none; white-space: nowrap; }
 	.switch a:first-child { border-radius: var(--radius) 0 0 var(--radius); }
 	.switch a + a { margin-left: -1px; border-radius: 0 var(--radius) var(--radius) 0; }
 	.switch a[aria-current='page'] { position: relative; border-color: var(--pick-line); background: var(--pick-bg); color: var(--pick-ink); font-weight: 700; }

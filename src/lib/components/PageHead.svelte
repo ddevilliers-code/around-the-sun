@@ -49,12 +49,15 @@
 	.phd { padding: 0.75rem 0 0.25rem; }
 	.back { display: inline-flex; align-items: center; min-height: 1.75rem; color: var(--muted); font-size: var(--t-small); text-decoration: none; }
 	.back:hover { color: var(--text); }
-	.row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-2) var(--gap-3); min-height: var(--ctl); }
-	.name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--gap-3); min-width: 0; }
+	/* The name sits in the same spot on every screen: its box is always one control tall with the
+	   name centred in that height, whether the screen's actions share the line, drop to the next
+	   one (a phone), or the date wraps under a long name. */
+	.row { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--gap-2) var(--gap-3); }
+	.name { box-sizing: border-box; display: flex; align-items: baseline; align-content: flex-start; flex-wrap: wrap; gap: 0 var(--gap-3); min-width: 0; min-height: var(--ctl); padding-top: calc((var(--ctl) - var(--t-title) * 1.15) / 2); }
 	h1 { margin: 0; min-width: 0; font-size: var(--t-title); line-height: 1.15; overflow-wrap: anywhere; }
 	.sub { color: var(--muted); font-size: var(--t-body); font-weight: 600; font-variant-numeric: tabular-nums; }
 	.sp { flex: 1; }
-	.acts { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-2); }
+	.acts { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-2); min-height: var(--ctl); }
 	.all { display: grid; place-items: center; flex: none; width: var(--ctl); min-height: var(--ctl); padding: 0; border-color: transparent; background: none; color: var(--muted); }
 	.all:hover { color: var(--text); }
 	/* On a phone the fold button stays up beside the title: a long title's date wraps under the

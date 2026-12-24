@@ -374,7 +374,7 @@
 	.plain-x { min-width: 2rem; min-height: var(--ctl-sm); padding: 0; border: none; background: none; color: var(--muted); font-size: var(--t-head); }
 	.google { display: grid; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 	.google .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-	.google .btn { justify-self: start; display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 0.8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font-size: var(--t-body); font-weight: 700; text-decoration: none; }
+	.google .btn { box-sizing: border-box; justify-self: start; display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 0.8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font-size: var(--t-body); font-weight: 700; text-decoration: none; }
 	.google .ask { border: 1px solid var(--accent); padding: 0.6rem 0.75rem; display: grid; gap: 0.4rem; }
 	.google .ask p { margin: 0; font-size: var(--t-body); }
 	.google .danger-box { border-color: var(--danger); background: var(--danger-soft); }

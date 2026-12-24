@@ -41,6 +41,11 @@ How the code is kept simple enough for a person to read and change.
 | The search box and its suggestions | `src/lib/components/SearchBox.svelte` (top bar and search screen) |
 | Money's header and doors (also on the Invoices pages) | `src/lib/components/money/MoneyHead.svelte`; the doors are `MONEY_DOORS` in `src/lib/money-screens.ts` |
 | Each side's colour inside Money (green Personal, blue business) | the `.side-personal` / `.side-business` scopes in `src/lib/theme.css`, with `.side-edge` and `.side-mark`; a part inside a side needs no colour code of its own |
+| Sizes: text (six), page widths (two), button and field heights (three), gaps | `src/lib/theme.css`, "Part 9: the frame" (`--t-*`, `--page`, `--page-wide`, `--ctl*`, `--gap-*`). A screen picks from these and sets no size of its own |
+| A screen's frame and title row | `<main class="page">` or `"page narrow"`, and `src/lib/components/PageHead.svelte` (name, a short line, the screen's own actions, the fold-all button) |
+| Buttons: quiet, the one thing to press, the main move of a form, a chosen thing | a plain `<button>` is quiet; `class="go"`; `class="lead"`; `.on` or `aria-pressed` / `aria-expanded` / `aria-current` light up (`--pick-*`). All in `theme.css` Part 9 |
+| The pages inside each area (the side menu and the phone strip read it) | `PAGES_OF` in `src/lib/sections.ts`, with `pageOn` and `subTabsFor` |
+| What "still to sort" means in Money (the menu's number and Money's own screens) | `needsSorting` and `SHOWN_MAX` in `src/lib/money.ts`; `countToSort` in `src/lib/server/money/money.ts` |
 
 ## Pass 1: 2 Dec 2026 (after batch G-0)
 
@@ -400,6 +405,37 @@ Noticed, not changed:
 - **Kept small:** no add-on, no AI; the database update is three settings fields.
 - **Left alone:** the Tax year fold on Invoices still shows the flat percent for older years; the Overview's "After this month's super" still uses the monthly amount; bank income tagged "Sole trader" is still tagged, it just no longer feeds the sum (`incomeWithSetAside` now only supplies the wages list).
 - **Noticed, not changed:** a payment from an earlier financial year shows no set-aside line (only this year's brackets are loaded); if the same invoice has two payments of the same amount, the line after recording one picks the newest by date.
+
+## Pass 36: 24 Dec 2026 (batch Z-1: one frame, release 1 of 3; written before it went live)
+- **Shared, not copied:** sizes live in one place now. Before, each screen carried its own: 31 sizes of text, 7 page widths, 18 heights of buttons and fields, 11 styles of title. Now there are six, two and three, in one block of `theme.css`. One title row (`PageHead.svelte`) replaced 18 screens' own titles and the "Collapse all · Expand all" line. One list of pages (`PAGES_OF`) feeds the side menu, the phone strip and the tests, where five kinds of tab and link rows did it before. One rule says what "still to sort" means in Money (`needsSorting`), used by the menu's number and by Money's own screens, so they can't disagree.
+- **Kept small:** no add-on, no database update, no new agent action. The frame's defaults are written so that a screen's own rule always wins, so nothing had to be forced. Under `src`, 78 files changed: 911 lines in, 664 out.
+- **Removed:** `FoldAll.svelte` (its job is one button in the title row), and each screen's own rules for its page width, its title, its link row and its default button.
+- **Safer by design:** every screen's actions and fixed links were recorded before the first change (27 screens, 179 actions, 34 links) and are compared after. The tests that hold the sizes also prove they would catch a stray one. A count that can't be read shows nothing. The pause block is held by its fingerprint, and the list of what agents may do by its numbers.
+- **Found by clicking through, and fixed before the report:**
+  - On a phone, the fold button dropped onto its own line under a long title (the weekly review). The title and its date wrap together now and the button stays beside them.
+  - The main move of a form (Save, Add) looked like every other button once plain buttons went quiet. It is outlined in the accent now.
+  - The time and rank drop-downs had bigger text than the fields beside them.
+  - The Dev board's section labels had a size of their own.
+- **Found by a last look at special states, and fixed before the report** (each held by a test in `tests/z1.test.ts`):
+  - On a phone the name sat 10 px higher on the two screens whose own actions wrap under it. The title row centred the name in a row that was only as tall as the name there. The name's box is one control tall now, wherever the actions go.
+  - The running timer's bar was still centred, from when the pages were. From a tablet up it starts at the page's left edge.
+  - Two link switches and one link button were 2 px taller than a button: a link does not count its border inside its height unless told to.
+- **A check that was wrong, not the app:** a keyboard check run by script said 67 of 70 controls on Today had no focus ring. A browser only draws the ring after a real key press, and the script hadn't pressed one. After one real Tab, all 70 showed it. Worth knowing before trusting a scripted focus check.
+- **Tests changed on purpose, in the open:** `tests/p1.test.ts` (Plan's five tabs are three pages now) and `tests/o2.test.ts` (the top bar's left edge is the shared page edge). The full suite (1,330 passed, 1 skipped on purpose) found no other older test to change.
+- **Left alone:**
+  - **Money's own classes** (the `.m*` block in `theme.css`) carry the same values as the frame's sizes but are a separate block, because Money's tests hold them as they are. Merging the two is a tidy-up for after Z-3.
+  - **Old class names on buttons:** about a hundred buttons still say `class="plain"` or `class="quiet"` from before the frame. On the framed screens most of these do nothing now (a plain button is the quiet one), though a few files still have a rule that names them. Stripping them changes nothing on screen but touches many files, so it gets a pass of its own, with a test that no rule still needs them.
+  - The week board's move buttons keep their own `primary` class and rule.
+  - **Border inside the height:** 51 style rules give something a control height without saying that its border counts inside it. They are right today, because they sit on buttons and fields (the frame says it for those) or have no border, and a test now holds the three links that needed it. Saying it once for everything inside a page would make it impossible to get wrong, but it also changes the width of every padded box, so it needs a click-through of its own: a candidate for Z-2.
+  - **The layout reads the profile twice:** once for the look, and once more inside `todayFor` for the menu's Money number. One read to save when Z-2 adds the day's count the same way.
+  - `Work.svelte` is 1,479 lines (1,477 before). `theme.css` is 962 lines; the frame added 184.
+  - HANDOFF §8.2, §8.5 and §8.6 still describe older builds in places. §8.6 got a note pointing to the frame; a full rewrite of §8 is a job of its own.
+- **Noticed, not changed (your call):**
+  - **What Z-1 leaves for the next two releases** is listed in wish list 124 (rows that still show every button, one column on a PC, the day strip's labels, and the rest).
+  - **Small tap targets that were this size before the frame:** the routine switches on Habits (42 by 24 px), the pen beside a habit (29 by 32), and tick marks and drag handles that rely on their larger hit area. Z-2 and Z-3 rework those rows.
+  - **The plan's words about the pause switch were wrong.** It said the switch is "in plain sight at the top of Settings". Since batch L-0 it is near the top only while paused, and the last thing on the page while things are on (moved there after a mis-tap paused Test Alice). Z-1 did not move it. If you want it at the top always, that is a change to safety code and needs your OK.
+  - The browser tab's title on the day planner and the calendar still reads "Around the Sun" (only the week board has its own).
+  - Still open from earlier passes: the food list jumping to the top, where `looksLikeInstructions` lives, search over Google Calendar events, apostrophes in search, a tie-break by id in `tests/food.test.ts`.
 
 ## Pass 35: 24 Dec 2026 (batch X-2: the plan page and sub-categories; written before it went live)
 - **Shared, not copied:** one sum decides what has a job (`monthJobs`), and the plan page and the dashboard's "spare" line both use it (`sideJobs`), so the two screens can't disagree. The plan is worked out from what Money's loader has already read (`buildPlan` reads nothing). The board's forms are the ones Money already had (save a budget line, delete it, give it a date) plus three small new ones. One function says how much to put by (`putByAmount`), for the words, the total and the button. One place folds a sub-category under its parent (`categoryTree`), for the month sums, the dashboard, the plan and the pick lists. "Keep mine" reuses the table the quick checks already use. The month stepper and its range are the dashboard's (`pickMonth`, `MONTHS_AHEAD`).

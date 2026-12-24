@@ -63,10 +63,14 @@
 	.bar {
 		position: sticky; top: calc(var(--top-h, 0px) + env(safe-area-inset-top)); z-index: 2;
 		display: flex; align-items: center; gap: 0.75rem;
-		max-width: 40rem; margin: 0 auto 0.5rem; padding: 0.5rem 0.9rem;
+		margin: 0 0 0.5rem; padding: 0.5rem 0.9rem;
 		background: var(--accent); color: var(--on-accent); border-radius: 0;
 		font-size: var(--t-body);
 	}
+	/* Batch Z-1: on a phone the bar runs edge to edge under the top bar, as before. From a tablet
+	   up it starts at the same left edge as every screen and is as wide as a narrow page (it used
+	   to float in the middle, which matched the old centred pages). */
+	@media (min-width: 600px) { .bar { box-sizing: border-box; max-width: var(--page); margin: 0 var(--page-pad) 0.5rem; border-radius: var(--radius); } }
 	.bar.done { background: var(--panel); color: var(--text); }
 	.label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.time { font-variant-numeric: tabular-nums; font-weight: 600; }
