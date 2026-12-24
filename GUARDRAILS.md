@@ -54,7 +54,7 @@ No rule changes. The rules that already stand, as they apply to what Q-1 adds.
 
 ## Batch X-2: the plan page and sub-categories (24 Dec 2026, plan approved by Dave 23 Dec 2026)
 
-No rule changes, no add-on, no AI use, no new alert, no cost. The rules that already stand, as they apply to the plan board (every dollar gets a job, limits changed where they are shown, limits that follow real spending, saving up for later costs) and to sub-categories. **Built and tested 24 Dec 2026** (`tests/x2.test.ts`, 63 tests; `tests/x2-db.test.ts`, 20 tests on the test database; update `0047` was run on the test database first). Whether it is live is in HANDOFF §1: it goes live only on Dave's "ship it", which also covers running `0047` on the real database before the code.
+No rule changes, no add-on, no AI use, no new alert, no cost. The rules that already stand, as they apply to the plan board (every dollar gets a job, limits changed where they are shown, limits that follow real spending, saving up for later costs) and to sub-categories. **Built and tested 24 Dec 2026** (`tests/x2.test.ts`, 63 tests; `tests/x2-db.test.ts`, 20 tests on the test database; update `0047` was run on the test database first). **Live since 24 Dec 2026** (Dave's "Ship it"; update `0047` was run on the real database first and checked: version 47, per-person rules on and forced, the new table empty).
 
 | Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
 |---|---|---|---|---|
