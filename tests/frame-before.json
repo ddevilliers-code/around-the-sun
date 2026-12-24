@@ -1,0 +1,764 @@
+{
+	"calendar/+page.svelte": {
+		"actions": [
+			"/timer?/removeRun",
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/addBlock",
+			"?/addEvent",
+			"?/capture",
+			"?/deleteBlock",
+			"?/keep",
+			"?/removeEvent",
+			"?/tick",
+			"?/tickBlock",
+			"?/today",
+			"?/unnestTask",
+			"?/untickBlock",
+			"?/update",
+			"?/updateBlock"
+		],
+		"links": [
+			"/calendar",
+			"/calendar?v=week",
+			"/habits",
+			"/search",
+			"/settings",
+			"/settings?google=show",
+			"/today"
+		]
+	},
+	"capture/+page.svelte": {
+		"actions": [
+			"/timer?/removeRun",
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/acceptAll",
+			"?/applyEdits",
+			"?/capture",
+			"?/remove",
+			"?/sortAndPlan",
+			"?/tick",
+			"?/today",
+			"?/undo",
+			"?/undoEdits",
+			"?/update",
+			"?/voiceDump",
+			"?/voiceEdit"
+		],
+		"links": [
+			"/plan",
+			"/search",
+			"/settings",
+			"/today",
+			"/week"
+		]
+	},
+	"dev/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/add",
+			"?/park",
+			"?/queue",
+			"?/queueMany",
+			"?/remove",
+			"?/unqueue",
+			"?/update"
+		],
+		"links": [
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"focus/[id]/+page.svelte": {
+		"actions": [
+			"/timer?/start",
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/done"
+		],
+		"links": [
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"food/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/addPantry",
+			"?/addShopping",
+			"?/changeWater",
+			"?/clearBought",
+			"?/clearMeal",
+			"?/createRecipe",
+			"?/planToList",
+			"?/readRecipe",
+			"?/recipeToList",
+			"?/removePantry",
+			"?/removeShopping",
+			"?/saveMeal",
+			"?/saveMealPlan",
+			"?/setBought",
+			"?/setPantryLevel"
+		],
+		"links": [
+			"/food/recipes/{}",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"food/recipes/[id]/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/delete",
+			"?/save",
+			"?/toList"
+		],
+		"links": [
+			"/food",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"goals/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/add",
+			"?/letGo",
+			"?/newDate",
+			"?/reach",
+			"?/update"
+		],
+		"links": [
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"habits/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/active",
+			"?/add",
+			"?/delete",
+			"?/habitUnskip",
+			"?/library",
+			"?/reorder",
+			"?/routineSkip",
+			"?/toTask",
+			"?/update"
+		],
+		"links": [
+			"/life/workout",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"invoices/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/addClient",
+			"?/addService",
+			"?/create",
+			"?/deleteClient",
+			"?/deleteService",
+			"?/profile",
+			"?/updateClient",
+			"?/updateService"
+		],
+		"links": [
+			"/invoices/export?fy={}",
+			"/invoices/{}",
+			"/money",
+			"/money/tax",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"invoices/[id]/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/addPayment",
+			"?/billAgain",
+			"?/billShifts",
+			"?/delete",
+			"?/removePayment",
+			"?/save",
+			"?/status",
+			"?/template"
+		],
+		"links": [
+			"/invoices",
+			"/invoices/{}/print",
+			"/money",
+			"/money/tax",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"life/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop"
+		],
+		"links": [
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"life/workout/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/logWorkout",
+			"?/removeWorkout",
+			"?/saveTarget"
+		],
+		"links": [
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"money/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/billDue",
+			"?/cashCount",
+			"?/cashFromAtm",
+			"?/cashSpent",
+			"?/hideBill",
+			"?/lineDue",
+			"?/linkBill",
+			"?/saveAccount"
+		],
+		"links": [
+			"/invoices",
+			"/money",
+			"/money/plan",
+			"/money/plan?tab=bills",
+			"/money/setup",
+			"/money/sort",
+			"/money/tax",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"money/plan/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/acceptBill",
+			"?/addRule",
+			"?/addTx",
+			"?/billAmount",
+			"?/billDue",
+			"?/billKeep",
+			"?/budgetDump",
+			"?/budgetDumpApply",
+			"?/budgetDumpUndo",
+			"?/cancel",
+			"?/categorise",
+			"?/categoriseMany",
+			"?/confirm",
+			"?/connect",
+			"?/decideBrackets",
+			"?/deleteAccount",
+			"?/deleteBill",
+			"?/deleteLine",
+			"?/deleteRule",
+			"?/deleteTx",
+			"?/disconnect",
+			"?/editRule",
+			"?/hideBill",
+			"?/importRows",
+			"?/incomeType",
+			"?/keepLimit",
+			"?/lineAmount",
+			"?/lineDue",
+			"?/link",
+			"?/moveCategory",
+			"?/nestCategory",
+			"?/pocketMove",
+			"?/refreshBrackets",
+			"?/saveAccount",
+			"?/saveBill",
+			"?/saveLine",
+			"?/settings",
+			"?/split",
+			"?/syncNow",
+			"?/tidyUp",
+			"?/transfer",
+			"?/transferRule",
+			"?/undoCategoriseMany",
+			"?/undoRule"
+		],
+		"links": [
+			"/money",
+			"/money/plan?tab=bills&side={}",
+			"/money/setup",
+			"/money/sort",
+			"/money/sort?side={}",
+			"/money/tax",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"money/setup/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/acceptBill",
+			"?/addRule",
+			"?/addTx",
+			"?/billAmount",
+			"?/billDue",
+			"?/billKeep",
+			"?/budgetDump",
+			"?/budgetDumpApply",
+			"?/budgetDumpUndo",
+			"?/cancel",
+			"?/categorise",
+			"?/categoriseMany",
+			"?/confirm",
+			"?/connect",
+			"?/decideBrackets",
+			"?/deleteAccount",
+			"?/deleteBill",
+			"?/deleteLine",
+			"?/deleteRule",
+			"?/deleteTx",
+			"?/disconnect",
+			"?/editRule",
+			"?/hideBill",
+			"?/importRows",
+			"?/incomeType",
+			"?/keepLimit",
+			"?/lineAmount",
+			"?/lineDue",
+			"?/link",
+			"?/moveCategory",
+			"?/nestCategory",
+			"?/pocketMove",
+			"?/refreshBrackets",
+			"?/saveAccount",
+			"?/saveBill",
+			"?/saveLine",
+			"?/settings",
+			"?/split",
+			"?/syncNow",
+			"?/tidyUp",
+			"?/transfer",
+			"?/transferRule",
+			"?/undoCategoriseMany",
+			"?/undoRule"
+		],
+		"links": [
+			"/money",
+			"/money/plan?tab=bills&side={}",
+			"/money/setup",
+			"/money/sort",
+			"/money/sort?side={}",
+			"/money/tax",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"money/sort/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/acceptBill",
+			"?/addRule",
+			"?/addTx",
+			"?/billAmount",
+			"?/billDue",
+			"?/billKeep",
+			"?/budgetDump",
+			"?/budgetDumpApply",
+			"?/budgetDumpUndo",
+			"?/cancel",
+			"?/categorise",
+			"?/categoriseMany",
+			"?/confirm",
+			"?/connect",
+			"?/decideBrackets",
+			"?/deleteAccount",
+			"?/deleteBill",
+			"?/deleteLine",
+			"?/deleteRule",
+			"?/deleteTx",
+			"?/disconnect",
+			"?/editRule",
+			"?/hideBill",
+			"?/importRows",
+			"?/incomeType",
+			"?/keepLimit",
+			"?/lineAmount",
+			"?/lineDue",
+			"?/link",
+			"?/moveCategory",
+			"?/nestCategory",
+			"?/pocketMove",
+			"?/refreshBrackets",
+			"?/saveAccount",
+			"?/saveBill",
+			"?/saveLine",
+			"?/settings",
+			"?/split",
+			"?/syncNow",
+			"?/tidyUp",
+			"?/transfer",
+			"?/transferRule",
+			"?/undoCategoriseMany",
+			"?/undoRule"
+		],
+		"links": [
+			"/money",
+			"/money/plan?tab=bills&side={}",
+			"/money/setup",
+			"/money/sort",
+			"/money/sort?side={}",
+			"/money/tax",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"money/tax/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/acceptBill",
+			"?/addRule",
+			"?/addTx",
+			"?/billAmount",
+			"?/billDue",
+			"?/billKeep",
+			"?/budgetDump",
+			"?/budgetDumpApply",
+			"?/budgetDumpUndo",
+			"?/cancel",
+			"?/categorise",
+			"?/categoriseMany",
+			"?/confirm",
+			"?/connect",
+			"?/decideBrackets",
+			"?/deleteAccount",
+			"?/deleteBill",
+			"?/deleteLine",
+			"?/deleteRule",
+			"?/deleteTx",
+			"?/disconnect",
+			"?/editRule",
+			"?/hideBill",
+			"?/importRows",
+			"?/incomeType",
+			"?/keepLimit",
+			"?/lineAmount",
+			"?/lineDue",
+			"?/link",
+			"?/moveCategory",
+			"?/nestCategory",
+			"?/pocketMove",
+			"?/refreshBrackets",
+			"?/saveAccount",
+			"?/saveBill",
+			"?/saveLine",
+			"?/settings",
+			"?/split",
+			"?/syncNow",
+			"?/tidyUp",
+			"?/transfer",
+			"?/transferRule",
+			"?/undoCategoriseMany",
+			"?/undoRule"
+		],
+		"links": [
+			"/money",
+			"/money/plan?tab=bills&side={}",
+			"/money/setup",
+			"/money/sort",
+			"/money/sort?side={}",
+			"/money/tax",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"plan/+page.svelte": {
+		"actions": [
+			"/timer?/removeRun",
+			"/timer?/start",
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/acceptAll",
+			"?/addBlock",
+			"?/addEvent",
+			"?/applyEdits",
+			"?/awake",
+			"?/awakeReset",
+			"?/capture",
+			"?/confirmDay",
+			"?/deleteBlock",
+			"?/frog",
+			"?/keep",
+			"?/littleFrog",
+			"?/nestTask",
+			"?/offToday",
+			"?/planOn",
+			"?/remove",
+			"?/removeEvent",
+			"?/reorderDay",
+			"?/someday",
+			"?/sortAndPlan",
+			"?/stopWaiting",
+			"?/tick",
+			"?/tickBlock",
+			"?/today",
+			"?/undo",
+			"?/undoEdits",
+			"?/unnestTask",
+			"?/untickBlock",
+			"?/update",
+			"?/updateBlock",
+			"?/voiceDump",
+			"?/voiceEdit"
+		],
+		"links": [
+			"/habits",
+			"/plan",
+			"/plan/review",
+			"/plan?day=tomorrow",
+			"/review",
+			"/search",
+			"/settings",
+			"/today",
+			"/week"
+		]
+	},
+	"plan/review/+page.svelte": {
+		"actions": [
+			"/timer?/removeRun",
+			"/timer?/start",
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/changeWater",
+			"?/checkin",
+			"?/clearMeal",
+			"?/habitSkip",
+			"?/habitTick",
+			"?/habitUnskip",
+			"?/habitUntick",
+			"?/planOn",
+			"?/remove",
+			"?/routineSkip",
+			"?/saveMeal",
+			"?/shiftRank",
+			"?/update",
+			"?/weekDrop",
+			"?/weekNotToday"
+		],
+		"links": [
+			"/money/plan?tab=bills",
+			"/plan",
+			"/plan?day=tomorrow",
+			"/review",
+			"/search",
+			"/settings",
+			"/today",
+			"/week"
+		]
+	},
+	"review/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/balance",
+			"?/dismiss",
+			"?/finish",
+			"?/makeHabit",
+			"?/removeDuplicate"
+		],
+		"links": [
+			"/invoices",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"safety/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/confirm",
+			"?/practice",
+			"?/reject",
+			"?/run"
+		],
+		"links": [
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"search/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop"
+		],
+		"links": [
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"settings/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/aiBoost",
+			"?/aiCap",
+			"?/alertDeviceAdd",
+			"?/alertDeviceRemove",
+			"?/alertSave",
+			"?/alertTest",
+			"?/awake",
+			"?/categoryHidden",
+			"?/dayEnd",
+			"?/deleteIdea",
+			"?/food",
+			"?/googleApprove",
+			"?/googleCancel",
+			"?/googleConfirm",
+			"?/googleDisconnect",
+			"?/googleList",
+			"?/googleSyncNow",
+			"?/habitTimes",
+			"?/look",
+			"?/pause",
+			"?/pinOff",
+			"?/resume",
+			"?/setPin",
+			"?/timeZone",
+			"?/water",
+			"?/work"
+		],
+		"links": [
+			"/dev",
+			"/safety",
+			"/search",
+			"/settings",
+			"/settings/deleted",
+			"/settings/export?area={}",
+			"/settings/google/start",
+			"/today"
+		]
+	},
+	"settings/deleted/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/restore"
+		],
+		"links": [
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"timer/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop"
+		],
+		"links": [
+			"/search",
+			"/settings",
+			"/today"
+		]
+	},
+	"today/+page.svelte": {
+		"actions": [
+			"/timer?/removeRun",
+			"/timer?/start",
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/addBlock",
+			"?/capture",
+			"?/checkinSkip",
+			"?/deleteBlock",
+			"?/frog",
+			"?/habitSkip",
+			"?/habitTick",
+			"?/habitUnskip",
+			"?/habitUntick",
+			"?/keep",
+			"?/lightUp",
+			"?/offToday",
+			"?/remove",
+			"?/routineSkip",
+			"?/tick",
+			"?/tickBlock",
+			"?/today",
+			"?/unnestTask",
+			"?/untickBlock",
+			"?/update",
+			"?/updateBlock"
+		],
+		"links": [
+			"/focus/{}",
+			"/food",
+			"/habits",
+			"/money",
+			"/money/setup",
+			"/plan",
+			"/review",
+			"/search",
+			"/settings",
+			"/today",
+			"/week"
+		]
+	},
+	"week/+page.svelte": {
+		"actions": [
+			"/timer?/stop",
+			"/timer?/undoStop",
+			"?/capture",
+			"?/tick",
+			"?/today",
+			"?/weekDrop",
+			"?/weekNotToday",
+			"?/weekPick",
+			"?/weekToday"
+		],
+		"links": [
+			"/calendar",
+			"/capture",
+			"/plan",
+			"/review",
+			"/search",
+			"/settings",
+			"/today"
+		]
+	}
+}
