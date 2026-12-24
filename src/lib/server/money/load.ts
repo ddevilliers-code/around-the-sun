@@ -26,6 +26,8 @@ import {
 	financialYear,
 	incomeWithSetAside,
 	latestRise,
+	needsSorting,
+	SHOWN_MAX,
 	nextOccurrence,
 	nextPayday,
 	projections,
@@ -103,8 +105,9 @@ export async function loadMoney({ locals, url }: { locals: App.Locals; url?: URL
 		const picked = pickMonth(url?.searchParams.get('m') ?? null, today, addDays(today, -m.HISTORY_DAYS), MONTHS_AHEAD);
 		return buildPlan({ today, ...picked, accounts, lineRows: lines, billRows: bills, txs, categories, aside, hidden, businessName: business?.name ?? '', dayOf: (iso) => todayIn(zone, new Date(iso), dayEnd) });
 	};
-	// What the screens list (the newest 1,500). The count is for the Sort door on every Money screen.
-	const shown = txs.slice(0, 1500);
+	// What the screens list (the newest 1,500). The count is for the Sort door on every Money screen
+	// (and, batch Z-1, the same number sits beside Money in the menu: m.countToSort).
+	const shown = txs.slice(0, SHOWN_MAX);
 
 	return {
 		today,
@@ -114,7 +117,7 @@ export async function loadMoney({ locals, url }: { locals: App.Locals; url?: URL
 		// Each bill against its real payments (batch P-2): the app only tells you, it never changes a bill itself.
 		bills: bills.map((b) => ({ ...b, rise: latestRise(b, audTxs), check: billCheck(b, audTxs, today), quarters: b.variable ? quarterTotals(b, audTxs).slice(0, 5) : [] })),
 		txs: shown,
-		toSortAll: shown.filter((t) => !t.category && t.kind !== 'transfer').length,
+		toSortAll: shown.filter(needsSorting).length,
 		rules,
 		// Batch Q-1: what each transfer rule marked (read-only).
 		ruleMarked: await m.markedByTransferRules(db, rules),

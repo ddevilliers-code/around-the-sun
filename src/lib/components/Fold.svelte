@@ -6,6 +6,9 @@
 	// Batch Y-1: the address can name sections to open ("?fold=settings-alerts"), which is how
 	// search lands on one; and a search result being shown inside a fold opens it. Both are for
 	// this visit only: neither is remembered.
+	// Batch Z-1 (24 Dec 2026): a section is a card, in the look Money's cards have: a panel with
+	// a thin line, a small capital label, the note beside it in plain words. A smaller fold
+	// inside one (level h3) stays plain, under a thin line. Nothing else about it changed.
 	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { remember, remembered } from '#lib/device.ts';
@@ -81,32 +84,35 @@
 		isOpen = !isOpen;
 		remember(storeKey, isOpen ? 'open' : 'closed');
 	}
+	// The note is written "// today" in many places (the older look); the slashes are dropped here.
+	const noteText = $derived(note.replace(/^\/\/\s*/, ''));
 </script>
 
 <section bind:this={section} class="fold {cls}" class:sub={level === 'h3'} data-fold={key} use:onReveal={() => (isOpen = true)}>
 	<div class="head">
 		<svelte:element this={level}>
 			<button type="button" onclick={toggle} aria-expanded={isOpen} aria-controls={bodyId}>
-				<span class="arrow" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>{title}{#if note}<span class="note">{note}</span>{/if}
+				<span class="arrow" aria-hidden="true">{isOpen ? '▾' : '▸'}</span><span class="name">{title}</span>{#if noteText}<span class="note">{noteText}</span>{/if}
 			</button>
 		</svelte:element>
 		{#if aside}{@render aside()}{/if}
 	</div>
 	{#if keep}
-		<div id={bodyId} hidden={!isOpen}><SafePart what={title}>{@render children()}</SafePart></div>
+		<div id={bodyId} class="body" hidden={!isOpen}><SafePart what={title}>{@render children()}</SafePart></div>
 	{:else if isOpen}
-		<div id={bodyId}><SafePart what={title}>{@render children()}</SafePart></div>
+		<div id={bodyId} class="body"><SafePart what={title}>{@render children()}</SafePart></div>
 	{:else}
 		<div id={bodyId} hidden></div>
 	{/if}
 </section>
 
 <style>
-	.fold { margin-top: 1.25rem; scroll-margin-top: 4.5rem; }
-	.fold.sub { margin-top: 0.6rem; }
-	.head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
-	.head :global(h2), .head :global(h3) { margin: 0 0 0.4rem; }
-	.head button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: left; text-transform: inherit; letter-spacing: inherit; min-height: 2rem; }
-	.arrow { display: inline-block; width: 1.1em; color: var(--muted); }
-	.note { margin-left: 0.4rem; color: var(--muted); font-weight: 400; }
+	.fold { box-sizing: border-box; min-width: 0; margin-top: var(--gap-3); padding: 0.35rem 1rem; scroll-margin-top: 4.5rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+	.fold.sub { margin-top: var(--gap-2); padding: 0.15rem 0 0; background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; }
+	.head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); min-width: 0; }
+	.head :global(h2), .head :global(h3) { margin: 0; min-width: 0; }
+	.head button { display: inline-flex; align-items: baseline; flex-wrap: wrap; column-gap: 0.5rem; min-height: 2rem; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+	.arrow { flex: none; width: 0.9em; color: var(--muted); }
+	.note { color: var(--muted); font-family: var(--font); font-size: var(--t-small); font-weight: 500; letter-spacing: 0; text-transform: none; }
+	.body:not([hidden]) { padding: 0.15rem 0 0.5rem; }
 </style>

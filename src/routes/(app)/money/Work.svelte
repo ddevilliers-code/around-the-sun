@@ -28,6 +28,7 @@
 		budgetSummary,
 		budgetVsActual,
 		groupByShop,
+		needsSorting,
 		SHOP_BATCH_MAX,
 		formatMoney,
 		fyLabel,
@@ -236,7 +237,7 @@
 
 	// ---- shared by the views ----
 	const areaTxs = $derived(data.txs.filter((t) => inArea(t.account_id)));
-	const toSort = $derived(areaTxs.filter((t) => !t.category && t.kind !== 'transfer'));
+	const toSort = $derived(areaTxs.filter(needsSorting));
 	const pocketMoves = $derived(data.pocketMoves.filter((mv) => inArea(mv.out.account_id)));
 	const taxAcc = $derived(data.accounts.find((a) => a.job === 'tax'));
 	// Batch X-1: the app never marks a cash row as a transfer by itself, so the transfer rules say so.

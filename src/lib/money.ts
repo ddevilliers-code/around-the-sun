@@ -6,6 +6,17 @@ import { financialYear, formatMoney } from './invoices.ts';
 
 export { formatMoney, parseMoney, financialYear, fyLabel } from './invoices.ts';
 
+// ---- still to sort -------------------------------------------------------------------
+
+/** How many of the newest transactions Money's screens list. */
+export const SHOWN_MAX = 1500;
+/**
+ * "Still to sort": no category yet, and not a move between your own accounts. The one rule
+ * behind the Sort page's list, the count on the Sort door and the quiet number beside Money in
+ * the menu (batch Z-1), so the three can't disagree.
+ */
+export const needsSorting = (t: { category: string; kind: string }): boolean => !t.category && t.kind !== 'transfer';
+
 // ---- accounts ----------------------------------------------------------------------
 
 export type AccountJob = 'business' | 'bills' | 'tax' | 'spending' | 'savings' | 'other' | 'cash';

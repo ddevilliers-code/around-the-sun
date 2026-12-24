@@ -14,7 +14,7 @@ import { MONTHS_AHEAD } from '#lib/money-screens.ts';
 import { taxAccountCheck } from '#lib/tax-set-aside.ts';
 import { addDays, daysBetween } from '#lib/recurrence.ts';
 import { DEFAULT_DAY_END, DEFAULT_TIME_ZONE, todayIn } from '#lib/days.ts';
-import { COMMON_CATEGORIES, accountLabel, bankProblems, billCheck, billsDue, financialYear, formatIn, groupByShop, isAccountJob, moneyWeekSteps, nextPayday, safeToSpend, weekFrom, type Area, type Bill } from '#lib/money.ts';
+import { COMMON_CATEGORIES, accountLabel, bankProblems, billCheck, billsDue, financialYear, formatIn, groupByShop, isAccountJob, moneyWeekSteps, needsSorting, nextPayday, safeToSpend, SHOWN_MAX, weekFrom, type Area, type Bill } from '#lib/money.ts';
 import {
 	accountsLookup,
 	allowanceWeek,
@@ -149,8 +149,8 @@ export async function loadDashboard({ locals, url }: { locals: App.Locals; url: 
 	}));
 
 	// ---- this week's money ----
-	const shown = txs.slice(0, 1500);
-	const toSortAll = shown.filter((t) => !t.category && t.kind !== 'transfer').length;
+	const shown = txs.slice(0, SHOWN_MAX);
+	const toSortAll = shown.filter(needsSorting).length;
 	const weekStart = weekFrom(today);
 	const problems = connection?.approved_at ? bankProblems(connection.found, Date.now()).map((p) => ({ bank: p.bank, line: p.line })) : [];
 	const feedProblem = connection?.last_result?.startsWith('Problem') ? connection.last_result : null;

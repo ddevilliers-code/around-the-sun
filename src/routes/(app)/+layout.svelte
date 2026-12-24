@@ -8,7 +8,6 @@
 	import { areaLabel } from '#lib/sections.ts';
 	import VoiceAnywhere from '#lib/components/VoiceAnywhere.svelte';
 	import AskPanel from '#lib/components/AskPanel.svelte';
-	import FoldAll from '#lib/components/FoldAll.svelte';
 	import SubTabs from '#lib/components/SubTabs.svelte';
 	import SavedNote from '#lib/components/SavedNote.svelte';
 	import type { LayoutProps } from './$types';
@@ -47,7 +46,7 @@
 
 <!-- Batch O-2: the console. Menu at the side (PC, iPad) or the bottom (phone); a top bar
      that says where you are, with the status light, the mic and Ask at its right. -->
-<ConsoleNav toSortCount={data.toSortCount} developer={data.developer} backupProblem={data.backup.state === 'problem' ? data.backup.detail : ''} />
+<ConsoleNav toSortCount={data.toSortCount} developer={data.developer} backupProblem={data.backup.state === 'problem' ? data.backup.detail : ''} moneyToSort={data.moneyToSort} />
 
 <div class="main">
 <header class="top">
@@ -79,10 +78,11 @@
 
 <TimerBar timer={data.timer} />
 
+<!-- Batch Z-1: on a phone, the pages inside the area you are in, as one slim line. (On a PC the
+     side menu lists them. The button that folds every section is in each screen's title row.) -->
+<SubTabs />
+
 <div class="content">
-	<FoldAll />
-	<!-- Batch P-1: the tabs inside Body & Mind and Plan. -->
-	<SubTabs />
 	<!-- Batch L-0: a screen that fails to draw shows a calm line; the bars and Ask keep working. -->
 	<SafePart what="this screen">{@render children()}</SafePart>
 </div>
@@ -101,14 +101,14 @@
 	@media (min-width: 900px) { .main { margin-left: var(--side-w); } }
 	.top {
 		position: sticky; top: 0; z-index: 3; box-sizing: border-box; height: calc(var(--top-h) + env(safe-area-inset-top));
-		display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;
-		padding: env(safe-area-inset-top) 9.2rem 0 1.25rem; /* room on the right for the mic and Ask */
+		display: flex; align-items: center; gap: 0.75rem;
+		padding: env(safe-area-inset-top) 9.2rem 0 var(--page-pad); /* room on the right for the mic and Ask */
 		background: var(--bg); border-bottom: 1px solid var(--line);
 	}
-	.where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+	.where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--t-small); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 	.find-link { display: none; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--muted); border-radius: var(--radius); }
 	@media (max-width: 899px) { .find-link { display: grid; } }
-	.status { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.3rem; color: var(--muted); text-decoration: none; font-size: 0.75rem; white-space: nowrap; }
+	.status { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.3rem; color: var(--muted); text-decoration: none; font-size: var(--t-small); white-space: nowrap; }
 	.lamp { width: 9px; height: 9px; border-radius: var(--radius); background: var(--accent); box-shadow: 0 0 var(--lit) var(--accent); }
 	.status.warn { color: var(--hot-text); }
 	.status.warn .lamp { background: var(--hot); box-shadow: 0 0 var(--lit) var(--hot); }
@@ -116,11 +116,12 @@
 	/* Room below the last control for the phone's bottom bar. */
 	.content { padding-bottom: 5.5rem; }
 	@media (min-width: 900px) { .content { padding-bottom: 2rem; } }
+	/* The notices under the top bar start at the same left edge as every screen. */
 	.strip {
-		display: block; box-sizing: border-box; width: calc(100% - 2.5rem); max-width: 69.5rem; margin: 0 auto 0.5rem;
-		padding: 0.6rem 0.9rem; border-radius: var(--radius); font: inherit; font-size: 0.9rem; text-align: left;
+		display: block; box-sizing: border-box; width: calc(100% - 2 * var(--page-pad)); max-width: var(--page-wide); margin: 0.5rem var(--page-pad) 0;
+		padding: 0.6rem 0.9rem; border-radius: var(--radius); font: inherit; font-size: var(--t-body); text-align: left;
 	}
 	.warn-strip { background: var(--danger-soft); border: 1px solid var(--danger); color: var(--text); }
-	.test-strip { background: var(--hot-soft); border: 1px dashed var(--hot); color: var(--hot-text); font-family: var(--font-mono); font-size: 0.8rem; }
+	.test-strip { background: var(--hot-soft); border: 1px dashed var(--hot); color: var(--hot-text); font-family: var(--font-mono); font-size: var(--t-small); }
 	.update-strip { background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent-text); cursor: pointer; min-height: 2.5rem; }
 </style>

@@ -364,11 +364,12 @@ h3 {
 	text-transform: var(--head-case);
 	letter-spacing: var(--head-space);
 }
+/* A section's name: a small capital label (batch Z-1: the same label Money's cards have). */
 h2 {
 	font-family: var(--font-mono);
-	font-size: 0.8rem;
-	font-weight: 600;
-	letter-spacing: 0.14em;
+	font-size: var(--t-label);
+	font-weight: 700;
+	letter-spacing: 0.12em;
 	text-transform: uppercase;
 	color: var(--muted);
 }
@@ -775,4 +776,173 @@ form[data-said][data-said-bad]::after {
 	border-radius: var(--radius);
 	/* A row too tall for the screen is scrolled to its top: this keeps that top clear of the bar above. */
 	scroll-margin-top: 4.5rem;
+}
+
+/* ---- Part 9: the frame (batch Z-1; Dave, 24 Dec 2026: "the overall look and feel… everything
+   needs to tighten up"). Every screen is built from the same few sizes and parts, in the look
+   Money got first (batch X-1): six sizes of text, two page widths, three control heights. A
+   screen's own styles pick from these and say nothing else about size; tests/z1.test.ts checks
+   that screens and shared parts outside Money use only these.
+   Three rules for buttons:
+   1. A plain <button> on a screen is the quiet button. Nothing needs to be written for it.
+   2. A filled green button (class "go") is the one thing to press on that screen.
+   3. A chosen tab, switch or chip lights up (--pick-*). It doesn't fill. ---- */
+:root {
+	/* Text. */
+	--t-title: 1.5rem; /* a screen's name */
+	--t-fig: 1.25rem; /* a headline number */
+	--t-head: 1rem; /* a name that leads a block; words you type on a phone */
+	--t-body: 0.9rem; /* ordinary words, rows, buttons */
+	--t-small: 0.8rem; /* notes, and the facts under a name */
+	--t-label: 0.7rem; /* small capital labels */
+	/* Page widths: a reading column, and a desk for screens with cards side by side. */
+	--page: 52rem;
+	--page-wide: 84rem;
+	--page-pad: 1.5rem;
+	/* Controls: the usual height, the one main action, a small icon button. */
+	--ctl: 2.25rem;
+	--ctl-lg: 2.75rem;
+	--ctl-sm: 1.75rem;
+	/* Spacing steps. */
+	--gap-1: 0.25rem;
+	--gap-2: 0.5rem;
+	--gap-3: 0.75rem;
+	--gap-4: 1rem;
+	--gap-5: 1.5rem;
+	/* A chosen tab, switch or chip: lit, not filled. */
+	--pick-bg: color-mix(in srgb, var(--accent) 13%, var(--panel));
+	--pick-line: var(--accent);
+	--pick-ink: var(--text);
+	/* The empty part of a bar. */
+	--track: color-mix(in srgb, var(--muted) 22%, var(--panel));
+}
+/* A finger needs more room than a mouse. */
+@media (pointer: coarse) {
+	:root {
+		--ctl: 2.75rem;
+		--ctl-lg: 3rem;
+		--ctl-sm: 2rem;
+	}
+}
+@media (max-width: 899px) {
+	:root {
+		--page-pad: 1rem;
+		--t-title: 1.35rem;
+	}
+}
+
+/* A screen. Every screen starts at the same left edge, so its name is always in the same spot;
+   "narrow" is the reading column. */
+.page {
+	box-sizing: border-box;
+	max-width: calc(var(--page-wide) + 2 * var(--page-pad));
+	margin: 0;
+	padding: 0 var(--page-pad);
+}
+.page.narrow {
+	max-width: calc(var(--page) + 2 * var(--page-pad));
+}
+
+/* Rule 1: the quiet button. (:where() gives these no weight, so a screen's own rule for a
+   special button, such as a small icon button in a row, always wins.) */
+:where(.page) :where(button, .ui-btn) {
+	box-sizing: border-box;
+	min-height: var(--ctl);
+	padding: 0 0.8rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--panel-2);
+	color: var(--text);
+	font: inherit;
+	font-size: var(--t-body);
+	font-weight: 700;
+	cursor: pointer;
+}
+:where(.page) :where(.ui-btn) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	text-decoration: none;
+}
+:where(.page) :where(button, .ui-btn):where(:hover) {
+	border-color: var(--muted);
+}
+:where(.page) :where(button, .ui-btn):where(:focus-visible) {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+:where(.page) :where(button, .ui-btn):where(:disabled) {
+	opacity: 0.55;
+	cursor: default;
+}
+/* Rule 2: the one thing to press. */
+:where(.page) :where(button, .ui-btn):where(.go) {
+	border-color: var(--accent);
+	background: var(--accent);
+	color: var(--on-accent);
+}
+:where(.page) :where(button, .ui-btn):where(.lg) {
+	min-height: var(--ctl-lg);
+	padding: 0 1.2rem;
+}
+/* A button that reads as words: for the second, smaller choice beside a main one. */
+:where(.page) :where(button, .ui-btn):where(.quiet) {
+	border-color: transparent;
+	background: none;
+	color: var(--muted);
+}
+:where(.page) :where(button, .ui-btn):where(.quiet):where(:hover) {
+	color: var(--text);
+}
+/* A button that removes something. */
+:where(.page) :where(button, .ui-btn):where(.danger) {
+	border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+	color: var(--danger);
+}
+/* Rule 3: chosen. A pressed switch, an open panel's button, the tab you are on. */
+:where(.page) :where(button, .ui-btn):where(.on, [aria-pressed='true'], [aria-current='page'], [aria-current='true']) {
+	border-color: var(--pick-line);
+	background: var(--pick-bg);
+	color: var(--pick-ink);
+}
+
+/* Fields. On a phone the words you type are 16px, so the phone does not zoom the page. */
+:where(.page) :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), select, textarea) {
+	box-sizing: border-box;
+	min-height: var(--ctl);
+	padding: 0 0.6rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	font: inherit;
+	font-size: var(--t-body);
+}
+:where(.page) :where(textarea) {
+	padding: 0.5rem 0.6rem;
+}
+@media (pointer: coarse) {
+	:where(.page) :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), select, textarea) {
+		font-size: var(--t-head);
+	}
+}
+
+/* Small words used on every screen. */
+.ui-label {
+	margin: 0;
+	font-family: var(--font-mono);
+	font-size: var(--t-label);
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+.ui-note {
+	margin: 0;
+	font-size: var(--t-small);
+	color: var(--muted);
+}
+/* A number or a time: the number typeface, every digit the same width. */
+.ui-fig {
+	font-family: var(--font-fig);
+	font-variant-numeric: tabular-nums;
 }

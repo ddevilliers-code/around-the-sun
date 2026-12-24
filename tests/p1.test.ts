@@ -32,13 +32,17 @@ describe('Fewer areas (the menu)', () => {
 		expect(areaLabel('/food')).toBe('Body & Mind');
 		expect(areaOf('/money')).toBe('/money');
 	});
-	it('Plan has five tabs, the fifth is Scheduled (the calendar)', () => {
-		expect(PLAN_TABS.map((t) => t.label)).toEqual(['Backlog', 'This week', 'Today', 'Done', 'Scheduled']);
-		expect(PLAN_TABS[4].href).toBe('/calendar');
-		expect(subTabsFor('/calendar')).toMatchObject({ label: 'Plan', on: '/calendar' });
+	// Batch Z-1 (24 Dec 2026) changed this on purpose: Plan's pages are the week board, the day
+	// planner and the calendar, listed in the side menu (and as one slim strip on a phone). The
+	// board's four columns are a switch on the board itself, and its row of links went.
+	it('Plan has three pages: the week board, the day planner and the calendar', () => {
+		expect(PLAN_TABS.map((t) => t.label)).toEqual(['Week board', 'Day planner', 'Calendar']);
+		expect(PLAN_TABS.map((t) => t.href)).toEqual(['/week', '/plan', '/calendar']);
+		for (const t of PLAN_TABS) expect(subTabsFor(t.href)).toMatchObject({ label: 'Plan', on: t.href });
+		expect(subTabsFor('/plan/review')).toMatchObject({ label: 'Review', on: '/plan/review' });
 		const board = read('src/routes/(app)/week/+page.svelte');
-		expect(board).toContain('<a href="/calendar">Scheduled</a>');
-		expect(board).toContain('All tasks');
+		expect(board).not.toContain('All tasks');
+		expect(board).not.toMatch(/<a href="\/calendar"/);
 	});
 	it('Body & Mind has four tabs: Habits, Goals, Food, Workout', () => {
 		expect(LIFE_TABS.map((t) => t.label)).toEqual(['Habits', 'Goals', 'Food', 'Workout']);

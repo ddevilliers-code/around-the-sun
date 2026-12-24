@@ -5,6 +5,10 @@
 // Batch P-1 (Dave, 11 Dec 2026): fewer areas. Tasks and Calendar sit inside Plan (the board's
 // Backlog is the task list; the calendar is its Scheduled tab), and Habits, Goals and Food
 // sit together under Body & Mind. Every old address still works.
+// Batch Z-1 (Dave, 24 Dec 2026: "as sidebar whole as possible"): the side menu is the map of the
+// whole app. Each area's pages are listed under it (PAGES_OF), so screens carry no rows of tabs
+// or links; on a phone the same list is one slim strip under the top bar.
+import { MONEY_DOORS } from './money-screens.ts';
 
 /** The loop, always in the same place: top of the side menu, the phone's bottom bar. */
 export const STAGES = [
@@ -91,21 +95,40 @@ export const LIFE_TABS = [
 	{ href: '/life/workout', label: 'Workout' }
 ] as const;
 
-/** Plan's tabs: four are the board's columns, the fifth is the calendar. */
+/** Plan's pages (batch Z-1): the week board, the day planner and the calendar. The board's four
+ *  columns are a switch on the board itself (on a phone), so they are no longer pages here. */
 export const PLAN_TABS = [
-	{ href: '/week?col=backlog', label: 'Backlog' },
-	{ href: '/week', label: 'This week' },
-	{ href: '/week?col=today', label: 'Today' },
-	{ href: '/week?col=done', label: 'Done' },
-	{ href: '/calendar', label: 'Scheduled' }
+	{ href: '/week', label: 'Week board' },
+	{ href: '/plan', label: 'Day planner' },
+	{ href: '/calendar', label: 'Calendar' }
 ] as const;
 
-/** The tab strip to show above a page, and which tab is lit; null = no strip. The board
- *  itself (/week) draws its own, so its columns can switch without a page load. */
-export function subTabsFor(pathname: string): { label: string; tabs: readonly { href: string; label: string }[]; on: string } | null {
+/** Review's pages (batch Z-1): the nightly review and the weekly one. */
+export const REVIEW_TABS = [
+	{ href: '/plan/review', label: 'Nightly' },
+	{ href: '/review', label: 'Weekly' }
+] as const;
+
+/** Money's pages (batch Z-1): the dashboard, then the same doors Money's own screens show. */
+export const MONEY_PAGES: readonly { href: string; label: string }[] = [{ href: '/money', label: 'Dashboard' }, ...MONEY_DOORS.map((d) => ({ href: d.href, label: d.label }))];
+
+type Pages = readonly { href: string; label: string }[];
+/** The pages inside each menu line that has more than one. The side menu lists them under the line you are on. */
+export const PAGES_OF: Record<string, Pages> = { '/week': PLAN_TABS, '/plan/review': REVIEW_TABS, '/money': MONEY_PAGES, '/life': LIFE_TABS };
+
+/** Which of an area's pages you are on ("/food/recipes/1" is Food); the longest match wins. Null when the area has no list. */
+export function pageOn(pathname: string): string | null {
+	const pages = PAGES_OF[sectionOf(pathname).href];
+	if (!pages || EXTRAS.some((e) => pathname === e.href || pathname.startsWith(`${e.href}/`)) || pathname === SEARCH.href) return null;
 	const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
-	const life = LIFE_TABS.find((t) => under(t.href));
-	if (life) return { label: 'Body & Mind', tabs: LIFE_TABS, on: life.href };
-	if (under('/calendar')) return { label: 'Plan', tabs: PLAN_TABS, on: '/calendar' };
-	return null;
+	return pages.filter((p) => under(p.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
+}
+
+/** The slim strip to show under the top bar on a phone, and which page is lit; null = no strip.
+ *  Money's own screens already carry their doors (src/lib/components/money/MoneyHead.svelte). */
+export function subTabsFor(pathname: string): { label: string; tabs: Pages; on: string } | null {
+	const on = pageOn(pathname);
+	const section = sectionOf(pathname);
+	if (!on || section.href === '/money') return null;
+	return { label: section.label, tabs: PAGES_OF[section.href], on };
 }

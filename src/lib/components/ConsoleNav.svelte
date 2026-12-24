@@ -2,9 +2,12 @@
 	// Batch O-2 (Dave, 10 Dec 2026): the console menu. On a PC or iPad it's a side menu with
 	// the four stages of the day (Capture, Plan, Do, Review; batch O-3) and then every area.
 	// On a phone it's a bottom bar with the four stages, plus More, which opens the rest. Replaces the section wheel. Every address is the same as before.
+	// Batch Z-1 (Dave, 24 Dec 2026): the side menu is the map. Under the line you are on it lists
+	// that area's pages (PAGES_OF), and Money shows how many transactions are waiting to be sorted:
+	// a quiet number, not an alert.
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { STAGES, AREAS, EXTRAS, PINNED, areaOf } from '#lib/sections.ts';
+	import { STAGES, AREAS, EXTRAS, PINNED, PAGES_OF, areaOf, pageOn } from '#lib/sections.ts';
 	import SectionIcon from './SectionIcon.svelte';
 
 	interface Props {
@@ -12,11 +15,14 @@
 		developer?: boolean;
 		/** A quiet dot on Settings when the last backup has a problem. */
 		backupProblem?: string;
+		/** Transactions in Money still to sort. Null = it could not be counted, so nothing shows. */
+		moneyToSort?: number | null;
 	}
-	let { toSortCount = 0, developer = false, backupProblem = '' }: Props = $props();
+	let { toSortCount = 0, developer = false, backupProblem = '', moneyToSort = null }: Props = $props();
 
 	const extras = $derived(EXTRAS.filter((e) => e.href !== '/dev' || developer));
 	const here = $derived(areaOf(page.url.pathname));
+	const onPage = $derived(pageOn(page.url.pathname));
 	// Batch W-1: Money is pinned (under the stages, and in the phone's bar), so it isn't listed twice.
 	const others = AREAS.filter((a) => !PINNED.some((p) => p.href === a.href));
 	const inMore = $derived([...others, ...extras]);
@@ -31,18 +37,33 @@
 		<SectionIcon icon={s.icon} size={big ? 22 : 20} /><span class="bar-mark" aria-hidden="true"></span>
 		<span class="label">{s.label}</span>
 		{#if s.href === '/capture' && toSortCount > 0}<span class="badge" aria-label="{toSortCount} to sort">{toSortCount}</span>{/if}
+		{#if s.href === '/money' && !big && moneyToSort}<span class="count" aria-label="{moneyToSort} to sort">{moneyToSort}</span>{/if}
 		{#if s.href === '/settings' && backupProblem}<span class="dot" title={backupProblem} aria-label={backupProblem}></span>{/if}
 	</a>
+{/snippet}
+
+<!-- Batch Z-1: the pages inside the line you are on. -->
+{#snippet pages(s: { href: string; label: string })}
+	{#if here === s.href && PAGES_OF[s.href]}
+		<div class="pages" role="group" aria-label="{s.label} pages">
+			{#each PAGES_OF[s.href] as p (p.href)}
+				<a href={p.href} class="page-link" aria-current={onPage === p.href ? 'location' : undefined}>
+					<span class="label">{p.label}</span>
+					{#if p.href === '/money/sort' && moneyToSort}<span class="count" aria-label="{moneyToSort} to sort">{moneyToSort}</span>{/if}
+				</a>
+			{/each}
+		</div>
+	{/if}
 {/snippet}
 
 <!-- PC and iPad: the side menu. -->
 <nav class="side" aria-label="Main">
 	<a class="brand" href="/today">Around the Sun</a>
 	<span class="group">The loop</span>
-	{#each STAGES as s, i (s.href)}{@render item({ ...s, label: `${i + 1} · ${s.label}` })}{/each}
-	{#each PINNED as s (s.href)}{@render item(s)}{/each}
+	{#each STAGES as s, i (s.href)}{@render item({ ...s, label: `${i + 1} · ${s.label}` })}{@render pages(s)}{/each}
+	{#each PINNED as s (s.href)}{@render item(s)}{@render pages(s)}{/each}
 	<span class="group">Areas</span>
-	{#each others as s (s.href)}{@render item(s)}{/each}
+	{#each others as s (s.href)}{@render item(s)}{@render pages(s)}{/each}
 	<span class="gap"></span>
 	{#each extras as s (s.href)}{@render item(s)}{/each}
 </nav>
@@ -82,6 +103,14 @@
 		background: var(--hot); color: var(--on-hot); font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; border-radius: var(--radius);
 	}
 	.dot { width: 8px; height: 8px; background: var(--hot); border-radius: var(--radius); flex: none; }
+	/* A quiet number: how many are waiting. Never a colour that asks for you. */
+	.count { flex: none; color: var(--muted); font-family: var(--font-fig); font-size: var(--t-label); font-weight: 600; font-variant-numeric: tabular-nums; }
+	/* The pages inside the line you are on: a thin rail, the page you are on marked on it. */
+	.pages { display: grid; margin: 0.1rem 0 0.35rem 1.25rem; border-left: 1px solid var(--line); }
+	.page-link { display: flex; align-items: center; gap: 0.5rem; min-height: 1.9rem; margin-left: -1px; padding: 0 0.7rem 0 0.8rem; border-left: 2px solid transparent; color: var(--muted); font-size: var(--t-small); font-weight: 500; text-decoration: none; }
+	.page-link:hover { color: var(--text); }
+	.page-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+	.page-link[aria-current='location'] { color: var(--text); font-weight: 700; border-left-color: var(--accent); }
 
 	.side {
 		display: none; position: fixed; left: 0; top: 0; bottom: 0; z-index: 4; width: var(--side-w); box-sizing: border-box;

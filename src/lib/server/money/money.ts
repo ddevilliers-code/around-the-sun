@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
 	PRESET_BRACKETS,
 	SHOP_BATCH_MAX,
+	SHOWN_MAX,
 	STARTER_ACCOUNTS,
 	bankProblems,
 	billsDue,
@@ -147,6 +148,31 @@ const TX_COLS = 'id, account_id, posted_on, amount_cents, description, category,
 
 /** How far back the Money screens read transactions (a little over a year, for the quarterly comparison). */
 export const HISTORY_DAYS = 400;
+
+/**
+ * How many transactions still need sorting, for the quiet number beside Money in the menu (batch
+ * Z-1, 24 Dec 2026). It is the number the Sort door shows on Money's own screens: the newest
+ * SHOWN_MAX since HISTORY_DAYS ago, by the rule in needsSorting (a category is never empty in the
+ * database unless it is still to sort, and a kind is always there). The database counts them, so
+ * no transaction is read on every page; it goes through your own sign-in, so the database's
+ * per-person rules apply. Null when it could not be counted: the menu then shows nothing rather
+ * than a wrong number.
+ */
+export async function countToSort(db: Db, today: string): Promise<number | null> {
+	const from = addDays(today, -HISTORY_DAYS);
+	const waiting = () => db.from('transactions').select('id', { count: 'exact', head: true }).gte('posted_on', from).eq('category', '').neq('kind', 'transfer');
+	const [edge, all] = await Promise.all([
+		// The last transaction the screens list, when there are more than they list.
+		db.from('transactions').select('posted_on, id').gte('posted_on', from).order('posted_on', { ascending: false }).order('id').range(SHOWN_MAX - 1, SHOWN_MAX - 1),
+		waiting()
+	]);
+	if (edge.error || all.error) return null;
+	const last = edge.data?.[0] as { posted_on: string; id: string } | undefined;
+	if (!last) return all.count ?? null;
+	if (!isIsoDate(last.posted_on) || !UUID.test(last.id)) return null;
+	const listed = await waiting().or(`posted_on.gt.${last.posted_on},and(posted_on.eq.${last.posted_on},id.lte.${last.id})`);
+	return listed.error ? null : (listed.count ?? null);
+}
 
 // ---- loading ------------------------------------------------------------------------------
 
