@@ -7,6 +7,7 @@ import { todayFor, updateTask } from './tasks.ts';
 import type { Tracker } from './load.ts';
 import { DATE, UUID } from '../checks.ts';
 import { shortDate } from '../days.ts';
+import { habitBlocks } from '../load-check.ts';
 import { no, ok, type Result } from './result.ts';
 
 export interface Habit {
@@ -350,6 +351,18 @@ export function dueRoutines(list: Habit[], ticks: { habit_id: string; day: strin
 		...r,
 		habits: due.filter((x) => x.habit.routine === r.value).map(({ habit, rating, skipped }) => ({ habit, rating, skipped }))
 	})).filter((r) => r.habits.length > 0);
+}
+
+/**
+ * The habits due on a day as blocks at their set times (batch L-2), from `dueRoutines`. A
+ * skipped habit takes no time (batch T-1). One function for Today and the top bar's small
+ * strip (batch Z-2), so the two show the same day.
+ */
+export function habitDayOf(routines: ReturnType<typeof dueRoutines>, times: Parameters<typeof habitBlocks>[1]) {
+	return habitBlocks(
+		routines.flatMap((r) => r.habits.filter((x) => !x.skipped).map((x) => ({ name: x.habit.name, routine: x.habit.routine, minutes: x.habit.allowance_minutes, ticked: x.rating !== null, at: x.habit.at_time }))),
+		times
+	);
 }
 
 /**

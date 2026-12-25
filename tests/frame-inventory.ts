@@ -54,6 +54,10 @@ export function filesOf(screen: string): string[] {
 
 const ACTION = /(?:\/[\w\/[\]-]*)?\?\/[A-Za-z]\w*/g;
 const LINK = /href="(\/[^"]*)"/g;
+// Batch Z-2: a link can also be handed to a part as an option (the day planner's Today |
+// Tomorrow switch gives `href: '/plan?day=tomorrow'` to the shared switch part, which draws
+// the <a>). Counted as well, so the list only ever finds more links, never fewer.
+const LINK_OPTION = /\bhref:\s*['"`](\/[^'"`]*)['"`]/g;
 
 // Each screen's server file says which actions it accepts. Some screens name an action
 // indirectly (act('tick') on the day planner; a snippet fed 'weekPick' on the week board), so
@@ -79,7 +83,7 @@ export function inText(code: string, own: string[] = []): { actions: string[]; l
 	// Named through a helper or a snippet: act('tick'), move('weekPick', …), `?/${action}`.
 	const indirect = /\?\/\{|\?\/\$\{|\bact\('/.test(code);
 	for (const k of own) if (indirect && new RegExp(`['"\`]${k}['"\`]`).test(code)) actions.add(`?/${k}`);
-	for (const m of code.matchAll(LINK)) links.add(m[1].replace(/\{[^}]*\}/g, '{}').replace(/#.*$/, ''));
+	for (const m of [...code.matchAll(LINK), ...code.matchAll(LINK_OPTION)]) links.add(m[1].replace(/\{[^}]*\}/g, '{}').replace(/#.*$/, ''));
 	return { actions: [...actions].sort(), links: [...links].sort() };
 }
 

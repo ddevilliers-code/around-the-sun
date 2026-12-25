@@ -74,14 +74,29 @@ describe('Dragging on the week board', () => {
 });
 
 describe('A tidier sort row', () => {
-	it('rank, category, date and time stay on the row; Edit and Delete sit under More', () => {
+	// Batch Z-2 changed this on purpose (calm rows). At rest a To-sort row shows the two things
+	// that sort it (the rank flag and the category) and "more". Date, time needed, Edit and
+	// Delete are one step away: they show when the mouse is on the row, when the keyboard reaches
+	// them, or after "more". They are always in the page (shown and hidden, never added and
+	// removed), so the keyboard and a screen reader can always get to them.
+	it('rank and category stay on the row; date, time, Edit and Delete are one step away, never removed', () => {
 		const row = read('src/lib/components/SortRow.svelte');
+		const rest = row.indexOf('<div class="rest"');
+		const icons = row.indexOf('<div class="icons">');
 		const more = row.indexOf('class="more"');
-		expect(more).toBeGreaterThan(0);
-		for (const kept of ['<RankFlag', "toggle('cat')", "toggle('date')", "toggle('time')"]) expect(row.indexOf(kept), kept).toBeLessThan(more);
-		expect(row.indexOf('title="Edit everything"')).toBeGreaterThan(more);
-		expect(row.indexOf('class="bin"')).toBeGreaterThan(more);
-		expect(row).toContain("{#if more || open === 'edit'}");
+		expect(rest).toBeGreaterThan(0);
+		expect(icons).toBeGreaterThan(rest);
+		expect(more).toBeGreaterThan(icons);
+		for (const kept of ['<RankFlag', "toggle('cat')"]) {
+			expect(row.indexOf(kept), kept).toBeGreaterThan(icons);
+			expect(row.indexOf(kept), kept).toBeLessThan(more);
+		}
+		for (const away of ["toggle('date')", "toggle('time')", 'title="Edit everything"', 'class="bin"']) {
+			expect(row.indexOf(away), away).toBeGreaterThan(rest);
+			expect(row.indexOf(away), away).toBeLessThan(icons);
+		}
+		expect(row).toContain("class:show={more || open === 'edit'}");
+		expect(row).not.toContain("{#if more || open === 'edit'}");
 	});
 });
 

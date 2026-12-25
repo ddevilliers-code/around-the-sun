@@ -1,5 +1,18 @@
 // Batch O-3: the line under the Capture box. Nothing is sorted without you: a dumped item
 // with a full suggestion (category and rank) takes one tap; the rest need you to pick.
+import { needsSorting } from './ranking.ts';
+import { dumpShelf } from './focus-helpers.ts';
+
+/**
+ * What waits in To sort: open, not parked (waiting on someone, someday), still missing a
+ * category or a rank, and not planned for a later day.
+ * Batch Z-2: a task added from Today's one line is on today and still waits here, so it counts.
+ * One rule, used by Capture's list and by the week board's "To sort" number, so they agree.
+ */
+export function waitsToSort(t: Parameters<typeof needsSorting>[0] & Parameters<typeof dumpShelf>[0] & { planned_for: string | null }, today: string): boolean {
+	return (!t.planned_for || t.planned_for <= today) && needsSorting(t) && dumpShelf(t) === 'dump';
+}
+
 export interface CaptureSummary {
 	total: number;
 	/** Have a category and rank suggested: "Accept all" sorts them in one tap. */

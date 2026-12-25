@@ -127,7 +127,6 @@ describe('one scale: six sizes of text, two page widths, three control heights',
 		[`${PARTS}/AlertSettings.svelte :: input[type='checkbox']`]: 'a tick box',
 		[`${PARTS}/BreakDown.svelte :: input[type='checkbox']`]: 'a tick box',
 		[`${PARTS}/VoiceDump.svelte :: .edits input`]: 'a tick box',
-		[`${APP}/plan/+page.svelte :: .tickbox button`]: 'the day planner’s tick box',
 		[`${PARTS}/WheelPicker.svelte :: .col button`]: 'a row of the phone’s scroll wheel: the wheel’s sums need one fixed height',
 		[`${PARTS}/WheelSelect.svelte :: .wheel button`]: 'a row of the phone’s scroll wheel: the wheel’s sums need one fixed height'
 	};
@@ -219,7 +218,9 @@ describe('one frame: every screen has the same title row, in the same spot', () 
 			.filter((f) => f !== `${PARTS}/SubTabs.svelte`)
 			.flatMap(rulesOf)
 			.filter((r) => isLink(r) && /^var\(--ctl(-lg|-sm)?\)$/.test(valueOf(r, 'min-height') ?? '') && decls(r.body).some(([p, v]) => /^border(-top|-bottom)?$/.test(p) && !/^(none|0)\b/.test(v)));
-		expect(drawn.map(nameOf).sort()).toEqual([`${APP}/calendar/+page.svelte :: .views a`, `${APP}/plan/+page.svelte :: .switch a`, `${APP}/settings/+page.svelte :: .google .btn`]);
+		// (Batch Z-2: the day planner's Today | Tomorrow switch is now the shared switch part, whose
+		// options count their border inside their height too: checked in tests/z2.test.ts.)
+		expect(drawn.map(nameOf).sort()).toEqual([`${APP}/calendar/+page.svelte :: .views a`, `${APP}/settings/+page.svelte :: .google .btn`]);
 		for (const r of drawn) expect(valueOf(r, 'box-sizing'), nameOf(r)).toBe('border-box');
 		// The settings link really is a link (the check above relies on it).
 		expect(markupOf(read(`${APP}/settings/+page.svelte`))).toMatch(/<a class="btn" href="\/settings\/google\/start"/);
@@ -349,7 +350,9 @@ describe('the side menu is the map of the app', () => {
 		expect(money).toContain('return listed.error ? null : (listed.count ?? null);');
 		// The app's frame asks with the signed-in person's own access (never the admin key), and a failure is "nothing".
 		const shell = read(`${APP}/+layout.server.ts`);
-		expect(shell).toMatch(/todayFor\(locals\.supabase\)\s*\.then\(\(today\) => countToSort\(locals\.supabase, today\)\)\s*\.catch\(\(\) => null\)/);
+		// (Batch Z-2: today's date is read once and shared with the two new sums beside it.)
+		expect(shell).toContain('const today = todayFor(locals.supabase);');
+		expect(shell).toMatch(/today\.then\(\(day\) => countToSort\(locals\.supabase, day\)\)\.catch\(\(\) => null\)/);
 		expect(shell).not.toMatch(/adminClient|service_role|SERVICE_ROLE/);
 		expect(read(`${APP}/+layout.svelte`)).toContain('moneyToSort={data.moneyToSort}');
 	});
@@ -407,8 +410,11 @@ describe('green means one thing: a filled green button is the one thing to press
 	// a measure, a light. Each is here on purpose, so a new green button can't slip in.
 	const FILLS: Record<string, string> = {
 		[`${APP}/+layout.svelte :: .lamp`]: 'the status light in the top bar',
-		[`${PARTS}/DayBlocks.svelte :: .b.fixed`]: 'a fixed block on the day strip',
-		[`${PARTS}/DayBlocks.svelte :: .key i.fixed`]: 'the day strip’s key',
+		// (Batch Z-2: the day strip's fixed blocks are a tint now and it has no key; the week's hours
+		// bar became a tile. Three marks came in: a tile's bar and blocks, and a habit's last seven days.)
+		[`${PARTS}/Tile.svelte :: .bar i`]: 'the bar beside a tile’s number',
+		[`${PARTS}/Tile.svelte :: .sq i.on`]: 'a filled block beside a tile’s number',
+		[`${PARTS}/HabitGrid.svelte :: .wk i.done`]: 'a day a habit was done, in its last seven',
 		[`${PARTS}/GoalCard.svelte :: .bar span`]: 'a goal’s progress bar',
 		[`${PARTS}/TimerBar.svelte :: .bar`]: 'the running timer’s bar',
 		[`${PARTS}/WaterLog.svelte :: .g.full`]: 'a glass of water drunk',
@@ -422,7 +428,6 @@ describe('green means one thing: a filled green button is the one thing to press
 		[`${APP}/plan/+page.svelte :: .bar span`]: 'the day’s load bar',
 		[`${APP}/review/+page.svelte :: .bar.time`]: 'time on the balance chart',
 		[`${APP}/review/+page.svelte :: .key i.time`]: 'the balance chart’s key',
-		[`${APP}/week/+page.svelte :: .meter span`]: 'the week’s hours bar',
 		// Buttons, each the one thing to press on its own surface:
 		[`${APP}/focus/[id]/+page.svelte :: .done`]: 'the focus screen’s Done',
 		[`${APP}/settings/+page.svelte :: .switch.paused button`]: 'while everything is paused: Switch AI and syncs back on',

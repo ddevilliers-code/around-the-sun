@@ -757,6 +757,14 @@ form[data-said]::after {
 form[data-said][data-said-bad]::after {
 	color: var(--danger);
 }
+/* Batch Z-2: a one-line box with a button beside it says it on a line of its own, underneath,
+   so the box never shrinks to make room for the words. */
+form[data-said]:has(> input[name='title']:not([type='hidden'])) {
+	flex-wrap: wrap;
+}
+form[data-said]:has(> input[name='title']:not([type='hidden']))::after {
+	flex: 1 0 100%;
+}
 @keyframes said-in {
 	from { opacity: 0; }
 	to { opacity: 1; }

@@ -319,9 +319,16 @@ describe('Y-1: suggestions while you type', () => {
 	});
 	it('it only reads: one way in (GET), no write call anywhere in search, no agent action', () => {
 		expect(Object.keys(suggest)).toEqual(['GET']);
-		for (const f of ['src/routes/(app)/search/suggest/+server.ts', 'src/lib/server/search.ts', 'src/routes/(app)/search/+page.server.ts', 'src/lib/search.ts', 'src/lib/search-places.ts', 'src/lib/search-links.ts', 'src/lib/components/SearchBox.svelte']) {
+		for (const f of ['src/routes/(app)/search/suggest/+server.ts', 'src/lib/server/search.ts', 'src/routes/(app)/search/+page.server.ts', 'src/lib/search.ts', 'src/lib/search-places.ts', 'src/lib/search-links.ts']) {
 			expect(read(f), f).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(|method="POST"|method: 'POST'/);
 		}
+		// Batch Z-2 changed this on purpose: the box gained ONE way to write, its last line "Add … to
+		// the dump". It is a single plain form to the app's own Capture save (your own typing, no AI:
+		// tests/z2.test.ts). Searching and the suggestions still write nothing.
+		const box = read('src/lib/components/SearchBox.svelte');
+		expect(box).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(|method: 'POST'/);
+		expect(box.match(/method="POST"/g)).toHaveLength(1);
+		expect(box).toContain('<form method="POST" action="/capture?/capture" id={addId} bind:this={adder} use:enhance={added} hidden>');
 		expect(Object.keys(ACTIONS).filter((a) => /search|suggest|place/i.test(a))).toEqual([]);
 	});
 	it('no AI: the one thing search takes from the AI folder is a plain list of patterns', () => {

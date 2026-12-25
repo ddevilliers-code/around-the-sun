@@ -12,7 +12,8 @@ import { applySuggestions } from './ai/apply.ts';
 const optional = (f: FormData, name: string) => (f.has(name) ? f.get(name) : undefined);
 
 export const taskActions = {
-	capture: formAction((db, f) => tasks.capture(db, f.get('title'), f.get('due_date'))),
+	// (Batch Z-2: Today's "Add a task for today" sends day=today, which puts it on today's list too.)
+	capture: formAction((db, f) => tasks.capture(db, f.get('title'), f.get('due_date'), f.get('day') === 'today')),
 	// "Make this a habit" from the edit box (only on your press of "Create habit").
 	taskToHabit: formAction((db, f) =>
 		habits.habitFromTask(db, formId(f), {

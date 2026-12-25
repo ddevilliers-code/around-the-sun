@@ -17,13 +17,13 @@
 
 <main class="page narrow">
 	<PageHead title="Search" />
-	<SearchBox where="page" value={data.q} placeholder="A page, a task, a bill, a shop…" autofocus={!data.q} />
+	<SearchBox where="page" value={data.q} placeholder="Search, or type to add" autofocus={!data.q} />
 	<LoadProblem items={data.couldNotLoad} />
 
 	{#if data.tooShort}
 		<p class="small">Type at least two letters.</p>
 	{:else if !data.q}
-		<p class="small">Finds the app’s own pages (try “invoices”, “tax” or “alerts”), and your tasks, calendar events, habits, goals, recipes, pantry and shopping list, invoices, bills, budget lines and bank transactions by the words in them. Only yours. Nothing you type here is kept or sent anywhere.</p>
+		<p class="small">Finds the app’s own pages (try “invoices”, “tax” or “alerts”), and your tasks, calendar events, habits, goals, recipes, pantry and shopping list, invoices, bills, budget lines and bank transactions by the words in them. Only yours. Nothing you type here is kept or sent anywhere, unless you press “Add … to the dump” at the end of the list: that saves your words as a task to sort.</p>
 	{:else}
 		{#if data.places.length}
 			<section aria-label="Go to">

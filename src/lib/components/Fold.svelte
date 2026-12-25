@@ -9,6 +9,10 @@
 	// Batch Z-1 (24 Dec 2026): a section is a card, in the look Money's cards have: a panel with
 	// a thin line, a small capital label, the note beside it in plain words. A smaller fold
 	// inside one (level h3) stays plain, under a thin line. Nothing else about it changed.
+	// Batch Z-2: a section can be one step of a guided screen (the nightly and weekly reviews):
+	// the step you are on is open and the others are folded, and moving on folds one and opens the
+	// next. You can still fold or open any step yourself. Nothing about a guided step is remembered,
+	// so the review starts at the right step every time.
 	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { remember, remembered } from '#lib/device.ts';
@@ -34,9 +38,11 @@
 		show?: boolean;
 		/** Things on the heading line that aren't part of the toggle (e.g. a link). */
 		aside?: Snippet;
+		/** A step of a guided screen: true = the step you are on (open), false = another step (folded). Leave out for an ordinary section. */
+		guide?: boolean;
 		children: Snippet;
 	}
-	let { key, title, note = '', open = true, level = 'h2', class: cls = '', keep = false, show = false, aside, children }: Props = $props();
+	let { key, title, note = '', open = true, level = 'h2', class: cls = '', keep = false, show = false, aside, guide, children }: Props = $props();
 
 	const uid = $props.id();
 	const bodyId = `fold-${uid}`;
@@ -44,7 +50,7 @@
 	const named = $derived(page.url.searchParams.get('fold') ?? '');
 	const isNamed = (list: string) => list.split(',').includes(key);
 	// svelte-ignore state_referenced_locally
-	let isOpen = $state(open || isNamed(untrack(() => named)));
+	let isOpen = $state((guide === undefined ? open : guide) || isNamed(untrack(() => named)));
 	let section = $state<HTMLElement>();
 	const storeKey = $derived(`ats-fold-${key}`);
 	onMount(() => {
@@ -54,6 +60,7 @@
 			isOpen = true;
 			if (level === 'h3') tick().then(() => section?.scrollIntoView({ block: 'start' }));
 		} else if (isNamed(named)) isOpen = true;
+		else if (guide !== undefined) isOpen = guide;
 		else if (saved === 'open') isOpen = true;
 		else if (saved === 'closed') isOpen = false;
 		return () => {
@@ -78,17 +85,28 @@
 		if (stamp === seenStamp) return;
 		seenStamp = stamp;
 		isOpen = foldAll.open;
-		remember(storeKey, isOpen ? 'open' : 'closed');
+		if (guide === undefined) remember(storeKey, isOpen ? 'open' : 'closed');
+	});
+	// A guided screen moved on: the step you are now on opens (and comes into view), the one you left folds.
+	// svelte-ignore state_referenced_locally
+	let seenGuide = guide;
+	$effect(() => {
+		const now = guide;
+		if (now === seenGuide) return;
+		seenGuide = now;
+		if (now === undefined) return;
+		isOpen = now;
+		if (now) tick().then(() => section?.scrollIntoView({ block: 'nearest' }));
 	});
 	function toggle() {
 		isOpen = !isOpen;
-		remember(storeKey, isOpen ? 'open' : 'closed');
+		if (guide === undefined) remember(storeKey, isOpen ? 'open' : 'closed');
 	}
 	// The note is written "// today" in many places (the older look); the slashes are dropped here.
 	const noteText = $derived(note.replace(/^\/\/\s*/, ''));
 </script>
 
-<section bind:this={section} class="fold {cls}" class:sub={level === 'h3'} data-fold={key} use:onReveal={() => (isOpen = true)}>
+<section bind:this={section} class="fold {cls}" class:sub={level === 'h3'} class:lead={guide === true} data-fold={key} use:onReveal={() => (isOpen = true)}>
 	<div class="head">
 		<svelte:element this={level}>
 			<button type="button" onclick={toggle} aria-expanded={isOpen} aria-controls={bodyId}>
@@ -108,11 +126,15 @@
 
 <style>
 	.fold { box-sizing: border-box; min-width: 0; margin-top: var(--gap-3); padding: 0.35rem 1rem; scroll-margin-top: 4.5rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+	/* The step you are on, on a guided screen: its line is lit. */
+	.fold.lead { border-color: var(--pick-line); }
 	.fold.sub { margin-top: var(--gap-2); padding: 0.15rem 0 0; background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; }
 	.head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); min-width: 0; }
 	.head :global(h2), .head :global(h3) { margin: 0; min-width: 0; }
-	.head button { display: inline-flex; align-items: baseline; flex-wrap: wrap; column-gap: 0.5rem; min-height: var(--ctl-sm); padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+	.head button { display: inline-flex; align-items: baseline; align-content: center; flex-wrap: wrap; column-gap: 0.5rem; min-height: var(--ctl-sm); padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
 	.arrow { flex: none; width: 0.9em; color: var(--muted); }
 	.note { color: var(--muted); font-family: var(--font); font-size: var(--t-small); font-weight: 500; letter-spacing: 0; text-transform: none; }
 	.body:not([hidden]) { padding: 0.15rem 0 0.5rem; }
+	/* A first line of words sits right under its heading, not a blank line below it. */
+	.body > :global(p:first-child) { margin-top: 0; }
 </style>

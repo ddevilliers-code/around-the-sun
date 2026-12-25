@@ -18,6 +18,7 @@ import { timingHistory } from '#lib/server/timers.ts';
 import { loadTracker } from '#lib/server/load.ts';
 import { dumpShelf } from '#lib/focus-helpers.ts';
 import { boardColumns, habitsByDay, weekHours } from '#lib/week-board.ts';
+import { waitsToSort } from '#lib/capture.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
@@ -85,6 +86,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		categories,
 		backlog: cols.backlog.filter((t) => !needsSorting(t)).sort(compareDump),
 		toSort: cols.backlog.filter((t) => needsSorting(t)).length,
+		// Batch Z-2: everything waiting in Capture's To sort list (the same rule as that list).
+		toSortAll: open.filter((t) => waitsToSort(t, today)).length,
 		leftover: cols.leftover,
 		thisWeek: cols.week,
 		onToday: sortDay(cols.today),

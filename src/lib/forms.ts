@@ -33,7 +33,10 @@ let lastSaid = 0;
 export const lastSaidAt = () => lastSaid;
 
 function say(formElement: HTMLFormElement, result: ActionResult) {
-	const said = saidAfter(result);
+	show(formElement, saidAfter(result));
+}
+
+function show(formElement: HTMLFormElement, said: { text: string; bad: boolean } | null) {
 	if (!said || !formElement.isConnected) return;
 	lastSaid = Date.now();
 	formElement.dataset.said = said.text;
@@ -70,6 +73,47 @@ export const keepFormThen = (after: (said: { text: string; bad: boolean } | null
 		await update({ reset: false });
 		say(formElement, result);
 		after(saidAfter(result));
+	};
+
+/**
+ * The one-line "add" boxes you may use several times in a row (batch Z-2): Capture's, Today's, the
+ * day planner's and the morning check-in's. The box clears as you press Enter and the cursor stays
+ * in it, so the next thing can follow straight on. If the save doesn't work, your words go back in
+ * the box and the screen stays as it is: a dropped connection never costs you what you typed.
+ *
+ * About the cursor: when a save works, the framework moves the cursor off the form, or to a box
+ * marked `autofocus` if there is one. So the box carries that mark while it saves, and loses it
+ * the moment you leave the box yourself: it never pulls you back.
+ */
+export const addLine =
+	(o: { start?: (title: string) => void; end?: (title: string) => void; confirm?: boolean } = {}): SubmitFunction =>
+	({ formData, formElement }) => {
+		const title = String(formData.get('title') ?? '').trim();
+		const box = formElement.querySelector<HTMLInputElement>('input[name="title"]');
+		// The day planner's box is marked all the time (it opens with the cursor in it), so it is left alone.
+		const mine = box && !box.autofocus ? box : null;
+		const unmark = () => {
+			if (mine) mine.autofocus = false;
+		};
+		if (mine) {
+			mine.focus({ preventScroll: true });
+			mine.autofocus = true;
+			mine.addEventListener('blur', unmark, { once: true });
+		}
+		if (title) o.start?.(title);
+		formElement.reset();
+		return async ({ update, result }) => {
+			try {
+				if (result.type !== 'success' && box && !box.value) box.value = title;
+				if (result.type === 'error') show(formElement, { text: `Couldn’t save “${title}”. Try again.`, bad: true });
+				else await update({ reset: false });
+				if (o.confirm) say(formElement, result);
+			} finally {
+				mine?.removeEventListener('blur', unmark);
+				unmark();
+				o.end?.(title);
+			}
+		};
 	};
 
 /** For "add" forms that clear after saving (like plain `use:enhance`), plus the same confirmation. */

@@ -239,7 +239,7 @@
 									<input type="checkbox" bind:checked={ticks[e.id]} />
 									<span>
 										<strong>{e.title}</strong>
-										{#each e.lines as l (l)}<br /><span class="small" class:warn-soft={l.startsWith('Delete') || l.startsWith('Mark as done')}>{l}</span>{/each}
+										{#each e.lines as l, n (n)}<br /><span class="small" class:warn-soft={l.startsWith('Delete') || l.startsWith('Mark as done')}>{l}</span>{/each}
 									</span>
 								</label>
 							</li>
@@ -257,7 +257,7 @@
 			{#if edits.added.length}
 				<p class="small">Also added to To sort: {edits.added.filter((i) => i.status === 'added').map((i) => i.title).join(', ')}</p>
 			{/if}
-			{#each edits.questions as q (q)}<p class="q">? {q}</p>{/each}
+			{#each edits.questions as q, n (n)}<p class="q">? {q}</p>{/each}
 			{#if edits.leftOut}<p class="small">Only your newest 150 open tasks were looked at ({edits.leftOut} older ones weren't).</p>{/if}
 		</div>
 	{/if}
@@ -280,7 +280,7 @@
 						<span>
 							{i.title}{i.when ? ` (${i.when})` : ''}
 							{#if i.status !== 'added'}<span class="warn"> · not added</span>{/if}
-							{#each i.flags as f (f)}<span class="flag"> · {f}</span>{/each}
+							{#each i.flags as f, n (n)}<span class="flag"> · {f}</span>{/each}
 							{#if i.question}<br /><span class="q">? {i.question}</span>{/if}
 						</span>
 						{#if i.kind === 'event' && i.id}

@@ -284,12 +284,12 @@
 					{:else}
 						{#if edits.containedInstructions}<p class="warn">⚠ Part of that looked like instructions to the app to do something risky. It was ignored.</p>{/if}
 						{#each edits.edits as e, i (e.id)}
-							<label class="tick edit"><input type="checkbox" bind:checked={editTicks[i]} /> <span><strong>{e.title}</strong>{#each e.lines as l (l)}<span class="line">{l}</span>{/each}</span></label>
+							<label class="tick edit"><input type="checkbox" bind:checked={editTicks[i]} /> <span><strong>{e.title}</strong>{#each e.lines as l, n (n)}<span class="line">{l}</span>{/each}</span></label>
 						{/each}
 						{#each edits.life as c, i (i)}
-							<label class="tick edit" class:danger={c.unticked}><input type="checkbox" bind:checked={lifeTicks[i]} /> <span><strong>{c.title}</strong>{#each c.lines as l (l)}<span class="line">{l}</span>{/each}</span></label>
+							<label class="tick edit" class:danger={c.unticked}><input type="checkbox" bind:checked={lifeTicks[i]} /> <span><strong>{c.title}</strong>{#each c.lines as l, n (n)}<span class="line">{l}</span>{/each}</span></label>
 						{/each}
-						{#each edits.questions as q (q)}<p class="hint">❓ {q}</p>{/each}
+						{#each edits.questions as q, n (n)}<p class="hint">❓ {q}</p>{/each}
 						{#if edits.edits.length || edits.life.length}<button type="button" class="go" disabled={busy || !editCount} onclick={applyChanges}>Apply {editCount} change{editCount === 1 ? '' : 's'}</button>{/if}
 					{/if}
 				</section>

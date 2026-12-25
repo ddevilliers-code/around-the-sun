@@ -77,6 +77,12 @@ export function todayIn(timeZone: string, now: Date = new Date(), dayEndsAt = '0
 	return `${get('hour')}:${get('minute')}` < dayEndsAt.slice(0, 5) ? addDays(date, -1) : date;
 }
 
+/**
+ * The app was left open and the day it was read for is over: your day, which ends at 3 am unless
+ * you changed that.
+ */
+export const dayTurned = (read: { today: string; timeZone: string; dayEndsAt: string }, now: Date = new Date()): boolean => todayIn(read.timeZone, now, read.dayEndsAt) > read.today;
+
 /** Friendly date like "Sat 28 Nov", with the year added when it isn't this year ("Sun 28 Nov 2027"). */
 export function shortDate(isoDate: string, thisYear: number = new Date().getFullYear()): string {
 	const [y, m, d] = isoDate.split('-').map(Number);

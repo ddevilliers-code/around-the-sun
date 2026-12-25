@@ -83,14 +83,21 @@ export async function todayFor(supabase: SupabaseClient): Promise<string> {
 	return todayIn(data?.time_zone ?? DEFAULT_TIME_ZONE, new Date(), data?.day_ends_at ?? DEFAULT_DAY_END);
 }
 
-export async function capture(supabase: SupabaseClient, rawTitle: unknown, rawDue?: unknown): Promise<Result> {
+/**
+ * @param onToday  Batch Z-2: "Add a task for today" (Today's one-line add). The new task goes
+ *                 on today's list straight away. It is still unsorted, so it also waits in To
+ *                 sort for its category and rank, like anything else you dump.
+ */
+export async function capture(supabase: SupabaseClient, rawTitle: unknown, rawDue?: unknown, onToday = false): Promise<Result> {
 	const title = cleanTitle(rawTitle);
 	if (!title) return no('Type something first (up to 200 characters).');
 	// Optional due date (the Calendar tab's "+ Task" adds an item already dated for that day).
 	const due = rawDue === undefined || rawDue === null || rawDue === '' ? null : String(rawDue);
 	if (due !== null && !DATE.test(due)) return no('That date doesn’t look right.');
-	const { error } = await supabase.from('tasks').insert(due ? { title, due_date: due } : { title });
+	const today = onToday ? await todayFor(supabase) : null;
+	const { error } = await supabase.from('tasks').insert({ title, ...(due ? { due_date: due } : {}), ...(today ? { planned_for: today } : {}) });
 	if (error) return no('Could not save that. Try again.');
+	if (today) return ok(`Added “${title}” to today. It still needs sorting.`);
 	return ok(due ? `Added “${title}”, due ${shortDate(due)}.` : `Added “${title}” to To sort.`);
 }
 

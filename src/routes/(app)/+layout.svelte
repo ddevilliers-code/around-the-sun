@@ -15,6 +15,8 @@
 	import { onMount } from 'svelte';
 	import { startScrollHold } from '#lib/scroll-hold.ts';
 	import { applyParts, parseParts } from '#lib/appearance.ts';
+	import DayBlocks from '#lib/components/DayBlocks.svelte';
+	import { dayTurned, shortDate } from '#lib/days.ts';
 
 	let { data, children }: LayoutProps = $props();
 
@@ -42,11 +44,25 @@
 	onMount(() => {
 		if (data.lookParts) applyParts(document.documentElement, parseParts(data.lookParts));
 	});
+
+	// Batch Z-2: left open past the end of your day, the app would show yesterday's strip and count
+	// beside this morning's time. They go, and one quiet line offers the new day (you tap it).
+	let clockAt = $state<Date | null>(null);
+	onMount(() => {
+		const look = () => (clockAt = new Date());
+		const t = setInterval(look, 60_000);
+		document.addEventListener('visibilitychange', look);
+		return () => {
+			clearInterval(t);
+			document.removeEventListener('visibilitychange', look);
+		};
+	});
+	const dayOver = $derived(!!clockAt && !!data.readFor && dayTurned(data.readFor, clockAt));
 </script>
 
 <!-- Batch O-2: the console. Menu at the side (PC, iPad) or the bottom (phone); a top bar
      that says where you are, with the status light, the mic and Ask at its right. -->
-<ConsoleNav toSortCount={data.toSortCount} developer={data.developer} backupProblem={data.backup.state === 'problem' ? data.backup.detail : ''} moneyToSort={data.moneyToSort} />
+<ConsoleNav toSortCount={data.toSortCount} developer={data.developer} backupProblem={data.backup.state === 'problem' ? data.backup.detail : ''} moneyToSort={data.moneyToSort} dayCount={dayOver ? null : data.dayCount} />
 
 <div class="main">
 <header class="top">
@@ -57,6 +73,13 @@
 	{#if page.url.pathname !== '/search'}
 		<SearchBox />
 		<a class="find-link" href="/search" title="Search" aria-label="Search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></a>
+	{/if}
+	<!-- Batch Z-2: your day as a small strip, with the date and time, on every screen of a PC.
+	     (Today has the full strip, so it isn't repeated there. It goes to Today.) -->
+	{#if data.dayStrip && !dayOver && page.url.pathname !== '/today'}
+		<a class="day-mini" href="/today" title="Your day: open Today">
+			<DayBlocks wake={data.dayStrip.wake} sleep={data.dayStrip.sleep} events={data.dayStrip.events} timeZone={data.dayStrip.timeZone} dayEndsAt={data.dayStrip.dayEndsAt} day={shortDate(data.dayStrip.day)} mini />
+		</a>
 	{/if}
 	<!-- The status light: lit when all is well; amber when everything is paused or the last
 	     backup has a problem. It goes to Settings, where the pause switch and backups are. -->
@@ -74,6 +97,9 @@
 {#if updated.current}
 	<!-- Batch E-0: a new version is out. One quiet line, no alert (the app is silent). -->
 	<button type="button" class="strip update-strip" onclick={() => location.reload()}>Update ready: tap to refresh</button>
+{:else if dayOver}
+	<!-- Batch Z-2: the day on the screen is over. The same quiet line, no alert. -->
+	<button type="button" class="strip update-strip" onclick={() => location.reload()}>New day: tap to refresh</button>
 {/if}
 
 <TimerBar timer={data.timer} />
@@ -108,6 +134,9 @@
 	.where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--t-small); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 	.find-link { display: none; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--muted); border-radius: var(--radius); }
 	@media (max-width: 899px) { .find-link { display: grid; } }
+	.day-mini { display: none; flex: none; align-items: center; min-height: 2.25rem; padding: 0 0.3rem; color: var(--muted); text-decoration: none; border-radius: var(--radius); }
+	.day-mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	@media (min-width: 1100px) { .day-mini { display: inline-flex; } }
 	.status { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.3rem; color: var(--muted); text-decoration: none; font-size: var(--t-small); white-space: nowrap; }
 	.lamp { width: 9px; height: 9px; border-radius: var(--radius); background: var(--accent); box-shadow: 0 0 var(--lit) var(--accent); }
 	.status.warn { color: var(--hot-text); }

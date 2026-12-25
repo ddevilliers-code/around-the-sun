@@ -15,8 +15,10 @@
 		back?: { href: string; label: string };
 		/** The screen's own actions, on the right. */
 		actions?: Snippet;
+		/** Batch Z-2: the actions are one small button, so on a phone they stay beside the name instead of taking the next line. */
+		inline?: boolean;
 	}
-	let { title, sub = '', back, actions }: Props = $props();
+	let { title, sub = '', back, actions, inline = false }: Props = $props();
 
 	// What the button does next. The first press folds everything away.
 	let folded = $state(false);
@@ -26,7 +28,7 @@
 	}
 </script>
 
-<header class="phd">
+<header class="phd" class:inline>
 	{#if back}<a class="back" href={back.href}>← {back.label}</a>{/if}
 	<div class="row">
 		<div class="name">
@@ -66,5 +68,6 @@
 		.name { flex: 1 1 0; }
 		.sp { display: none; }
 		.acts { order: 1; flex: 1 1 100%; }
+		.phd.inline .acts { order: 0; flex: none; }
 	}
 </style>

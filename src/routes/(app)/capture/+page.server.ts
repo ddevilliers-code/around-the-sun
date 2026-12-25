@@ -11,8 +11,7 @@ import { timingHistory } from '#lib/server/timers.ts';
 import { linkableGoals } from '#lib/server/goals.ts';
 import { budget } from '#lib/server/ai/claude.ts';
 import { loadTracker } from '#lib/server/load.ts';
-import { dumpShelf } from '#lib/focus-helpers.ts';
-import { captureSummary } from '#lib/capture.ts';
+import { captureSummary, waitsToSort } from '#lib/capture.ts';
 
 export { actions } from '../plan/+page.server.ts';
 
@@ -32,7 +31,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const open = track.rows(openRead, 'To sort');
 	const unsorted = timing
 		.apply(open)
-		.filter((t) => (!t.planned_for || t.planned_for < today) && needsSorting(t) && dumpShelf(t) === 'dump')
+		.filter((t) => waitsToSort(t, today))
 		.sort((a, b) => a.created_at.localeCompare(b.created_at));
 	return {
 		today,

@@ -5,6 +5,8 @@
 	// Batch Z-1 (Dave, 24 Dec 2026): the side menu is the map. Under the line you are on it lists
 	// that area's pages (PAGES_OF), and Money shows how many transactions are waiting to be sorted:
 	// a quiet number, not an alert.
+	// Batch Z-2: Do shows how today is going ("2/8": done of the tasks on today), the same sum
+	// Today's own number uses. Quiet too, and only when there is something on today.
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { STAGES, AREAS, EXTRAS, PINNED, PAGES_OF, areaOf, pageOn } from '#lib/sections.ts';
@@ -17,8 +19,10 @@
 		backupProblem?: string;
 		/** Transactions in Money still to sort. Null = it could not be counted, so nothing shows. */
 		moneyToSort?: number | null;
+		/** Done of total for today's tasks. Null = it could not be counted, so nothing shows. */
+		dayCount?: { done: number; total: number } | null;
 	}
-	let { toSortCount = 0, developer = false, backupProblem = '', moneyToSort = null }: Props = $props();
+	let { toSortCount = 0, developer = false, backupProblem = '', moneyToSort = null, dayCount = null }: Props = $props();
 
 	const extras = $derived(EXTRAS.filter((e) => e.href !== '/dev' || developer));
 	const here = $derived(areaOf(page.url.pathname));
@@ -38,6 +42,7 @@
 		<span class="label">{s.label}</span>
 		{#if s.href === '/capture' && toSortCount > 0}<span class="badge" aria-label="{toSortCount} to sort">{toSortCount}</span>{/if}
 		{#if s.href === '/money' && !big && moneyToSort}<span class="count" aria-label="{moneyToSort} to sort">{moneyToSort}</span>{/if}
+		{#if s.href === '/today' && !big && dayCount && dayCount.total > 0}<span class="count" aria-label="{dayCount.done} of {dayCount.total} done today">{dayCount.done}/{dayCount.total}</span>{/if}
 		{#if s.href === '/settings' && backupProblem}<span class="dot" title={backupProblem} aria-label={backupProblem}></span>{/if}
 	</a>
 {/snippet}

@@ -17,9 +17,9 @@ import { moneyGlance } from '#lib/server/money/money.ts';
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	const db = locals.supabase;
-	const { today } = await todayAndTomorrow(db);
+	const { today, tomorrow } = await todayAndTomorrow(db);
 	const track = loadTracker();
-	const [categories, leftovers, open, checkin, used, habits, ticks, goals, meals, water, money, lit, skips] = await Promise.all([
+	const [categories, leftovers, open, checkin, used, habits, ticks, goals, meals, water, money, lit, skips, tomorrowPlan] = await Promise.all([
 		loadCategories(db, track),
 		db
 			.from('tasks')
@@ -39,7 +39,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		moneyGlance(db, today).catch(() => null),
 		// Batch O-3: what got lit today (tasks on today that are done).
 		db.from('tasks').select('id', { count: 'exact', head: true }).is('deleted_at', null).not('done_at', 'is', null).eq('planned_for', today),
-		loadSkips(db, today, today, track)
+		loadSkips(db, today, today, track),
+		// Batch Z-2: is tomorrow already confirmed? (Then the review ends with "Tomorrow is set".)
+		db.from('day_plans').select('confirmed_at').eq('day', tomorrow).maybeSingle()
 	]);
 	// Step 1: anything still unsorted (no category or rank), oldest first.
 	const unsorted = track.rows(open, 'Dump').filter(needsSorting).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -60,6 +62,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		leftovers: track.rows(leftovers, 'leftovers').filter((t) => !needsSorting(t)).sort(compareDump),
 		// Batch D-1: bills due tomorrow, so nothing surprises you.
 		billsTomorrow: money?.billsTomorrow ?? [],
+		// If it can't be read, the review still offers "plan tomorrow" (it never says "set" on a guess).
+		tomorrowSet: !!tomorrowPlan.data?.confirmed_at,
 		couldNotLoad: track.list
 	};
 };

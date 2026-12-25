@@ -6,7 +6,15 @@
 	// one picked, Esc closes it; Enter with nothing picked opens the full results, as before.
 	// Underneath it is still a plain form, so search works before the page's scripts load.
 	// Nothing typed here is kept: not on this device, not anywhere.
-	import { afterNavigate, goto } from '$app/navigation';
+	//
+	// Batch Z-2 (24 Dec 2026): the box also adds. The last line of the list is "Add … to the
+	// dump": it sends what you typed to the plain add that Capture's own box uses (your own
+	// words, saved as a task that waits in To sort; no AI is called). It happens only when you
+	// press that line, or pick it with the keys and press Enter. Searching itself still only reads.
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
+	import { applyAction, enhance } from '$app/forms';
+	import type { SubmitFunction } from '$app/forms';
+	import { SAID_FOR_MS, saidAfter } from '#lib/forms.ts';
 	import { SEARCH_MAX, SEARCH_MIN, SUGGEST_PAUSE_MS, cleanQuery, type Suggestion } from '#lib/search.ts';
 	import { findPlaces, placeHref } from '#lib/search-places.ts';
 
@@ -18,10 +26,11 @@
 		placeholder?: string;
 		autofocus?: boolean;
 	}
-	let { value = '', where = 'bar', placeholder = 'Search', autofocus = false }: Props = $props();
+	let { value = '', where = 'bar', placeholder = 'Search, or type something to add', autofocus = false }: Props = $props();
 
 	const uid = $props.id();
 	const listId = `find-${uid}`;
+	const addId = `add-${uid}`;
 	// svelte-ignore state_referenced_locally
 	let typed = $state(value);
 	let open = $state(false);
@@ -35,7 +44,52 @@
 		...places.map((p) => ({ key: `p${p.name}${p.page}${p.fold ?? ''}`, group: 'Go to', title: p.name, note: p.within, href: placeHref(p), flagged: false })),
 		...things.map((t, i) => ({ key: `t${i}${t.href}`, group: t.group, title: t.title, note: t.note, href: t.href, flagged: !!t.flagged }))
 	]);
-	const shown = $derived(open && lines.length > 0);
+	/** Two letters or more can be added to the dump (the same floor as a search). */
+	const canAdd = $derived(query.length >= SEARCH_MIN);
+	/** The add line comes after every other line, so its place in the list is one past them. */
+	const addAt = $derived(lines.length);
+	const shown = $derived(open && (lines.length > 0 || canAdd));
+
+	// The add line's own form, and what it said last ("Added … to To sort ✓", or the problem).
+	// Its action belongs to another screen, so the words are shown here, under the box.
+	let adder = $state<HTMLFormElement>();
+	let said = $state<{ text: string; bad: boolean } | null>(null);
+	let saidTimer: ReturnType<typeof setTimeout> | undefined;
+	/**
+	 * After the add you stay on the screen you are on: its lists and the menu's numbers are read
+	 * again, and the answer shows under the box. (Left to itself, a form whose action belongs to
+	 * another screen would take you to that screen.) Signed out, you go where the app sends you.
+	 */
+	let adding = false;
+	const added: SubmitFunction = ({ cancel }) => {
+		// A second press (or Enter) while the first is still saving would add it twice.
+		if (adding) {
+			cancel();
+			return;
+		}
+		adding = true;
+		return async ({ result }) => {
+			try {
+				if (result.type === 'redirect') {
+					await applyAction(result);
+					return;
+				}
+				if (result.type === 'success') await invalidateAll();
+				const answer = result.type === 'error' ? { text: 'Couldn’t save that. Try again.', bad: true } : saidAfter(result);
+				clearTimeout(saidTimer);
+				said = answer;
+				if (answer) saidTimer = setTimeout(() => (said = null), SAID_FOR_MS);
+				close();
+				// Added: the box is empty again, ready for the next thing. A problem keeps your words.
+				if (answer && !answer.bad) {
+					typed = '';
+					things = [];
+				}
+			} finally {
+				adding = false;
+			}
+		};
+	};
 
 	// Your things: asked for after a short pause in typing. A slower, older answer is dropped.
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -69,6 +123,7 @@
 	function onInput() {
 		open = true;
 		at = -1;
+		said = null;
 		ask(query);
 	}
 	function close() {
@@ -83,6 +138,12 @@
 		}
 		if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
 		if (e.key === 'Enter') {
+			// The add line, picked: what you typed goes to the dump.
+			if (shown && canAdd && at === addAt) {
+				e.preventDefault();
+				adder?.requestSubmit();
+				return;
+			}
 			// A picked line opens that thing; with none picked the form runs the full search.
 			if (shown && at >= 0 && lines[at]) {
 				e.preventDefault();
@@ -92,13 +153,13 @@
 			}
 			return;
 		}
-		if (!lines.length) return;
+		const n = lines.length + (canAdd ? 1 : 0);
+		if (!n) return;
 		e.preventDefault();
 		if (!open) {
 			open = true;
 			return;
 		}
-		const n = lines.length;
 		// Stepping off either end comes back to the box itself (none picked).
 		at = e.key === 'ArrowDown' ? (at + 1 >= n ? -1 : at + 1) : at < 0 ? n - 1 : at - 1;
 	}
@@ -155,14 +216,30 @@
 					</a>
 				</li>
 			{/each}
+			{#if canAdd}
+				<!-- Not there, or new? The last line adds what you typed to the dump (the plain add; no AI). -->
+				<li class="grp" role="presentation">Add</li>
+				<li role="option" id="{listId}-{addAt}" aria-selected={at === addAt} class:at={at === addAt}>
+					<button type="submit" form={addId} class="add" tabindex="-1">
+						<span class="title">+ Add “{query}” to the dump</span>
+						<span class="note">it waits in To sort</span>
+					</button>
+				</li>
+			{/if}
 		</ul>
+		{#if said}<p class="said" class:bad={said.bad} role="status">{said.text}</p>{/if}
 	</div>
 	{#if where === 'page'}<button class="go lg">Search</button>{/if}
+</form>
+<!-- The add line's form. It sits beside the search form, not inside it (a form can't hold another);
+     the add line's button names it. It sends only what is in the box, to the app's own Capture save. -->
+<form method="POST" action="/capture?/capture" id={addId} bind:this={adder} use:enhance={added} hidden>
+	<input type="hidden" name="title" value={query} />
 </form>
 
 <style>
 	.find { margin: 0; min-width: 0; }
-	.find.bar { flex: 0 1 14rem; }
+	.find.bar { flex: 0 1 17rem; }
 	/* On the search screen the list is as wide as the box and its button together. */
 	.find.page { position: relative; display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
 	.field { flex: 1; min-width: 0; }
@@ -178,9 +255,15 @@
 	/* The top bar's box is narrow: its list is wider than the box, and ends at the box's right edge. */
 	.bar .list { left: auto; width: min(26rem, 80vw); }
 	.grp { padding: 0.45rem 0.75rem 0.15rem; font-family: var(--font-mono); font-size: var(--t-label); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-	li a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.05rem 0.6rem; box-sizing: border-box; min-height: var(--ctl); padding: 0.4rem 0.75rem; color: var(--text); text-decoration: none; }
-	li a:hover, li.at a { background: var(--accent-soft); }
-	li.at a { box-shadow: inset 3px 0 0 var(--accent); }
+	li a, .add { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.05rem 0.6rem; box-sizing: border-box; min-height: var(--ctl); padding: 0.4rem 0.75rem; color: var(--text); text-decoration: none; }
+	/* The add line is a button that reads like the lines above it. */
+	.add { width: 100%; border: none; border-radius: 0; background: none; font-weight: 400; text-align: left; cursor: pointer; }
+	li a:hover, li.at a, .add:hover, li.at .add { background: var(--accent-soft); }
+	li.at a, li.at .add { box-shadow: inset 3px 0 0 var(--accent); }
+	/* What the add said, where the list was. */
+	.said { position: absolute; z-index: 6; top: calc(100% + 0.3rem); left: 0; right: 0; margin: 0; padding: 0.45rem 0.75rem; font-size: var(--t-body); color: var(--text); background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); }
+	.said.bad { border-color: var(--danger); }
+	.bar .said { left: auto; width: min(26rem, 80vw); box-sizing: border-box; }
 	.title { overflow-wrap: anywhere; font-size: var(--t-body); }
 	.note { font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
 	.flag { margin-right: 0.3rem; }
