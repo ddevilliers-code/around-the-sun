@@ -82,12 +82,39 @@ describe('Settings: a list, and the open section beside it', () => {
 		const css = page.slice(page.indexOf('<style>'));
 		for (const rule of css.match(/[^{}]+\{[^{}]*display: none[^{}]*\}/g) ?? []) expect(rule).toMatch(/\.sections|\.phd \.all/);
 	});
+	it('on a PC the pause switch sits right under the list, beside whichever section is open', () => {
+		expect(page).toMatch(/main > section\.switch \{ grid-column: 1; grid-row: 4;/);
+		expect(page).toMatch(/\.sections \{ grid-column: 1; grid-row: 3;/);
+		expect(page).toMatch(/main > :global\(\.fold\) \{ grid-column: 2;/);
+	});
 	it('search and the way back from Google still open the right section', () => {
 		expect(page).toContain("page.url.searchParams.has('google') ? 'settings-connected-accounts'");
 		expect(page).toContain("(page.url.searchParams.get('fold') ?? '').split(',')");
+		// Saving drops the request from the address; you stay on the section you are in.
+		expect(page).toMatch(/let at = \$state\(asked \?\? 'settings-look'\);\s*\$effect\(\(\) => \{\s*if \(asked\) at = asked;\s*\}\);/);
 	});
 	it('no other screen has a list, so their sections behave as before', () => {
 		expect(read('src/lib/fold-list.ts')).toContain('return null; // an ordinary screen: no list');
+	});
+});
+
+describe('faults found on the way (both were in the live app)', () => {
+	it('a link drawn as a button keeps the button’s own words colour', () => {
+		// "Next: plan tomorrow" was green words on a green button: the colour every link gets beat it.
+		const theme = read('src/lib/theme.css');
+		expect(theme).toMatch(/\n:where\(a\) \{\s*color: var\(--accent-text\);\s*\}/);
+		expect(theme).not.toMatch(/\na(:link|:visited)? \{/);
+		expect(theme.indexOf('\n:where(a) {')).toBeLessThan(theme.indexOf(':where(main.page) :where(.ui-btn) {'));
+	});
+	it('the calendar’s ticks are the app’s own mark, so they can’t stretch', () => {
+		const cal = read(`${APP}/calendar/+page.svelte`);
+		expect(cal).toContain('<Mark on={!!x.task.done_at}');
+		expect(cal).not.toContain('class="tick hit"');
+	});
+	it('a meal that saved doesn’t stretch its row; one that didn’t says so', () => {
+		const css = read(`${PARTS}/MealLog.svelte`);
+		expect(css).toContain('.taps:global([data-said]:not([data-said-bad]))::after { content: none; }');
+		expect(css).toContain('.taps:global([data-said-bad])::after');
 	});
 });
 

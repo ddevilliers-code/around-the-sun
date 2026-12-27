@@ -354,7 +354,9 @@ body {
 	color: var(--text);
 	-webkit-font-smoothing: antialiased;
 }
-a {
+/* No weight (:where), so a link drawn as a button keeps the button's own words colour. With
+   weight it beat it: "Next: plan tomorrow" was green on green (found in batch Z-3). */
+:where(a) {
 	color: var(--accent-text);
 }
 h1,

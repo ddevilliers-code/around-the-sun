@@ -21,6 +21,7 @@
 	const best = [...GRADES].reverse();
 </script>
 
+<div class="meals">
 {#each MEAL_SLOTS as s (s.value)}
 	{@const m = mealOn(s.value)}
 	<div class="meal">
@@ -61,11 +62,16 @@
 		{/if}
 	</div>
 {/each}
+</div>
 
 <style>
+	.meals { container-type: inline-size; }
 	.meal { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 0.3rem 0.5rem; padding: 0.35rem 0; }
 	.slot { font-weight: 600; }
 	.taps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+	/* The lit button is the "saved"; words show here only when a save didn't work. */
+	.taps:global([data-said]:not([data-said-bad]))::after { content: none; }
+	.taps:global([data-said-bad])::after { grid-column: 1 / -1; padding: 0.2rem 0.4rem; }
 	.grade { display: flex; align-items: center; justify-content: center; gap: 0.3rem; min-width: 0; padding: 0 0.2rem; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; color: var(--muted); font-size: var(--t-small); line-height: 1.1; }
 	.grade:first-of-type { border-left: 0; }
 	.grade i { flex: none; width: 0.5rem; height: 0.5rem; opacity: 0.7; }
@@ -90,7 +96,8 @@
 	.t-unhealthy { color: var(--hot-text); }
 	.t-junk { color: var(--danger); font-weight: 700; }
 	input[name='note'] { flex: 1 1 8rem; min-width: 0; }
-	@media (max-width: 599px) {
+	/* In a narrow card (a phone, a small laptop's column) the meal's name sits above its row. */
+	@container (max-width: 24rem) {
 		.meal { grid-template-columns: minmax(0, 1fr); }
 		.said { grid-column: 1; }
 	}

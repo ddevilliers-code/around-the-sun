@@ -49,7 +49,12 @@
 	/** The section the address asks for: a search result, or the way back from Google. */
 	const asked = $derived(page.url.searchParams.has('google') ? 'settings-connected-accounts' : (page.url.searchParams.get('fold') ?? '').split(',').find((k) => SECTIONS.some((s) => s.key === k)));
 	// Starts at the one asked for; a new request picks again; pressing one in the list picks it.
-	let at = $derived(asked ?? 'settings-look');
+	// Saving a form drops the request from the address: that must not move you to another section.
+	// svelte-ignore state_referenced_locally
+	let at = $state(asked ?? 'settings-look');
+	$effect(() => {
+		if (asked) at = asked;
+	});
 	const wide = new MediaQuery('min-width: 900px', false);
 	listFolds({ get at() { return at; }, get on() { return wide.current; } });
 
