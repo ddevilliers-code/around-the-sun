@@ -23,7 +23,7 @@
 	const hasNutrition = $derived(!!r && [r.serving_g, r.kcal, r.protein_g, r.carbs_g, r.fat_g].some((n) => n !== null));
 </script>
 
-<main class="page narrow">
+<main class="page">
 	<PageHead title={r?.title ?? 'Recipe'} back={{ href: '/food', label: 'Food' }} />
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
@@ -44,6 +44,9 @@
 			<button class="lead">Add the ingredients to the shopping list</button>
 		</form>
 
+		<!-- Batch Z-3: what you need beside what to do, on a PC. -->
+		<div class="areas">
+		<div>
 		{#if r.ingredients.length}
 			<Fold key="recipe-ingredients" title="Ingredients" note={`// ${r.ingredients.length}`}>
 				<ul class="ings">
@@ -53,6 +56,8 @@
 				</ul>
 			</Fold>
 		{/if}
+		</div>
+		<div>
 		{#if steps.length}
 			<Fold key="recipe-method" title="Method" note={`// ${steps.length} steps`}>
 				<ol class="steps">{#each steps as s, i (i)}<li>{s.replace(/^\d+[.)]\s*/, '')}</li>{/each}</ol>
@@ -72,6 +77,9 @@
 			<p class="small">Source: {r.nutrition_source}{r.nutrition_date ? ` · ${shortDate(r.nutrition_date)}` : ''}</p>
 			</Fold>
 		{/if}
+
+		</div>
+		</div>
 
 		<details class="edit">
 			<summary>Change this recipe</summary>
@@ -96,7 +104,7 @@
 	.ings li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
 	.steps { padding-left: 1.3rem; }
 	.steps li { margin-bottom: 0.4rem; }
-	.edit { margin-top: 1.5rem; }
+	.edit { margin-top: 1.5rem; max-width: var(--page); }
 	.edit summary { cursor: pointer; font-weight: 600; margin-bottom: 0.6rem; }
 	.del { margin-top: 1rem; }
 </style>

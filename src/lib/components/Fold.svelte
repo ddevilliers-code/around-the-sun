@@ -18,6 +18,7 @@
 	import { remember, remembered } from '#lib/device.ts';
 	import { onReveal } from '#lib/show-hit.ts';
 	import { foldAll } from '#lib/fold-all.svelte.ts';
+	import { foldList } from '#lib/fold-list.ts';
 	import SafePart from './SafePart.svelte';
 
 	interface Props {
@@ -42,7 +43,13 @@
 		guide?: boolean;
 		children: Snippet;
 	}
-	let { key, title, note = '', open = true, level = 'h2', class: cls = '', keep = false, show = false, aside, guide, children }: Props = $props();
+	let { key, title, note = '', open = true, level = 'h2', class: cls = '', keep = false, show = false, aside, guide: step, children }: Props = $props();
+
+	// Batch Z-3: on a screen with a list of its sections (Settings on a PC), the picked one is
+	// open and the others are away. The list works like a guided screen: nothing is remembered.
+	// svelte-ignore state_referenced_locally
+	const list = level === 'h2' ? foldList() : null;
+	const guide = $derived(step ?? (list?.on ? list.at === key : undefined));
 
 	const uid = $props.id();
 	const bodyId = `fold-${uid}`;
@@ -106,7 +113,7 @@
 	const noteText = $derived(note.replace(/^\/\/\s*/, ''));
 </script>
 
-<section bind:this={section} class="fold {cls}" class:sub={level === 'h3'} class:lead={guide === true} data-fold={key} use:onReveal={() => (isOpen = true)}>
+<section bind:this={section} class="fold {cls}" class:sub={level === 'h3'} class:lead={guide === true} class:away={!!list && list.at !== key} data-fold={key} use:onReveal={() => (isOpen = true)}>
 	<div class="head">
 		<svelte:element this={level}>
 			<button type="button" onclick={toggle} aria-expanded={isOpen} aria-controls={bodyId}>
@@ -128,6 +135,8 @@
 	.fold { box-sizing: border-box; min-width: 0; margin-top: var(--gap-3); padding: 0.35rem 1rem; scroll-margin-top: 4.5rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 	/* The step you are on, on a guided screen: its line is lit. */
 	.fold.lead { border-color: var(--pick-line); }
+	/* Listed beside (a PC), and not the one picked. */
+	@media (min-width: 900px) { .fold.away { display: none; } }
 	.fold.sub { margin-top: var(--gap-2); padding: 0.15rem 0 0; background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; }
 	.head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); min-width: 0; }
 	.head :global(h2), .head :global(h3) { margin: 0; min-width: 0; }

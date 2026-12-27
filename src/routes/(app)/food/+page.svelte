@@ -39,27 +39,39 @@
 	const cost = $derived(form && 'costUsd' in form ? (form.costUsd as number) : null);
 </script>
 
-<main class="page narrow">
-	<PageHead title="Food" />
+<!-- Batch Z-3: today's food, what to buy, and what's in the house, side by side on a PC. -->
+<main class="page">
+	<PageHead title="Food" sub={shortDate(data.today)} />
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
+	<div class="areas three">
+	<div>
 	<Fold key="food-meals" title="Meals" note="// today">
 		<MealLog day={data.today} meals={data.meals} />
 		<WaterLog glasses={data.water.glasses} goal={data.water.goal} />
-		<div class="strip" aria-label="The last 7 days">
+		<!-- The last seven days, a square for each meal. The words are in each square's label. -->
+		<p class="ui-label week-label">Last 7 days</p>
+		<div class="strip">
+			<div class="day slots" aria-hidden="true">
+				<span class="dlabel">&nbsp;</span>
+				{#each MEAL_SLOTS as s (s.value)}<span class="sname">{s.label}</span>{/each}
+			</div>
 			{#each week as d (d)}
 				<div class="day" title={shortDate(d)}>
+					<span class="dlabel">{shortDate(d).split(' ')[0].replace(',', '')}</span>
 					{#each MEAL_SLOTS as s (s.value)}
 						{@const m = mealOn(d, s.value)}
-						<span class="sq {m ? 'g-' + gradeOf(m.score).value : ''}" title="{s.label}: {m ? scoreLabel(m.score) : 'not logged'}"></span>
+						{@const words = `${shortDate(d)}, ${s.label.toLowerCase()}: ${m ? scoreLabel(m.score).toLowerCase() : 'not logged'}`}
+						<span class="sq {m ? 'g-' + gradeOf(m.score).value : ''}" role="img" title={words} aria-label={words}></span>
 					{/each}
-					<span class="dlabel">{shortDate(d).split(' ')[0].replace(',', '')}</span>
 				</div>
 			{/each}
 		</div>
 	</Fold>
+	</div>
 
+	<div>
 	<!-- Batch P-1: Today's "Weekly shop" line lands here. -->
 	<span id="shopping"></span>
 	<Fold key="food-shopping" title="Shopping list" note={toBuy.length ? `// ${toBuy.length} to buy` : ''}>
@@ -106,6 +118,9 @@
 		{/if}
 	</Fold>
 
+	</div>
+
+	<div>
 	<Fold key="food-pantry" title="Pantry" note={lowOut.length ? `// ${lowOut.length} low or out` : ''}>
 		<p class="small">Low and out go onto the shopping list by themselves; ticking them bought sets them back to plenty.</p>
 		<form method="POST" action="?/addPantry" use:enhance={addForm} class="add">
@@ -215,6 +230,8 @@
 			<RecipeForm action="?/createRecipe" submit="Save recipe" />
 		</details>
 	</Fold>
+	</div>
+	</div>
 	<Fold key="food-cooking-guide" title="Cooking guide" open={false} note="// estimates, sourced">
 		<CookingGuide />
 	</Fold>
@@ -232,9 +249,12 @@
 	.x { min-height: var(--ctl-sm); min-width: 2rem; padding: 0 0.4rem; border: none; background: none; color: var(--muted); }
 	.small-btn { min-height: var(--ctl-sm); padding: 0 0.6rem; }
 
-	.strip { display: flex; gap: 0.5rem; margin-top: 0.8rem; }
-	.day { display: grid; gap: 2px; justify-items: center; }
-	.sq { width: 14px; height: 9px; border: 1px solid var(--line); background: var(--panel); }
+	.week-label { margin: 0.6rem 0 0.2rem; }
+	.strip { display: grid; grid-template-columns: 5rem repeat(7, minmax(0, 1fr)); gap: 0.3rem; }
+	.day { display: grid; grid-template-rows: auto repeat(3, 0.9rem); gap: 3px; justify-items: center; }
+	.day.slots { justify-items: start; }
+	.sname { font-size: var(--t-small); line-height: 0.9rem; color: var(--muted); }
+	.sq { width: 100%; height: 100%; box-sizing: border-box; border: 1px solid var(--line); background: var(--panel); }
 	.sq.g-very { background: var(--accent); border-color: var(--accent); }
 	.sq.g-healthy { background: var(--accent-soft); border-color: var(--accent); }
 	.sq.g-unhealthy { background: var(--hot-soft); border-color: var(--hot); }
@@ -269,5 +289,5 @@
 	.plan legend { font-family: var(--font-mono); font-size: var(--t-small); text-transform: uppercase; color: var(--muted); padding: 0 0.3rem; }
 	.plan label { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 0.5rem; font-size: var(--t-body); color: var(--muted); }
 	.plan select { min-width: 0; }
-	@media (min-width: 900px) { .plan { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); } .plan > button { grid-column: 1 / -1; justify-self: start; } }
+	@media (min-width: 600px) { .plan { grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); } .plan > button { grid-column: 1 / -1; justify-self: start; } }
 </style>

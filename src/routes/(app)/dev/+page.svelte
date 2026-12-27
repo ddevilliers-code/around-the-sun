@@ -158,7 +158,7 @@
 	</details>
 {/snippet}
 
-<main class:has-bar={ticked.size > 0} class="page narrow">
+<main class:has-bar={ticked.size > 0} class="page">
 	<PageHead title="Dev" />
 	<p class="small">
 		Tap a heading to open it. <strong>Build</strong> asks Claude to plan that card; tick several and build them together as one batch. <strong>Buttons here can’t approve anything:</strong>
@@ -179,10 +179,16 @@
 	{#if data.cards === null}
 		<p class="warn">Couldn’t load the board just now. Nothing is lost; try again in a moment.</p>
 	{:else}
+		<div class="areas">
+		<div>
 		{@render section('Planned', planned, true, 'Nothing planned.')}
 		{@render section('In progress', inProgress, true, 'Nothing being built right now.')}
+		</div>
+		<div>
 		{@render section('Done', done, false, 'Nothing yet.')}
 		{@render section('Parked', parked, false, 'Nothing parked.')}
+		</div>
+		</div>
 	{/if}
 </main>
 
@@ -223,7 +229,7 @@
 	.meta strong { color: var(--text); font-weight: 500; }
 	.report { margin: 0 0 0.5rem; padding: 0.5rem 0.7rem; border-left: 2px solid var(--line); font-size: var(--t-body); white-space: pre-wrap; }
 	.edit summary { cursor: pointer; color: var(--muted); font-size: var(--t-small); min-height: var(--ctl); display: flex; align-items: center; }
-	.new { display: grid; gap: 0.5rem; margin-top: 1rem; }
+	.new { display: grid; gap: 0.5rem; margin-top: 1rem; max-width: var(--page); }
 	.new label { font-size: var(--t-small); color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
 	.grid { display: grid; gap: 0.6rem; margin: 0.5rem 0; }
 	.grid label { display: grid; gap: 0.25rem; font-size: var(--t-small); color: var(--muted); }

@@ -852,6 +852,45 @@ main.page {
 main.page.narrow {
 	max-width: calc(var(--page) + 2 * var(--page-pad));
 }
+/* Batch Z-3: the areas' screens side by side. One column on a phone, in the order they are
+   written; two from 900px; "three" gets its third column when there is room for it (until then
+   it sits under the second). Each column is a plain <div>. */
+.areas {
+	display: grid;
+	gap: 0 var(--gap-3);
+	align-items: start;
+}
+.areas > * {
+	min-width: 0;
+}
+@media (min-width: 900px) {
+	.areas {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.areas.lead-left {
+		grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+	}
+	.areas.three {
+		grid-template-areas: 'a b' 'a c';
+		grid-template-rows: auto 1fr;
+	}
+	.areas.three > :nth-child(1) {
+		grid-area: a;
+	}
+	.areas.three > :nth-child(2) {
+		grid-area: b;
+	}
+	.areas.three > :nth-child(3) {
+		grid-area: c;
+	}
+}
+@media (min-width: 1250px) {
+	.areas.three {
+		grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+		grid-template-areas: 'a b c';
+		grid-template-rows: auto;
+	}
+}
 
 /* Rule 1: the quiet button. (:where() gives these no weight, so a screen's own rule for a
    special button, such as a small icon button in a row, always wins.) */

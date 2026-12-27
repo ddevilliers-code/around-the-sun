@@ -15,7 +15,7 @@
 
 <svelte:head><title>Search · Around the Sun</title></svelte:head>
 
-<main class="page narrow">
+<main class="page">
 	<PageHead title="Search" />
 	<SearchBox where="page" value={data.q} placeholder="Search, or type to add" autofocus={!data.q} />
 	<LoadProblem items={data.couldNotLoad} />
@@ -25,6 +25,9 @@
 	{:else if !data.q}
 		<p class="small">Finds the app’s own pages (try “invoices”, “tax” or “alerts”), and your tasks, calendar events, habits, goals, recipes, pantry and shopping list, invoices, bills, budget lines and bank transactions by the words in them. Only yours. Nothing you type here is kept or sent anywhere, unless you press “Add … to the dump” at the end of the list: that saves your words as a task to sort.</p>
 	{:else}
+		{#if total}<p class="small">{total} of yours found for “{data.q}”. Each one opens the thing itself.</p>{:else}<p class="small">Nothing of yours has “{data.q}” in it.</p>{/if}
+		<!-- Batch Z-3: each group is a card; they sit side by side where there's room. -->
+		<div class="found">
 		{#if data.places.length}
 			<section aria-label="Go to">
 				<h3>Go to</h3>
@@ -35,10 +38,6 @@
 				</ul>
 			</section>
 		{/if}
-		{#if !total}
-			<p class="small">Nothing of yours has “{data.q}” in it.</p>
-		{:else}
-			<p class="small">{total} of yours found for “{data.q}”. Each one opens the thing itself.</p>
 			{#each data.groups as g (g.key)}
 				<section aria-label={g.label}>
 					<h3>{g.label} <span class="n">{g.hits.length}{g.hits.length === SEARCH_PER_GROUP ? '+' : ''}</span></h3>
@@ -55,16 +54,19 @@
 					{#if g.hits.length === SEARCH_PER_GROUP}<p class="small">Showing the first {SEARCH_PER_GROUP}. Add a word to narrow it.</p>{/if}
 				</section>
 			{/each}
-		{/if}
+		</div>
 	{/if}
 </main>
 
 <style>
 	.small { font-size: var(--t-body); color: var(--muted); }
-	h3 { font-size: var(--t-small); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 1rem 0 0.3rem; }
+	.found { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--gap-3); align-items: start; }
+	section { min-width: 0; padding: 0.35rem 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+	h3 { font-family: var(--font-mono); font-size: var(--t-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0.4rem 0 0.2rem; }
 	.n { font-family: var(--font-mono); color: var(--text); }
 	ul { list-style: none; margin: 0; padding: 0; }
 	li { border-bottom: 1px solid var(--line); }
+	li:last-child { border-bottom: 0; }
 	li a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; min-height: var(--ctl-lg); padding: 0.5rem 0; box-sizing: border-box; color: var(--text); text-decoration: none; }
 	li a:hover .title { color: var(--accent-text); }
 	.title { overflow-wrap: anywhere; }

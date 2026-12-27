@@ -4,6 +4,7 @@
 	// pages and the Invoices pages both show it, so Invoices is one tap away and reads as part of
 	// Money. The Invoices door carries the business's blue square: it is the business's own page.
 	// On the dashboard the title also carries the month stepper ("December 2026 · Day 23 of 31").
+	// Batch Z-3: from 900px wide the side menu lists the same doors, so this row shows only below that.
 	// Batch X-2: so does Plan's Budget tab, for the month its plan is about (`/money/plan?m=2027-01`).
 	import { page } from '$app/state';
 	import { MONEY_DOORS, doorFor } from '#lib/money-screens.ts';
@@ -84,6 +85,7 @@
 	.doors a:focus-visible, .back:focus-visible, .ib:focus-visible, .now:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 	.count { font-size: 0.75rem; font-weight: 700; background: var(--text); color: var(--bg); border-radius: 0.3rem; padding: 0 0.4rem; font-variant-numeric: tabular-nums; }
 	.doors a[aria-current='page'] .count { background: var(--bg); color: var(--text); }
+	@media (min-width: 900px) { .doors { display: none; } }
 	@media (max-width: 560px) {
 		.mtitle.with-month { justify-content: space-between; width: 100%; }
 		/* With a way back (Plan), the way back and the title stay together on the left; the month goes under them. */

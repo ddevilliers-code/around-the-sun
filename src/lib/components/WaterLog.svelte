@@ -2,6 +2,7 @@
 	// Water today (batch L-1, Dave: "if I've had enough water today"). Tap + for each glass,
 	// − for a mistake. On the Food screen and in the nightly review; the page provides
 	// the ?/changeWater action. Your goal is set in Settings → Food.
+	// Batch Z-3: one line: the words, the glasses, − and +.
 	import { enhance } from '$app/forms';
 	import { GLASS_ML, waterLine } from '#lib/food.ts';
 
@@ -37,15 +38,15 @@
 </div>
 
 <style>
-	.water { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.5rem 0; }
-	.label { font-weight: 600; min-width: 10rem; }
+	.water { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0; }
+	.label { font-weight: 600; flex: none; }
 	.met .label { color: var(--accent-text); }
-	.glasses { display: flex; gap: 3px; flex-wrap: wrap; flex: 0 1 auto; max-width: 100%; }
+	.glasses { display: flex; gap: 3px; flex-wrap: wrap; flex: 1 1 0; min-width: 0; }
 	.g { width: 10px; height: 16px; border: 1px solid var(--accent); border-radius: 2px; }
 	.g.full { background: var(--accent); }
 	form { display: contents; }
 	.b {
-		font: inherit; min-height: 2.5rem; min-width: 2.5rem; padding: 0.4rem 0.8rem; cursor: pointer;
+		flex: none; min-width: var(--ctl); padding: 0 0.7rem; cursor: pointer; white-space: nowrap;
 		border-radius: var(--radius); border: 1px solid var(--line); background: none; color: var(--text);
 	}
 	.b.plus { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }

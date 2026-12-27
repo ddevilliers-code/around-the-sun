@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Workouts (batch H-0; on the Workout tab since batch Q-1): this week against your targets, a quick
 	// "log a workout" (it ticks the linked habit too), and the targets themselves.
+	// Batch Z-3: the targets are a section of their own, beside the log on a PC.
 	import { enhance } from '$app/forms';
 	import Fold from './Fold.svelte';
 	import WheelPicker from './WheelPicker.svelte';
@@ -23,8 +24,10 @@
 	const target = (type: string) => targets.find((t) => t.type === type);
 </script>
 
+<div class="areas lead-left">
+<div>
 <Fold key="habits-workouts" title="Workouts" note={line ? `// ${line}` : ''}>
-	{#if line}<p class="week">This week: <strong>{line}</strong></p>{:else}<p class="small">Set weekly targets below to see the week at a glance.</p>{/if}
+	{#if line}<p class="week">This week: <strong>{line}</strong></p>{:else}<p class="small">Set weekly targets to see the week at a glance.</p>{/if}
 
 	<form method="POST" action="?/logWorkout" use:enhance={addForm} class="log">
 		<label><span class="label">Type</span>
@@ -50,8 +53,10 @@
 		</ul>
 	{/if}
 
-	<details class="targets">
-		<summary>Weekly targets</summary>
+</Fold>
+</div>
+<div>
+<Fold key="workout-targets" title="Weekly targets">
 		<p class="small">How many a week, and which habit a workout ticks (so it counts towards the day). Leave the number blank for no target.</p>
 		{#each WORKOUT_TYPES as t (t.value)}
 			{@const cur = target(t.value)}
@@ -67,8 +72,9 @@
 				<button class="quiet">Save</button>
 			</form>
 		{/each}
-	</details>
 </Fold>
+</div>
+</div>
 
 <style>
 	.small { font-size: var(--t-body); color: var(--muted); }
@@ -81,8 +87,6 @@
 	.log select, .log input { width: 100%; }
 	.recent { list-style: none; padding: 0; margin: 0.8rem 0 0; }
 	.recent li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); }
-	.targets { margin-top: 0.9rem; }
-	.targets summary { cursor: pointer; font-weight: 600; }
 	.target { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; padding: 0.3rem 0; }
 	.tname { width: 5.5rem; font-weight: 600; }
 	.num { width: 3.5rem; text-align: center; }

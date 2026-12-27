@@ -28,7 +28,8 @@
 	const filled = $derived(data.levels.filter((l) => l.goals.length));
 </script>
 
-<main class="page narrow">
+<!-- Batch Z-3: the ladder's steps as cards side by side on a PC, the biggest first. -->
+<main class="page">
 	<PageHead title="Goals" />
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
@@ -52,8 +53,9 @@
 	{/if}
 
 	<!-- The ladder: big goals at the top, tomorrow at the bottom. You build upward. -->
+	<div class="ladder">
 	{#each filled as l (l.value)}
-		<Fold key={`goals-${l.value}`} title={l.label} keep>
+		<Fold key={`goals-${l.value}`} title={l.label} note={String(l.goals.length)} keep>
 			<ul>
 				{#each l.goals as g (g.id)}
 					<GoalCard goal={g} today={data.today} categories={data.categories} levels={data.levels} parents={data.parents} onreach={celebrate} />
@@ -61,6 +63,7 @@
 			</ul>
 		</Fold>
 	{/each}
+	</div>
 
 	{#if data.achievements.length}
 		<details class="history">
@@ -89,7 +92,9 @@
 	.small { font-size: var(--t-body); color: var(--muted); }
 	.add { margin: 0.5rem 0 1rem; }
 	.add summary, .history summary { cursor: pointer; color: var(--text); font-weight: 600; }
-	.form { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+	.form { display: grid; gap: 0.6rem; margin-top: 0.6rem; max-width: var(--page); }
+	.form > button { justify-self: start; }
+	.ladder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr)); gap: 0 var(--gap-3); align-items: start; }
 	.history { margin-top: 1.5rem; }
 	.history li { list-style: none; padding: 0.35rem 0; }
 	.celebrate { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }

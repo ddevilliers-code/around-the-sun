@@ -9,7 +9,7 @@
 		new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 </script>
 
-<main class="page narrow">
+<main class="page">
 	<PageHead title="Safety" />
 
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
@@ -19,6 +19,9 @@
 		The pause switch and AI spending are in <a href="/settings">Settings</a>.
 	</p>
 
+	<!-- Batch Z-3: what waits for you on the left, what agents did beside it on a PC. -->
+	<div class="areas">
+	<div>
 	<Fold key="safety-waiting" title="Waiting for your OK" note={data.proposals.length ? `// ${data.proposals.length} waiting` : ''} class="wide" keep>
 		{#if data.proposals.length === 0}
 			<p class="small">Nothing waiting.</p>
@@ -71,6 +74,8 @@
 		</form>
 	</Fold>
 
+	</div>
+	<div>
 	<Fold key="safety-log" title="Activity log" class="wide">
 		<p class="small">Everything agents did or tried to do. Entries can't be edited or deleted.</p>
 		{#if data.log.length === 0}<p class="small">Nothing yet.</p>{/if}
@@ -84,12 +89,12 @@
 			{/each}
 		</ul>
 	</Fold>
+	</div>
+	</div>
 </main>
 
 <style>
 	article { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
-	.switch { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem 1rem 1rem; }
-	.switch.paused { border-color: var(--danger); }
 	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.second { display: grid; gap: 0.5rem; }
 	ul { list-style: none; padding: 0; }

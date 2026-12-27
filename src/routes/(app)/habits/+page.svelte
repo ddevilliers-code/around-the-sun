@@ -107,12 +107,15 @@
 	const categoryName = (id: string) => data.categories.find((c) => c.id === id)?.name ?? '';
 </script>
 
-<main class="page narrow">
+<!-- Batch Z-3: your habits on the left, everything you do to them beside it on a PC. -->
+<main class="page">
 	<PageHead title="Habits" />
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
-	<Fold key="habits-your-habits" title="Your habits">
+	<div class="areas lead-left">
+	<div>
+	<Fold key="habits-your-habits" title="Your habits" note={data.active.length ? `// ${data.active.length} on` : ''}>
 		{#if data.active.length === 0}
 			<p class="small">None yet. Switch some on below, or add your own.</p>
 		{/if}
@@ -181,6 +184,8 @@
 		<p class="small">The % is the last 4 weeks: days done ÷ days it was due (for “times a week”, weeks the target was met). The squares are the last 4 weeks: filled = done; teal with a dash = skipped (left out of the %); faint = not due.</p>
 	</Fold>
 
+	</div>
+	<div>
 	{#if data.active.length}
 		<!-- Batch T-1: a night off isn't a failure. A week back (you forgot to say) or ahead (a weekend off). -->
 		<Fold key="habits-skip" title="Skip a routine or a day">
@@ -250,12 +255,14 @@
 			</ul>
 		</Fold>
 	{/if}
+	</div>
+	</div>
 </main>
 
 <style>
 	ul { padding: 0; margin: 0; }
-	li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
-	h3 { font-size: var(--t-body); margin: 0.9rem 0 0; color: var(--muted); }
+	li { list-style: none; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
+	h3 { font-family: var(--font-mono); font-size: var(--t-label); letter-spacing: 0.12em; text-transform: uppercase; margin: 0.7rem 0 0; color: var(--muted); }
 	li.dragging { outline: 2px solid var(--accent); position: relative; z-index: 1; }
 	button.handle { flex: none; min-height: var(--ctl-sm); padding: 0.2rem 0.3rem; border: none; background: none; color: var(--muted); cursor: grab; }
 	.skip-form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
@@ -269,6 +276,12 @@
 	.meta, .small { font-size: var(--t-body); color: var(--muted); }
 	/* History: one square per day for 4 weeks, filled in the accent colour when done. */
 	.history { display: grid; grid-template-columns: repeat(28, 1fr); gap: 2px; margin-top: 0.4rem; max-width: 26rem; }
+	/* Batch Z-3: on a wide screen the four weeks sit on the habit's own line, so a habit is one row. */
+	@media (min-width: 1250px) {
+		li[data-order-id] { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; align-items: center; gap: 0 0.75rem; }
+		li[data-order-id] > :global(form) { grid-column: 1 / -1; }
+		.history { margin-top: 0; width: 100%; }
+	}
 	.cell { aspect-ratio: 1; border: 1px solid var(--line); }
 	.cell.done { background: var(--accent); border-color: var(--accent); }
 	.cell.skipped { border-color: var(--skip); background: linear-gradient(var(--skip), var(--skip)) center / 60% 2px no-repeat, color-mix(in srgb, var(--skip) 25%, transparent); }
@@ -280,7 +293,7 @@
 	button.plain.danger { color: var(--danger); border-color: var(--danger); margin-left: auto; }
 	button.danger-fill { border-color: var(--danger); background: var(--danger); color: var(--on-accent); }
 	.edit { display: grid; gap: 0.6rem; margin-top: 0.5rem; }
-	.buttons { display: flex; gap: 0.5rem; }
+	.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.library li, li.off { display: flex; align-items: center; gap: 0.75rem; }
 	li.off { justify-content: space-between; color: var(--muted); }
 	.switch { width: 2.6rem; height: 1.5rem; border-radius: var(--radius); min-height: 0; padding: 0.15rem; border: 1px solid var(--line); background: var(--line); display: flex; }

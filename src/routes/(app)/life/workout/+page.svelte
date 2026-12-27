@@ -12,7 +12,7 @@
 
 <svelte:head><title>Workout · Around the Sun</title></svelte:head>
 
-<main class="page narrow">
+<main class="page">
 	<PageHead title="Workout" />
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />

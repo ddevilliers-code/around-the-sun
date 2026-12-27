@@ -102,7 +102,7 @@
 							{#each data.clients as c (c.id)}<option value={c.id}>{clientLabel(c)}</option>{/each}
 						</select>
 					</label>
-					<button class="primary">Start invoice</button>
+					<button class="primary first">Start invoice</button>
 				</form>
 			{:else}
 				<p class="small">Add a client below, then you can start your first invoice.</p>
@@ -340,7 +340,10 @@
 	}
 	textarea { resize: vertical; }
 	button { font: inherit; cursor: pointer; border-radius: var(--radius); padding: 0.5rem 0.9rem; min-height: 2.5rem; }
-	.primary { border: none; background: var(--accent); color: var(--on-accent); }
+	/* Batch Z-3: one filled button (Start invoice); the forms' own Save and Add are outlined. */
+	.primary { border: 1px solid var(--accent); background: none; color: var(--accent-text); font-weight: 600; }
+	.primary.first { background: var(--accent); color: var(--on-accent); }
+	h1 { margin: 0.35rem 0 0.5rem; }
 	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
 	.owed { margin: 1rem 0 0.25rem; }
 	.owers summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); padding: 0.3rem 0; }

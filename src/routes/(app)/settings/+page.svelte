@@ -2,6 +2,7 @@
 	import PageHead from '#lib/components/PageHead.svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import { MediaQuery } from 'svelte/reactivity';
 	import Fold from '#lib/components/Fold.svelte';
 	import WheelSelect from '#lib/components/WheelSelect.svelte';
 	import LookBuilder from '#lib/components/LookBuilder.svelte';
@@ -20,12 +21,37 @@
 	import { DAY_END_CHOICES, dayEndLabel, shortDate, TIME_ZONE_CHOICES } from '#lib/days.ts';
 	import { GLASS_ML, WATER_GUIDE } from '#lib/food.ts';
 	import { EXPORT_AREAS } from '#lib/export.ts';
+	import { listFolds } from '#lib/fold-list.ts';
 
 	let { data, form }: PageProps = $props();
 
 
 	const label = (f: string) => f.replace(/_/g, ' ');
 	let askLogOut = $state(false);
+
+	// Batch Z-3: on a PC the sections are listed on the left and the open one sits beside them. On
+	// a phone it is the plain list of sections it always was. The pause switch is not one of them:
+	// it stays in sight whichever section is open.
+	const SECTIONS = $derived([
+		{ key: 'settings-look', label: 'Look' },
+		{ key: 'settings-categories', label: 'Categories' },
+		{ key: 'settings-awake-hours-usual', label: 'Awake hours (usual)' },
+		{ key: 'settings-alerts', label: 'Alerts' },
+		{ key: 'settings-work-and-pay', label: 'Work and pay' },
+		{ key: 'settings-food-likes-and-dislikes', label: 'Food and water' },
+		{ key: 'settings-app-ideas', label: 'App ideas' },
+		{ key: 'settings-backups', label: 'Backups' },
+		{ key: 'settings-connected-accounts', label: 'Connected accounts' },
+		{ key: 'settings-ai-spending', label: 'AI spending' },
+		...(data.pin.on ? [{ key: 'settings-pin', label: 'Login PIN' }] : []),
+		{ key: 'settings-account', label: 'Account' }
+	]);
+	/** The section the address asks for: a search result, or the way back from Google. */
+	const asked = $derived(page.url.searchParams.has('google') ? 'settings-connected-accounts' : (page.url.searchParams.get('fold') ?? '').split(',').find((k) => SECTIONS.some((s) => s.key === k)));
+	// Starts at the one asked for; a new request picks again; pressing one in the list picks it.
+	let at = $derived(asked ?? 'settings-look');
+	const wide = new MediaQuery('min-width: 900px', false);
+	listFolds({ get at() { return at; }, get on() { return wide.current; } });
 
 	// Batch J-0: copy every app idea at once, to paste into a chat about building them.
 	let ideasCopied = $state(false);
@@ -40,9 +66,13 @@
 	}
 </script>
 
-<main class="page narrow">
+<main class="page">
 	<PageHead title="Settings" />
 	{#if form?.message}<p class="note" role="status">{form.message}</p>{/if}
+
+	<nav class="sections" aria-label="Settings sections">
+		{#each SECTIONS as s (s.key)}<button type="button" class="ghost" aria-current={at === s.key ? 'true' : undefined} onclick={() => (at = s.key)}>{s.label}</button>{/each}
+	</nav>
 
 	<Fold key="settings-look" open={false} title="Look">
 		<LookBuilder saved={data.settings.lookParts} />
@@ -356,6 +386,15 @@
 
 <style>
 	section { margin-top: 1.5rem; }
+	.sections { display: none; }
+	@media (min-width: 900px) {
+		main { display: flow-root; }
+		.sections { float: left; display: grid; gap: 0.1rem; width: 13rem; margin-top: var(--gap-3); }
+		.sections button { justify-content: flex-start; width: 100%; padding: 0 0.7rem; text-align: left; }
+		main > :global(.fold), main > section { margin-left: 14rem; max-width: var(--page); }
+		/* One section shows at a time, so "fold them all" has nothing to do here. */
+		main > :global(.phd .all) { display: none; }
+	}
 	h2 { margin: 0 0 0.5rem; }
 	input.pin { width: 5.5rem; letter-spacing: 0.4em; }
 	.panel { background: var(--panel); border: 1px solid var(--line); padding: 0.75rem 1rem; }

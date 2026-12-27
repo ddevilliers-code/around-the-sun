@@ -4,7 +4,7 @@
 	// events as small bars; tap a day to see it underneath and add work or an event there.
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { keepForm } from '#lib/forms.ts';
+	import { addLine, keepForm } from '#lib/forms.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import Notice from '#lib/components/Notice.svelte';
 	import LoadProblem from '#lib/components/LoadProblem.svelte';
@@ -93,6 +93,9 @@
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} base="?{query}" />
 
+	<!-- Batch Z-3: the picked day sits beside the month (or week) on a wide screen, under it otherwise. -->
+	<div class="cal">
+	<div>
 	{#if data.view === 'week'}
 		<ul class="week" aria-label={weekTitle}>
 			{#each days as d (d)}
@@ -126,6 +129,8 @@
 	</div>
 	{/if}
 
+	</div>
+	<div>
 	<Fold key="calendar-picked-day" title={shortDate(data.picked)} class="picked-day" keep>
 		<div class="adds">
 			<button type="button" aria-expanded={adding === 'work'} onclick={() => (adding = adding === 'work' ? '' : 'work')}>+ Work</button>
@@ -133,7 +138,7 @@
 			<button type="button" aria-expanded={adding === 'task'} onclick={() => (adding = adding === 'task' ? '' : 'task')}>+ Task</button>
 		</div>
 		{#if adding === 'task'}
-			<form method="POST" action={act('capture')} use:enhance={closeOnSave} class="task-form">
+			<form method="POST" action={act('capture')} use:enhance={addLine({ confirm: true })} class="task-form">
 				<input type="hidden" name="due_date" value={data.picked} />
 				<!-- svelte-ignore a11y_autofocus -->
 				<input name="title" placeholder="What's due on {shortDate(data.picked)}?" maxlength="200" required aria-label="New task for this day" autofocus />
@@ -213,9 +218,14 @@
 			<p class="small">Google Calendar isn’t connected. <a href="/settings?google=show">Connect it in Settings</a>.</p>
 		{/if}
 	</Fold>
+	</div>
+	</div>
 </main>
 
 <style>
+	.cal { display: grid; gap: 0 var(--gap-3); align-items: start; }
+	.cal > div { min-width: 0; }
+	@media (min-width: 1250px) { .cal { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); } }
 	.months { display: flex; align-items: center; gap: 0.6rem; font-size: var(--t-head); }
 	.months a { color: var(--muted); text-decoration: none; font-size: var(--t-fig); padding: 0 0.3rem; }
 	.months a.today { font-size: var(--t-small); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.2rem 0.5rem; }
@@ -224,7 +234,7 @@
 	.views a:first-child { border-radius: var(--radius) 0 0 var(--radius); }
 	.views a:last-child { margin-left: -1px; border-radius: 0 var(--radius) var(--radius) 0; }
 	.views a[aria-current='page'] { position: relative; border-color: var(--pick-line); background: var(--pick-bg); color: var(--pick-ink); font-weight: 700; }
-	.week { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 2px; }
+	.week { list-style: none; padding: 0; margin: var(--gap-3) 0 0; display: grid; gap: 2px; }
 	.wday { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; padding: 0.45rem 0.5rem; min-height: 2.75rem; border: 1px solid var(--line); background: var(--panel); color: inherit; text-decoration: none; }
 	.wday.now .wn { color: var(--accent-text); font-weight: 700; }
 	.wday.picked { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -239,7 +249,7 @@
 	.wbar.task.repeat { opacity: 0.6; }
 	.wbar.google { border-left: 2px dashed var(--muted); color: var(--muted); }
 	.wempty { font-size: var(--t-small); color: var(--muted); }
-	.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 0.5rem; }
+	.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: var(--gap-3); }
 	.wd { font-size: var(--t-small); color: var(--muted); text-align: center; padding: 0.2rem 0; font-family: var(--font-mono); text-transform: uppercase; }
 	.day {
 		display: flex; flex-direction: column; gap: 2px; min-height: 4.2rem; padding: 0.2rem; overflow: hidden;
