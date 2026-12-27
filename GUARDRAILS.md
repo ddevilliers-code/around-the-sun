@@ -52,6 +52,21 @@ No rule changes. The rules that already stand, as they apply to what Q-1 adds.
 | Figures show their source; never invent figures | The combined cooking line is the lowest and highest of what the sources print, shown only when every row reads as plain minutes and °C; each source's own line stays underneath | `tests/q1.test.ts` "One combined line per food" | Built | |
 | No new outside service | The Workout tab is your own log; nothing is fetched or sent | `tests/q1.test.ts` "still no outside service" | Built | |
 
+## Batch Z-3: the areas, release 3 of 3 (27 Dec 2026, plan approved by Dave 24 Dec 2026)
+
+No rule changes, no database update, no add-on, no AI use, no new alert, no cost. The rules that already stand, as they apply to the areas' screens. **Built 27 Dec 2026** (`tests/z3.test.ts`).
+
+| Rule | How it's enforced | Test that proves it | Status | Dave's sign-off |
+|---|---|---|---|---|
+| Nothing is taken away by a restyle | The list recorded before the plan began (every action and fixed link) is compared with the code again | `tests/z1.test.ts` (unchanged) | Built (passing) | |
+| No agent gets more power (test 1) | Nothing under `src/lib/server`, the sign-in hook or the database files changed | `tests/z1.test.ts`, `tests/z2.test.ts` "no helper gains a power…" | Built (passing) | |
+| The kill switch stops everything, and only the user restarts (test 5) | The pause block's code and its place in the page are word for word what they were. On a PC the page's layout shows it right under the list of sections, so it is in view whichever section is open; before, it was below the open sections. **Where it shows is Dave's call: asked 27 Dec 2026** | `tests/z1.test.ts` (its fingerprint and place in the page, unchanged), `tests/z3.test.ts` "only sections go away, only on a PC, and never the pause switch", "on a PC the pause switch sits right under the list…" | Built (passing); waits for Dave's OK | |
+| Look: colour is never the only signal | A picked meal is bold with a line along its foot, and says its grade and score to a screen reader; each square of the last seven days says its day, meal and grade; "Low" and "Out" carry a mark as well as the word | `tests/z3.test.ts` "the row of four is always there, and only the grade you picked is lit" | Built (passing) | |
+| Never say something happened unless it did | A meal lights up when the save has answered; a save that didn't work says so under the row | `tests/z3.test.ts` "a meal that saved doesn’t stretch its row; one that didn’t says so" | Built (passing) | |
+| Words on a button can be read | The colour given to every link has no weight, so a link drawn as a button keeps the button's own words colour | `tests/z3.test.ts` "a link drawn as a button keeps the button’s own words colour" | Built (passing) | |
+
+**Not covered, and said so:** the tests read the code, not the pixels. Every screen was also measured in a throwaway browser on this PC at 390, 820, 1024 and 1440 wide (nothing runs off the side, no errors), and at 390 and 1440 in a dark and a light look for words too faint to read. That measuring is a script outside the project, not one of the tests that run on every push. Not tried: a real phone or iPad.
+
 ## Batch Z-2: the day, release 2 of 3 (25 Dec 2026, plan approved by Dave 24 Dec 2026)
 
 No rule changes, no database update, no add-on, no AI use, no new alert, no cost. The rules that already stand, as they apply to the screens of the day (Today, the week board, the day planner, Capture, both reviews), the one-line adds, the next-step bars and the small day strip in the PC's top bar. **Built and tested 25 Dec 2026** (`tests/z2.test.ts`, 74 tests; `tests/z2-db.test.ts`, 10 tests on the test database). Not live until Dave's own "ship it" for this release.

@@ -406,6 +406,19 @@ Noticed, not changed:
 - **Left alone:** the Tax year fold on Invoices still shows the flat percent for older years; the Overview's "After this month's super" still uses the monthly amount; bank income tagged "Sole trader" is still tagged, it just no longer feeds the sum (`incomeWithSetAside` now only supplies the wages list).
 - **Noticed, not changed:** a payment from an earlier financial year shows no set-aside line (only this year's brackets are loaded); if the same invoice has two payments of the same amount, the line after recording one picks the newest by date.
 
+## Pass 38: 27 Dec 2026 (batch Z-3: the areas, release 3 of 3; written before it went live)
+- **Shared, not copied:** one set of columns (`.areas` in `src/lib/theme.css`) lays out Food, Habits, Workout, Safety, the Dev board and a recipe. The calendar uses the app's own tick mark and the shared one-line add (`addLine`), not its own.
+- **Kept small:** one new file under `src` (`src/lib/fold-list.ts`, how a listed section knows it is the picked one). Nothing on the server changed.
+- **Removed:** the calendar's own tick box, and an unused style for a pause switch on Safety (the switch itself is in Settings; Safety only links to it).
+- **Found by clicking through, and fixed before the report:**
+  - **The nightly review's "Next: plan tomorrow" could not be read** (green words on a green button), in the live app since Z-1 (25 Dec). The colour every link gets beat the button's own. Two earlier click-throughs missed it.
+  - **The calendar's tick boxes were stretched tall**, also live since Z-1: the new standard button height applied to them.
+  - Settings jumped back to Look after any save, when a section had been opened from search. It stays put.
+  - The water squares shrank to slivers on a phone, the workout targets' habit picker was too narrow on a phone and a small laptop, and "Meal saved" stretched its row.
+- **A check worth keeping:** a script visits every screen in a throwaway browser and measures overflow, errors and how readable the words are (contrast). Run against the live version's code it scores that button 1.0, the worst there is. It lives outside the project for now; making it a real test needs a browser add-on, so it would need your OK.
+- **Tests changed on purpose:** none of the older ones.
+- **Noticed, not changed:** on a small laptop (1024 wide) some boxes in Money's budget-line form run 2 pixels past the edge.
+
 ## Pass 37: 25 Dec 2026 (batch Z-2: the day, release 2 of 3; written before it went live)
 - **Shared, not copied:** the sums behind Today's four numbers also feed the menu's count and the top bar's strip (`src/lib/today.ts`), so the screen and the menu can't disagree. One rule says what waits in To sort (`waitsToSort`), where Capture and the week board each had their own. Today's date is read once for the menu's counts and the strip, not once each. Three copies of the "add a line" code (Capture, the day planner, and the new one on Today) are one (`addLine` in `src/lib/forms.ts`), and the morning check-in's box uses it too. The Today | Tomorrow switch and the phone's column switch are one part (`Seg`).
 - **Kept small:** no add-on, no database update, no new agent action. Under `src`, 42 files changed: seven new ones (376 lines), and 1,566 lines in, 668 out in the others.
