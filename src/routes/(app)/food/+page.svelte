@@ -41,7 +41,13 @@
 
 <!-- Batch Z-3: today's food, what to buy, and what's in the house, side by side on a PC. -->
 <main class="page">
-	<PageHead title="Food" sub={shortDate(data.today)} />
+	<PageHead title="Food" sub={shortDate(data.today)}>
+		{#snippet actions()}
+			<a class="ui-btn" href="/food?fold=food-recipes">Recipes</a>
+			<a class="ui-btn" href="/food?fold=food-cooking-guide">Cooking guide</a>
+			<a class="ui-btn" href="/food?fold=food-list">Food list</a>
+		{/snippet}
+	</PageHead>
 	<LoadProblem items={data.couldNotLoad} />
 	<Notice {form} />
 
@@ -69,6 +75,37 @@
 			{/each}
 		</div>
 	</Fold>
+
+	<!-- Batch L-1: plan the next 7 days from your recipes, then shop for what's missing. -->
+	<Fold key="food-plan" title="Meal plan" open={false} note={data.plan.length ? `// ${data.plan.length} planned` : ''}>
+		{#if !data.recipes.length}
+			<p class="small">Add a recipe or two first (in Recipes), then plan your week here.</p>
+		{:else}
+			<form method="POST" action="?/saveMealPlan" use:enhance={keepForm} class="plan">
+				{#each planWeek as d (d)}
+					<fieldset>
+						<legend>{d === data.today ? 'Today' : shortDate(d)}</legend>
+						{#each MEAL_SLOTS as s (s.value)}
+							<label>
+								<span>{s.label}</span>
+								<select name="plan_{d}_{s.value}" aria-label="{shortDate(d)} {s.label.toLowerCase()}">
+									<option value="" selected={!plannedOn(d, s.value)}>–</option>
+									{#each data.recipes as r (r.id)}<option value={r.id} selected={plannedOn(d, s.value) === r.id}>{r.title}</option>{/each}
+								</select>
+							</label>
+						{/each}
+					</fieldset>
+				{/each}
+				<button>Save plan</button>
+			</form>
+			{#if data.plan.length}
+				<form method="POST" action="?/planToList" use:enhance={keepForm}>
+					<button class="quiet">Add ingredients to shopping list</button>
+					<span class="small">Only what isn't on the list or in the pantry already.</span>
+				</form>
+			{/if}
+		{/if}
+	</Fold>
 	</div>
 
 	<div>
@@ -93,7 +130,8 @@
 							<input type="hidden" name="id" value={i.id} />
 							<button name="bought" value="true" class="box hit" aria-label="Bought {i.name}"></button>
 						</form>
-						<span class="name">{i.name}{#if i.amount}<span class="small"> · {i.amount}</span>{/if}</span>
+						<span class="name">{i.name}</span>
+						{#if i.amount}<span class="amount">{i.amount}</span>{/if}
 						<form method="POST" action="?/removeShopping" use:enhance={keepForm}><input type="hidden" name="id" value={i.id} /><button class="x" aria-label="Remove {i.name}">✕</button></form>
 					</li>
 				{/each}
@@ -138,7 +176,7 @@
 						<form method="POST" action="?/setPantryLevel" use:enhance={keepForm} class="levels">
 							<input type="hidden" name="id" value={p.id} />
 							{#each PANTRY_LEVELS as l (l.value)}
-								<button name="level" value={l.value} class:on={p.level === l.value} class="lvl {l.value}" aria-pressed={p.level === l.value}>{l.label}</button>
+								<button name="level" value={l.value} class:on={p.level === l.value} class="lvl {l.value}" aria-pressed={p.level === l.value}>{#if p.level === l.value && l.value !== 'plenty'}<span class="warnmark" aria-hidden="true">⚠</span>{/if}{l.label}</button>
 							{/each}
 						</form>
 						<form method="POST" action="?/removePantry" use:enhance={keepForm}>
@@ -150,37 +188,6 @@
 			</ul>
 			</Fold>
 		{/each}
-	</Fold>
-
-	<!-- Batch L-1: plan the next 7 days from your recipes, then shop for what's missing. -->
-	<Fold key="food-plan" title="Meal plan" open={false} note={data.plan.length ? `// ${data.plan.length} planned` : ''}>
-		{#if !data.recipes.length}
-			<p class="small">Add a recipe or two first (below), then plan your week here.</p>
-		{:else}
-			<form method="POST" action="?/saveMealPlan" use:enhance={keepForm} class="plan">
-				{#each planWeek as d (d)}
-					<fieldset>
-						<legend>{d === data.today ? 'Today' : shortDate(d)}</legend>
-						{#each MEAL_SLOTS as s (s.value)}
-							<label>
-								<span>{s.label}</span>
-								<select name="plan_{d}_{s.value}" aria-label="{shortDate(d)} {s.label.toLowerCase()}">
-									<option value="" selected={!plannedOn(d, s.value)}>–</option>
-									{#each data.recipes as r (r.id)}<option value={r.id} selected={plannedOn(d, s.value) === r.id}>{r.title}</option>{/each}
-								</select>
-							</label>
-						{/each}
-					</fieldset>
-				{/each}
-				<button>Save plan</button>
-			</form>
-			{#if data.plan.length}
-				<form method="POST" action="?/planToList" use:enhance={keepForm}>
-					<button class="quiet">Add ingredients to shopping list</button>
-					<span class="small">Only what isn't on the list or in the pantry already.</span>
-				</form>
-			{/if}
-		{/if}
 	</Fold>
 
 	<Fold key="food-recipes" title="Recipes" note={data.recipes.length ? `// ${data.recipes.length}` : ''}>
@@ -241,7 +248,7 @@
 </main>
 
 <style>
-	.vit { margin-left: 0.4rem; font-family: var(--font-mono); font-size: var(--t-label); color: var(--accent-text); border: 1px solid var(--line); padding: 0 0.3rem; }
+	.vit { margin-left: 0.4rem; font-family: var(--font-mono); font-size: var(--t-label); color: var(--accent-text); border: 1px solid var(--line); padding: 0 0.3rem; white-space: nowrap; }
 	.small { font-size: var(--t-body); color: var(--muted); }
 	.warn { color: var(--danger); font-size: var(--t-body); }
 	input:not([type='range']), select, textarea { box-sizing: border-box; font: inherit; padding: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius); }
@@ -265,14 +272,21 @@
 	.add input[name='name'] { flex: 1 1 9rem; }
 	.add .amt { width: 6.5rem; }
 	.items { list-style: none; padding: 0; margin: 0; }
-	.items li { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); }
+	.items li { display: flex; align-items: center; gap: 0.5rem; padding: 0.15rem 0; border-bottom: 1px solid var(--line); }
+	.items li:last-child { border-bottom: 0; }
 	.items .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+	.amount { font-family: var(--font-fig); font-size: var(--t-small); color: var(--muted); }
+	/* Batch Z-3: an aisle's name is a small label, so the list itself is what you read. */
+	main :global(.fold.sub .head .name) { font-family: var(--font-mono); font-size: var(--t-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+	/* The shortcuts in the title row are for a PC; on a phone those sections are just below. */
+	@media (max-width: 899px) { main :global(.phd .acts) { display: none; } }
 	.items.done .name { text-decoration: line-through; color: var(--muted); }
 	.tick { display: contents; }
 	.box { width: 1.6rem; min-height: 1.6rem; height: 1.6rem; padding: 0; border: 1px solid var(--line); background: var(--panel); color: var(--on-accent); }
 	.box.on { background: var(--accent); border-color: var(--accent); }
 	.levels { display: flex; gap: 0.25rem; }
 	.lvl { min-height: var(--ctl-sm); padding: 0 0.5rem; font-weight: 600; font-size: var(--t-small); background: none; border: 1px solid var(--line); color: var(--muted); }
+	.warnmark { margin-right: 0.25rem; }
 	.lvl.on.plenty { border-color: var(--accent); color: var(--accent-text); }
 	.lvl.on.low { border-color: var(--hot); color: var(--hot-text); }
 	.lvl.on.out { border-color: var(--danger); color: var(--danger); }

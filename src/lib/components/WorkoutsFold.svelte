@@ -87,8 +87,11 @@
 	.log select, .log input { width: 100%; }
 	.recent { list-style: none; padding: 0; margin: 0.8rem 0 0; }
 	.recent li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); }
-	.target { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; padding: 0.3rem 0; }
-	.tname { width: 5.5rem; font-weight: 600; }
-	.num { width: 3.5rem; text-align: center; }
-	.target select { flex: 1 1 8rem; }
+	.target { display: flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0; }
+	.target .small { white-space: nowrap; }
+	.tname { flex: none; width: 4.5rem; font-weight: 600; }
+	.num { flex: none; width: 2.75rem; text-align: center; }
+	.target select { flex: 1 1 0; min-width: 0; }
+	/* A phone, or a column too narrow for one line: the habit it ticks and Save take the next line. */
+	@media (max-width: 599px), (min-width: 900px) and (max-width: 1249px) { .target { flex-wrap: wrap; } .target select { flex: 1 1 10rem; } }
 </style>

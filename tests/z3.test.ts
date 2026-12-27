@@ -32,8 +32,8 @@ describe('the areas side by side', () => {
 		expect(base).not.toContain('grid-template');
 		expect(theme).not.toMatch(/\n\s*order:/);
 	});
-	it('Food keeps its order on a phone: meals, shopping, pantry, plan, recipes, guide, list', () => {
-		inOrder(read(`${APP}/food/+page.svelte`), ['key="food-meals"', 'key="food-shopping"', 'key="food-pantry"', 'key="food-plan"', 'key="food-recipes"', 'key="food-cooking-guide"', 'key="food-list"']);
+	it('Food keeps its order on a phone: meals, plan, shopping, pantry, recipes, guide, list', () => {
+		inOrder(read(`${APP}/food/+page.svelte`), ['key="food-meals"', 'key="food-plan"', 'key="food-shopping"', 'key="food-pantry"', 'key="food-recipes"', 'key="food-cooking-guide"', 'key="food-list"']);
 	});
 	it('Habits and Safety keep theirs', () => {
 		inOrder(read(`${APP}/habits/+page.svelte`), ['key="habits-your-habits"', 'key="habits-skip"', 'key="habits-starter-habits"', 'key="habits-add-your-own"', 'key="habits-switched-off"']);

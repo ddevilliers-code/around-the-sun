@@ -205,7 +205,7 @@
 <style>
 	main { font-family: var(--font-mono); }
 	main.has-bar { padding-bottom: 5rem; }
-	.section { margin-top: 1.25rem; }
+	.section { margin-top: var(--gap-3); padding: 0 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 	.section > summary { display: flex; align-items: center; gap: 0.6rem; cursor: pointer; min-height: var(--ctl-lg); list-style: none; }
 	.section > summary::-webkit-details-marker { display: none; }
 	.section > summary::before { content: '▸'; color: var(--muted); }

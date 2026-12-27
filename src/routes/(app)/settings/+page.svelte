@@ -388,10 +388,13 @@
 	section { margin-top: 1.5rem; }
 	.sections { display: none; }
 	@media (min-width: 900px) {
-		main { display: flow-root; }
-		.sections { float: left; display: grid; gap: 0.1rem; width: 13rem; margin-top: var(--gap-3); }
+		/* The list, with the pause switch right under it; the open section beside them. */
+		main { display: grid; grid-template-columns: 13rem minmax(0, var(--page)); grid-template-rows: repeat(4, auto) 1fr; column-gap: var(--gap-3); align-items: start; }
+		main > :global(*) { grid-column: 1 / -1; }
+		.sections { grid-column: 1; grid-row: 3; display: grid; gap: 0.1rem; margin-top: var(--gap-3); }
 		.sections button { justify-content: flex-start; width: 100%; padding: 0 0.7rem; text-align: left; }
-		main > :global(.fold), main > section { margin-left: 14rem; max-width: var(--page); }
+		main > :global(.fold) { grid-column: 2; grid-row: 3 / span 3; }
+		main > section.switch { grid-column: 1; grid-row: 4; margin-top: var(--gap-3); }
 		/* One section shows at a time, so "fold them all" has nothing to do here. */
 		main > :global(.phd .all) { display: none; }
 	}

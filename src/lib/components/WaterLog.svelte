@@ -21,7 +21,7 @@
 </script>
 
 <div class="water" class:met={now >= goal}>
-	<span class="label">Water: {waterLine(now, goal)}</span>
+	<span class="label" title="Water: {waterLine(now, goal)}">Water: {now} of {goal}{now >= goal ? ' ✓' : ''}</span>
 	<span class="glasses" aria-hidden="true">
 		{#each Array.from({ length: Math.max(goal, now) }, (_, i) => i) as i (i)}
 			<span class="g" class:full={i < now}></span>
@@ -41,8 +41,8 @@
 	.water { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0; }
 	.label { font-weight: 600; flex: none; }
 	.met .label { color: var(--accent-text); }
-	.glasses { display: flex; gap: 3px; flex-wrap: wrap; flex: 1 1 0; min-width: 0; }
-	.g { width: 10px; height: 16px; border: 1px solid var(--accent); border-radius: 2px; }
+	.glasses { display: flex; gap: 3px; flex: 1 1 0; min-width: 0; }
+	.g { box-sizing: border-box; flex: 0 1 12px; min-width: 2px; height: 16px; border: 1px solid var(--accent); border-radius: 2px; }
 	.g.full { background: var(--accent); }
 	form { display: contents; }
 	.b {

@@ -343,7 +343,7 @@
 	/* Batch Z-3: one filled button (Start invoice); the forms' own Save and Add are outlined. */
 	.primary { border: 1px solid var(--accent); background: none; color: var(--accent-text); font-weight: 600; }
 	.primary.first { background: var(--accent); color: var(--on-accent); }
-	h1 { margin: 0.35rem 0 0.5rem; }
+	h1 { margin: 0.35rem 0 0.5rem; font-size: var(--t-title); line-height: 1.15; }
 	.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
 	.owed { margin: 1rem 0 0.25rem; }
 	.owers summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); padding: 0.3rem 0; }

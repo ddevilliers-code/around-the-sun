@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Mark from '#lib/components/Mark.svelte';
 	import PageHead from '#lib/components/PageHead.svelte';
 	// Calendar tab (batch C part 1): plan the month. Each day shows its work blocks and
 	// events as small bars; tap a day to see it underneath and add work or an event there.
@@ -193,7 +194,7 @@
 							{#if x.kind !== 'repeat'}
 								<form method="POST" action={act('tick')} use:enhance={quiet} class="tickf">
 									<input type="hidden" name="id" value={x.task.id} />
-									<button class="tick hit" disabled={!!x.task.done_at} aria-label="Tick done: {x.task.title}">{x.task.done_at ? '✓' : ''}</button>
+									<Mark on={!!x.task.done_at} disabled={!!x.task.done_at} label="Tick done: {x.task.title}" />
 								</form>
 							{/if}
 							<span class="t">{x.task.title} <small>{kindText(x)}</small></span>
@@ -278,7 +279,6 @@
 	.trow .t { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--t-body); }
 	.trow small { color: var(--muted); font-size: var(--t-small); }
 	.tickf { display: grid; }
-	.tick { width: 1.3rem; height: 1.3rem; padding: 0; border-radius: 0; border: 2px solid var(--muted); background: none; color: var(--accent-text); font-weight: 700; cursor: pointer; }
 	.pen { min-height: var(--ctl-sm); border: none; background: none; color: var(--muted); cursor: pointer; font-size: var(--t-head); padding: 0.2rem 0.4rem; border-radius: var(--radius); }
 	.pen[aria-expanded='true'] { background: var(--line); }
 	.task-form { display: flex; gap: 0.5rem; margin: 0.4rem 0; }

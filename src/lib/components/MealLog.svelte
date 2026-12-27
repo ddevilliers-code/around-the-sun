@@ -32,7 +32,7 @@
 			{#each best as g (g.value)}
 				{@const picked = !!m && gradeOf(m.score).value === g.value}
 				{#if picked}
-					<button type="button" class="grade g-{g.value} on" aria-expanded={tuning === s.value} title="Fine-tune it, add a note or clear it" aria-label="{s.label}: {g.label}, {m.score} of 100. Fine-tune, note or clear" onclick={() => (tuning = tuning === s.value ? '' : s.value)}><i aria-hidden="true"></i>{g.label}<span class="score">{m.score}</span></button>
+					<button type="button" class="grade g-{g.value} on" aria-expanded={tuning === s.value} title="Fine-tune it, add a note or clear it" aria-label="{s.label}: {g.label}, {m.score} of 100. Fine-tune, note or clear" onclick={() => (tuning = tuning === s.value ? '' : s.value)}><i aria-hidden="true"></i>{g.label}</button>
 				{:else}
 					<button name="score" value={g.tap} class="grade g-{g.value}" aria-label="{s.label}: {g.label}"><i aria-hidden="true"></i>{g.label}</button>
 				{/if}
@@ -63,17 +63,16 @@
 {/each}
 
 <style>
-	.meal { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: center; gap: 0.3rem 0.6rem; padding: 0.35rem 0; }
+	.meal { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 0.3rem 0.5rem; padding: 0.35rem 0; }
 	.slot { font-weight: 600; }
 	.taps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-	.grade { display: flex; align-items: center; justify-content: center; gap: 0.35rem; min-width: 0; padding: 0 0.25rem; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; color: var(--muted); font-size: var(--t-small); line-height: 1.1; }
+	.grade { display: flex; align-items: center; justify-content: center; gap: 0.3rem; min-width: 0; padding: 0 0.2rem; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; color: var(--muted); font-size: var(--t-small); line-height: 1.1; }
 	.grade:first-of-type { border-left: 0; }
 	.grade i { flex: none; width: 0.5rem; height: 0.5rem; opacity: 0.7; }
-	/* Only the one you picked is lit: a wash, a line along its foot, bold, and its score. */
+	/* Only the one you picked is lit: a wash, a line along its foot, and bold. */
 	.grade.on { background: var(--pick-bg); color: var(--pick-ink); font-weight: 800; box-shadow: inset 0 -2px 0 var(--pick-line); }
 	.grade.on i { opacity: 1; }
 	.grade:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-	.score { font-family: var(--font-fig); font-size: var(--t-label); font-weight: 500; color: var(--muted); }
 	/* Each grade's own small square, beside its word. */
 	.g-very { --g: var(--accent); }
 	.g-healthy { --g: color-mix(in srgb, var(--accent) 50%, var(--muted)); }
