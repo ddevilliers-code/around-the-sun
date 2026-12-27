@@ -22,7 +22,9 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     # 45, not 30 (10 Dec 2026): the tests now take about 25 minutes on GitHub and a run was cut off at 30.
-    timeout-minutes: 45
+    # 75, not 45 (27 Dec 2026): the usual run is about 30 minutes, but on slow days (22 and 27 Dec) it
+    # was cut off at 45 and gave no answer, while the same code passed on Dave's PC in 33.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
